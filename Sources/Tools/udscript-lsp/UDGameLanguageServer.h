@@ -14,7 +14,7 @@
 #import <Foundation/Foundation.h>
 #import "UDLanguageServer.h"
 
-@class idFileSystem;
+@class idFileSystem, UDConfigProblem;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -38,6 +38,16 @@ NS_ASSUME_NONNULL_BEGIN
 - (nullable NSString *)textOfPath:(NSString *)path;
 /// @a directory's files with @a extension (".script"), in the file system.
 - (NSArray<NSString *> *)pathsInDirectory:(NSString *)directory extension:(NSString *)extension;
+
+/// The LSP position of byte @a location of UTF-8 @a data.
++ (NSDictionary *)positionOfByte:(NSUInteger)location inData:(NSData *)data;
+/// The LSP position of index @a index of @a text.
++ (NSDictionary *)positionOfIndex:(NSUInteger)index inText:(NSString *)text;
+
+/// textDocument/publishDiagnostics: @a problems (at their bytes in @a path's
+/// text, as UTF-8), each to the end of the word it is at, from @a source;
+/// none, if @a path is not open (a closed one's are taken away).
+- (void)publishProblems:(NSArray<UDConfigProblem *> *)problems ofPath:(NSString *)path source:(NSString *)source;
 
 #pragma mark For subclasses
 

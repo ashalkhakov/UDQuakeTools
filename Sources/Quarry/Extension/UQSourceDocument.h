@@ -12,7 +12,8 @@
  *  project, a Team Arena menu file (ui/…/*.menu: its menus running, the
  *  menu editor's), a player model's animation.cfg, a .skin, and an arena
  *  file (scripts/arenas.txt, scripts/<name>.arena), each its config
- *  editor's.
+ *  editor's; in a Jedi Academy project, an effect file (effects/…/*.efx),
+ *  the effect editor's.
  *--------------------------------------------------------------------------------------------*/
 
 #import <Foundation/Foundation.h>
@@ -40,13 +41,15 @@ typedef NS_ENUM(NSInteger, UQSourceKind) {
     UQSourceKindAnimationConfig,
     UQSourceKindSkin,
     UQSourceKindArenas,
+    UQSourceKindEffect,
 };
 
 @interface UQSourceDocument : NSObject <UDCustomDocument>
 
 /// What the file at @a path (the game's) in @a workspace is to Quarry:
 /// a GUI (any game's); a menu file, an animation.cfg, a skin or an arena
-/// file (Quake 3's, whose menus and configs Quarry reads); or none of them.
+/// file (Quake 3's, whose menus and configs Quarry reads); an effect file
+/// (Jedi Academy's); or none of them.
 + (UQSourceKind)kindOfPath:(NSString *)path inWorkspace:(UDGameWorkspace *)workspace;
 
 /// The file at @a path in @a workspace's game, of @a kind, read; nil and why.

@@ -6,10 +6,9 @@
 #import "UDWolfScriptLanguageServer.h"
 #import "UDWolfScript.h"
 
-// LSP's CompletionItemKind, DiagnosticSeverity
+// LSP's CompletionItemKind
 enum { UDCompletionFunction = 3, UDCompletionProperty = 10, UDCompletionClass = 7, UDCompletionEnumMember = 20,
        UDCompletionEvent = 23 };
-enum { UDSeverityError = 1, UDSeverityWarning = 2 };
 
 #pragma mark - Where the cursor is
 
@@ -98,8 +97,6 @@ static BOOL UDIsSpace(unichar c) {
 
 #pragma mark - The server
 
-static NSDictionary *UDPosition(NSData *data, NSUInteger location);
-
 @implementation UDWolfScriptLanguageServer {
     /// The scripts read, by their paths' lower case.
     NSMutableDictionary<NSString *, UDWolfScript *> *_scripts;
@@ -149,45 +146,16 @@ static NSDictionary *UDPosition(NSData *data, NSUInteger location);
 - (void)pathDidChange:(NSString *)path {
     [_scripts removeObjectForKey:path.lowercaseString];
     if (![self readsPath:path]) return;
-    NSString *uri = [[self class] URIForPath:path];
-    NSMutableArray *diagnostics = [NSMutableArray array];
-    if ([self openTextOfDocument:uri] != nil) {
-        UDWolfScript *script = [self scriptOfPath:path];
-        NSData *data = [[self textOfPath:path] dataUsingEncoding:NSUTF8StringEncoding];
-        for (UDConfigProblem *problem in script.problems) {
-            NSUInteger end = problem.location;
-            const char *bytes = data.bytes;
-            while (end < data.length && (unsigned char)bytes[end] > ' ') end++;
-            [diagnostics addObject:@{
-                @"range": @{ @"start": UDPosition(data, problem.location), @"end": UDPosition(data, end) },
-                @"severity": @(problem.isError ? UDSeverityError : UDSeverityWarning),
-                @"source": script.language.parserName,
-                @"message": problem.message }];
-        }
-    }
-    // a closed one's are taken away
-    [self.connection sendNotification:@"textDocument/publishDiagnostics"
-                               params:@{ @"uri": uri, @"diagnostics": diagnostics }];
+    UDWolfScript *script = [self openTextOfDocument:[[self class] URIForPath:path]] ? [self scriptOfPath:path] : nil;
+    [self publishProblems:script.problems ?: @[] ofPath:path source:script.language.parserName ?: @""];
 }
 
 #pragma mark - Positions
 
-/// The LSP position of byte @a location in UTF-8 @a data.
-static NSDictionary *UDPosition(NSData *data, NSUInteger location) {
-    const char *bytes = data.bytes;
-    location = MIN(location, data.length);
-    NSUInteger line = 0, lineStart = 0;
-    for (NSUInteger i = 0; i < location; i++) {
-        if (bytes[i] == '\n') { line++; lineStart = i + 1; }
-    }
-    NSString *prefix = [[NSString alloc] initWithBytes:bytes + lineStart length:location - lineStart encoding:NSUTF8StringEncoding];
-    return @{ @"line": @(line), @"character": @(prefix.length) };
-}
-
 /// A Location of @a token in @a path's script.
 - (NSDictionary *)locationOfToken:(UDConfigToken *)token inPath:(NSString *)path {
     NSData *data = [[self textOfPath:path] dataUsingEncoding:NSUTF8StringEncoding];
-    NSDictionary *start = UDPosition(data, token.range.location);
+    NSDictionary *start = [[self class] positionOfByte:token.range.location inData:data];
     return [[self class] locationWithURI:[[self class] URIForPath:path] line:[start[@"line"] integerValue]
                                character:[start[@"character"] integerValue] length:(NSInteger)token.text.length];
 }

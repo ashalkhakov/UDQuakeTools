@@ -288,6 +288,8 @@ static NSString *UQEditorText(NSString *text) {
         return [UDWolfScriptLanguage languageOfPath:path] ? @"wolfscript" : @"plaintext";
     }
     if ([extension isEqualToString:@"script"]) return @"idscript";
+    // Jedi Academy's effects (UDEffects)
+    if ([extension isEqualToString:@"efx"]) return @"efx";
     if (path) return [[UDLanguageModeRegistry sharedRegistry] modeForFileURL:[NSURL fileURLWithPath:path]].identifier;
     if (!typeName) return @"iddecl";
     return [UDBaseEditorViewController languageForDeclType:[_workspace.declManager declTypeFromName:typeName]];

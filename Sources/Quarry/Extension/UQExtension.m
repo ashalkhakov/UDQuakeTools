@@ -17,6 +17,7 @@
 #import "UDAnimationConfigEditorViewController.h"
 #import "UDModelSkinEditorViewController.h"
 #import "UDArenaEditorViewController.h"
+#import "UDEffectEditorViewController.h"
 #import "UDTransportController.h"
 #import "UDBaseEditorViewController.h"
 #import "UDDeclEditorViewController.h"
@@ -26,6 +27,7 @@ const TSLanguage *tree_sitter_idscript(void);
 const TSLanguage *tree_sitter_iddecl(void);
 const TSLanguage *tree_sitter_idshader(void);
 const TSLanguage *tree_sitter_wolfscript(void);
+const TSLanguage *tree_sitter_efx(void);
 
 /// The README's screenshots asked for ($UQ_OPEN): editors are remembered for it.
 static BOOL UQScreenshotScene(void) {
@@ -61,19 +63,23 @@ static BOOL UQScreenshotScene(void) {
     if ([identifier isEqualToString:@"iddecl"]) return tree_sitter_iddecl;
     if ([identifier isEqualToString:@"idshader"]) return tree_sitter_idshader;
     if ([identifier isEqualToString:@"wolfscript"]) return tree_sitter_wolfscript;
+    if ([identifier isEqualToString:@"efx"]) return tree_sitter_efx;
     return NULL;
 }
 
 /// udscript-lsp, beside the bundle's binary ($UD_SCRIPT_LSP, a test's): it
 /// reads the game from the project's .qworkspace (initialize's rootUri);
-/// "--language rtcw" serves RTCW's .ai and .script.
+/// "--language rtcw" serves RTCW's .ai and .script, "--language efx" Jedi
+/// Academy's effect files.
 - (NSArray<NSString *> *)languageServerCommandForIdentifier:(NSString *)identifier {
-    BOOL wolf = [identifier isEqualToString:@"wolfscript"];
-    if (!wolf && ![identifier isEqualToString:@"idscript"]) return nil;
+    NSString *language = nil;
+    if ([identifier isEqualToString:@"wolfscript"]) language = @"rtcw";
+    else if ([identifier isEqualToString:@"efx"]) language = @"efx";
+    else if (![identifier isEqualToString:@"idscript"]) return nil;
     NSString *tool = NSProcessInfo.processInfo.environment[@"UD_SCRIPT_LSP"]
         ?: [_bundle pathForAuxiliaryExecutable:@"udscript-lsp"];
     if (!tool) return nil;
-    return wolf ? @[ tool, @"--language", @"rtcw" ] : @[ tool ];
+    return language ? @[ tool, @"--language", language ] : @[ tool ];
 }
 
 /// A Quarry project's: its game run, its scripts debugged (UQRunning.h).
@@ -225,6 +231,7 @@ static BOOL UQScreenshotScene(void) {
         case UQSourceKindAnimationConfig: return [UDAnimationConfigEditorViewController class];
         case UQSourceKindSkin: return [UDModelSkinEditorViewController class];
         case UQSourceKindArenas: return [UDArenaEditorViewController class];
+        case UQSourceKindEffect: return [UDEffectEditorViewController class];
         case UQSourceKindNone: return Nil;
     }
     return Nil;

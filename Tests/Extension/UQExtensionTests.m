@@ -289,6 +289,32 @@ static NSString *const UQMaterial =
     }
 }
 
+/// Jedi Academy's effect files are in their mode, whose server is
+/// udscript-lsp's effects one.
+- (void)testEffectFilesAreInTheirOwnMode {
+    UQExtension *extension = [[UQExtension alloc] init];
+    [extension extensionDidLoad:[NSBundle bundleForClass:[UQExtension class]]];
+    [self write:@"Particle\n{\n}\n" to:@"game/base/effects/env/campfire.efx"];
+    UQProject *project = [self startedProject];
+    XCTAssertEqualObjects([project languageModeOfURL:[UQProject URLOfGamePath:@"effects/env/campfire.efx"]], @"efx");
+
+    XCTAssertNotEqual([extension languageFuncForIdentifier:@"efx"], NULL);
+    NSArray<NSString *> *idScript = [extension languageServerCommandForIdentifier:@"idscript"];
+    NSArray<NSString *> *expected = idScript ? [idScript arrayByAddingObjectsFromArray:@[ @"--language", @"efx" ]] : nil;
+    XCTAssertEqualObjects([extension languageServerCommandForIdentifier:@"efx"], expected, @"udscript-lsp, serving effects");
+    NSDictionary *info = [NSDictionary dictionaryWithContentsOfFile:
+        [[NSBundle bundleForClass:[UQExtension class]] pathForResource:@"LanguageInfo" ofType:@"plist"]];
+    NSDictionary *mode = nil;
+    for (NSDictionary *each in info[@"languageModes"]) {
+        if ([each[@"identifier"] isEqualToString:@"efx"]) mode = each;
+    }
+    XCTAssertEqualObjects(mode[@"fileExtensions"], @[ @"efx" ]);
+    for (NSString *key in @[ @"highlightsQueryFile", @"outlineQueryFile" ]) {
+        XCTAssertNotNil([[NSBundle bundleForClass:[UQExtension class]] pathForResource:[mode[key] stringByDeletingPathExtension] ofType:@"scm"],
+                        @"%@ is in the bundle", mode[key]);
+    }
+}
+
 - (void)testTheExtensionGivesAWindowItsProjectNavigatorAndProvider {
     UQExtension *extension = [[UQExtension alloc] init];
     [extension extensionDidLoad:[NSBundle bundleForClass:[UQExtension class]]];

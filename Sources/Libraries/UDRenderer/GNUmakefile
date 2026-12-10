@@ -26,6 +26,7 @@ UDRenderer_HEADER_FILES = \
     UDParticleModel.h \
     UDSoftwareRenderer.h \
     UDShaderRenderer.h \
+    UDQMath.h \
     UDFXModel.h \
     UDARBProgram.h \
     idGuiModel.h

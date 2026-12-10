@@ -51,6 +51,7 @@ QUARRY_OBJC_FILES = \
     Preview/UDShaderPreview.m \
     Preview/UDTransportController.m \
     Preview/UDFXTimelineView.m \
+    Preview/UDEffectPreview.m \
     GUIEditor/UDGuiPlayer.m \
     GUIEditor/UDGuiEditorOptionsController.m \
     GUIEditor/UDGuiItemPropertiesController.m \
@@ -62,6 +63,9 @@ QUARRY_OBJC_FILES = \
     MenuEditor/UDMenuView.m \
     MenuEditor/UDMenuCanvas.m \
     MenuEditor/UDMenuEditorViewController.m \
+    EffectEditor/UDEffectTimelineView.m \
+    EffectEditor/UDEffectStageView.m \
+    EffectEditor/UDEffectEditorViewController.m \
     Configs/UDConfigEditing.m \
     Configs/UDAnimationConfigEditorViewController.m \
     Configs/UDModelSkinEditorViewController.m \
@@ -77,7 +81,8 @@ QUARRY_C_FILES = \
     ../../tree-sitter-idscript/src/parser.c \
     ../../tree-sitter-iddecl/src/parser.c \
     ../../tree-sitter-idshader/src/parser.c \
-    ../../tree-sitter-wolfscript/src/parser.c
+    ../../tree-sitter-wolfscript/src/parser.c \
+    ../../tree-sitter-efx/src/parser.c
 
 QUARRY_RESOURCE_FILES = \
     Quarry.png \
@@ -95,6 +100,7 @@ QUARRY_RESOURCE_FILES = \
     Resources/UDParticleEditorView.xib \
     Resources/UDGuiViewerView.xib \
     Resources/UDMenuViewerView.xib \
+    Resources/UDEffectView.xib \
     Resources/UDAnimationConfigView.xib \
     Resources/UDModelSkinView.xib \
     Resources/UDArenaView.xib \
@@ -116,4 +122,6 @@ QUARRY_RESOURCE_FILES = \
     ../../UDCodeExtension/Resources/highlights-iddecl.scm \
     ../../UDCodeExtension/Resources/highlights-idshader.scm \
     ../../UDCodeExtension/Resources/highlights-wolfscript.scm \
-    ../../UDCodeExtension/Resources/outline-wolfscript.scm
+    ../../UDCodeExtension/Resources/outline-wolfscript.scm \
+    ../../UDCodeExtension/Resources/highlights-efx.scm \
+    ../../UDCodeExtension/Resources/outline-efx.scm

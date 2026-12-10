@@ -17,6 +17,7 @@
 #import "UDSoftwareRenderer.h"
 #import "UDIdTech3Images.h"
 #import "idFileSystem.h"
+#import "UDQMath.h"
 
 #define FUNCTABLE_SIZE      1024
 #define FUNCTABLE_SIZE2     10
@@ -233,10 +234,31 @@ typedef struct {
     unsigned char saved3DEntityColor[4];
     vec3_t saved3DViewOrigin;
     vec3_t saved3DViewAxis[3];
+    // a scene's view (RE_RenderScene's refdef) while it is drawn: the
+    // picture's size and the tangents of half its fields of view; the
+    // list drawn into, the entity whose surface is made
+    BOOL inScene;
+    UDRefDef sceneRefdef;
+    float sceneTanX, sceneTanY;
+    UDTriangleList *sceneList;
+    const UDRefEntity *currentEntity;
+    // the renderer's q_math.c holdrand (Q_flrand's)
+    unsigned int rendererRandom;
 }
 @property (nonatomic, strong, nullable) idFileSystem *fileSystem;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, id> *images;     // UDImage, or NSNull for none
 @property (nonatomic, copy, readwrite, nullable) NSString *problem;
+// the scene: its entities (UDRefEntity), its polys (UDScenePoly) and their
+// vertices (UDPolyVert), the shaders they are drawn with (NSNull for
+// tr.defaultShader), kept while it is
+@property (nonatomic, strong) NSMutableData *sceneEntities;
+@property (nonatomic, strong) NSMutableData *scenePolys;
+@property (nonatomic, strong) NSMutableData *sceneVerts;
+@property (nonatomic, strong) NSMutableArray *sceneShaders;
+/// tr.sortedShaders' order within a sort: the order shaders came in.
+@property (nonatomic, strong) NSMapTable *shaderOrder;
+/// tr.defaultShader
+@property (nonatomic, strong, nullable) UDShaderParser *defaultShader;
 @end
 
 @implementation UDShaderRenderer
@@ -249,6 +271,13 @@ typedef struct {
         _fileSystem = fileSystem;
         _size = 256;
         _images = [NSMutableDictionary dictionary];
+        rendererRandom = 0x89abcdef;
+        _sceneEntities = [NSMutableData data];
+        _scenePolys = [NSMutableData data];
+        _sceneVerts = [NSMutableData data];
+        _sceneShaders = [NSMutableArray array];
+        _shaderOrder = [NSMapTable mapTableWithKeyOptions:NSPointerFunctionsStrongMemory | NSPointerFunctionsObjectPointerPersonality
+                                             valueOptions:NSPointerFunctionsStrongMemory];
         memset( _entityColor, 255, sizeof( _entityColor ) );
         // the view down −X, from VIEW_DISTANCE before the square
         viewOrigin[0] = VIEW_DISTANCE; viewOrigin[1] = 0; viewOrigin[2] = 0;
@@ -1701,10 +1730,17 @@ static int UDAlphaTestOf( UDShaderStateBits stateBits ) {
     float depth = DotProduct( d, viewAxis[0] );
     if ( depth < 1 ) return NO;                     // behind the near plane
     float right = -DotProduct( d, viewAxis[1] ), up = DotProduct( d, viewAxis[2] );
-    float half = self.size / 2.0f;                  // fov 90: tan 45 is 1
     float invW = 1.0f / depth;
-    out->x = half + right * invW * half;
-    out->y = half - up * invW * half;
+    if ( inScene ) {
+        // the refdef's frustum over its picture
+        float halfW = sceneRefdef.width / 2.0f, halfH = sceneRefdef.height / 2.0f;
+        out->x = halfW + right * invW / sceneTanX * halfW;
+        out->y = halfH - up * invW / sceneTanY * halfH;
+    } else {
+        float half = self.size / 2.0f;              // fov 90: tan 45 is 1
+        out->x = half + right * invW * half;
+        out->y = half - up * invW * half;
+    }
     out->invW = invW;
     out->s = tess.texcoords[index][0] * invW;
     out->t = tess.texcoords[index][1] * invW;
@@ -1793,6 +1829,713 @@ static int UDAlphaTestOf( UDShaderStateBits stateBits ) {
         [self drawElementsWithImage:image clamps:( pStage.imageFlags & UDShaderImageFlagClampToEdge ) != 0
                           stateBits:pStage.stateBits into:list];
     }
+}
+
+#pragma mark - A scene (tr_scene.cpp, tr_main.cpp, tr_backend.cpp, tr_surface.cpp)
+
+/// A poly of the scene (srfPoly_t): its shader's index in sceneShaders, its
+/// vertices' in sceneVerts.
+typedef struct {
+    int shader;
+    int firstVert;
+    int numVerts;
+} UDScenePoly;
+
+/// A drawSurf_t: what R_DecomposeSort reads off its sort key, and the
+/// surface (an entity's, or a poly's).
+typedef struct {
+    float sort;                 // shader->sort
+    int shaderOrder;            // its place among shaders of that sort
+    int entityNum;              // REFENTITYNUM_WORLD (INT_MAX) for a poly
+    int index;                  // the order it was added in
+    int shader;                 // sceneShaders' index
+    int poly;                   // scenePolys' index, or -1 for the entity's
+} UDSceneDrawSurf;
+
+/// R_SortDrawSurfs: the sort key's order (shader, entity), then the order
+/// added (the radix sort keeps it).
+static int UDCompareDrawSurfs( const void *a, const void *b ) {
+    const UDSceneDrawSurf *x = a, *y = b;
+    if ( x->sort != y->sort ) return x->sort < y->sort ? -1 : 1;
+    if ( x->shaderOrder != y->shaderOrder ) return x->shaderOrder < y->shaderOrder ? -1 : 1;
+    if ( x->entityNum != y->entityNum ) return x->entityNum < y->entityNum ? -1 : 1;
+    if ( x->index != y->index ) return x->index < y->index ? -1 : 1;
+    return 0;
+}
+
+- (void)clearScene {
+    self.sceneEntities.length = 0;
+    self.scenePolys.length = 0;
+    self.sceneVerts.length = 0;
+    [self.sceneShaders removeAllObjects];
+}
+
+/// The shader's index in the scene's (kept while it is), and its place in
+/// tr.sortedShaders (R_FindShader's SortNewShader: after those of its sort).
+- (int)sceneShaderIndexOf:(nullable UDShaderParser *)aShader {
+    UDShaderParser *drawn = aShader;
+    if ( drawn == nil ) {
+        if ( self.defaultShader == nil ) {
+            self.defaultShader = [[UDShaderParser alloc] initWithText:nil name:@"" lightmapIndex:UDShaderLightmapNone
+                                                          mipRawImage:YES game:self.game fileSystem:self.fileSystem];
+        }
+        drawn = self.defaultShader;
+    }
+    if ( [self.shaderOrder objectForKey:drawn] == nil ) {
+        [self.shaderOrder setObject:@(self.shaderOrder.count) forKey:drawn];
+    }
+    [self.sceneShaders addObject:drawn];
+    return (int)self.sceneShaders.count - 1;
+}
+
+/// An entity of the scene and its shader's index.
+typedef struct {
+    UDRefEntity e;
+    int shader;
+} UDSceneEntity;
+
+- (void)addRefEntityToScene:(const UDRefEntity *)entity {
+    UDSceneEntity added;
+    added.e = *entity;
+    added.shader = [self sceneShaderIndexOf:entity->customShader];
+    added.e.customShader = nil;
+    [self.sceneEntities appendBytes:&added length:sizeof( added )];
+}
+
+- (void)addPolyToScene:(UDShaderParser *)aShader verts:(const UDPolyVert *)verts count:(int)count {
+    if ( count < 3 ) return;
+    UDScenePoly poly;
+    poly.shader = [self sceneShaderIndexOf:aShader];
+    poly.firstVert = (int)( self.sceneVerts.length / sizeof( UDPolyVert ) );
+    poly.numVerts = count;
+    [self.sceneVerts appendBytes:verts length:sizeof( UDPolyVert ) * (NSUInteger)count];
+    [self.scenePolys appendBytes:&poly length:sizeof( poly )];
+}
+
+/// RB_BeginSurface( shader, 0 ) in the scene.
+- (void)beginSceneSurface:(UDShaderParser *)aShader {
+    shader = aShader;
+    tess.numVertexes = 0;
+    tess.numIndexes = 0;
+    tess.shaderTime = floatTime;
+    if ( shader.clampTime && tess.shaderTime >= shader.clampTime ) {
+        tess.shaderTime = shader.clampTime;
+    }
+}
+
+/// RB_EndSurface in the scene: the surface drawn, if it has anything.
+- (void)endSceneSurface {
+    if ( tess.numIndexes && shader != nil && !failed ) {
+        [self setupEntityLighting];
+        [self endSurfaceInto:sceneList];
+    }
+    tess.numVertexes = 0;
+    tess.numIndexes = 0;
+}
+
+/// RB_CHECKOVERFLOW: the surface drawn and begun again when @a verts and
+/// @a indexes more would not fit.
+- (void)checkOverflowVerts:(int)verts indexes:(int)indexes {
+    if ( tess.numVertexes + verts < MAX_VERTEXES && tess.numIndexes + indexes < MAX_INDEXES ) return;
+    UDShaderParser *current = shader;
+    [self endSceneSurface];
+    [self beginSceneSurface:current];
+}
+
+/// The vertex color of the current entity, for the generated surfaces.
+- (void)setVertexColorOf:(int)index {
+    memcpy( tess.vertexColors[index], currentEntity->shaderRGBA, 4 );
+    memset( tess.normal[index], 0, sizeof( tess.normal[0] ) );
+}
+
+/// RB_SurfaceSprite
+- (void)surfaceSprite {
+    vec3_t left, up;
+    float radius;
+
+    // calculate the xyz locations for the four corners
+    radius = currentEntity->radius;
+    if ( currentEntity->rotation == 0 ) {
+        VectorScale( viewAxis[1], radius, left );
+        VectorScale( viewAxis[2], radius, up );
+    } else {
+        float s, c;
+        float ang;
+
+        ang = UDQ_PI * currentEntity->rotation / 180;
+        s = sinf( ang );
+        c = cosf( ang );
+
+        VectorScale( viewAxis[1], c * radius, left );
+        VectorMA( left, -s * radius, viewAxis[2], left );
+
+        VectorScale( viewAxis[2], c * radius, up );
+        VectorMA( up, s * radius, viewAxis[1], up );
+    }
+
+    [self checkOverflowVerts:4 indexes:6];
+    [self addQuadStamp:currentEntity->origin left:left up:up color:currentEntity->shaderRGBA s1:0 t1:0 s2:1 t2:1];
+}
+
+/// RB_SurfaceOrientedQuad
+- (void)surfaceOrientedQuad {
+    vec3_t left, up;
+    float radius;
+
+    // calculate the xyz locations for the four corners
+    radius = currentEntity->radius;
+    VectorCopy( currentEntity->axis[1], left );
+    VectorCopy( currentEntity->axis[2], up );
+
+    if ( currentEntity->rotation == 0 ) {
+        VectorScale( left, radius, left );
+        VectorScale( up, radius, up );
+    } else {
+        vec3_t tempLeft, tempUp;
+        float s, c;
+        float ang;
+
+        ang = UDQ_PI * currentEntity->rotation / 180;
+        s = sinf( ang );
+        c = cosf( ang );
+
+        // Use a temp so we don't trash the values we'll need later
+        VectorScale( left, c * radius, tempLeft );
+        VectorMA( tempLeft, -s * radius, up, tempLeft );
+
+        VectorScale( up, c * radius, tempUp );
+        VectorMA( tempUp, s * radius, left, up ); // no need to use the temp anymore, so copy into the dest vector ( up )
+
+        // This was copied for safekeeping, we're done, so we can move it back to left
+        VectorCopy( tempLeft, left );
+    }
+
+    [self checkOverflowVerts:4 indexes:6];
+    [self addQuadStamp:currentEntity->origin left:left up:up color:currentEntity->shaderRGBA s1:0 t1:0 s2:1 t2:1];
+}
+
+/// A vertex of a generated line: its place, its s and t, the entity's color.
+- (void)addLineVertex:(const vec3_t)origin scale:(float)scale along:(const vec3_t)up s:(float)s t:(float)t {
+    int n = tess.numVertexes;
+    VectorMA( origin, scale, up, tess.xyz[n] );
+    tess.texCoords[n][0][0] = tess.texCoords[n][1][0] = s;
+    tess.texCoords[n][0][1] = tess.texCoords[n][1][1] = t;
+    [self setVertexColorOf:n];
+    tess.numVertexes++;
+}
+
+/// The two triangles of a generated line's four vertices from @a vbase.
+- (void)addLineIndexes:(int)vbase {
+    tess.indexes[tess.numIndexes++] = vbase;
+    tess.indexes[tess.numIndexes++] = vbase + 1;
+    tess.indexes[tess.numIndexes++] = vbase + 2;
+
+    tess.indexes[tess.numIndexes++] = vbase + 2;
+    tess.indexes[tess.numIndexes++] = vbase + 1;
+    tess.indexes[tess.numIndexes++] = vbase + 3;
+}
+
+/// DoLine
+- (void)doLine:(const vec3_t)start end:(const vec3_t)end up:(const vec3_t)up spanWidth:(float)spanWidth {
+    float spanWidth2;
+    int vbase;
+
+    [self checkOverflowVerts:4 indexes:6];
+
+    vbase = tess.numVertexes;
+
+    spanWidth2 = -spanWidth;
+
+    [self addLineVertex:start scale:spanWidth along:up s:0 t:0];
+    [self addLineVertex:start scale:spanWidth2 along:up s:1 t:0];
+    [self addLineVertex:end scale:spanWidth along:up s:0 t:1];
+    [self addLineVertex:end scale:spanWidth2 along:up s:1 t:1];
+    [self addLineIndexes:vbase];
+}
+
+/// DoLine2
+- (void)doLine2:(const vec3_t)start end:(const vec3_t)end up:(const vec3_t)up spanWidth:(float)spanWidth spanWidth2:(float)spanWidth2 {
+    int vbase;
+
+    [self checkOverflowVerts:4 indexes:6];
+
+    vbase = tess.numVertexes;
+
+    [self addLineVertex:start scale:spanWidth along:up s:0 t:0];
+    [self addLineVertex:start scale:-spanWidth along:up s:1 t:0];
+    [self addLineVertex:end scale:spanWidth2 along:up s:0 t:1];
+    [self addLineVertex:end scale:-spanWidth2 along:up s:1 t:1];
+    [self addLineIndexes:vbase];
+}
+
+/// RB_SurfaceLine
+- (void)surfaceLine {
+    vec3_t right;
+    vec3_t start, end;
+    vec3_t v1, v2;
+
+    VectorCopy( currentEntity->oldorigin, end );
+    VectorCopy( currentEntity->origin, start );
+
+    // compute side vector
+    VectorSubtract( start, viewOrigin, v1 );
+    VectorSubtract( end, viewOrigin, v2 );
+    CrossProduct( v1, v2, right );
+    VectorNormalize( right );
+
+    [self doLine:start end:end up:right spanWidth:currentEntity->radius];
+}
+
+#define NUM_CYLINDER_SEGMENTS 32
+
+/// RB_SurfaceCylinder: e->origin holds the bottom point, e->oldorigin the
+/// top, e->radius its radius (e->rotation the other end's).
+- (void)surfaceCylinder {
+    vec3_t lower_points[NUM_CYLINDER_SEGMENTS], upper_points[NUM_CYLINDER_SEGMENTS];
+    vec3_t vr, vu, midpoint, v1;
+    float detail, length;
+    int i;
+    int segments;
+    int nextSegment;
+    const UDRefEntity *e = currentEntity;
+
+    //Work out the detail level of this cylinder
+    VectorAdd( e->origin, e->oldorigin, midpoint );
+    VectorScale( midpoint, 0.5f, midpoint );      // Average start and end
+
+    VectorSubtract( midpoint, viewOrigin, midpoint );
+    length = VectorNormalize( midpoint );
+
+    // this doesn't need to be perfect....just a rough compensation for zoom level is enough
+    length *= ( sceneRefdef.fovX / 90.0f );
+
+    detail = 1 - ( (float)length / 1024 );
+    segments = (int)( NUM_CYLINDER_SEGMENTS * detail );
+
+    // 3 is the absolute minimum, but the pop between 3-8 is too noticeable
+    if ( segments < 8 ) {
+        segments = 8;
+    }
+
+    if ( segments > NUM_CYLINDER_SEGMENTS ) {
+        segments = NUM_CYLINDER_SEGMENTS;
+    }
+
+    //Get the direction vector
+    UDQMakeNormalVectors( e->axis[0], vr, vu );
+
+    VectorScale( vu, e->radius, v1 );     // size1
+    VectorScale( vu, e->rotation, vu );   // size2
+
+    // Calculate the step around the cylinder
+    detail = 360.0f / (float)segments;
+
+    for ( i = 0; i < segments; i++ ) {
+        //Upper ring
+        UDQRotatePointAroundVector( upper_points[i], e->axis[0], vu, detail * i );
+        VectorAdd( upper_points[i], e->origin, upper_points[i] );
+
+        //Lower ring
+        UDQRotatePointAroundVector( lower_points[i], e->axis[0], v1, detail * i );
+        VectorAdd( lower_points[i], e->oldorigin, lower_points[i] );
+    }
+
+    // Calculate the texture coords so the texture can wrap around the whole cylinder
+    detail = 1.0f / (float)segments;
+
+    for ( i = 0; i < segments; i++ ) {
+        if ( i + 1 < segments )
+            nextSegment = i + 1;
+        else
+            nextSegment = 0;
+
+        // DoCylinderPart
+        [self checkOverflowVerts:4 indexes:6];
+        int vbase = tess.numVertexes;
+        const float *points[4] = { upper_points[i], lower_points[i], lower_points[nextSegment], upper_points[nextSegment] };
+        const float st[4][2] = { { detail * i, 1.0f }, { detail * i, 0.0f }, { detail * ( i + 1 ), 0.0f }, { detail * ( i + 1 ), 1.0f } };
+        for ( int k = 0; k < 4; k++ ) {
+            int n = tess.numVertexes;
+            VectorCopy( points[k], tess.xyz[n] );
+            tess.texCoords[n][0][0] = tess.texCoords[n][1][0] = st[k][0];
+            tess.texCoords[n][0][1] = tess.texCoords[n][1][1] = st[k][1];
+            [self setVertexColorOf:n];
+            tess.numVertexes++;
+        }
+        tess.indexes[tess.numIndexes++] = vbase;
+        tess.indexes[tess.numIndexes++] = vbase + 1;
+        tess.indexes[tess.numIndexes++] = vbase + 2;
+
+        tess.indexes[tess.numIndexes++] = vbase + 2;
+        tess.indexes[tess.numIndexes++] = vbase + 3;
+        tess.indexes[tess.numIndexes++] = vbase;
+    }
+}
+
+#define LIGHTNING_RECURSION_LEVEL 1 // was 2
+
+/// The lightning's state while a bolt is made: CreateShape's shape, the
+/// forks left (multiplayer's f_count is never set: it forks no more), the
+/// entity's seed (Q_crandom( &e->frame )).
+typedef struct {
+    vec3_t sh1, sh2;
+    float f_count;
+    int seed;
+} UDLightning;
+
+/// CreateShape: up front, a random "shape", applied to each segment.
+static void UDCreateShape( UDLightning *l, unsigned int *holdrand ) {
+    float r[6];
+    for ( int k = 0; k < 6; k++ ) {
+        // Q_flrand( -1.0f, 1.0f )
+        *holdrand = ( *holdrand * 214013u ) + 2531011u;
+        r[k] = ( ( (float)( *holdrand >> 17 ) * 2.0f ) / 32768.0f ) - 1.0f;
+    }
+    UDQVectorSet( l->sh1, 0.66f + r[0] * 0.1f,    // fwd
+                 0.07f + r[1] * 0.025f,
+                 0.07f + r[2] * 0.025f );
+
+    // it seems to look best to have a point on one side of the ideal line, then the other point on the other side.
+    UDQVectorSet( l->sh2, 0.33f + r[3] * 0.1f,    // fwd
+                 -l->sh1[1] + r[4] * 0.02f,      // forcing point to be on the opposite side of the line -- right
+                 -l->sh1[2] + r[5] * 0.02f );    // up
+}
+
+/// ApplyShape
+- (void)applyShape:(UDLightning *)l start:(const vec3_t)start end:(const vec3_t)end right:(const vec3_t)right
+           sradius:(float)sradius eradius:(float)eradius count:(int)count random:(unsigned int *)holdrand {
+    vec3_t point1, point2, fwd;
+    vec3_t rt, up;
+    float perc, dis;
+
+    if ( count < 1 ) {
+        // done recursing
+        [self doLine2:start end:end up:right spanWidth:sradius spanWidth2:eradius];
+        return;
+    }
+
+    UDCreateShape( l, holdrand );
+
+    VectorSubtract( end, start, fwd );
+    dis = VectorNormalize( fwd ) * 0.7f;
+    UDQMakeNormalVectors( fwd, rt, up );
+
+    perc = l->sh1[0];
+
+    VectorScale( start, perc, point1 );
+    VectorMA( point1, 1.0f - perc, end, point1 );
+    VectorMA( point1, dis * l->sh1[1], rt, point1 );
+    VectorMA( point1, dis * l->sh1[2], up, point1 );
+
+    // do a quick and dirty interpolation of the radius at that point
+    float rads1, rads2;
+
+    rads1 = sradius * 0.666f + eradius * 0.333f;
+    rads2 = sradius * 0.333f + eradius * 0.666f;
+
+    // recursion
+    [self applyShape:l start:start end:point1 right:right sradius:sradius eradius:rads1 count:count - 1 random:holdrand];
+
+    perc = l->sh2[0];
+
+    VectorScale( start, perc, point2 );
+    VectorMA( point2, 1.0f - perc, end, point2 );
+    VectorMA( point2, dis * l->sh2[1], rt, point2 );
+    VectorMA( point2, dis * l->sh2[2], up, point2 );
+
+    // recursion
+    [self applyShape:l start:point2 end:point1 right:right sradius:rads1 eradius:rads2 count:count - 1 random:holdrand];
+    [self applyShape:l start:point2 end:end right:right sradius:rads2 eradius:eradius count:count - 1 random:holdrand];
+}
+
+/// DoBoltSeg
+- (void)doBoltSeg:(UDLightning *)l start:(const vec3_t)start end:(const vec3_t)end right:(const vec3_t)right
+           radius:(float)radius random:(unsigned int *)holdrand {
+    const UDRefEntity *e = currentEntity;
+    vec3_t fwd, old;
+    vec3_t cur, off = { 10, 10, 10 };
+    vec3_t rt, up;
+    vec3_t temp;
+    int i;
+    float dis, oldPerc = 0.0f, perc, oldRadius, newRadius;
+
+    VectorSubtract( end, start, fwd );
+    dis = VectorNormalize( fwd );
+
+    UDQMakeNormalVectors( fwd, rt, up );
+
+    VectorCopy( start, old );
+
+    oldRadius = newRadius = radius;
+
+    for ( i = 20; i <= dis; i += 20 ) {
+        // because of our large step size, we may not actually draw to the end.  In this case, fudge our percent so that we are basically complete
+        if ( i + 20 > dis ) {
+            perc = 1.0f;
+        } else {
+            // percentage of the amount of line completed
+            perc = (float)i / dis;
+        }
+
+        // create our level of deviation for this point
+        VectorScale( fwd, UDQCRandom( &l->seed ) * 3.0f, temp );                // move less in fwd direction, chaos also does not affect this
+        VectorMA( temp, UDQCRandom( &l->seed ) * 7.0f * e->axis[0][0], rt, temp );  // move more in direction perpendicular to line, angles is really the chaos
+        VectorMA( temp, UDQCRandom( &l->seed ) * 7.0f * e->axis[0][0], up, temp );  // move more in direction perpendicular to line
+
+        // track our total level of offset from the ideal line
+        VectorAdd( off, temp, off );
+
+        // Move from start to end, always adding our current level of offset from the ideal line
+        //  Even though we are adding a random offset.....by nature, we always move from exactly start....to end
+        VectorAdd( start, off, cur );
+        VectorScale( cur, 1.0f - perc, cur );
+        VectorMA( cur, perc, end, cur );
+
+        if ( e->renderfx & UDRenderFxTapered ) {
+            // This does pretty close to perfect tapering since apply shape interpolates the old and new as it goes along.
+            //  by using one minus the square, the radius stays fairly constant, then drops off quickly at the very point of the bolt
+            oldRadius = radius * ( 1.0f-oldPerc*oldPerc );
+            newRadius = radius * ( 1.0f-perc*perc );
+        }
+
+        // Apply the random shape to our line seg to give it some micro-detail-jaggy-coolness.
+        [self applyShape:l start:cur end:old right:right sradius:newRadius eradius:oldRadius count:LIGHTNING_RECURSION_LEVEL random:holdrand];
+
+        // randomly split off to create little tendrils, but don't do it too close to the end and especially if we are not even of the forked variety
+        if ( ( e->renderfx & UDRenderFxForked ) && l->f_count > 0 && UDQRandom( &l->seed ) > 0.94f && radius * ( 1.0f - perc ) > 0.2f ) {
+            vec3_t newDest;
+
+            l->f_count--;
+
+            // Pick a point somewhere between the current point and the final endpoint
+            VectorAdd( cur, e->oldorigin, newDest );
+            VectorScale( newDest, 0.5f, newDest );
+
+            // And then add some crazy offset
+            for ( int t = 0; t < 3; t++ ) {
+                newDest[t] += UDQCRandom( &l->seed ) * 80;
+            }
+
+            // we could branch off using OLD and NEWDEST, but that would allow multiple forks...whereas, we just want simpler brancing
+            [self doBoltSeg:l start:cur end:newDest right:right radius:newRadius random:holdrand];
+        }
+
+        // Current point along the line becomes our new old attach point
+        VectorCopy( cur, old );
+        oldPerc = perc;
+    }
+}
+
+/// RB_SurfaceElectricity. CreateShape's Q_flrand is the renderer's own
+/// sequence (its q_math.c's holdrand), going on from frame to frame: the
+/// bolt's path is the entity's seed's, its jaggies new at each frame.
+- (void)surfaceElectricity {
+    UDRefEntity *e = (UDRefEntity *)currentEntity;
+    vec3_t right, fwd;
+    vec3_t start, end;
+    vec3_t v1, v2;
+    float radius, perc = 1.0f, dis;
+
+    radius = e->radius;
+
+    VectorCopy( e->origin, start );
+
+    VectorSubtract( e->oldorigin, start, fwd );
+    dis = VectorNormalize( fwd );
+
+    // see if we should grow from start to end
+    if ( e->renderfx & UDRenderFxGrow ) {
+        perc = 1.0f - ( e->axis[0][2]/*endTime*/ - sceneRefdef.time ) / e->axis[0][1]/*duration*/;
+
+        if ( perc > 1.0f ) {
+            perc = 1.0f;
+        } else if ( perc < 0.0f ) {
+            perc = 0.0f;
+        }
+    }
+
+    VectorMA( start, perc * dis, fwd, e->oldorigin );
+    VectorCopy( e->oldorigin, end );
+
+    // compute side vector
+    VectorSubtract( start, viewOrigin, v1 );
+    VectorSubtract( end, viewOrigin, v2 );
+    CrossProduct( v1, v2, right );
+    VectorNormalize( right );
+
+    UDLightning l;
+    memset( &l, 0, sizeof( l ) );
+    l.seed = e->frame;
+    [self doBoltSeg:&l start:start end:end right:right radius:radius random:&rendererRandom];
+}
+
+/// RB_SurfacePolychain
+- (void)surfacePolychain:(const UDScenePoly *)p {
+    int i;
+    int numv;
+    const UDPolyVert *verts = (const UDPolyVert *)self.sceneVerts.bytes + p->firstVert;
+
+    [self checkOverflowVerts:p->numVerts indexes:3 * ( p->numVerts - 2 )];
+
+    // fan triangles into the tess array
+    numv = tess.numVertexes;
+    for ( i = 0; i < p->numVerts; i++ ) {
+        VectorCopy( verts[i].xyz, tess.xyz[numv] );
+        tess.texCoords[numv][0][0] = tess.texCoords[numv][1][0] = verts[i].st[0];
+        tess.texCoords[numv][0][1] = tess.texCoords[numv][1][1] = verts[i].st[1];
+        memcpy( tess.vertexColors[numv], verts[i].modulate, 4 );
+        memset( tess.normal[numv], 0, sizeof( tess.normal[0] ) );
+        numv++;
+    }
+
+    // generate fan indexes into the tess array
+    for ( i = 0; i < p->numVerts-2; i++ ) {
+        tess.indexes[tess.numIndexes + 0] = tess.numVertexes;
+        tess.indexes[tess.numIndexes + 1] = tess.numVertexes + i + 1;
+        tess.indexes[tess.numIndexes + 2] = tess.numVertexes + i + 2;
+        tess.numIndexes += 3;
+    }
+
+    tess.numVertexes = numv;
+}
+
+/// RB_SurfaceEntity: the current entity's surface.
+- (void)surfaceEntity {
+    switch ( currentEntity->reType ) {
+        case UDRefEntitySprite:
+            [self surfaceSprite];
+            break;
+        case UDRefEntityOrientedQuad:
+            [self surfaceOrientedQuad];
+            break;
+        case UDRefEntityLine:
+            [self surfaceLine];
+            break;
+        case UDRefEntityCylinder:
+            [self surfaceCylinder];
+            break;
+        case UDRefEntityElectricity:
+            [self surfaceElectricity];
+            break;
+        default:
+            // RT_MODEL, RT_BEAM, RT_SABER_GLOW, RT_ORIENTEDLINE, ...: not drawn here
+            break;
+    }
+}
+
+- (void)renderScene:(const UDRefDef *)refdef into:(UDTriangleList *)list {
+    // RE_RenderScene: the view (R_SetupFrustum's), the world's orientation
+    sceneRefdef = *refdef;
+    sceneTanX = tanf( refdef->fovX * UDQ_PI / 360.0f );
+    sceneTanY = tanf( refdef->fovY * UDQ_PI / 360.0f );
+    if ( sceneTanX <= 0 ) sceneTanX = 1;
+    if ( sceneTanY <= 0 ) sceneTanY = 1;
+    vec3_t savedOrigin, savedAxis[3];
+    unsigned char savedColor[4];
+    memcpy( savedOrigin, viewOrigin, sizeof( viewOrigin ) );
+    memcpy( savedAxis, viewAxis, sizeof( viewAxis ) );
+    memcpy( savedColor, _entityColor, 4 );
+    memcpy( viewOrigin, refdef->vieworg, sizeof( viewOrigin ) );
+    memcpy( viewAxis, refdef->viewaxis, sizeof( viewAxis ) );
+    inScene = YES;
+    sceneList = list;
+    failed = NO;
+    self.problem = nil;
+
+    // R_AddEntitySurfaces, R_AddPolygonSurfaces: the draw surfaces
+    NSUInteger numEntities = self.sceneEntities.length / sizeof( UDSceneEntity );
+    NSUInteger numPolys = self.scenePolys.length / sizeof( UDScenePoly );
+    UDSceneEntity *entities = self.sceneEntities.mutableBytes;
+    const UDScenePoly *polys = self.scenePolys.bytes;
+    NSUInteger count = numEntities + numPolys;
+    UDSceneDrawSurf *surfs = count ? calloc( count, sizeof( UDSceneDrawSurf ) ) : NULL;
+    int n = 0;
+    for ( NSUInteger i = 0; i < numEntities; i++ ) {
+        switch ( entities[i].e.reType ) {
+            case UDRefEntitySprite:
+            case UDRefEntityOrientedQuad:
+            case UDRefEntityElectricity:
+            case UDRefEntityLine:
+            case UDRefEntityCylinder:
+                break;
+            default:
+                continue;
+        }
+        UDShaderParser *s = self.sceneShaders[(NSUInteger)entities[i].shader];
+        surfs[n].sort = s.sort;
+        surfs[n].shaderOrder = [[self.shaderOrder objectForKey:s] intValue];
+        surfs[n].entityNum = (int)i;
+        surfs[n].index = n;
+        surfs[n].shader = entities[i].shader;
+        surfs[n].poly = -1;
+        n++;
+    }
+    for ( NSUInteger i = 0; i < numPolys; i++ ) {
+        UDShaderParser *s = self.sceneShaders[(NSUInteger)polys[i].shader];
+        surfs[n].sort = s.sort;
+        surfs[n].shaderOrder = [[self.shaderOrder objectForKey:s] intValue];
+        surfs[n].entityNum = INT_MAX;         // REFENTITYNUM_WORLD
+        surfs[n].index = n;
+        surfs[n].shader = polys[i].shader;
+        surfs[n].poly = (int)i;
+        n++;
+    }
+    if ( n > 1 ) qsort( surfs, (size_t)n, sizeof( UDSceneDrawSurf ), UDCompareDrawSurfs );
+
+    // RB_RenderDrawSurfList
+    double originalTime = refdef->time * 0.001;
+    __unsafe_unretained UDShaderParser *oldShader = nil;
+    int oldEntityNum = -1;
+    for ( int i = 0; i < n && !failed; i++ ) {
+        UDShaderParser *s = self.sceneShaders[(NSUInteger)surfs[i].shader];
+        int entityNum = surfs[i].entityNum;
+        if ( s != oldShader || ( entityNum != oldEntityNum && !s.entityMergable ) ) {
+            if ( oldShader != nil ) {
+                [self endSceneSurface];
+            }
+            floatTime = ( entityNum != INT_MAX ) ? originalTime - entities[entityNum].e.shaderTime : originalTime;
+            [self beginSceneSurface:s];
+            oldShader = s;
+        }
+        if ( entityNum != oldEntityNum ) {
+            if ( entityNum != INT_MAX ) {
+                currentEntity = &entities[entityNum].e;
+                memcpy( _entityColor, currentEntity->shaderRGBA, 4 );
+                floatTime = originalTime - currentEntity->shaderTime;
+            } else {
+                currentEntity = NULL;
+                memset( _entityColor, 255, 4 );
+                floatTime = originalTime;
+            }
+            // we have to reset the shaderTime as well otherwise image animations start
+            // from the wrong frame
+            tess.shaderTime = floatTime;
+            if ( shader.clampTime && tess.shaderTime >= shader.clampTime ) {
+                tess.shaderTime = shader.clampTime;
+            }
+            oldEntityNum = entityNum;
+        }
+        // add the triangles for this surface
+        if ( surfs[i].poly >= 0 ) {
+            [self surfacePolychain:&polys[surfs[i].poly]];
+        } else {
+            [self surfaceEntity];
+        }
+    }
+    floatTime = originalTime;
+    // draw the contents of the last shader batch
+    if ( oldShader != nil ) {
+        [self endSceneSurface];
+    }
+    free( surfs );
+
+    shader = nil;
+    currentEntity = NULL;
+    sceneList = nil;
+    inScene = NO;
+    memcpy( viewOrigin, savedOrigin, sizeof( viewOrigin ) );
+    memcpy( viewAxis, savedAxis, sizeof( viewAxis ) );
+    memcpy( _entityColor, savedColor, 4 );
 }
 
 #pragma mark - 2D (RB_SetGL2D, RB_StretchPic)

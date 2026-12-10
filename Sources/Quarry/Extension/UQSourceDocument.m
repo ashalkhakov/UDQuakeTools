@@ -16,6 +16,8 @@ static NSURL *UQUnusedURL(void) {
 + (UQSourceKind)kindOfPath:(NSString *)path inWorkspace:(UDGameWorkspace *)workspace {
     NSString *extension = path.pathExtension;
     if ([extension caseInsensitiveCompare:@"gui"] == NSOrderedSame) return UQSourceKindGui;
+    // CFxScheduler::RegisterEffect's effects/…/(name).efx
+    if (workspace.game == UDGameTypeJediAcademy && [extension caseInsensitiveCompare:@"efx"] == NSOrderedSame) return UQSourceKindEffect;
     if (workspace.game != UDGameTypeQuake3) return UQSourceKindNone;
     if ([extension caseInsensitiveCompare:@"menu"] == NSOrderedSame) return UQSourceKindMenu;
     // CG_ParseAnimationFile's models/players/<model>/animation.cfg

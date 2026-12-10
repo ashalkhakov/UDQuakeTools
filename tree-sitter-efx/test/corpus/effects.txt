@@ -1,0 +1,81 @@
+================================================================================
+An effect: a repeat delay, a primitive, its pairs, lists and groups
+================================================================================
+
+repeatDelay 300
+// a lantern's glow
+Particle
+{
+	name	glow /* the core */
+	life		200 400
+	shaders
+	[
+		gfx/misc/lantern_a
+		"gfx/misc/lantern b"
+	]
+	count
+		3
+	alpha
+	{
+		start 1
+		end 0
+		flags linear
+	}
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (pair name: (word) value: (line))
+  (comment)
+  (group
+    name: (word)
+    (pair name: (word) value: (line))
+    (comment)
+    (pair name: (word) value: (line))
+    (list name: (word) value: (line) value: (string))
+    (pair name: (word) value: (line))
+    (group
+      name: (word)
+      (pair name: (word) value: (line))
+      (pair name: (word) value: (line))
+      (pair name: (word) value: (line)))))
+
+================================================================================
+A brace with a blank after it is a value, as the game reads it
+================================================================================
+
+Line
+{
+	rgb { 
+	size 2
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (group
+    name: (word)
+    (pair name: (word) value: (line))
+    (pair name: (word) value: (line))))
+
+================================================================================
+A group's brace after a blank line; a list's bracket with a blank after it is a value
+================================================================================
+
+Sound
+
+{
+	sounds
+	[ 
+	]
+	]
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (group
+    name: (word)
+    (pair name: (word) value: (line))
+    (pair name: (word) value: (line))))

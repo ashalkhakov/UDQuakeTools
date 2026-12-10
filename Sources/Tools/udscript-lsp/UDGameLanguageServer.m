@@ -5,6 +5,10 @@
 
 #import "UDGameLanguageServer.h"
 #import "idFileSystem.h"
+#import "UDConfigText.h"
+
+// LSP's DiagnosticSeverity
+enum { UDSeverityError = 1, UDSeverityWarning = 2 };
 
 @implementation UDGameLanguageServer
 
@@ -81,6 +85,49 @@
         NSString *path = [[self class] pathForURI:change[@"uri"] ?: @""];
         if (path != nil && [self readsPath:path]) [self pathDidChange:path];
     }
+}
+
+#pragma mark - Positions and problems
+
++ (NSDictionary *)positionOfByte:(NSUInteger)location inData:(NSData *)data {
+    const char *bytes = data.bytes;
+    location = MIN(location, data.length);
+    NSUInteger line = 0, lineStart = 0;
+    for (NSUInteger i = 0; i < location; i++) {
+        if (bytes[i] == '\n') { line++; lineStart = i + 1; }
+    }
+    NSString *prefix = [[NSString alloc] initWithBytes:bytes + lineStart length:location - lineStart encoding:NSUTF8StringEncoding];
+    return @{ @"line": @(line), @"character": @(prefix.length) };
+}
+
++ (NSDictionary *)positionOfIndex:(NSUInteger)index inText:(NSString *)text {
+    index = MIN(index, text.length);
+    NSUInteger line = 0, lineStart = 0;
+    for (NSUInteger i = 0; i < index; i++) {
+        if ([text characterAtIndex:i] == '\n') { line++; lineStart = i + 1; }
+    }
+    return @{ @"line": @(line), @"character": @(index - lineStart) };
+}
+
+- (void)publishProblems:(NSArray<UDConfigProblem *> *)problems ofPath:(NSString *)path source:(NSString *)source {
+    NSString *uri = [[self class] URIForPath:path];
+    NSMutableArray *diagnostics = [NSMutableArray array];
+    if ([self openTextOfDocument:uri] != nil) {
+        NSData *data = [[self textOfPath:path] dataUsingEncoding:NSUTF8StringEncoding];
+        const char *bytes = data.bytes;
+        for (UDConfigProblem *problem in problems) {
+            NSUInteger end = problem.location;
+            while (end < data.length && (unsigned char)bytes[end] > ' ') end++;
+            [diagnostics addObject:@{
+                @"range": @{ @"start": [[self class] positionOfByte:problem.location inData:data],
+                             @"end": [[self class] positionOfByte:end inData:data] },
+                @"severity": @(problem.isError ? UDSeverityError : UDSeverityWarning),
+                @"source": source,
+                @"message": problem.message }];
+        }
+    }
+    [self.connection sendNotification:@"textDocument/publishDiagnostics"
+                               params:@{ @"uri": uri, @"diagnostics": diagnostics }];
 }
 
 #pragma mark - For subclasses

@@ -1,0 +1,222 @@
+# Design
+
+UDQuakeTools' objects are designed by their responsibilities (Wirfs-Brock
+and Wilkerson's Responsibility-Driven Design; Wirfs-Brock and McKean,
+*Object Design: Roles, Responsibilities, and Collaborations*). Each
+responsibility, something an object knows, does or decides, has one owner:
+the object that holds the information it needs. Others ask that object;
+they do not work it out again.
+
+Much of the code is the engines' own, ported (Doom 3's idLib, file system,
+decl manager, GUIs and GUI editor; Quake 3's, Team Arena's, RTCW's and Jedi
+Academy's readers and effects). A port keeps the engine's objects and their
+split of the work, so that it can be checked against the engine line by
+line; what is not in the engine (where a token is, an edit, a preview) is
+added beside it, by the same rules.
+
+## Roles
+
+| Role | Here |
+|---|---|
+| **Information holder** knows facts and answers questions about them | a file as the game reads it (`UDEffectFile`, `UDWolfScript`, `UDAnimationConfig`, `UDSkin`, `UDInfoFile`, a menu's `UDMenuWindow`s), its parts (`UDGPGroup`, `UDGPValue`, `UDConfigToken`, `UDEffectTemplate`, `UDPrimitiveTemplate`), the decls' managed objects (`UDDecl*`), `UDArchive`, `UDGame`, a language's words (`UDEffectDialect`, `UDWolfScriptLanguage`) |
+| **Structurer** keeps objects and the links between them | `idFileSystem` (the search paths and paks), `idDeclManager` (the decls by type and name), `UDGameWorkspace` (a game's settings and engine), `UDMenuDisplay` (the menus loaded), `UDArchiveEditor` (a pak's working copy), `UQProject` (a window's project and its URLs), `UDPathTree` |
+| **Service provider** does one kind of work on request | the ported parsers (`idLexer`, `idParser`, `UDShaderParser`, `UDMaterialParser`, `UDMenuSource`, `UDGPGroup`'s reading), the renderers (`UDShaderRenderer`, `UDSoftwareRenderer`, `UDGuiGLView`), `UDEffectSystem`, `UDDeclTextChecker`, `UDScriptIndex`, `UDZipWriter` |
+| **Coordinator** runs a process by asking others, deciding little | the players (`UDGuiPlayer`, `UDMenuPlayer`, `UDEffectPreview`, `UDShaderPreview`, `UDParticlePreview`), `UQExtension`, `UQCommands`, `UQBuildSystem`, the language servers (`UDGameLanguageServer` and its subclasses) |
+| **Controller** decides how a view answers the user | the editors (`UDBaseEditorViewController`, `UDStructuredTextEditorViewController` and its subclasses, `UDDeclEditorViewController` and its), `UDTransportController`, the canvases (`UDMenuCanvas`, `rvGEWorkspace`) |
+| **Interfacer** turns objects into what a person or another program sees, and back | `UQEditorHost` (an editor in a UDCode tab), `UQSourceDocument`, `UQDeclDocument`, `UQPakDocument` (UDCode's documents), `UDDeclIncrementalStore` (Core Data over the decl manager), the timelines (`UDFXTimelineView`, `UDEffectTimelineView`), `UDEffectStageView` |
+
+## Where a responsibility goes
+
+- **Reading a file as the game reads it** is a port of the game's reader, in
+  the library of its format, failure paths and messages included: what the
+  game prints is a problem with its place, shown in Issues. It is never
+  reinvented, and where two games (or single player and multiplayer) read a
+  file differently, both are ported and named (`UDEffectDialect`,
+  `UDWolfScript`'s tables).
+- **What a file says** is its object's: its parts, their places in the
+  text, what the game makes of them (`-[UDEffectFile templateOfDialect:]`,
+  `-[UDEffectTemplate primitiveOfGroup:]`, `-[UDGPGroup pairNamed:]`).
+- **Editing a file** is its object's too: an edit (`-[UDEffectFile
+  setValue:ofKey:inGroup:problem:]`, `-[UDSkin setField:…]`, the menus'
+  `UDMenuEditing`) writes its tokens and nothing else of the text, keeps
+  the object as a fresh read of the new text would be (its places moved,
+  only what the edit touched read again), and returns the `UDTextEdit` for
+  the view to make. It refuses, with why, what would not be read back as
+  written. Nothing is re-serialized or reloaded whole for an edit.
+- **What a word means** (its syntax, its summary, what it is written with
+  when added) is its language's: `UDEffectWord`, `UDEffectDialect`'s
+  `-wordsAt:`, `UDWolfScriptLanguage`. Completion, hover and the
+  inspectors' add menus ask it (`-wordsOfGroup:`).
+- **Making and finding** is the class's, or the object that holds them:
+  `+[UDEffectFile fileOfText:files:]`, `-[UDGPGroup groupAtIndexPath:]`,
+  `-[idDeclManager declByName:type:…]`, `+[UQSourceDocument kindOfPath:inWorkspace:]`.
+- **Playing over time** is a player's: it owns the running model and its
+  clock, draws each frame, and is a `UDTransportPlayable`, so the same
+  transport bar drives every preview.
+- **A controller** asks the model and shows what it answers. It does not
+  write text itself, parse, or decide what the model decides. Its edits'
+  Undo names what it changed by place (a group's index path, a key's name),
+  never by an object an edit replaces.
+- **A lower layer** needs nothing of a higher one: where it must call up, it
+  declares a protocol the higher one adopts (`idFileAccess`,
+  `UDEngineSettings`, `idWindowEditorWrapper`, `UDEffectMedia`,
+  `UDEffectScene`, `UDEffectWorld`, `UDEffectFiles`).
+- **A free C function** is only for what belongs to no object: a value's
+  arithmetic and conversion (`UDQ*` vector math, `UDLatin1Data`,
+  `UDNumberText`, `UDConfigIsInteger`), or the engine's own C where it is
+  ported as C.
+- **User interface** is in XIBs, loaded from the bundle; code fills data
+  sources and draws what is custom.
+
+## Cards
+
+### Game workspace (`UDGameWorkspace`)
+- **Knows:** the game and its settings (the paths, the mod), the tools'
+  settings, its file system and decl manager once started.
+- **Does:** starts and shuts down its engine; makes a decl editing context
+  over the shared store coordinator.
+- **Collaborates with:** `idFileSystem`, `idDeclManager`, `UDGameDetectionService`.
+
+### File system (`idFileSystem`, ported)
+- **Knows:** the search paths, the paks and their files, in the game's order.
+- **Does:** reads a file as the game finds it; lists files under folders by extension.
+
+### Decl manager (`idDeclManager`, ported)
+- **Knows:** every decl by type and name, its text and where it is.
+- **Does:** registers the game's decl types and folders; parses a decl on
+  demand; writes edited decls back into their files.
+- **Collaborates with:** `idFileSystem`, the decl types' parsers.
+
+### Decl store (`UDDeclIncrementalStore`) and decls (`UDDecl*`)
+- **Knows (decls):** a decl's fields as Core Data objects; their codecs read
+  and write the decl's text as the engine writes it.
+- **Does (store):** fetches decls from the decl manager, saves a context's
+  changes into it, so each open decl document is its own buffer.
+- **Collaborates with:** `idDeclManager`, `UDDeclDocument`.
+
+### Pak (`UDArchive`, `UDArchiveEditor`)
+- **Knows:** its entries and tree; the working copy's changes and their Undo.
+- **Does:** adds, renames and deletes entries; writes the pak (`UDZipWriter`).
+
+### Effect file (`UDEffectFile`)
+- **Knows:** its text, its groups and pairs (`UDGPGroup`), whether it was
+  read to its end, single player's and multiplayer's templates, and their
+  problems merged (one where both print the same).
+- **Decides:** whether a value would read back as written (`+isValue:`).
+- **Does:** sets a key's value or values, removes a key, adds, duplicates and
+  removes a group, puts removed text back; each returns its `UDTextEdit`,
+  the file kept as a fresh read, the changed primitives alone read again.
+- **Collaborates with:** `UDGPGroup`, `UDEffectTemplate`, `UDEffectFiles`.
+
+### Groups and pairs (`UDGPGroup`, `UDGPValue`; GenericParser2, ported)
+- **Knows:** a group's pairs and groups in the file's order, their tokens'
+  places, its index path among the groups; a pair's values, whether it is
+  a list to the game and whether it is written as one.
+- **Does:** follows an edit (its places moved), takes in a written snippet's
+  groups and pairs, finds the group holding a place or at an index path.
+
+### Effect templates (`UDEffectTemplate`, `UDPrimitiveTemplate`; ParsePrimitive, ported)
+- **Knows:** what one game makes of the file: its repeat delay, its
+  primitives' ranges, flags and media, the problems it printed per primitive.
+- **Does:** reads again only the primitives an edit changed.
+- **Collaborates with:** `UDEffectDialect`.
+
+### Effect dialect (`UDEffectDialect`, `UDEffectWord`)
+- **Knows:** single player's or multiplayer's words: the primitives' types,
+  keys, value groups and flags, their syntax and summaries; where the games
+  differ (cull range, elasticity, file length).
+- **Decides:** the words a place in the text takes, and a group; whether a
+  place names effects; an effect's path from its name; what a key is
+  written with when added.
+
+### Effects system (`UDEffectSystem`; FxScheduler and FxPrimitives, ported)
+- **Knows:** the effects alive and scheduled, its time and its random sequence.
+- **Does:** plays an effect at a place, makes what is due, moves and draws
+  every effect into its scene each frame.
+- **Collaborates with:** `UDEffectMedia` (shaders, other effects),
+  `UDEffectWorld` (`UDEffectFloor`: traces, decals), `UDEffectScene`.
+
+### Effect preview (`UDEffectPreview`)
+- **Knows:** the file it plays, the dialect, the seed, the camera, what the
+  last frame had (effects, lights, sounds heard, notes).
+- **Decides:** how long it plays before it starts again (the repeat delay,
+  else the end of its last primitive and what that plays); where a
+  primitive is made in the world, and what a drag across the view adds to
+  its origin.
+- **Does:** plays to a time from the start, frame by frame, drawing the
+  last one, so a time is always the same frame; draws the floor, lights'
+  dots, 2D pictures and the chosen primitive's mark; shakes the view.
+- **Collaborates with:** `UDEffectSystem`, `UDEffectFloor`,
+  `UDShaderRenderer`, `UDGuiGLView` (or `UDSoftwareRenderer`), `UDTransportController`.
+
+### Menu display and source (`UDMenuDisplay`, `UDMenuSource`; ui_shared.c, ported)
+- **Knows (display):** the menus loaded from a list (menus.txt, ingame.txt,
+  hud.txt), the cached assets, the cvars and key bindings they read.
+- **Does (source):** reads a menu file through the precompiler, keeping where
+  each keyword is; its edits (`UDMenuEditing`) write a keyword's tokens.
+
+### Configs (`UDAnimationConfig`, `UDSkin`, `UDInfoFile`)
+- **Knows:** what the game reads of an animation.cfg, a skin or an arena
+  file, each token's place, the problems printed.
+- **Does:** writes a value, adds or removes a line, returning its `UDTextEdit`.
+
+### RTCW script (`UDWolfScript`, `UDWolfScriptLanguage`)
+- **Knows:** a map script's blocks, events and actions as the AI cast's or
+  the entities' parser reads them, where it stops; the events and actions
+  each takes.
+
+### Project (`UQProject`)
+- **Knows:** its folder's `.qworkspace`, its workspace, the decls' tree, the
+  `quarry:` URLs of decls and game files.
+- **Decides:** a file's language mode (an `.efx` in a Jedi Academy project,
+  a map's `.ai` in an RTCW one).
+- **Collaborates with:** `UDGameWorkspace`, UDCode's project system.
+
+### Extension (`UQExtension`)
+- **Does:** answers UDCode: the project of a window, the documents and
+  editors of what it opens (by `UQSourceDocument`'s kind), the language
+  servers' commands, the Editor menu's items.
+- **Collaborates with:** `UQProject`, `UQEditorHost`, the `UQ*Document`s, `UQCommands`.
+
+### Source document (`UQSourceDocument`)
+- **Knows:** a game file's text as UDCode holds it, and its kind (a GUI, a
+  menu, a config, an effect).
+- **Decides:** which kind a path is in a game (`+kindOfPath:inWorkspace:`).
+
+### Editor host (`UQEditorHost`)
+- **Does:** shows a Quarry editor in a UDCode tab: its view, its navigator
+  panes beside it, its inspector panes in UDCode's inspector, its issues.
+
+### Structured text editor (`UDStructuredTextEditorViewController`)
+- **Knows:** the text as it is now, and the text its view was read from.
+- **Does:** makes a view's `UDTextEdit` in the text, the text's own undo off;
+  reads the text again when the source was typed in; shows problems as Issues.
+- **Subclasses (controllers):** the menu editor, the config editors, the
+  effect editor: each asks its file's object for the edit, registers its
+  Undo by place, and shows the object again.
+
+### Effect editor (`UDEffectEditorViewController`)
+- **Does:** shows the effect file's primitives (a table and a timeline),
+  the chosen one's keys and value groups (an outline) and flags (two
+  tables), and the preview; turns the user's changes (a value typed, a flag
+  ticked, a key or primitive added, duplicated or taken out, an origin
+  dragged on the stage) into the file's edits, one Undo each.
+- **Collaborates with:** `UDEffectFile`, `UDEffectDialect`, `UDEffectPreview`,
+  `UDEffectTimelineView`, `UDEffectStageView`, `UDTransportController`.
+
+### Players (`UDGuiPlayer`, `UDMenuPlayer`)
+- **Does:** run a GUI or a menu file as the game runs it: its clock, the
+  mouse and keys given to it, a frame drawn each tick; log what it asks of
+  the game.
+
+### Canvases (`rvGEWorkspace`, `UDMenuCanvas`)
+- **Does:** turn the mouse into selections, moves and sizes of a GUI's
+  windows or a menu's items, and tell their editor which rects to write.
+
+### Language servers (`UDGameLanguageServer`, `UDScriptLanguageServer`, `UDWolfScriptLanguageServer`, `UDEffectLanguageServer`)
+- **Does:** answer a client over LSP by asking the readers: diagnostics
+  from their problems, completion and hover from the languages' words,
+  definitions from the files' names; the base class turns places into
+  positions and publishes problems.
+- **Collaborates with:** LSPServerKit, the libraries' readers, the game's
+  file system.

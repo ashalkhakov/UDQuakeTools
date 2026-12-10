@@ -5,6 +5,7 @@
  */
 
 #import "UDMenuDisplay.h"
+#import "UDMenuKeyBindings.h"
 #import "UDMenuFontInfo.h"
 #import "UDMenuPainting.h"
 #import "UDMenuCapture.h"
@@ -80,6 +81,8 @@ static NSData *UDMenuTextBytes( NSString *text ) {
         // cvarTable's (ui_main.c; cg_main.c's cg_smallFont, cg_bigFont are these)
         _cvars[@"ui_smallfont"] = @"0.25";
         _cvars[@"ui_bigfont"] = @"0.4";
+        _keyBindings = [[UDMenuKeyBindings alloc] init];
+        _controls = [[UDMenuControls alloc] init];
     }
     return self;
 }
@@ -550,6 +553,10 @@ CG_LoadMenus (cg_main.c)
     return (float)atof([self cvarString:name].UTF8String);
 }
 
+- (BOOL)hasCvar:(NSString *)name {
+    return _cvars[name.lowercaseString] != nil;
+}
+
 - (void)setCvar:(NSString *)name value:(NSString *)value {
     _cvars[name.lowercaseString] = [value copy] ?: @"";
 }
@@ -939,10 +946,20 @@ Text_PaintWithCursor
 }
 
 /*
-BindingFromName: with no key bound (Controls_GetConfig finds none), "???"
+BindingFromName
 */
 - (NSString *)nameOfBinding:(NSString *)command {
-    return @"???";
+    return [self.controls nameOfBinding:command];
+}
+
+/*
+_UI_Refresh: draw cursor
+*/
+- (void)paintCursor {
+    // if (Menu_Count() > 0 && (trap_Key_GetCatcher() & KEYCATCH_UI)): the UI's menus have the keys
+    if (self.module != UDMenuModuleUI || self.menus.count == 0) return;
+    [self setColor:NULL];
+    [self drawHandlePicX:self.cursorX - 16 y:self.cursorY - 16 w:32 h:32 shader:[self shaderNamed:self.assets->cursorStr]];
 }
 
 /*

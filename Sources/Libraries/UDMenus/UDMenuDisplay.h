@@ -13,7 +13,7 @@
 #import "UDMenuRendering.h"
 #import "idFileAccess.h"
 
-@class UDMenuFontInfo, UDMenuCapture;
+@class UDMenuFontInfo, UDMenuCapture, UDMenuKeyBindings, UDMenuControls;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -107,6 +107,14 @@ typedef NS_ENUM(NSInteger, UDMenuFont) {
 - (float)cvarValue:(NSString *)name;
 /// trap_Cvar_Set
 - (void)setCvar:(NSString *)name value:(NSString *)value;
+/// Cvar_FindVar's: whether the cvar has been set.
+- (BOOL)hasCvar:(NSString *)name;
+
+/// The client's keys' bindings (cl_keys.c: what the configs bind,
+/// UDMenuConsole), and the UI's commands a bind item can be (g_bindings:
+/// their keys read from the client's as the UI starts, Controls_GetConfig).
+@property (nonatomic, readonly) UDMenuKeyBindings *keyBindings;
+@property (nonatomic, readonly) UDMenuControls *controls;
 
 /// DC->registerShaderNoMip: the renderer's handle of @a name (nil for 0),
 /// registered once.
@@ -175,7 +183,8 @@ typedef NS_ENUM(NSInteger, UDMenuFont) {
 - (BOOL)ownerDrawHandleKey:(int)ownerDraw flags:(int)flags special:(float *)special key:(int)key;
 /// DC->getOverstrikeMode, setOverstrikeMode: the engine's key state (Insert)
 @property (nonatomic) BOOL overstrikeMode;
-/// DC->keynumToStringBuf: the key's name ("???" for one not bound).
+/// BindingFromName: the names of the keys bound to @a command ("???" for
+/// none).
 - (NSString *)nameOfBinding:(NSString *)command;
 
 /// ui_shared.c's state: the item capturing the mouse (itemCapture) and what
@@ -196,6 +205,9 @@ typedef NS_ENUM(NSInteger, UDMenuFont) {
 /// Menu_PaintAll: the capture run (the mouse held on a scroll bar or a
 /// slider), then every visible menu painted.
 - (void)paintAll;
+/// _UI_Refresh's cursor (ui_main.c): the assets' cursor, 32 × 32, centred
+/// on the mouse, over the menus; the UI's alone (the cgame draws none).
+- (void)paintCursor;
 
 @end
 

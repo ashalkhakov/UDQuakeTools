@@ -22,7 +22,9 @@ UDMenus_OBJC_FILES = \
     UDMenuScripting.m \
     UDMenuCapture.m \
     UDMenuKeyHandling.m \
-    UDMenuEditing.m
+    UDMenuEditing.m \
+    UDMenuKeyBindings.m \
+    UDMenuConsole.m
 
 UDMenus_INCLUDE_DIRS = $(call ud_own_includes,UDMenus)
 
@@ -43,7 +45,9 @@ UDMenus_HEADER_FILES = \
     UDMenuKeyCodes.h \
     UDMenuCapture.h \
     UDMenuKeyHandling.h \
-    UDMenuEditing.h
+    UDMenuEditing.h \
+    UDMenuKeyBindings.h \
+    UDMenuConsole.h
 
 ADDITIONAL_LIB_DIRS += $(call ud_own_lib_dirs,UDMenus)
 UDMenus_LIBRARIES_DEPEND_UPON += $(call ud_own_libs,UDMenus)

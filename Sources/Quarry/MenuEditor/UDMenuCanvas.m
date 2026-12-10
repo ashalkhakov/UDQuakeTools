@@ -227,6 +227,19 @@ static BOOL UDBoxHolds(float bx, float by, float bw, float bh, float x, float y)
     }
 }
 
+- (void)selectNextItem:(BOOL)forward {
+    NSArray<UDMenuItem *> *items = self.menu.items;
+    if (items.count == 0) return;
+    NSUInteger at = self.selection.count ? [items indexOfObjectIdenticalTo:(UDMenuItem *)self.selection.firstObject] : NSNotFound;
+    NSUInteger next;
+    if (at == NSNotFound) {
+        next = forward ? 0 : items.count - 1;
+    } else {
+        next = forward ? (at + 1) % items.count : (at + items.count - 1) % items.count;
+    }
+    [self select:@[items[next]]];
+}
+
 - (void)nudgeX:(float)x y:(float)y size:(BOOL)size {
     if (self.selection.count == 0 || [self _fixed]) return;
     if (size) {

@@ -28,6 +28,20 @@ NS_ASSUME_NONNULL_BEGIN
 /// Designing: the canvas the mouse and the arrows edit instead of the
 /// menus being run, drawn over them. Nil, and they run.
 @property (nonatomic, weak, nullable) UDMenuCanvas *canvas;
+/// Told of Edit's Cut, Copy, Paste and Delete while designing (its
+/// cutItems:, copyItems:, pasteItems:, deleteItems:; the sender the view),
+/// and asked to validate them.
+@property (nonatomic, weak, nullable) id designTarget;
+/// The menu a right click shows while designing (the item under it
+/// selected first).
+@property (nonatomic, strong, nullable) NSMenu *designMenu;
+
+/// Edit's, while designing: sent to the design target.
+- (IBAction)cut:(nullable id)sender;
+- (IBAction)copy:(nullable id)sender;
+- (IBAction)paste:(nullable id)sender;
+- (IBAction)delete:(nullable id)sender;
+
 /// What was last drawn over the menus (the canvas's selection), in the
 /// view's points; nil when not designing.
 @property (nonatomic, strong, readonly, nullable) UDOverlay *overlay;

@@ -12,6 +12,7 @@
 #import "UDWorkspaceItem.h"
 #import "UDTextFileDocument.h"
 #import <UDCodeKit/UDDiagnosticStore.h>
+#import <objc/runtime.h>
 
 static UDDiagnosticSource const UDMenuParseSource = @"menu";
 
@@ -21,6 +22,14 @@ static NSString *const UDChangePath = @"path";
 static NSString *const UDChangeKeyword = @"keyword";
 static NSString *const UDChangeValue = @"value";
 static NSString *const UDChangeName = @"name";
+
+/// What an Undo of an item's removal does: its lines (as the text had
+/// them) put back where they were, read, made the menu's item at the index.
+static NSString *const UDItemMenuPath = @"menu";
+static NSString *const UDItemIndex = @"index";
+static NSString *const UDItemLocation = @"location";
+static NSString *const UDItemText = @"text";
+static NSString *const UDItemKeywordOffset = @"keywordOffset";
 
 @interface UDMenuEditorViewController ()
 @property (nonatomic, strong, readwrite, nullable) UDMenuPlayer *player;
@@ -58,6 +67,8 @@ static NSString *const UDChangeName = @"name";
     self.player.target = self;
     self.player.action = @selector(playerDidDrawFrame:);
     self.menuView.player = self.player;
+    self.menuView.designTarget = self;
+    self.menuView.designMenu = self.designMenu;
     self.fileText = self.editorTextView.string;
     self.shownText = self.fileText;
     [self _run];
@@ -201,6 +212,7 @@ static NSString *const UDChangeName = @"name";
         player.playing = self.playingBeforeDesign;
     }
     self.playButton.enabled = !designing;
+    player.drawsCursor = !designing;
     [self _showPlaying];
     [self _redraw];
     if (designing) [self showInspectorPaneTitled:@"Layout"];
@@ -300,6 +312,206 @@ static NSString *const UDChangeName = @"name";
     [self _setKeyword:change[UDChangeKeyword] value:value == [NSNull null] ? nil : value
                  path:change[UDChangePath] named:change[UDChangeName] problem:NULL];
     [self _showSelection];
+}
+
+#pragma mark - Items
+
+- (NSPasteboard *)pasteboard {
+    if (_pasteboard == nil) _pasteboard = [NSPasteboard generalPasteboard];
+    return _pasteboard;
+}
+
+/// The selected items (not the menu), in their menu's order.
+- (NSArray<UDMenuItem *> *)_selectedItems {
+    UDMenu *menu = self.canvas.menu;
+    NSMutableArray<UDMenuItem *> *items = [NSMutableArray array];
+    for (UDMenuItem *item in menu.items) {
+        if ([self.canvas.selection indexOfObjectIdenticalTo:item] != NSNotFound) [items addObject:item];
+    }
+    return items;
+}
+
+- (BOOL)validateDesignAction:(SEL)action {
+    if (!self.designing || self.canvas.menu == nil) return NO;
+    if (sel_isEqual(action, @selector(newItem:))) return YES;
+    if (sel_isEqual(action, @selector(pasteItems:))) {
+        return [self.pasteboard stringForType:NSPasteboardTypeString].length > 0;
+    }
+    if (sel_isEqual(action, @selector(cutItems:)) || sel_isEqual(action, @selector(copyItems:))
+        || sel_isEqual(action, @selector(deleteItems:))) {
+        return [self _selectedItems].count > 0;
+    }
+    return NO;
+}
+
+- (BOOL)validateMenuItem:(NSMenuItem *)menuItem {
+    SEL action = menuItem.action;
+    if (sel_isEqual(action, @selector(newItem:)) || sel_isEqual(action, @selector(cutItems:))
+        || sel_isEqual(action, @selector(copyItems:)) || sel_isEqual(action, @selector(pasteItems:))
+        || sel_isEqual(action, @selector(deleteItems:))) {
+        return [self validateDesignAction:action];
+    }
+    return [super validateMenuItem:menuItem];
+}
+
+- (IBAction)newItem:(id)sender {
+    UDMenu *menu = self.canvas.menu;
+    if (!self.designing || menu == nil) return;
+    if (![self _addItemsText:[menu textOfNewItem] named:@"New Item"]) NSBeep();
+}
+
+- (IBAction)copyItems:(id)sender {
+    NSData *text = UDMenuTextData(self.currentText);
+    NSMutableArray<NSString *> *texts = [NSMutableArray array];
+    for (UDMenuItem *item in [self _selectedItems]) {
+        NSString *own = [item textIn:text];
+        if (own) [texts addObject:own];
+    }
+    if (texts.count == 0) {
+        NSBeep();
+        return;
+    }
+    NSPasteboard *pasteboard = self.pasteboard;
+    [pasteboard declareTypes:@[NSPasteboardTypeString] owner:nil];
+    [pasteboard setString:[texts componentsJoinedByString:@"\n"] forType:NSPasteboardTypeString];
+}
+
+- (IBAction)cutItems:(id)sender {
+    if ([self _selectedItems].count == 0) {
+        NSBeep();
+        return;
+    }
+    [self copyItems:sender];
+    [self _removeItems:[self _selectedItems] named:@"Cut"];
+}
+
+- (IBAction)pasteItems:(id)sender {
+    NSString *string = [self.pasteboard stringForType:NSPasteboardTypeString];
+    if (!self.designing || self.canvas.menu == nil || string.length == 0
+        || ![self _addItemsText:string named:@"Paste"]) {
+        NSBeep();
+    }
+}
+
+- (IBAction)deleteItems:(id)sender {
+    NSArray<UDMenuItem *> *items = [self _selectedItems];
+    if (items.count == 0) {
+        NSBeep();
+        return;
+    }
+    [self _removeItems:items named:@"Delete"];
+}
+
+/// @a itemText ("itemDef { … }", one or more) added after the open menu's
+/// last item, one edit named @a name, the items selected; NO, nothing
+/// changed, where it does not read as items (Menu_Parse's itemDefs).
+- (BOOL)_addItemsText:(NSString *)itemText named:(NSString *)name {
+    UDMenuDisplay *display = self.player.display;
+    UDMenu *menu = self.canvas.menu;
+    NSArray<NSNumber *> *menuPath = [display pathOfWindow:menu];
+    if (menuPath == nil) return NO;
+    NSData *text = UDMenuTextData(self.currentText);
+    UDMenuTextEdit *edit = [menu editAddingItemText:itemText inText:text];
+    NSData *after = [edit applyTo:text];
+    NSArray<UDMenuItem *> *items = [display itemsOfEdit:edit inText:after menu:menu];
+    if (items == nil) return NO;
+
+    NSUndoManager *undoManager = self.document.undoManager;
+    [undoManager beginUndoGrouping];
+    [self _applyEdit:edit];
+    NSUInteger index = menu.items.count;
+    for (UDMenuItem *item in items) {
+        [display insertItem:item intoMenu:menu atIndex:index];
+        [undoManager registerUndoWithTarget:self selector:@selector(_undoAddingItem:)
+                                     object:@{ UDChangePath: [menuPath arrayByAddingObject:@(index)], UDChangeName: name }];
+        index++;
+    }
+    [undoManager endUndoGrouping];
+    [undoManager setActionName:name];
+    [self.canvas select:items];
+    [self _showSelection];
+    [self _redraw];
+    return YES;
+}
+
+/// @a items taken out of the text and their menu, one edit named @a name.
+- (void)_removeItems:(NSArray<UDMenuItem *> *)items named:(NSString *)name {
+    NSUndoManager *undoManager = self.document.undoManager;
+    [undoManager beginUndoGrouping];
+    // the last first: the places of those before it stay as recorded
+    for (UDMenuItem *item in items.reverseObjectEnumerator) {
+        NSArray<NSNumber *> *path = [self.player.display pathOfWindow:item];
+        if (path) [self _removeItemAtPath:path named:name];
+    }
+    [undoManager endUndoGrouping];
+    [undoManager setActionName:name];
+    [self _showSelection];
+    [self _redraw];
+}
+
+/// The item at @a path taken out, its Undo registered (its lines back).
+- (void)_removeItemAtPath:(NSArray<NSNumber *> *)path named:(NSString *)name {
+    UDMenuDisplay *display = self.player.display;
+    UDMenuWindow *window = [display windowAtPath:path ofFile:self.item.path];
+    if (![window isKindOfClass:[UDMenuItem class]]) return;
+    UDMenuItem *item = (UDMenuItem *)window;
+    NSData *text = UDMenuTextData(self.currentText);
+    UDMenuTextEdit *edit = [item editRemovingInText:text];
+    if (edit == nil) return;
+    NSString *lines = [[NSString alloc] initWithData:[text subdataWithRange:edit.range] encoding:NSISOLatin1StringEncoding] ?: @"";
+    NSDictionary *change = @{
+        UDItemMenuPath: [path subarrayWithRange:NSMakeRange(0, path.count - 1)],
+        UDItemIndex: path.lastObject,
+        UDItemLocation: @(edit.range.location),
+        UDItemText: lines,
+        UDItemKeywordOffset: @(item.sourceRange.location - edit.range.location),
+        UDChangeName: name,
+    };
+
+    // out of its menu first: its record found where the text still has it
+    [display removeItem:item];
+    [self _applyEdit:edit];
+    NSMutableArray<UDMenuWindow *> *selection = [self.canvas.selection mutableCopy];
+    [selection removeObjectIdenticalTo:item];
+    [self.canvas select:selection];
+
+    NSUndoManager *undoManager = self.document.undoManager;
+    [undoManager registerUndoWithTarget:self selector:@selector(_undoRemovingItem:) object:change];
+    [undoManager setActionName:name];
+}
+
+/// An item's adding undone (or its removal redone): taken out again.
+- (void)_undoAddingItem:(NSDictionary *)change {
+    [self _removeItemAtPath:change[UDChangePath] named:change[UDChangeName]];
+    [self _showSelection];
+    [self _redraw];
+}
+
+/// An item's removal undone: its lines back where they were, read, the
+/// menu's item again where it was, selected.
+- (void)_undoRemovingItem:(NSDictionary *)change {
+    UDMenuDisplay *display = self.player.display;
+    NSArray<NSNumber *> *menuPath = change[UDItemMenuPath];
+    UDMenuWindow *window = [display windowAtPath:menuPath ofFile:self.item.path];
+    if (![window isKindOfClass:[UDMenu class]]) return;
+    UDMenu *menu = (UDMenu *)window;
+    NSUInteger location = [change[UDItemLocation] unsignedIntegerValue];
+    UDMenuTextEdit *edit = [[UDMenuTextEdit alloc] initWithRange:NSMakeRange(location, 0) replacement:change[UDItemText]
+                                                    keywordStart:location + [change[UDItemKeywordOffset] unsignedIntegerValue]];
+    NSData *after = [edit applyTo:UDMenuTextData(self.currentText)];
+    NSArray<UDMenuItem *> *items = [display itemsOfEdit:edit inText:after menu:menu];
+    if (items.count != 1) return;
+    [self _applyEdit:edit];
+    NSUInteger index = [change[UDItemIndex] unsignedIntegerValue];
+    [display insertItem:items[0] intoMenu:menu atIndex:index];
+
+    NSUndoManager *undoManager = self.document.undoManager;
+    [undoManager registerUndoWithTarget:self selector:@selector(_undoAddingItem:)
+                                 object:@{ UDChangePath: [menuPath arrayByAddingObject:@(index)], UDChangeName: change[UDChangeName] }];
+    [undoManager setActionName:change[UDChangeName]];
+    if (menu == self.canvas.menu) [self.canvas select:[self.canvas.selection arrayByAddingObject:items[0]]];
+    [self _showSelection];
+    [self _redraw];
 }
 
 #pragma mark - The inspector

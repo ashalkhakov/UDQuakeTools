@@ -6,7 +6,9 @@
  * edited source run when the viewer comes back, its errors in Issues. In
  * Design: an item dragged, its rect written in the text and nothing else,
  * one Undo; its keywords in the inspector, a value set, a bad one refused,
- * one added and taken out.
+ * one added and taken out; items added (New Item, Paste), copied, cut and
+ * deleted, each one Undo; Tab going from item to item; the game's cursor
+ * drawn while the menus run, not while designed.
  */
 
 #import "UDQuarryTestCase.h"
@@ -26,8 +28,9 @@
 #import "UDMenuEditing.h"
 #import <UDCodeKit/UDDiagnosticStore.h>
 
-// An original menu list, and its menu file: a panel, and a button whose
-// action sets a cvar, in a menu whose onOpen sets one; a second menu.
+// An original menu list, and its menu file: the cursor's shader; a panel,
+// and a button whose action sets a cvar, in a menu whose onOpen sets one; a
+// second menu.
 static NSString *const UDViewerMenuList =
     @"{\n"
      "\tloadMenu { \"ui/udtest.menu\" }\n"
@@ -35,6 +38,9 @@ static NSString *const UDViewerMenuList =
 
 static NSString *const UDViewerMenuFile =
     @"{\n"
+     "\tassetGlobalDef {\n"
+     "\t\tcursor \"ui/udcursor\"\n"
+     "\t}\n"
      "\tmenuDef {\n"
      "\t\tname \"udtest\"\n"
      "\t\tfullscreen 1\n"
@@ -381,6 +387,206 @@ static NSString *const UDViewerMenuFile =
     [editor.document.undoManager undo];
     XCTAssertTrue([editor.currentText containsString:@"textscale 0.4\n"]);
     XCTAssertEqualWithAccuracy([self item:@"go" of:editor]->textscale, 0.4f, 0.0001f);
+}
+
+#pragma mark - Items
+
+/// The editor of the fixture, designing, its own pasteboard.
+- (UDMenuEditorViewController *)designIn:(UQTestWindow *)controller {
+    UDMenuEditorViewController *editor = [self openMenuIn:controller];
+    editor.pasteboard = [NSPasteboard pasteboardWithUniqueName];
+    editor.designing = YES;
+    return editor;
+}
+
+- (NSArray<NSString *> *)itemNamesOf:(UDMenuEditorViewController *)editor {
+    NSMutableArray *names = [NSMutableArray array];
+    for (UDMenuItem *item in [editor.player.display menuNamed:@"udtest"].items) {
+        [names addObject:item->name ?: @""];
+    }
+    return names;
+}
+
+- (void)testTheItemCommandsAreConnected {
+    UQTestWindow *controller = [self openFixture];
+    if (controller == nil) return;
+    UDMenuEditorViewController *editor = [self openMenuIn:controller];
+    if (editor == nil) return;
+    XCTAssertEqual(editor.menuView.designTarget, editor);
+    NSMenu *menu = editor.designMenu;
+    XCTAssertNotNil(menu);
+    XCTAssertEqual(editor.menuView.designMenu, menu);
+    NSArray<NSString *> *actions = @[ @"newItem:", @"", @"cutItems:", @"copyItems:", @"pasteItems:", @"deleteItems:" ];
+    XCTAssertEqual(menu.numberOfItems, (NSInteger)actions.count);
+    for (NSInteger i = 0; i < menu.numberOfItems && i < (NSInteger)actions.count; i++) {
+        NSMenuItem *item = [menu itemAtIndex:i];
+        if (item.isSeparatorItem) continue;
+        XCTAssertTrue(sel_isEqual(item.action, NSSelectorFromString(actions[(NSUInteger)i])), @"%@", item.title);
+        XCTAssertEqual(item.target, editor, @"%@", item.title);
+    }
+    // the view shows it while designing, and nothing it has is done running
+    XCTAssertFalse([editor validateDesignAction:@selector(newItem:)], @"not while running");
+    editor.designing = YES;
+    NSEvent *event = [NSEvent mouseEventWithType:NSEventTypeRightMouseDown location:NSZeroPoint modifierFlags:0 timestamp:0
+                                    windowNumber:editor.menuView.window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1];
+    XCTAssertEqual([editor.menuView menuForEvent:event], menu);
+    XCTAssertTrue([editor validateDesignAction:@selector(newItem:)]);
+    XCTAssertFalse([editor validateDesignAction:@selector(copyItems:)], @"nothing selected");
+}
+
+- (void)testANewItemIsAddedAndUndone {
+    UQTestWindow *controller = [self openFixture];
+    if (controller == nil) return;
+    UDMenuEditorViewController *editor = [self designIn:controller];
+    if (editor == nil) return;
+    [editor newItem:nil];
+    [self finishEvent];
+    XCTAssertEqualObjects([self itemNamesOf:editor], (@[@"panel", @"go", @"item3"]));
+    UDMenuItem *added = [self item:@"item3" of:editor];
+    XCTAssertEqualObjects(editor.canvas.selection, (@[added]), @"the new item selected");
+    XCTAssertEqual(added->rectClient.x, 20.0f, @"placed in its menu");
+    NSString *expected = [UDViewerMenuFile stringByReplacingOccurrencesOfString:@"\t\t\taction { setcvar ud_clicked 1 }\n\t\t}\n"
+        withString:@"\t\t\taction { setcvar ud_clicked 1 }\n\t\t}\n"
+                   @"\t\titemDef {\n\t\t\tname item3\n\t\t\trect 20 20 120 30\n\t\t\tstyle 1\n"
+                   @"\t\t\tbackcolor .3 .3 .3 1\n\t\t\tvisible 1\n\t\t}\n"];
+    XCTAssertEqualObjects(editor.currentText, expected, @"its lines after the last item's, indented as they are");
+    XCTAssertEqualObjects(editor.layoutWField.stringValue, @"120");
+
+    // its keyword edited: it reads as an item of the text
+    XCTAssertTrue([editor setKeyword:@"backcolor" value:@"1 0 0 1" ofWindow:added named:@"backcolor" problem:NULL]);
+    [self finishEvent];
+    XCTAssertTrue([editor.currentText containsString:@"\t\t\tbackcolor 1 0 0 1\n\t\t\tvisible 1\n\t\t}\n\t}\n"]);
+
+    NSUndoManager *undoManager = editor.document.undoManager;
+    [undoManager undo];
+    [self finishEvent];
+    XCTAssertEqualObjects(undoManager.undoActionName, @"New Item");
+    [undoManager undo];
+    [self finishEvent];
+    XCTAssertEqualObjects(editor.currentText, UDViewerMenuFile);
+    XCTAssertEqualObjects([self itemNamesOf:editor], (@[@"panel", @"go"]));
+    [undoManager redo];
+    [self finishEvent];
+    XCTAssertEqualObjects(editor.currentText, expected);
+    XCTAssertEqualObjects([self itemNamesOf:editor], (@[@"panel", @"go", @"item3"]));
+}
+
+- (void)testItemsAreCopiedPastedAndDeleted {
+    UQTestWindow *controller = [self openFixture];
+    if (controller == nil) return;
+    UDMenuEditorViewController *editor = [self designIn:controller];
+    if (editor == nil) return;
+    NSUndoManager *undoManager = editor.document.undoManager;
+    NSString *goText = @"itemDef {\n\tname go\n\ttype 1\n\tstyle 1\n\trect 400 300 160 60\n\tbackcolor .8 .2 .2 1\n"
+                       @"\tvisible 1\n\taction { setcvar ud_clicked 1 }\n}";
+
+    [editor.canvas select:@[[self item:@"go" of:editor]]];
+    XCTAssertTrue([editor validateDesignAction:@selector(copyItems:)]);
+    [editor copyItems:nil];
+    [self finishEvent];
+    XCTAssertEqualObjects([editor.pasteboard stringForType:NSPasteboardTypeString], goText, @"its text, not indented");
+    XCTAssertTrue([editor validateDesignAction:@selector(pasteItems:)]);
+    [editor pasteItems:nil];
+    [self finishEvent];
+    XCTAssertEqualObjects([self itemNamesOf:editor], (@[@"panel", @"go", @"go"]));
+    UDMenuItem *pasted = [editor.player.display menuNamed:@"udtest"].items[2];
+    XCTAssertEqualObjects(editor.canvas.selection, (@[pasted]));
+    XCTAssertEqual(pasted->rectClient.x, 400.0f);
+    XCTAssertEqualObjects(undoManager.undoActionName, @"Paste");
+    [undoManager undo];
+    [self finishEvent];
+    XCTAssertEqualObjects(editor.currentText, UDViewerMenuFile);
+
+    // two deleted, one Undo; the second's lines back in order
+    [editor.canvas select:@[[self item:@"go" of:editor], [self item:@"panel" of:editor]]];
+    [editor deleteItems:nil];
+    [self finishEvent];
+    XCTAssertEqualObjects([self itemNamesOf:editor], (@[]));
+    XCTAssertEqual(editor.canvas.selection.count, 0u);
+    XCTAssertFalse([editor.currentText containsString:@"itemDef"], @"%@", editor.currentText);
+    XCTAssertTrue([editor.currentText containsString:@"\t\tonOpen { setcvar ud_opened 1 }\n\t}\n"], @"%@", editor.currentText);
+    XCTAssertEqualObjects(undoManager.undoActionName, @"Delete");
+    [undoManager undo];
+    [self finishEvent];
+    XCTAssertEqualObjects(editor.currentText, UDViewerMenuFile);
+    XCTAssertEqualObjects([self itemNamesOf:editor], (@[@"panel", @"go"]));
+    XCTAssertEqual([self item:@"go" of:editor]->rectClient.x, 400.0f);
+    [undoManager redo];
+    [self finishEvent];
+    XCTAssertEqualObjects([self itemNamesOf:editor], (@[]));
+    [undoManager undo];
+    [self finishEvent];
+
+    // cut: on the pasteboard, gone; pasted back after the last
+    [editor.canvas select:@[[self item:@"panel" of:editor]]];
+    [editor cutItems:nil];
+    [self finishEvent];
+    XCTAssertEqualObjects([self itemNamesOf:editor], (@[@"go"]));
+    XCTAssertTrue([[editor.pasteboard stringForType:NSPasteboardTypeString] hasPrefix:@"itemDef {\n\tname panel\n"]);
+    XCTAssertEqualObjects(undoManager.undoActionName, @"Cut");
+    [editor pasteItems:nil];
+    [self finishEvent];
+    XCTAssertEqualObjects([self itemNamesOf:editor], (@[@"go", @"panel"]));
+    XCTAssertTrue([editor.currentText hasSuffix:@"\t\t\tdecoration\n\t\t}\n\t}\n\tmenuDef {\n\t\tname \"udother\"\n"
+                   @"\t\trect 100 100 200 100\n\t\tonOpen { setcvar ud_other 1 }\n\t}\n}\n"], @"%@", editor.currentText);
+
+    // what does not read as items is not pasted
+    [editor.pasteboard declareTypes:@[NSPasteboardTypeString] owner:nil];
+    [editor.pasteboard setString:@"menuDef { name x }" forType:NSPasteboardTypeString];
+    NSString *before = editor.currentText;
+    [editor pasteItems:nil];
+    [self finishEvent];
+    XCTAssertEqualObjects(editor.currentText, before);
+}
+
+/// A key event of @a characters (and @a flags) sent to @a view.
+- (void)key:(NSString *)characters flags:(NSEventModifierFlags)flags in:(UDMenuView *)view {
+    NSEvent *event = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:flags timestamp:0
+                                  windowNumber:view.window.windowNumber context:nil characters:characters
+                   charactersIgnoringModifiers:characters isARepeat:NO keyCode:0];
+    [view keyDown:event];
+}
+
+- (void)testTabGoesFromItemToItem {
+    UQTestWindow *controller = [self openFixture];
+    if (controller == nil) return;
+    UDMenuEditorViewController *editor = [self designIn:controller];
+    if (editor == nil) return;
+    UDMenuView *view = editor.menuView;
+    UDMenuItem *panel = [self item:@"panel" of:editor], *go = [self item:@"go" of:editor];
+    [self key:@"\t" flags:0 in:view];
+    XCTAssertEqualObjects(editor.canvas.selection, (@[panel]), @"none selected: the first");
+    [self key:@"\t" flags:0 in:view];
+    XCTAssertEqualObjects(editor.canvas.selection, (@[go]));
+    XCTAssertEqualObjects(editor.layoutXField.stringValue, @"400", @"the inspector follows");
+    [self key:@"\t" flags:0 in:view];
+    XCTAssertEqualObjects(editor.canvas.selection, (@[panel]), @"round again");
+    [self key:@"\x19" flags:NSEventModifierFlagShift in:view];
+    XCTAssertEqualObjects(editor.canvas.selection, (@[go]), @"Shift-Tab: back");
+
+    // Delete: the selected one out
+    [self key:[NSString stringWithFormat:@"%C", (unichar)NSDeleteCharacter] flags:0 in:view];
+    XCTAssertEqualObjects([self itemNamesOf:editor], (@[@"panel"]));
+}
+
+- (void)testTheGamesCursorIsDrawnWhileTheMenusRun {
+    UQTestWindow *controller = [self openFixture];
+    if (controller == nil) return;
+    UDMenuEditorViewController *editor = [self openMenuIn:controller];
+    if (editor == nil) return;
+    UDMenuPlayer *player = editor.player;
+    XCTAssertTrue(player.drawsCursor);
+    [player renderFrameAt:player.time];
+    NSUInteger withCursor = player.triangles.count;
+    player.drawsCursor = NO;
+    [player renderFrameAt:player.time];
+    XCTAssertEqual(player.triangles.count + 2, withCursor, @"its quad");
+    player.drawsCursor = YES;
+
+    editor.designing = YES;
+    XCTAssertFalse(player.drawsCursor, @"designing, the system's");
+    editor.designing = NO;
+    XCTAssertTrue(player.drawsCursor);
 }
 
 @end

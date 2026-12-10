@@ -1,7 +1,9 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
  * UDMenuPlayer.h — a menu file of Team Arena's run as the game runs it: the
- * menus of the list it is in loaded as the UI loads ui/menus.txt or
+ * game's configs run as it starts (default.cfg, q3config.cfg: the keys a
+ * bind item shows, the cvars), the menus of the list it is in loaded as
+ * the UI loads ui/menus.txt or
  * ui/ingame.txt (or the cgame ui/hud.txt), its own menus read from its text
  * as it is being edited, one of them opened (its onOpen run), then frames
  * drawn as time goes on, the mouse and the keys given to the menus.
@@ -44,6 +46,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// What loading the file said: each problem's line (1-based), message and
 /// whether it is an error, as dictionaries ("line", "message", "error").
 @property (nonatomic, copy, readonly) NSArray<NSDictionary *> *diagnostics;
+
+/// Whether the game's cursor is drawn over the menus (as the UI draws it
+/// while they have the keys); YES at first.
+@property (nonatomic) BOOL drawsCursor;
 
 /// Whether the clock runs; the time, in milliseconds since it loaded.
 @property (nonatomic) BOOL playing;

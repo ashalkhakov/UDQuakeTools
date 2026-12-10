@@ -16,7 +16,8 @@ UDMenusTests_OBJC_FILES = \
     UDMenuPaintingTests.m \
     UDMenuScriptingTests.m \
     UDMenuKeyHandlingTests.m \
-    UDMenuEditingTests.m
+    UDMenuEditingTests.m \
+    UDMenuConsoleTests.m
 
 UDMenusTests_INCLUDE_DIRS = \
     $(UDLIBS_INCLUDE_DIRS)

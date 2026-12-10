@@ -1,12 +1,13 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
  * UDMenuKeyHandling.m — ui_shared.c's key handling (ioq3), ported. What it
- * asks of the game is not done here: the key bindings a bind item sets
- * (g_bindings, DC->setBinding, Controls_SetConfig), an ownerdraw's keys
- * (DC->ownerDrawHandleKey), the debug mode and screenshot of F11 and F12.
+ * asks of the game is not done here: an ownerdraw's keys
+ * (DC->ownerDrawHandleKey), the debug mode and screenshot of F11 and F12. A
+ * bind item's keys are the display's (UDMenuKeyBindings).
  */
 
 #import "UDMenuKeyHandling.h"
+#import "UDMenuKeyBindings.h"
 #import "UDMenuKeyCodes.h"
 #import "UDMenuCapture.h"
 #import "UDMenuPainting.h"
@@ -637,8 +638,9 @@ static void UDListBoxMoveCursor(UDMenuItem *item, UDMenuListBox *listPtr, int vi
 	return NO;
 }
 
-/// Item_Bind_HandleKey: waiting for the key, Escape ending the wait; the
-/// key's binding the game's (g_bindings, DC->setBinding), not made here.
+/// Item_Bind_HandleKey: waiting for the key, Escape ending the wait,
+/// Backspace unbinding its command, another key bound to it (the UI's
+/// g_bindings, the client's keys: UDMenuKeyBindings).
 - (BOOL)bindHandleKey:(int)key down:(BOOL)down display:(UDMenuDisplay *)dc {
 	if (!dc.waitingForKey) {
 		if (down && ((key == Q3_K_MOUSE1 && Rect_ContainsPoint(&rect, dc.cursorX, dc.cursorY))
@@ -663,7 +665,8 @@ static void UDListBoxMoveCursor(UDMenuItem *item, UDMenuListBox *listPtr, int vi
 				return YES;
 
 			case Q3_K_BACKSPACE:
-				// its keys unbound (the game's)
+				[dc.controls unbindCommand:cvar ?: @"" keys:dc.keyBindings];
+				[dc.controls setConfig:dc.keyBindings];
 				dc.waitingForKey = NO;
 				dc.bindItem = nil;
 				return YES;
@@ -673,7 +676,8 @@ static void UDListBoxMoveCursor(UDMenuItem *item, UDMenuListBox *listPtr, int vi
 		}
 	}
 
-	// the key bound to its command (the game's)
+	[dc.controls bindKey:key toCommand:cvar ?: @"" keys:dc.keyBindings];
+	[dc.controls setConfig:dc.keyBindings];
 	dc.waitingForKey = NO;
 
 	return YES;

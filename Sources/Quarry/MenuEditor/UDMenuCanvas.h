@@ -56,6 +56,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// What a drag is doing (HT_NONE for none).
 @property (nonatomic, readonly) rvGEHitTest dragType;
 
+/// Tab, Shift-Tab: the item after (before) the first selected selected,
+/// the first (last) after the last (first), or where none is.
+- (void)selectNextItem:(BOOL)forward;
+
 /// The arrows' nudge (rvGEWorkspace's AddModifierMoveNudge and, @a size,
 /// AddModifierSizeNudge): the selection moved or sized by ( @a x, @a y );
 /// the target told.

@@ -82,6 +82,24 @@ NSString *UDMenuNumberText(float value);
 
 @end
 
+@interface UDMenu (UDMenuItemEditing)
+/// The edit of @a text adding @a itemText ("itemDef { … }", one or more,
+/// its lines as if its first were not indented) after the menu's last item
+/// (or its last keyword), indented as that one is.
+- (UDMenuTextEdit *)editAddingItemText:(NSString *)itemText inText:(NSData *)text;
+/// Not in the engine: a new item's "itemDef { … }" (a button's look, a
+/// rect of its own), named "item<N>", a name none of its items has.
+- (NSString *)textOfNewItem;
+@end
+
+@interface UDMenuItem (UDMenuItemEditing)
+/// Its "itemDef { … }" as @a text has it, its lines as if its first were
+/// not indented (what Copy takes).
+- (nullable NSString *)textIn:(NSData *)text;
+/// The edit of @a text taking its lines out.
+- (nullable UDMenuTextEdit *)editRemovingInText:(NSData *)text;
+@end
+
 @interface UDMenuDisplay (UDMenuEditing)
 
 /// The places recorded of @a file's windows and keywords after @a edit of
@@ -93,6 +111,18 @@ NSString *UDMenuNumberText(float value);
 /// has); a menu reopened if it was open. The new window, nil where it no
 /// longer reads.
 - (nullable UDMenuWindow *)rereadWindow:(UDMenuWindow *)window fromText:(NSData *)text;
+
+/// The items @a edit (adding item text) wrote, read from @a text (the text
+/// after it) as Menu_Parse reads an itemDef, for @a menu, not yet in it;
+/// nil where any does not read (or is not an itemDef, or the menu would
+/// have too many).
+- (nullable NSArray<UDMenuItem *> *)itemsOfEdit:(UDMenuTextEdit *)edit inText:(NSData *)text menu:(UDMenu *)menu;
+/// @a item made @a menu's, at @a index, placed in it.
+- (void)insertItem:(UDMenuItem *)item intoMenu:(UDMenu *)menu atIndex:(NSUInteger)index;
+/// @a item taken out of its menu (and what holds it: the capture, the
+/// field edited, the bind item): before the edit taking its lines out is
+/// followed (its record in the menu's keywords is found where it is).
+- (void)removeItem:(UDMenuItem *)item;
 
 /// Where @a window is among its file's: its menu's index among the file's
 /// menus, then its index among the menu's items (for an item).

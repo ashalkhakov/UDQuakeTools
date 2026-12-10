@@ -58,6 +58,23 @@ NS_ASSUME_NONNULL_BEGIN
 /// Run or Design, as the mode control has it.
 - (IBAction)changeMode:(nullable id)sender;
 
+/// Designing, the open menu's items: a new one added (a button's look,
+/// named "item<N>"); the selected ones copied (their "itemDef { … }" as
+/// the text has them, on the pasteboard), cut or deleted (their lines taken
+/// out); the pasteboard's itemDefs pasted after the last item. Each one
+/// edit, one Undo; the items added selected. The view's Cut, Copy, Paste
+/// and Delete come here (its design target), and the design menu's.
+@property (strong) IBOutlet NSMenu *designMenu;
+/// The pasteboard Copy and Paste use (the general one, unless set).
+@property (nonatomic, strong, null_resettable) NSPasteboard *pasteboard;
+- (IBAction)newItem:(nullable id)sender;
+- (IBAction)cutItems:(nullable id)sender;
+- (IBAction)copyItems:(nullable id)sender;
+- (IBAction)pasteItems:(nullable id)sender;
+- (IBAction)deleteItems:(nullable id)sender;
+/// Whether @a action (one of the five above) can be done now.
+- (BOOL)validateDesignAction:(SEL)action;
+
 /// The inspector's Layout: the first selected window's "rect" (an item's
 /// in its menu); an edit moves or sizes every selected one by as much.
 @property (strong) IBOutlet NSView *layoutView;

@@ -10,6 +10,7 @@
 #import "UDMenuScripting.h"
 #import "UDMenuKeyHandling.h"
 #import "UDMenuKeyCodes.h"
+#import "UDMenuConsole.h"
 #import "UDMenuSource.h"
 #import "UDSoftwareRenderer.h"
 #import "UDGuiPlayer.h"
@@ -77,6 +78,7 @@ static const NSTimeInterval UDMenuFrameInterval = 1.0 / 60.0;
         _diagnostics = @[];
         _playing = YES;
         _drawsPicture = YES;
+        _drawsCursor = YES;
         UDMenuPlayerTicker *ticker = [[UDMenuPlayerTicker alloc] init];
         ticker.player = self;
         _timer = [NSTimer scheduledTimerWithTimeInterval:UDMenuFrameInterval target:ticker selector:@selector(tick:) userInfo:nil repeats:YES];
@@ -93,6 +95,7 @@ static const NSTimeInterval UDMenuFrameInterval = 1.0 / 60.0;
 /// A display of @a list's menus, loaded by its module.
 - (UDMenuDisplay *)_displayOfList:(NSString *)list module:(UDMenuModule)module {
     UDMenuDisplay *display = [[UDMenuDisplay alloc] initWithFileSystem:self.workspace.fileSystem module:module];
+    [display executeConfigs];       // Com_Init's, before the UI starts
     [display loadMenus:list reset:YES];
     return display;
 }
@@ -193,6 +196,7 @@ static const NSTimeInterval UDMenuFrameInterval = 1.0 / 60.0;
     display.realTime = time;
     [self.renderer beginFrameAt:time];
     [display paintAll];
+    if (self.drawsCursor) [display paintCursor];
     self.triangles = [self.renderer endFrame];
     if (self.drawsPicture) {
         NSSize size = self.renderer.screenSize;

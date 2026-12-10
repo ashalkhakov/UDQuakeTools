@@ -10,6 +10,7 @@
 #import "UDGuiGLView.h"
 #import "UDMenuCanvas.h"
 #import "UDOverlay.h"
+#import <objc/runtime.h>
 
 #ifdef __APPLE__
 #define UDCompositeCopy NSCompositingOperationCopy
@@ -120,6 +121,57 @@ int UDMenuKeyForEvent(NSEvent *event) {
 - (void)setCanvas:(UDMenuCanvas *)canvas {
     _canvas = canvas;
     [self showFrame];
+    [self.window invalidateCursorRectsForView:self];
+}
+
+#pragma mark - The cursor
+
+/// The game draws its own cursor over the running menus: the system's
+/// hidden there. Designing, the arrow.
+- (void)resetCursorRects {
+    if (self.canvas != nil) return;
+    static NSCursor *none;
+    if (none == nil) {
+        NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(16, 16)];
+        none = [[NSCursor alloc] initWithImage:image hotSpot:NSZeroPoint];
+    }
+    [self addCursorRect:self.screenRect cursor:none];
+}
+
+#pragma mark - Edit, designing
+
+/// @a action, the design target's, sent to it.
+- (void)_sendDesign:(SEL)action {
+    id target = self.designTarget;
+    if (self.canvas == nil || target == nil) return;
+    [NSApp sendAction:action to:target from:self];
+}
+
+- (IBAction)cut:(id)sender      { [self _sendDesign:@selector(cutItems:)]; }
+- (IBAction)copy:(id)sender     { [self _sendDesign:@selector(copyItems:)]; }
+- (IBAction)paste:(id)sender    { [self _sendDesign:@selector(pasteItems:)]; }
+- (IBAction)delete:(id)sender   { [self _sendDesign:@selector(deleteItems:)]; }
+
+- (BOOL)validateMenuItem:(NSMenuItem *)item {
+    static const struct { const char *edit, *design; } pairs[] = {
+        { "cut:", "cutItems:" }, { "copy:", "copyItems:" }, { "paste:", "pasteItems:" }, { "delete:", "deleteItems:" },
+    };
+    for (size_t i = 0; i < sizeof(pairs) / sizeof(pairs[0]); i++) {
+        if (sel_isEqual(item.action, sel_registerName(pairs[i].edit))) {
+            id target = self.designTarget;
+            if (self.canvas == nil || target == nil) return NO;
+            SEL design = sel_registerName(pairs[i].design);
+            if ([target respondsToSelector:@selector(validateDesignAction:)]) {
+                return ((BOOL (*)(id, SEL, SEL))[target methodForSelector:@selector(validateDesignAction:)])(target, @selector(validateDesignAction:), design);
+            }
+            return YES;
+        }
+    }
+    return YES;
+}
+
+- (NSMenu *)menuForEvent:(NSEvent *)event {
+    return self.canvas ? self.designMenu : [super menuForEvent:event];
 }
 
 /// The canvas drawn into the overlay where the screen now is.
@@ -292,7 +344,21 @@ int UDMenuKeyForEvent(NSEvent *event) {
     [canvas mouseUp];
     [self showFrame];
 }
-- (void)rightMouseDown:(NSEvent *)event  { [self _button:Q3_K_MOUSE2 event:event down:YES]; }
+- (void)rightMouseDown:(NSEvent *)event {
+    UDMenuCanvas *canvas = self.canvas;
+    if (canvas == nil) {
+        [self _button:Q3_K_MOUSE2 event:event down:YES];
+        return;
+    }
+    // the window under it selected, unless it is (rvGEWorkspace's HandleRButtonDown)
+    NSPoint point = [self _screenPointOf:event];
+    UDMenuWindow *under = [canvas windowsAtX:(float)point.x y:(float)point.y].firstObject;
+    if (under && [canvas.selection indexOfObjectIdenticalTo:under] == NSNotFound) {
+        [canvas select:@[under]];
+        [self showFrame];
+    }
+    [super rightMouseDown:event];
+}
 - (void)rightMouseUp:(NSEvent *)event    { [self _button:Q3_K_MOUSE2 event:event down:NO]; }
 - (void)otherMouseDown:(NSEvent *)event  { [self _button:Q3_K_MOUSE3 event:event down:YES]; }
 - (void)otherMouseUp:(NSEvent *)event    { [self _button:Q3_K_MOUSE3 event:event down:NO]; }
@@ -347,6 +413,13 @@ int UDMenuKeyForEvent(NSEvent *event) {
         case NSRightArrowFunctionKey:   x = 1; break;
         case NSUpArrowFunctionKey:      y = -1; break;
         case NSDownArrowFunctionKey:    y = 1; break;
+        case '\t': case 25:            // Tab, Shift-Tab (backtab)
+            [self.canvas selectNextItem:c == '\t' && !(event.modifierFlags & NSEventModifierFlagShift)];
+            [self showFrame];
+            return;
+        case 8: case 127: case NSDeleteFunctionKey:
+            [self delete:self];
+            return;
         default:
             [super keyDown:event];
             return;

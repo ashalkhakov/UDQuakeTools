@@ -110,10 +110,14 @@ sits in UDCode, [UDCode](docs/UDCODE.md).
   inspectors.
 - **A Team Arena menu editor.** A `.menu` file runs with the list it is in
   (`ui/menus.txt`, `ui/ingame.txt`, `ui/hud.txt`), its scripts, focus and
-  keys working as in the game. In Design mode, the open menu's items are
-  selected, moved and sized on a canvas, and their keywords are edited in
-  the inspector. Each edit rewrites only that keyword's tokens in the file,
-  and is undone as one.
+  keys working as in the game. It runs under the game's cursor, with the
+  configs' key bindings (`default.cfg`, `q3config.cfg`, `autoexec.cfg`), so
+  the controls menus show and change keys. In Design mode, the open menu's
+  items are selected, moved and sized on a canvas, and their keywords are
+  edited in the inspector. Items can be added, cut, copied, pasted and
+  deleted (the Edit menu, the Delete key, or a right click), and Tab goes
+  from one to the next. Each edit rewrites only those tokens or lines in the
+  file, and is undone as one.
 - **A script editor and debugger.** `.script` files get highlighting, parse
   errors as you type, completion of events and functions with their
   arguments, help on hover, and Jump to Definition across the mod. Run starts

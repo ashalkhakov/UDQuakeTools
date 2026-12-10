@@ -100,6 +100,11 @@ NS_ASSUME_NONNULL_BEGIN
 /// where there is no GL).
 - (NSBitmapImageRep *)softwarePicture;
 
+/// What the shader @a name looks like: its first stage's image (not the
+/// lightmap's, not white), as the game loads it; nil where it has none, or
+/// the game would draw its default shader.
+- (nullable NSImage *)pictureOfShaderNamed:(NSString *)name;
+
 @end
 
 NS_ASSUME_NONNULL_END

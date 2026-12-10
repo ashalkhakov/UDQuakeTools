@@ -23,7 +23,7 @@ added beside it, by the same rules.
 | **Service provider** does one kind of work on request | the ported parsers (`idLexer`, `idParser`, `UDShaderParser`, `UDMaterialParser`, `UDMenuSource`, `UDGPGroup`'s reading), the renderers (`UDShaderRenderer`, `UDSoftwareRenderer`, `UDGuiGLView`), `UDEffectSystem`, `UDDeclTextChecker`, `UDScriptIndex`, `UDZipWriter` |
 | **Coordinator** runs a process by asking others, deciding little | the players (`UDGuiPlayer`, `UDMenuPlayer`, `UDEffectPreview`, `UDShaderPreview`, `UDParticlePreview`), `UQExtension`, `UQCommands`, `UQBuildSystem`, the language servers (`UDGameLanguageServer` and its subclasses) |
 | **Controller** decides how a view answers the user | the editors (`UDBaseEditorViewController`, `UDStructuredTextEditorViewController` and its subclasses, `UDDeclEditorViewController` and its), `UDTransportController`, the canvases (`UDMenuCanvas`, `rvGEWorkspace`) |
-| **Interfacer** turns objects into what a person or another program sees, and back | `UQEditorHost` (an editor in a UDCode tab), `UQSourceDocument`, `UQDeclDocument`, `UQPakDocument` (UDCode's documents), `UDDeclIncrementalStore` (Core Data over the decl manager), the timelines (`UDFXTimelineView`, `UDEffectTimelineView`), `UDEffectStageView` |
+| **Interfacer** turns objects into what a person or another program sees, and back | `UQEditorHost` (an editor in a UDCode tab), `UQSourceDocument`, `UQDeclDocument`, `UQPakDocument` (UDCode's documents), `UDDeclIncrementalStore` (Core Data over the decl manager), the timelines (`UDFXTimelineView`, `UDEffectTimelineView`), `UDEffectStageView`, the effect inspector's views (`UDEffectColumnView` and its rows, fields, wells and flag buttons) |
 
 ## Where a responsibility goes
 
@@ -127,7 +127,11 @@ added beside it, by the same rules.
   differ (cull range, elasticity, file length).
 - **Decides:** the words a place in the text takes, and a group; whether a
   place names effects; an effect's path from its name; what a key is
-  written with when added.
+  written with when added; the keys, value groups and lists each type is
+  made with (each game's CreateEffect: a light has no shaders, single
+  player's flash no size); a group's pair or value group under any of its
+  names (vel, width); a key's value as its numbers, and back (a range's
+  max its min when not written).
 
 ### Effects system (`UDEffectSystem`; FxScheduler and FxPrimitives, ported)
 - **Knows:** the effects alive and scheduled, its time and its random sequence.
@@ -145,7 +149,8 @@ added beside it, by the same rules.
   its origin.
 - **Does:** plays to a time from the start, frame by frame, drawing the
   last one, so a time is always the same frame; draws the floor, lights'
-  dots, 2D pictures and the chosen primitive's mark; shakes the view.
+  dots, 2D pictures and the chosen primitive's mark; shakes the view;
+  gives a shader's picture (its first stage's image) for a list of them.
 - **Collaborates with:** `UDEffectSystem`, `UDEffectFloor`,
   `UDShaderRenderer`, `UDGuiGLView` (or `UDSoftwareRenderer`), `UDTransportController`.
 
@@ -197,12 +202,22 @@ added beside it, by the same rules.
 
 ### Effect editor (`UDEffectEditorViewController`)
 - **Does:** shows the effect file's primitives (a table and a timeline),
-  the chosen one's keys and value groups (an outline) and flags (two
-  tables), and the preview; turns the user's changes (a value typed, a flag
-  ticked, a key or primitive added, duplicated or taken out, an origin
-  dragged on the stage) into the file's edits, one Undo each.
+  the preview, and in the inspector the file's own key (Effect) and the
+  chosen primitive's (Primitive): the rows its type is made with, as the
+  dialect says, each control showing its part of its key's value; turns the
+  user's changes (a number typed, a colour, a flag ticked, a name typed or
+  picked, a primitive added, duplicated or taken out, an origin dragged on
+  the stage) into the file's edits, one Undo each, adding a value group
+  with its first key and taking it out with its last.
 - **Collaborates with:** `UDEffectFile`, `UDEffectDialect`, `UDEffectPreview`,
-  `UDEffectTimelineView`, `UDEffectStageView`, `UDTransportController`.
+  `UDEffectTimelineView`, `UDEffectStageView`, the inspector's views,
+  `UDReferencePicker`, `UDTransportController`.
+
+### Effect inspector's views (`UDEffectColumnView`, `UDEffectGroupView`, `UDEffectRowView`, `UDEffectListView`, `UDEffectValueField`, `UDEffectColorWell`, `UDEffectFlagButton`)
+- **Know:** what they show, as the XIB says (user-defined attributes): a
+  row its key, a group its value group, a field which of the key's
+  numbers, a well which colour, a button which flag.
+- **Do:** a column stacks the rows and groups shown, as tall as they are.
 
 ### Players (`UDGuiPlayer`, `UDMenuPlayer`)
 - **Does:** run a GUI or a menu file as the game runs it: its clock, the

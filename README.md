@@ -142,8 +142,12 @@ sits in UDCode, [UDCode](docs/UDCODE.md).
   using the game's own shaders. Its primitives are lanes on a timeline;
   click a lane to choose one, or drag along it to scrub. A time is always
   the same frame, and New Take plays it again with other random numbers.
-  The chosen primitive's keys and value groups (rgb, alpha, size, …) are
-  edited in the inspector, and its flags are ticked. Primitives are added
+  The inspector shows the chosen primitive as the shader editor shows a
+  stage: groups of fields for what its type is made with (count, life,
+  origin, velocity, a range's min and max, a vector's x, y and z), colour
+  wells for its rgb, its value groups' start, end and flags, its flags and
+  spawn flags ticked, and its shaders (with their pictures), models,
+  sounds and effects in lists picked from the game's. Primitives are added
   from the game's types, duplicated and taken out. Every edit plays at once
   and rewrites only its tokens, and is undone as one. The file is read as
   single player and multiplayer each read it, their words and physics

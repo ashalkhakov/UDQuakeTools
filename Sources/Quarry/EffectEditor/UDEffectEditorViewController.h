@@ -2,18 +2,23 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * UDEffectEditorViewController.h — a Jedi Academy effect file
  * (effects/…/(name).efx) as its primitives, each over the effect's time,
- * the effect playing as the game plays it (UDEffectPreview): a primitive's
- * keys and its value groups in the inspector, its flags ticked. Each edit
- * writes its tokens and nothing else (UDEffectFile's), one Undo, and the
- * effect plays again as it now is, at the time it was at. What either game
- * prints reading the file is in the tab's Issues.
+ * the effect playing as the game plays it (UDEffectPreview). The
+ * inspector's Effect pane is the file's own key, its Primitive pane the
+ * chosen primitive's, as the shader editor's: a column of titled groups,
+ * each key a row of fields of its numbers (a range's min and max, a
+ * vector's x, y, z), colours, ticked flags or lists of names (with a
+ * picker), only those the primitive's type is made with
+ * (UDEffectDialect's keysReadByType:). Each edit writes its tokens and
+ * nothing else (UDEffectFile's), one Undo, and the effect plays again as
+ * it now is, at the time it was at. What either game prints reading the
+ * file is in the tab's Issues.
  */
 
 #import "UDStructuredTextEditorViewController.h"
 #import "UDBaseEditorViewController.h"
 
 @class UDEffectFile, UDEffectDialect, UDEffectPreview, UDEffectTimelineView, UDEffectStageView, UDTransportController,
-    UDGPGroup;
+    UDGPGroup, UDEffectColumnView;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -21,7 +26,7 @@ NS_ASSUME_NONNULL_BEGIN
 extern NSString *const UDEffectSource;
 
 @interface UDEffectEditorViewController : UDStructuredTextEditorViewController
-    <UDInspecting, NSTableViewDataSource, NSTableViewDelegate, NSOutlineViewDataSource, NSOutlineViewDelegate>
+    <UDInspecting, NSTableViewDataSource, NSTableViewDelegate>
 
 // The view (UDEffectView.xib)
 @property (weak) IBOutlet NSTableView *primitivesTable;
@@ -35,17 +40,19 @@ extern NSString *const UDEffectSource;
 @property (weak) IBOutlet NSPopUpButton *dialectPopUp;
 @property (weak) IBOutlet NSButton *floorButton;
 @property (weak) IBOutlet NSTextField *statusField;
-// The inspector's: the chosen primitive's keys (the effect's, none chosen)
-@property (strong) IBOutlet NSView *keysView;
-@property (weak) IBOutlet NSTextField *keysTitleField;
-@property (weak) IBOutlet NSOutlineView *keysOutline;
-@property (weak) IBOutlet NSPopUpButton *addKeyPopUp;
-@property (weak) IBOutlet NSButton *removeKeyButton;
-@property (weak) IBOutlet NSTextField *keysProblemField;
-// and its flags
-@property (strong) IBOutlet NSView *flagsView;
-@property (weak) IBOutlet NSTableView *flagsTable;
-@property (weak) IBOutlet NSTableView *spawnFlagsTable;
+// The inspector's Effect pane: the file's own key (repeatDelay)
+@property (strong) IBOutlet NSView *effectView;
+@property (weak) IBOutlet UDEffectColumnView *effectColumn;
+@property (weak) IBOutlet NSTextField *effectSummaryField;
+@property (weak) IBOutlet NSTextField *effectProblemField;
+// and its Primitive pane: the chosen primitive's keys, its value groups, its flags
+@property (strong) IBOutlet NSView *primitiveView;
+@property (weak) IBOutlet NSScrollView *primitiveScroll;
+@property (weak) IBOutlet UDEffectColumnView *primitiveColumn;
+@property (weak) IBOutlet NSTextField *primitiveTitleField;
+@property (weak) IBOutlet NSTextField *primitiveSummaryField;
+@property (weak) IBOutlet NSTextField *noPrimitiveField;
+@property (weak) IBOutlet NSTextField *primitiveProblemField;
 
 /// The file as read (and edited since).
 @property (nonatomic, readonly, nullable) UDEffectFile *effectFile;
@@ -63,15 +70,34 @@ extern NSString *const UDEffectSource;
 /// one Undo; NO, and why, where it cannot be.
 - (BOOL)setValue:(NSString *)value ofKey:(NSString *)key inGroup:(UDGPGroup *)group
          problem:(NSString *_Nullable *_Nullable)problem;
-/// The flag @a name in or out of @a key ("flags", "spawnFlags") of the
-/// chosen primitive, one Undo.
-- (BOOL)setFlag:(NSString *)name of:(NSString *)key on:(BOOL)on;
+/// @a key of the chosen primitive (of its value group @a groupName: rgb,
+/// alpha, …; nil, its own) made @a value, under the name it is written
+/// with (vel for velocity); nil takes it out. The value group is added
+/// for it, and taken out with its last key. One Undo.
+- (BOOL)setValue:(nullable NSString *)value ofKey:(NSString *)key inValueGroup:(nullable NSString *)groupName
+         problem:(NSString *_Nullable *_Nullable)problem;
+/// The flag @a name in or out of @a key ("flags", "spawnFlags", a value
+/// group's "flags"; materialImpact's "shellsound") of the chosen primitive
+/// (its value group @a groupName), one Undo.
+- (BOOL)setFlag:(NSString *)name of:(NSString *)key inValueGroup:(nullable NSString *)groupName on:(BOOL)on;
+/// The names of the chosen primitive's @a key (shaders, sounds, playfx, …),
+/// and them made @a names (none: the key taken out), one Undo.
+- (NSArray<NSString *> *)namesOfList:(NSString *)key;
+- (BOOL)setNames:(NSArray<NSString *> *)names ofList:(NSString *)key;
+
+/// A field's number (or name) written; a well's colour; a flag ticked.
+- (IBAction)changeValue:(nullable id)sender;
+- (IBAction)setColorOfWell:(nullable id)sender;
+- (IBAction)changeFlag:(nullable id)sender;
+/// A list's: a name picked and added; the chosen one taken out; another
+/// picked for the chosen one.
+- (IBAction)addListItem:(nullable id)sender;
+- (IBAction)removeListItem:(nullable id)sender;
+- (IBAction)pickListItem:(nullable id)sender;
 
 - (IBAction)addPrimitive:(nullable id)sender;
 - (IBAction)removePrimitive:(nullable id)sender;
 - (IBAction)duplicatePrimitive:(nullable id)sender;
-- (IBAction)addKey:(nullable id)sender;
-- (IBAction)removeKey:(nullable id)sender;
 - (IBAction)chooseDialect:(nullable id)sender;
 - (IBAction)newTake:(nullable id)sender;
 - (IBAction)toggleFloor:(nullable id)sender;

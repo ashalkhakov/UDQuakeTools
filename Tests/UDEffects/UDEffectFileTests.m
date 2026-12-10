@@ -407,6 +407,87 @@ static NSString *const UDLanternText =
     XCTAssertEqualObjects([[UDEffectDialect word:@"repeatDelay" in:mp.topLevelKeys] placeholderValueInGroup:nil], @"0");
 }
 
+- (void)testWhatEachTypeIsMadeWith {
+    UDEffectDialect *mp = [UDEffectDialect multiplayer], *sp = [UDEffectDialect singlePlayer];
+    // every type: its count, its delay, where it is made, its flags
+    for (UDEffectWord *type in mp.primitiveTypes) {
+        for (NSString *key in @[ @"count", @"delay", @"origin", @"flags", @"spawnFlags" ]) {
+            XCTAssertTrue([mp type:(UDEffectPrimitiveType)type.value reads:key], @"%@ %@", type.name, key);
+        }
+    }
+    // FX_AddParticle's arguments
+    for (NSString *key in @[ @"life", @"velocity", @"acceleration", @"gravity", @"rotation", @"rotationDelta", @"min", @"bounce",
+                             @"deathfx", @"impactfx", @"shaders", @"rgb", @"alpha", @"size", @"wind" ]) {
+        XCTAssertTrue([mp type:UDEffectPrimitiveParticle reads:key], @"a particle's %@", key);
+    }
+    for (NSString *key in @[ @"origin2", @"size2", @"length", @"sounds", @"models", @"emitfx", @"playfx", @"angle" ]) {
+        XCTAssertFalse([mp type:UDEffectPrimitiveParticle reads:key], @"not a particle's %@", key);
+    }
+    XCTAssertTrue([mp type:UDEffectPrimitiveLine reads:@"origin2"]);
+    XCTAssertTrue([mp type:UDEffectPrimitiveCylinder reads:@"size2"]);
+    XCTAssertTrue([mp type:UDEffectPrimitiveTail reads:@"length"]);
+    XCTAssertTrue([mp type:UDEffectPrimitiveEmitter reads:@"models"]);
+    XCTAssertTrue([mp type:UDEffectPrimitiveEmitter reads:@"emitfx"]);
+    XCTAssertFalse([mp type:UDEffectPrimitiveEmitter reads:@"shaders"], @"an emitter's media are its models");
+    XCTAssertEqualObjects([mp keysReadByType:UDEffectPrimitiveSound],
+                          (@[ @"name", @"count", @"delay", @"origin", @"radius", @"height", @"flags", @"spawnFlags", @"sounds" ]));
+    XCTAssertTrue([mp type:UDEffectPrimitiveFxRunner reads:@"playfx"]);
+    XCTAssertFalse([mp type:UDEffectPrimitiveFxRunner reads:@"rgb"]);
+    XCTAssertTrue([mp type:UDEffectPrimitiveCameraShake reads:@"intensity"]);
+    XCTAssertFalse([mp type:UDEffectPrimitiveDecal reads:@"life"], @"a decal stays as long as marks do");
+    XCTAssertFalse([mp type:UDEffectPrimitiveLight reads:@"alpha"]);
+    XCTAssertFalse([mp type:UDEffectPrimitiveLight reads:@"shaders"], @"FX_AddLight is given no media");
+    // where the games differ
+    XCTAssertTrue([sp type:UDEffectPrimitiveParticle reads:@"cullrange"]);
+    XCTAssertFalse([mp type:UDEffectPrimitiveParticle reads:@"cullrange"]);
+    XCTAssertFalse([sp type:UDEffectPrimitiveParticle reads:@"wind"]);
+    XCTAssertTrue([mp type:UDEffectPrimitiveScreenFlash reads:@"size"]);
+    XCTAssertFalse([sp type:UDEffectPrimitiveScreenFlash reads:@"alpha"], @"single player's FX_AddFlash is given no size, no alpha");
+    XCTAssertTrue([sp type:UDEffectPrimitiveLine reads:@"impactfx"]);
+}
+
+- (void)testAPairIsFoundUnderAnyOfItsNames {
+    UDEffectDialect *mp = [UDEffectDialect multiplayer];
+    UDEffectFile *file = [self read:@"Particle\n{\n\tvel 1 2 3\n\tflag useAlpha\n\twidth\n\t{\n\t\tstart 2\n\t}\n}\n"];
+    UDGPGroup *primitive = file.topLevel.subGroups[0];
+    XCTAssertEqual([mp typeOfGroup:primitive], UDEffectPrimitiveParticle, @"the type's name, case aside");
+    XCTAssertEqualObjects([mp pairOfKey:@"velocity" inGroup:primitive].name.text, @"vel");
+    XCTAssertEqualObjects([mp pairOfKey:@"flags" inGroup:primitive].topValue, @"useAlpha");
+    XCTAssertNil([mp pairOfKey:@"acceleration" inGroup:primitive]);
+    UDGPGroup *size = [mp valueGroupNamed:@"size" inPrimitive:primitive];
+    XCTAssertEqualObjects(size.name.text, @"width");
+    XCTAssertEqualObjects([mp pairOfKey:@"start" inGroup:size].topValue, @"2");
+    XCTAssertNil([mp valueGroupNamed:@"length" inPrimitive:primitive]);
+}
+
+- (void)testAKeysNumbersAreReadAndWritten {
+    UDEffectDialect *mp = [UDEffectDialect multiplayer];
+    UDEffectWord *life = [UDEffectDialect word:@"life" in:mp.primitiveKeys];
+    XCTAssertEqual([life numberCountInGroup:nil], 2u);
+    XCTAssertEqual([life requiredNumberCountInGroup:nil], 1u);
+    XCTAssertEqualObjects([life numbersOfValue:@"500" inGroup:nil], (@[ @"500", @"" ]));
+    XCTAssertEqualObjects(([life valueOfNumbers:@[ @"500", @"" ] inGroup:nil]), @"500");
+    XCTAssertEqualObjects(([life valueOfNumbers:@[ @"", @"900" ] inGroup:nil]), @"0 900", @"a min not given is 0");
+    XCTAssertNil(([life valueOfNumbers:@[ @"", @"" ] inGroup:nil]), @"none given: none written");
+    UDEffectWord *origin = [UDEffectDialect word:@"origin" in:mp.primitiveKeys];
+    XCTAssertEqual([origin numberCountInGroup:nil], 6u);
+    XCTAssertEqual([origin requiredNumberCountInGroup:nil], 3u);
+    XCTAssertEqualObjects(([origin valueOfNumbers:@[ @"1", @"", @"3", @"", @"5", @"" ] inGroup:nil]), @"1 0 3 1 5 3",
+                          @"the greatest's not given: the least's");
+    XCTAssertEqual([[UDEffectDialect word:@"min" in:mp.primitiveKeys] numberCountInGroup:nil], 3u);
+    XCTAssertEqual([[UDEffectDialect word:@"angle" in:mp.primitiveKeys] numberCountInGroup:nil], 6u);
+    XCTAssertEqual([[UDEffectDialect word:@"cullrange" in:mp.primitiveKeys] numberCountInGroup:nil], 1u);
+    XCTAssertEqual([[UDEffectDialect word:@"repeatDelay" in:mp.topLevelKeys] numberCountInGroup:nil], 1u);
+    for (NSString *key in @[ @"name", @"flags", @"shaders", @"playfx", @"materialImpact" ]) {
+        XCTAssertEqual([[UDEffectDialect word:key in:mp.primitiveKeys] numberCountInGroup:nil], 0u, @"%@ is no numbers", key);
+    }
+    UDEffectWord *start = [UDEffectDialect word:@"start" in:mp.groupKeys];
+    XCTAssertEqual([start numberCountInGroup:@"rgb"], 6u, @"a colour, or two to pick between");
+    XCTAssertEqual([start requiredNumberCountInGroup:@"rgb"], 3u);
+    XCTAssertEqual([start numberCountInGroup:@"alpha"], 2u);
+    XCTAssertEqualObjects([start numbersOfValue:@"1 0.5 0.2" inGroup:@"rgb"], (@[ @"1", @"0.5", @"0.2", @"", @"", @"" ]));
+}
+
 - (void)testAValueIsWrittenOverAndTheRestMovesWithIt {
     UDEffectFile *file = [self read:UDLanternText];
     UDGPGroup *particle = file.topLevel.subGroups[0];

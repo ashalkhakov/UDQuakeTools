@@ -9,7 +9,7 @@
 
 #import <Foundation/Foundation.h>
 
-@class UDGPPlace, UDGPGroup;
+@class UDGPPlace, UDGPGroup, UDGPValue;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -69,6 +69,22 @@ enum {
 /// syntax's numbers 0 (a colour white), its names as the syntax names them;
 /// empty for flags, added a word at a time.
 - (NSString *)placeholderValueInGroup:(nullable NSString *)group;
+
+/// How many numbers its value is written with in @a group (as
+/// placeholderValueInGroup:): all it may have, and those it must
+/// ("<min> [max]" 2 and 1; origin's 6 and 3; a bounding box corner's 3
+/// and 3; an rgb group's start 6 and 3); 0 for a value that is not
+/// numbers (a name, flags, a list).
+- (NSUInteger)numberCountInGroup:(nullable NSString *)group;
+- (NSUInteger)requiredNumberCountInGroup:(nullable NSString *)group;
+/// @a value's numbers, numberCountInGroup: of them, "" for those not
+/// written (a range's max, when it has only its min).
+- (NSArray<NSString *> *)numbersOfValue:(nullable NSString *)value inGroup:(nullable NSString *)group;
+/// The value @a numbers (numberCountInGroup: of them, "" for one not
+/// given) are written as: the ones it must have, "0" for one not given,
+/// then the rest, if any is given, each not given its required one's (a
+/// range's max its min); nil when none is given.
+- (nullable NSString *)valueOfNumbers:(NSArray<NSString *> *)numbers inGroup:(nullable NSString *)group;
 @end
 
 @interface UDEffectDialect : NSObject
@@ -110,6 +126,26 @@ enum {
 /// types, which are groups); a primitive's keys and value groups; a value
 /// group's keys.
 - (NSArray<UDEffectWord *> *)wordsOfGroup:(UDGPGroup *)group;
+
+/// The type of @a group, a primitive's (its name: particle, light, …);
+/// UDEffectPrimitiveNone for a name that is none of the dialect's.
+- (UDEffectPrimitiveType)typeOfGroup:(UDGPGroup *)group;
+/// The keys, value groups and lists CreateEffect makes a primitive of
+/// @a type with, as the dialect's FxScheduler does (FX_AddParticle's
+/// arguments, …): those any type is made with (name, count, delay, origin,
+/// radius and height for orgOnSphere and orgOnCylinder, flags, spawnFlags,
+/// single player's cullrange), and its own (life, velocity, rgb, shaders,
+/// …), each under the name it is known by for the type (a camera shake's
+/// bounce is its intensity).
+- (NSArray<NSString *> *)keysReadByType:(UDEffectPrimitiveType)type;
+/// Whether @a key (a name keysReadByType: gives) is one @a type is made with.
+- (BOOL)type:(UDEffectPrimitiveType)type reads:(NSString *)key;
+/// @a group's pair of @a key, under any of its names (vel, velocity;
+/// flag, flags): the first, as the game's FindPair; nil for none.
+- (nullable UDGPValue *)pairOfKey:(NSString *)key inGroup:(UDGPGroup *)group;
+/// A primitive's value group @a name (rgb, alpha, size, size2, length),
+/// under any of its names (width, size); nil for none.
+- (nullable UDGPGroup *)valueGroupNamed:(NSString *)name inPrimitive:(UDGPGroup *)primitive;
 
 /// Where the game looks for the effect a primitive names (playfx env/fire):
 /// RegisterEffect's file, "effects/env/fire.efx".

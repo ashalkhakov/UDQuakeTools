@@ -26,6 +26,8 @@ typedef NS_ENUM(NSInteger, UDReferenceKind) {
     UDReferenceCubeMaps,    // cube maps' names (name_px.tga …, name_forward.tga …)
     UDReferencePrograms,    // ARB programs, by their names under glprogs/
     UDReferenceNames,       // names the editor gives (joints, bodies, actions)
+    UDReferenceShaders,     // idTech 3's shaders, and images (what R_FindShader makes one of)
+    UDReferenceEffects,     // Jedi Academy's effects, as RegisterEffect is given them (env/fire)
 };
 
 /// A field that names something, and its picker (the "…" beside it).

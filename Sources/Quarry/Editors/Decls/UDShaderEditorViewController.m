@@ -13,6 +13,7 @@
 #import "UDShaderPreview.h"
 #import "UDShaderRenderer.h"
 #import "UDImageProgram.h"
+#import "UDImageAppKit.h"
 #import "UDIdTech3Images.h"
 #import "UDTransportController.h"
 #import <objc/runtime.h>
@@ -359,18 +360,6 @@ static NSPasteboardType const UDShaderStageRowType = @"org.udquaketools.shader-s
     return nil;
 }
 
-/// @a image as AppKit shows it.
-static NSImage *UDShaderImageFromPixels(UDImage *image) {
-    NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:image.width pixelsHigh:image.height
-                                                                 bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO
-                                                                colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:image.width * 4
-                                                                  bitsPerPixel:32];
-    memcpy(rep.bitmapData, image.pixels.bytes, (size_t)(image.width * image.height * 4));
-    NSImage *result = [[NSImage alloc] initWithSize:NSMakeSize(image.width, image.height)];
-    [result addRepresentation:rep];
-    return result;
-}
-
 /// What the game makes of the selected stage's image: the lightmap, a
 /// cinematic, its images (the first one's picture, as the game loads
 /// it), or that it does not get there.
@@ -402,7 +391,7 @@ static NSImage *UDShaderImageFromPixels(UDImage *image) {
         label = @"No image: the game draws its default image.";
     }
     self.previewLabel.stringValue = label;
-    self.stageImageView.image = pixels != nil ? UDShaderImageFromPixels(pixels) : nil;
+    self.stageImageView.image = pixels != nil ? [pixels ud_appKitImage] : nil;
 }
 
 @end

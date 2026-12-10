@@ -12,6 +12,7 @@
 #import "UDShaderRenderer.h"
 #import "UDSoftwareRenderer.h"
 #import "UDImageProgram.h"
+#import "UDImageAppKit.h"
 #import "UDGameWorkspace.h"
 #import "idFileSystem.h"
 #import "idDeclManager.h"
@@ -69,6 +70,8 @@ static const float UDEffectGridStep = 32, UDEffectGridExtent = 256;
 @property (nonatomic, readwrite, copy) NSString *notes;
 /// Shaders by their names (lower case, no extension); NSNull for the default.
 @property (nonatomic, strong) NSMutableDictionary<NSString *, id> *shaders;
+/// Each shader's picture (pictureOfShaderNamed:), NSNull for none.
+@property (nonatomic, strong) NSMutableDictionary<NSString *, id> *shaderPictures;
 /// The other effect files by their paths (lower case); NSNull where none is.
 @property (nonatomic, strong) NSMutableDictionary<NSString *, id> *otherFiles;
 @property (nonatomic, strong) UDShaderParser *floorShader, *lightShader, *markerShader;
@@ -141,6 +144,7 @@ static const float UDEffectGridStep = 32, UDEffectGridExtent = 256;
         _distance = 192;
         _showsFloor = YES;
         _shaders = [NSMutableDictionary dictionary];
+        _shaderPictures = [NSMutableDictionary dictionary];
         _otherFiles = [NSMutableDictionary dictionary];
         _shakes = [NSMutableArray array];
         _sounds = [NSMutableArray array];
@@ -607,6 +611,25 @@ static void UDMiddleOfOrigin(UDPrimitiveTemplate *primitive, float *middle) {
         self.shaders[key] = known;
     }
     return [known isKindOfClass:[UDShaderParser class]] ? known : nil;
+}
+
+- (NSImage *)pictureOfShaderNamed:(NSString *)name {
+    NSString *key = name.stringByDeletingPathExtension.lowercaseString;
+    if (key.length == 0) return nil;
+    id known = self.shaderPictures[key];
+    if (known == nil) {
+        UDShaderParser *shader = [self shaderNamed:name];
+        UDImage *pixels = nil;
+        for (UDShaderStageInfo *stage in shader.stages) {
+            if (!stage.active || stage.isLightmap || stage.isVideoMap || stage.imageNames.count == 0) continue;
+            if ([stage.imageNames[0] isEqualToString:@"*white"]) continue;
+            pixels = [self.renderer imageNamed:stage.imageNames[0]];
+            if (pixels != nil) break;
+        }
+        known = pixels != nil ? [pixels ud_appKitImage] : (id)[NSNull null];
+        self.shaderPictures[key] = known;
+    }
+    return [known isKindOfClass:[NSImage class]] ? known : nil;
 }
 
 - (nullable NSString *)_shaderTextNamed:(NSString *)name {

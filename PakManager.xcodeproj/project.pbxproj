@@ -3142,6 +3142,7 @@
 		7027C4CEE66499ABFACA1DC8 /* UDParticlePreview.m in Sources */ = {isa = PBXBuildFile; fileRef = 53580DCED01FFDF5E8C6CE83 /* UDParticlePreview.m */; };
 		62EA84EF8CD53581935B61CB /* UDShaderPreview.m in Sources */ = {isa = PBXBuildFile; fileRef = 7BC6C71072756B764FBB1E47 /* UDShaderPreview.m */; };
 		64D50B65419D6597AB499535 /* UDEffectPreview.m in Sources */ = {isa = PBXBuildFile; fileRef = 33350EFC355C29677C96886A /* UDEffectPreview.m */; };
+		90B38F9B1C876DD85C82959F /* UDImageAppKit.m in Sources */ = {isa = PBXBuildFile; fileRef = 7538FDCF663B83537E01F670 /* UDImageAppKit.m */; };
 		80516CECEAD6329EBC39AC63 /* UDTransportController.m in Sources */ = {isa = PBXBuildFile; fileRef = 0285F90CD6A9569047EE3274 /* UDTransportController.m */; };
 		F0C0B842AA9CB163CE0BBABA /* UDFXTimelineView.m in Sources */ = {isa = PBXBuildFile; fileRef = 481364967D51A060DC767609 /* UDFXTimelineView.m */; };
 		E936EAEBCAED3CDD1FB04F3A /* UDGuiPlayer.m in Sources */ = {isa = PBXBuildFile; fileRef = 54D41400C2635A6D3CB325C6 /* UDGuiPlayer.m */; };
@@ -3154,6 +3155,7 @@
 		D5D1C819D66A1A61C12113CA /* UDMenuCanvas.m in Sources */ = {isa = PBXBuildFile; fileRef = 0595F0F30F0C8EC620AF6932 /* UDMenuCanvas.m */; };
 		695E0C0FD84DB6FE6D4DD643 /* UDEffectEditorViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = E383E5801DD3FFE40226C369 /* UDEffectEditorViewController.m */; };
 		8953FD36E89510F5A146843D /* UDEffectStageView.m in Sources */ = {isa = PBXBuildFile; fileRef = 4828741E59F4D7DF17DE8424 /* UDEffectStageView.m */; };
+		74775963BE89579E4C2CE635 /* UDEffectInspectorViews.m in Sources */ = {isa = PBXBuildFile; fileRef = 9AA793B9994F45D08874D682 /* UDEffectInspectorViews.m */; };
 		EA104A22A052BF7EC5FF25C1 /* UDEffectTimelineView.m in Sources */ = {isa = PBXBuildFile; fileRef = 0A61C642A6E3CDB6F5CD3F0F /* UDEffectTimelineView.m */; };
 		4710B105C650208F749091A3 /* UDMenuPlayer.m in Sources */ = {isa = PBXBuildFile; fileRef = A7CD4849CC0B36410AE2936E /* UDMenuPlayer.m */; };
 		DD2C3D32AB43CAE5E7A90461 /* UDGuiEditorOptionsController.m in Sources */ = {isa = PBXBuildFile; fileRef = 26E42598212706C9B9B64803 /* UDGuiEditorOptionsController.m */; };
@@ -3274,6 +3276,7 @@
 		27CC78BF15A5299F8488291E /* UDParticlePreview.m in Sources */ = {isa = PBXBuildFile; fileRef = 53580DCED01FFDF5E8C6CE83 /* UDParticlePreview.m */; };
 		0477E091DC7B549C5C0D1A6F /* UDShaderPreview.m in Sources */ = {isa = PBXBuildFile; fileRef = 7BC6C71072756B764FBB1E47 /* UDShaderPreview.m */; };
 		17B5ABE5EFADA01970A6583D /* UDEffectPreview.m in Sources */ = {isa = PBXBuildFile; fileRef = 33350EFC355C29677C96886A /* UDEffectPreview.m */; };
+		02E50CA68F933BE4CEA524EA /* UDImageAppKit.m in Sources */ = {isa = PBXBuildFile; fileRef = 7538FDCF663B83537E01F670 /* UDImageAppKit.m */; };
 		6AC92E6239F8950026F644CE /* UDTransportController.m in Sources */ = {isa = PBXBuildFile; fileRef = 0285F90CD6A9569047EE3274 /* UDTransportController.m */; };
 		2218D370ECDB1AA5425A1E17 /* UDFXTimelineView.m in Sources */ = {isa = PBXBuildFile; fileRef = 481364967D51A060DC767609 /* UDFXTimelineView.m */; };
 		520B191E59FE099DCDD01A97 /* UDGuiPlayer.m in Sources */ = {isa = PBXBuildFile; fileRef = 54D41400C2635A6D3CB325C6 /* UDGuiPlayer.m */; };
@@ -3286,6 +3289,7 @@
 		195F4CF1FA5314C7C28C3BF3 /* UDMenuCanvas.m in Sources */ = {isa = PBXBuildFile; fileRef = 0595F0F30F0C8EC620AF6932 /* UDMenuCanvas.m */; };
 		B5FACF65F90CE0A62AEF2BC3 /* UDEffectEditorViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = E383E5801DD3FFE40226C369 /* UDEffectEditorViewController.m */; };
 		21CF3E8DC227400B18B4D3C9 /* UDEffectStageView.m in Sources */ = {isa = PBXBuildFile; fileRef = 4828741E59F4D7DF17DE8424 /* UDEffectStageView.m */; };
+		8962474139741B3545E45003 /* UDEffectInspectorViews.m in Sources */ = {isa = PBXBuildFile; fileRef = 9AA793B9994F45D08874D682 /* UDEffectInspectorViews.m */; };
 		5EAE44B026E7DF516E5E24E3 /* UDEffectTimelineView.m in Sources */ = {isa = PBXBuildFile; fileRef = 0A61C642A6E3CDB6F5CD3F0F /* UDEffectTimelineView.m */; };
 		F20C569A8C0E869D46A2E438 /* UDMenuPlayer.m in Sources */ = {isa = PBXBuildFile; fileRef = A7CD4849CC0B36410AE2936E /* UDMenuPlayer.m */; };
 		E71F4839B19756A4B80A9BCB /* UDGuiEditorOptionsController.m in Sources */ = {isa = PBXBuildFile; fileRef = 26E42598212706C9B9B64803 /* UDGuiEditorOptionsController.m */; };
@@ -4913,6 +4917,7 @@
 		25187EFA74DBCA91036A4C39 /* UDParticlePreview.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDParticlePreview.h; sourceTree = "<group>"; };
 		1595977E609B43B407CAD5D3 /* UDShaderPreview.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDShaderPreview.h; sourceTree = "<group>"; };
 		62C1E06B0D0455C6A580B4B2 /* UDEffectPreview.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDEffectPreview.h; sourceTree = "<group>"; };
+		F0E8A327C07A85E1E1411CA4 /* UDImageAppKit.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDImageAppKit.h; sourceTree = "<group>"; };
 		932342E93CE03E531C257071 /* ThirdParty/DMTabBar/DMTabBarItem.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = DMTabBarItem.h; path = ThirdParty/DMTabBar/DMTabBarItem.h; sourceTree = "<group>"; };
 		B38B29002205549DFD5CD5C8 /* ThirdParty/DMTabBar/DMTabBar.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = DMTabBar.h; path = ThirdParty/DMTabBar/DMTabBar.h; sourceTree = "<group>"; };
 		5C763FC8864FE17D895C5751 /* UDTabBadge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDTabBadge.h; sourceTree = "<group>"; };
@@ -4929,6 +4934,7 @@
 		5D4652E2527B2BF37DEFC0DF /* UDMenuCanvas.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDMenuCanvas.h; sourceTree = "<group>"; };
 		9DA54B8F7B61A8F0D1214968 /* UDEffectEditorViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDEffectEditorViewController.h; sourceTree = "<group>"; };
 		375828198B9B16A1533317CC /* UDEffectStageView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDEffectStageView.h; sourceTree = "<group>"; };
+		17CFC142E5645C559D86C98D /* UDEffectInspectorViews.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDEffectInspectorViews.h; sourceTree = "<group>"; };
 		1F4525069781A95154E5105E /* UDEffectTimelineView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDEffectTimelineView.h; sourceTree = "<group>"; };
 		0B0841E575D59798901B0FDE /* UDMenuPlayer.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDMenuPlayer.h; sourceTree = "<group>"; };
 		10143D0AE2C2FBE06C3BE774 /* UDGuiEditorOptionsController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDGuiEditorOptionsController.h; sourceTree = "<group>"; };
@@ -5043,6 +5049,7 @@
 		53580DCED01FFDF5E8C6CE83 /* UDParticlePreview.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDParticlePreview.m; sourceTree = "<group>"; };
 		7BC6C71072756B764FBB1E47 /* UDShaderPreview.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDShaderPreview.m; sourceTree = "<group>"; };
 		33350EFC355C29677C96886A /* UDEffectPreview.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDEffectPreview.m; sourceTree = "<group>"; };
+		7538FDCF663B83537E01F670 /* UDImageAppKit.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDImageAppKit.m; sourceTree = "<group>"; };
 		C736342910231F8D74351F93 /* ThirdParty/DMTabBar/DMTabBarItem.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = DMTabBarItem.m; path = ThirdParty/DMTabBar/DMTabBarItem.m; sourceTree = "<group>"; };
 		651703239E319D4BF8CCB714 /* ThirdParty/DMTabBar/DMTabBar.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = DMTabBar.m; path = ThirdParty/DMTabBar/DMTabBar.m; sourceTree = "<group>"; };
 		5AF451BB55BC43CA99A8CDEA /* UDTabBadge.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDTabBadge.m; sourceTree = "<group>"; };
@@ -5059,6 +5066,7 @@
 		0595F0F30F0C8EC620AF6932 /* UDMenuCanvas.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDMenuCanvas.m; sourceTree = "<group>"; };
 		E383E5801DD3FFE40226C369 /* UDEffectEditorViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDEffectEditorViewController.m; sourceTree = "<group>"; };
 		4828741E59F4D7DF17DE8424 /* UDEffectStageView.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDEffectStageView.m; sourceTree = "<group>"; };
+		9AA793B9994F45D08874D682 /* UDEffectInspectorViews.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDEffectInspectorViews.m; sourceTree = "<group>"; };
 		0A61C642A6E3CDB6F5CD3F0F /* UDEffectTimelineView.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDEffectTimelineView.m; sourceTree = "<group>"; };
 		A7CD4849CC0B36410AE2936E /* UDMenuPlayer.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDMenuPlayer.m; sourceTree = "<group>"; };
 		26E42598212706C9B9B64803 /* UDGuiEditorOptionsController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDGuiEditorOptionsController.m; sourceTree = "<group>"; };
@@ -6578,9 +6586,11 @@
 				25187EFA74DBCA91036A4C39 /* UDParticlePreview.h */,
 				1595977E609B43B407CAD5D3 /* UDShaderPreview.h */,
 				62C1E06B0D0455C6A580B4B2 /* UDEffectPreview.h */,
+				F0E8A327C07A85E1E1411CA4 /* UDImageAppKit.h */,
 				53580DCED01FFDF5E8C6CE83 /* UDParticlePreview.m */,
 				7BC6C71072756B764FBB1E47 /* UDShaderPreview.m */,
 				33350EFC355C29677C96886A /* UDEffectPreview.m */,
+				7538FDCF663B83537E01F670 /* UDImageAppKit.m */,
 				60EE84BD28A596CBC514BBFA /* UDTransportController.h */,
 				0285F90CD6A9569047EE3274 /* UDTransportController.m */,
 			);
@@ -6593,7 +6603,9 @@
 				1F4525069781A95154E5105E /* UDEffectTimelineView.h */,
 				0A61C642A6E3CDB6F5CD3F0F /* UDEffectTimelineView.m */,
 				375828198B9B16A1533317CC /* UDEffectStageView.h */,
+				17CFC142E5645C559D86C98D /* UDEffectInspectorViews.h */,
 				4828741E59F4D7DF17DE8424 /* UDEffectStageView.m */,
+				9AA793B9994F45D08874D682 /* UDEffectInspectorViews.m */,
 				9DA54B8F7B61A8F0D1214968 /* UDEffectEditorViewController.h */,
 				E383E5801DD3FFE40226C369 /* UDEffectEditorViewController.m */,
 			);
@@ -8107,6 +8119,7 @@
 				7027C4CEE66499ABFACA1DC8 /* UDParticlePreview.m in Sources */,
 				62EA84EF8CD53581935B61CB /* UDShaderPreview.m in Sources */,
 				64D50B65419D6597AB499535 /* UDEffectPreview.m in Sources */,
+				90B38F9B1C876DD85C82959F /* UDImageAppKit.m in Sources */,
 				80516CECEAD6329EBC39AC63 /* UDTransportController.m in Sources */,
 				F0C0B842AA9CB163CE0BBABA /* UDFXTimelineView.m in Sources */,
 				E936EAEBCAED3CDD1FB04F3A /* UDGuiPlayer.m in Sources */,
@@ -8119,6 +8132,7 @@
 				D5D1C819D66A1A61C12113CA /* UDMenuCanvas.m in Sources */,
 				695E0C0FD84DB6FE6D4DD643 /* UDEffectEditorViewController.m in Sources */,
 				8953FD36E89510F5A146843D /* UDEffectStageView.m in Sources */,
+				74775963BE89579E4C2CE635 /* UDEffectInspectorViews.m in Sources */,
 				EA104A22A052BF7EC5FF25C1 /* UDEffectTimelineView.m in Sources */,
 				4710B105C650208F749091A3 /* UDMenuPlayer.m in Sources */,
 				DD2C3D32AB43CAE5E7A90461 /* UDGuiEditorOptionsController.m in Sources */,
@@ -8206,6 +8220,7 @@
 				27CC78BF15A5299F8488291E /* UDParticlePreview.m in Sources */,
 				0477E091DC7B549C5C0D1A6F /* UDShaderPreview.m in Sources */,
 				17B5ABE5EFADA01970A6583D /* UDEffectPreview.m in Sources */,
+				02E50CA68F933BE4CEA524EA /* UDImageAppKit.m in Sources */,
 				6AC92E6239F8950026F644CE /* UDTransportController.m in Sources */,
 				2218D370ECDB1AA5425A1E17 /* UDFXTimelineView.m in Sources */,
 				520B191E59FE099DCDD01A97 /* UDGuiPlayer.m in Sources */,
@@ -8218,6 +8233,7 @@
 				195F4CF1FA5314C7C28C3BF3 /* UDMenuCanvas.m in Sources */,
 				B5FACF65F90CE0A62AEF2BC3 /* UDEffectEditorViewController.m in Sources */,
 				21CF3E8DC227400B18B4D3C9 /* UDEffectStageView.m in Sources */,
+				8962474139741B3545E45003 /* UDEffectInspectorViews.m in Sources */,
 				5EAE44B026E7DF516E5E24E3 /* UDEffectTimelineView.m in Sources */,
 				F20C569A8C0E869D46A2E438 /* UDMenuPlayer.m in Sources */,
 				E71F4839B19756A4B80A9BCB /* UDGuiEditorOptionsController.m in Sources */,

@@ -65,8 +65,10 @@
             for (NSUInteger i = 0; i < names.count; i++) [details addObject:i < field.details.count ? field.details[i] : @""];
             return names;
         case UDReferenceMaterials:
+        case UDReferenceShaders:
         case UDReferenceDecls: {
-            declType_t type = field.kind == UDReferenceMaterials ? DECL_MATERIAL : (declType_t)field.declType;
+            declType_t type = field.kind == UDReferenceMaterials ? DECL_MATERIAL
+                            : field.kind == UDReferenceShaders ? DECL_SHADER : (declType_t)field.declType;
             for (idDeclBase *decl in [declManager declsOfType:type forceParse:NO]) {
                 NSString *name = decl.name;
                 if (name.length == 0 || [seen containsObject:name.lowercaseString]) continue;
@@ -74,7 +76,7 @@
                 [names addObject:name];
                 [details addObject:decl.fileName.lastPathComponent ?: @""];
             }
-            if (field.kind == UDReferenceMaterials) {
+            if (field.kind == UDReferenceMaterials || field.kind == UDReferenceShaders) {
                 // an image is made a material of (idMaterial's default)
                 [self _files:imageFolders extensions:images stripped:YES what:@"image" into:names details:details seen:seen fileSystem:fileSystem];
             }
@@ -93,14 +95,26 @@
             }
             // fall through: the model files
         case UDReferenceModels:
-            [self _files:@[@"models"] extensions:@".lwo|.ase|.ma|.flt|.md5mesh|.md3" stripped:NO what:@"model"
+            // Jedi Academy's Ghoul2 models (.glm) among them
+            [self _files:@[@"models"] extensions:@".lwo|.ase|.ma|.flt|.md5mesh|.md3|.glm" stripped:NO what:@"model"
                     into:names details:details seen:seen fileSystem:fileSystem];
             break;
         case UDReferenceVideos:
             [self _files:@[@"video"] extensions:@".roq" stripped:NO what:@"video" into:names details:details seen:seen fileSystem:fileSystem];
             break;
         case UDReferenceSounds:
-            [self _files:@[@"sound"] extensions:@".wav|.ogg" stripped:NO what:@"sound" into:names details:details seen:seen fileSystem:fileSystem];
+            // Jedi Academy's .mp3s among them
+            [self _files:@[@"sound"] extensions:@".wav|.ogg|.mp3" stripped:NO what:@"sound" into:names details:details seen:seen fileSystem:fileSystem];
+            break;
+        case UDReferenceEffects:
+            // RegisterEffect's name: the file under effects/, its extension off
+            for (NSString *path in [fileSystem filesUnder:@[@"effects"] extensions:@[@".efx"]]) {
+                NSString *name = [path.stringByDeletingPathExtension substringFromIndex:@"effects/".length];
+                if ([seen containsObject:name.lowercaseString]) continue;
+                [seen addObject:name.lowercaseString];
+                [names addObject:name];
+                [details addObject:@"effect"];
+            }
             break;
         case UDReferenceCubeMaps:
             // R_LoadCubeImages' first side: _px for a cube map, _forward for a camera's

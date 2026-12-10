@@ -3,9 +3,11 @@
  * UDEffectEditorTests.m — Jedi Academy's effect files' tabs, opened through
  * the extension in a Jedi Academy project of the test's own files: an
  * effect of sparks, a light and a sound, its shader. Its view and its
- * inspector's load from their XIB, connected; each edit writes its tokens
- * and nothing else, one Undo that puts the text back as it was, and Redo;
- * the effect plays as it is edited, a time sought always the same frame.
+ * inspector's load from their XIB, connected; the inspector shows the rows
+ * a primitive's type is made with, and each edit through them (a number
+ * typed, a colour, a flag ticked, a name picked) writes its tokens and
+ * nothing else, one Undo that puts the text back as it was, and Redo; the
+ * effect plays as it is edited, a time sought always the same frame.
  */
 
 #import "UDQuarryTestCase.h"
@@ -21,6 +23,8 @@
 #import "UDTransportController.h"
 #import "UDShaderRenderer.h"
 #import "UDSoftwareRenderer.h"
+#import "UDEffectInspectorViews.h"
+#import "UDReferencePicker.h"
 
 // An original effect: sparks thrown up, a flash of light, a crackle.
 static NSString *const UDTestEffect =
@@ -134,15 +138,51 @@ static NSString *const UDEffectPath = @"effects/udtest/sparks.efx";
     XCTAssertEqual(editor.effectFile.multiplayer.primitives.count, again.multiplayer.primitives.count);
 }
 
-/// The row of the keys outline whose key is @a key.
-- (NSInteger)rowOfKey:(NSString *)key in:(UDEffectEditorViewController *)editor {
-    NSOutlineView *outline = editor.keysOutline;
-    NSTableColumn *column = [outline tableColumnWithIdentifier:@"key"];
-    for (NSInteger row = 0; row < outline.numberOfRows; row++) {
-        id item = [outline itemAtRow:row];
-        if ([[editor outlineView:outline objectValueForTableColumn:column byItem:item] isEqual:key]) return row;
+/// The inspector's row of @a key (in the value group @a group; nil, the
+/// primitive's own) in @a column.
+- (UDEffectRowView *)row:(NSString *)key group:(nullable NSString *)group in:(NSView *)column {
+    for (UDEffectRowView *row in UDEffectViewsOfClass(column, [UDEffectRowView class])) {
+        NSString *its = row.group.groupName.length > 0 ? row.group.groupName : nil;
+        if ([row.keyName isEqualToString:key] && (its == group || [its isEqualToString:group])) return row;
     }
-    return -1;
+    return nil;
+}
+
+/// Its field of @a part of @a key's numbers.
+- (UDEffectValueField *)field:(NSString *)key part:(NSInteger)part group:(nullable NSString *)group in:(NSView *)column {
+    for (UDEffectValueField *field in UDEffectViewsOfClass([self row:key group:group in:column], [UDEffectValueField class])) {
+        if (field.part == part) return field;
+    }
+    return nil;
+}
+
+/// @a text typed into @a field, and the field left.
+- (void)type:(NSString *)text into:(UDEffectValueField *)field of:(UDEffectEditorViewController *)editor {
+    XCTAssertNotNil(field);
+    field.stringValue = text;
+    [NSApp sendAction:field.action to:field.target from:field];
+}
+
+/// Whether @a key's row (of @a group) is shown: its own and its group's.
+- (BOOL)shows:(NSString *)key group:(nullable NSString *)group in:(UDEffectEditorViewController *)editor {
+    UDEffectRowView *row = [self row:key group:group in:editor.primitiveColumn];
+    XCTAssertNotNil(row, @"a row of %@", key);
+    return row != nil && !row.isHidden && !row.group.isHidden;
+}
+
+/// The flag button of @a flag in @a key's row.
+- (UDEffectFlagButton *)flag:(NSString *)flag of:(NSString *)key group:(nullable NSString *)group in:(UDEffectEditorViewController *)editor {
+    for (UDEffectFlagButton *button in UDEffectViewsOfClass([self row:key group:group in:editor.primitiveColumn], [UDEffectFlagButton class])) {
+        if ([button.flagName isEqualToString:flag]) return button;
+    }
+    return nil;
+}
+
+/// The list row of @a key.
+- (UDEffectListView *)list:(NSString *)key in:(UDEffectEditorViewController *)editor {
+    UDEffectRowView *row = [self row:key group:nil in:editor.primitiveColumn];
+    XCTAssertTrue([row isKindOfClass:[UDEffectListView class]]);
+    return (UDEffectListView *)row;
 }
 
 - (void)testTheViewAndTheInspectorLoadConnected {
@@ -160,143 +200,269 @@ static NSString *const UDEffectPath = @"effects/udtest/sparks.efx";
     XCTAssertNotNil(editor.dialectPopUp);
     XCTAssertNotNil(editor.floorButton);
     XCTAssertNotNil(editor.statusField);
-    XCTAssertNotNil(editor.keysView);
-    XCTAssertNotNil(editor.keysTitleField);
-    XCTAssertNotNil(editor.keysOutline);
-    XCTAssertNotNil(editor.addKeyPopUp);
-    XCTAssertNotNil(editor.removeKeyButton);
-    XCTAssertNotNil(editor.keysProblemField);
-    XCTAssertNotNil(editor.flagsView);
-    XCTAssertNotNil(editor.flagsTable);
-    XCTAssertNotNil(editor.spawnFlagsTable);
+    XCTAssertNotNil(editor.effectView);
+    XCTAssertTrue([editor.effectColumn isKindOfClass:[UDEffectColumnView class]]);
+    XCTAssertNotNil(editor.effectSummaryField);
+    XCTAssertNotNil(editor.effectProblemField);
+    XCTAssertNotNil(editor.primitiveView);
+    XCTAssertNotNil(editor.primitiveScroll);
+    XCTAssertTrue([editor.primitiveColumn isKindOfClass:[UDEffectColumnView class]]);
+    XCTAssertNotNil(editor.primitiveTitleField);
+    XCTAssertNotNil(editor.primitiveSummaryField);
+    XCTAssertNotNil(editor.noPrimitiveField);
+    XCTAssertNotNil(editor.primitiveProblemField);
     XCTAssertEqual(editor.primitivesTable.dataSource, (id)editor);
-    XCTAssertEqual(editor.keysOutline.dataSource, (id)editor);
-    XCTAssertEqual(editor.flagsTable.dataSource, (id)editor);
-    XCTAssertEqual(editor.spawnFlagsTable.dataSource, (id)editor);
+    // each control says what it is of (the XIB's attributes), and sends its edit to the editor
+    NSArray *fields = UDEffectViewsOfClass(editor.primitiveColumn, [UDEffectValueField class]);
+    XCTAssertGreaterThan(fields.count, 40u);
+    for (UDEffectValueField *field in [fields arrayByAddingObjectsFromArray:UDEffectViewsOfClass(editor.effectColumn, [UDEffectValueField class])]) {
+        XCTAssertGreaterThan(field.row.keyName.length, 0u, @"a field of a key");
+        XCTAssertEqual(field.target, (id)editor);
+        XCTAssertEqualObjects(NSStringFromSelector(field.action), @"changeValue:");
+    }
+    NSArray *wells = UDEffectViewsOfClass(editor.primitiveColumn, [UDEffectColorWell class]);
+    XCTAssertEqual(wells.count, 4u, @"rgb's start and end, each its least and greatest");
+    for (UDEffectColorWell *well in wells) {
+        XCTAssertEqualObjects(well.row.group.groupName, @"rgb");
+        XCTAssertEqualObjects(NSStringFromSelector(well.action), @"setColorOfWell:");
+    }
+    NSArray *flags = UDEffectViewsOfClass(editor.primitiveColumn, [UDEffectFlagButton class]);
+    XCTAssertEqual(flags.count, 17u + 15u + 5u * 5u + 1u, @"flags, spawn flags, five value groups' flags, shellsound");
+    for (UDEffectFlagButton *button in flags) {
+        XCTAssertGreaterThan(button.flagName.length, 0u);
+        XCTAssertEqual(button.target, (id)editor);
+    }
+    NSArray *lists = UDEffectViewsOfClass(editor.primitiveColumn, [UDEffectListView class]);
+    XCTAssertEqual(lists.count, 7u, @"shaders, models, sounds, emitfx, impactfx, deathfx, playfx");
+    for (UDEffectListView *list in lists) {
+        XCTAssertEqual(list.table.dataSource, (id)editor, @"%@'s table", list.keyName);
+        XCTAssertEqual(list.table.delegate, (id)editor);
+    }
     XCTAssertEqual(editor.timelineView.target, editor);
     XCTAssertEqual(editor.stageView.preview, editor.preview);
     XCTAssertEqual(editor.transport.playable, (id)editor.preview);
 
     NSArray<UDEditorPane *> *panes = editor.inspectorPanes;
     XCTAssertEqual(panes.count, 2u);
-    XCTAssertEqual(panes.firstObject.view, editor.keysView);
-    XCTAssertEqual(panes.lastObject.view, editor.flagsView);
+    XCTAssertEqual(panes.firstObject.view, editor.effectView);
+    XCTAssertEqual(panes.lastObject.view, editor.primitiveView);
 
     // the file's primitives, a row and a lane each; the effect's own key
     XCTAssertEqual(editor.primitivesTable.numberOfRows, 3);
     XCTAssertEqual(editor.timelineView.primitives.count, 3u);
-    XCTAssertEqualObjects(editor.keysTitleField.stringValue, @"The effect");
-    XCTAssertGreaterThanOrEqual([self rowOfKey:@"repeatDelay" in:editor], 0);
+    XCTAssertEqualObjects([self field:@"repeatDelay" part:0 group:nil in:editor.effectColumn].stringValue, @"1200");
+    XCTAssertTrue([editor.effectSummaryField.stringValue containsString:@"3 primitives"], @"%@", editor.effectSummaryField.stringValue);
+    XCTAssertFalse(editor.noPrimitiveField.isHidden, @"none chosen");
+    XCTAssertTrue(editor.primitiveScroll.isHidden);
     // a type of each a primitive can be, offered
     XCTAssertNotNil([editor.addPrimitivePopUp itemWithTitle:@"decal"]);
     XCTAssertNotNil([editor.addPrimitivePopUp itemWithTitle:@"fxrunner"]);
     XCTAssertEqual(editor.effectFile.problems.count, 0u, @"%@", editor.effectFile.problems);
 }
 
-- (void)testAValueIsWrittenOverAndUndone {
+- (void)testTheRowsAreThoseItsTypeIsMadeWith {
+    UDEffectEditorViewController *editor = [self openEffect];
+    if (editor == nil) return;
+    [editor selectPrimitiveAtIndex:0];      // the sparks: a particle
+    XCTAssertTrue(editor.noPrimitiveField.isHidden);
+    XCTAssertEqualObjects(editor.primitiveTitleField.stringValue, @"Particle \u201Csparks\u201D");
+    XCTAssertEqualObjects(editor.primitiveSummaryField.stringValue, [UDEffectDialect word:@"particle" in:editor.dialect.primitiveTypes].summary);
+    for (NSString *key in @[ @"name", @"count", @"life", @"delay", @"origin", @"velocity", @"gravity", @"wind", @"rotation",
+                             @"bounce", @"shaders", @"impactfx", @"flags", @"spawnFlags", @"materialImpact" ]) {
+        XCTAssertTrue([self shows:key group:nil in:editor], @"a particle's %@", key);
+    }
+    for (NSString *key in @[ @"origin2", @"models", @"sounds", @"playfx", @"emitfx", @"density", @"angle", @"intensity", @"cullrange" ]) {
+        XCTAssertFalse([self shows:key group:nil in:editor], @"not a particle's %@", key);
+    }
+    for (NSString *group in @[ @"rgb", @"alpha", @"size" ]) XCTAssertTrue([self shows:@"start" group:group in:editor], @"%@", group);
+    for (NSString *group in @[ @"size2", @"length" ]) XCTAssertFalse([self shows:@"start" group:group in:editor], @"%@", group);
+    // the shown ones stacked: each row under the last
+    UDEffectRowView *life = [self row:@"life" group:nil in:editor.primitiveColumn];
+    UDEffectRowView *delay = [self row:@"delay" group:nil in:editor.primitiveColumn];
+    XCTAssertEqual(NSMinY(delay.frame), NSMaxY(life.frame));
+    XCTAssertEqualWithAccuracy(NSHeight(editor.primitiveColumn.frame),
+                               NSMaxY([editor.primitiveColumn.subviews.lastObject frame]), 0.5, @"the column as tall as its groups");
+
+    [editor selectPrimitiveAtIndex:1];      // the light: a size, a colour, a life
+    XCTAssertTrue([self shows:@"life" group:nil in:editor]);
+    XCTAssertFalse([self shows:@"velocity" group:nil in:editor]);
+    XCTAssertFalse([self shows:@"shaders" group:nil in:editor]);
+    XCTAssertTrue([self shows:@"start" group:@"size" in:editor]);
+    XCTAssertFalse([self shows:@"start" group:@"alpha" in:editor]);
+
+    [editor selectPrimitiveAtIndex:2];      // the sound
+    XCTAssertTrue([self shows:@"sounds" group:nil in:editor]);
+    XCTAssertFalse([self shows:@"life" group:nil in:editor]);
+    XCTAssertFalse([self shows:@"start" group:@"rgb" in:editor]);
+    UDEffectRowView *motion = [self row:@"velocity" group:nil in:editor.primitiveColumn];
+    XCTAssertTrue(motion.group.isHidden, @"a group none of whose rows it has");
+
+    // a camera shake's bounce is its intensity
+    [editor.addPrimitivePopUp selectItemWithTitle:@"cameraShake"];
+    [editor addPrimitive:editor.addPrimitivePopUp];
+    XCTAssertTrue([self shows:@"intensity" group:nil in:editor]);
+    XCTAssertFalse([self shows:@"bounce" group:nil in:editor]);
+}
+
+- (void)testANumberIsWrittenOverAndUndone {
     UDEffectEditorViewController *editor = [self openEffect];
     if (editor == nil) return;
     [editor selectPrimitiveAtIndex:0];
-    XCTAssertEqualObjects(editor.keysTitleField.stringValue, @"particle “sparks”");
-    NSInteger row = [self rowOfKey:@"life" in:editor];
-    XCTAssertGreaterThanOrEqual(row, 0);
-    NSOutlineView *outline = editor.keysOutline;
-    [editor outlineView:outline setObjectValue:@"600 900" forTableColumn:[outline tableColumnWithIdentifier:@"value"]
-                 byItem:[outline itemAtRow:row]];
-    NSString *after = [UDTestEffect stringByReplacingOccurrencesOfString:@"\tlife 500 800\n" withString:@"\tlife 600 900\n"];
+    NSView *column = editor.primitiveColumn;
+    UDEffectValueField *least = [self field:@"life" part:0 group:nil in:column];
+    UDEffectValueField *most = [self field:@"life" part:1 group:nil in:column];
+    XCTAssertEqualObjects(least.stringValue, @"500");
+    XCTAssertEqualObjects(most.stringValue, @"800");
+    [self type:@"900" into:most of:editor];
+    NSString *after = [UDTestEffect stringByReplacingOccurrencesOfString:@"\tlife 500 800\n" withString:@"\tlife 500 900\n"];
     XCTAssertEqualObjects(editor.currentText, after, @"the value's tokens written, nothing else");
     [self assertReadAgain:editor];
     XCTAssertEqual([editor.effectFile.multiplayer primitiveOfGroup:editor.selectedPrimitive].life.max, 900);
     [self assertUndoOf:@"life" in:editor before:UDTestEffect after:after];
 
-    // a list's values, with commas
-    row = [self rowOfKey:@"shaders" in:editor];
-    XCTAssertEqualObjects([editor outlineView:outline objectValueForTableColumn:[outline tableColumnWithIdentifier:@"value"]
-                                       byItem:[outline itemAtRow:row]], @"gfx/udtest/spark");
-    [editor outlineView:outline setObjectValue:@"gfx/udtest/spark, gfx/udtest/ember"
-         forTableColumn:[outline tableColumnWithIdentifier:@"value"] byItem:[outline itemAtRow:row]];
-    XCTAssertTrue([editor.currentText containsString:@"\t\tgfx/udtest/spark\n\t\tgfx/udtest/ember\n"], @"%@", editor.currentText);
+    // a range's max left empty: its min alone, which the empty field shows
+    [self type:@"" into:[self field:@"life" part:1 group:nil in:column] of:editor];
+    XCTAssertTrue([editor.currentText containsString:@"\tlife 500\n"], @"%@", editor.currentText);
+    XCTAssertEqualObjects([[self field:@"life" part:1 group:nil in:column].cell placeholderString], @"500");
     [self assertReadAgain:editor];
 
-    // what the game would not read back as it is refused, nothing written
+    // a vector's: its greatest corner's z; a key it has not, added
+    XCTAssertEqualObjects([self field:@"velocity" part:5 group:nil in:column].stringValue, @"140");
     NSString *before = editor.currentText;
-    row = [self rowOfKey:@"gravity" in:editor];
-    [editor outlineView:outline setObjectValue:@"}" forTableColumn:[outline tableColumnWithIdentifier:@"value"]
-                 byItem:[outline itemAtRow:row]];
+    [self type:@"4" into:[self field:@"origin" part:0 group:nil in:column] of:editor];
+    XCTAssertTrue([editor.currentText containsString:@"\torigin 4 0 0\n"], @"%@", editor.currentText);
+    [self assertUndoOf:@"origin" in:editor before:before after:editor.currentText];
+    // all of it emptied: taken out
+    [self type:@"" into:[self field:@"origin" part:0 group:nil in:column] of:editor];
     XCTAssertEqualObjects(editor.currentText, before);
-    XCTAssertGreaterThan(editor.keysProblemField.stringValue.length, 0u);
+
+    // what is not a number is refused, nothing written
+    [self type:@"lots" into:[self field:@"gravity" part:0 group:nil in:column] of:editor];
+    XCTAssertEqualObjects(editor.currentText, before);
+    XCTAssertGreaterThan(editor.primitiveProblemField.stringValue.length, 0u);
+    XCTAssertEqualObjects([self field:@"gravity" part:0 group:nil in:column].stringValue, @"-200", @"the field shows the file again");
+
+    // a name, and the effect's own key in the Effect pane
+    [self type:@"embers" into:[self field:@"name" part:0 group:nil in:column] of:editor];
+    XCTAssertTrue([editor.currentText containsString:@"\tname embers\n"]);
+    XCTAssertEqualObjects(editor.primitiveTitleField.stringValue, @"Particle \u201Cembers\u201D");
+    [self type:@"1500" into:[self field:@"repeatDelay" part:0 group:nil in:editor.effectColumn] of:editor];
+    XCTAssertTrue([editor.currentText hasPrefix:@"repeatDelay 1500\n"]);
+    XCTAssertEqual(editor.preview.span, 1500);
+    [self assertReadAgain:editor];
+}
+
+- (void)testAValueGroupIsAddedWithItsFirstKeyAndTakenOutWithItsLast {
+    UDEffectEditorViewController *editor = [self openEffect];
+    if (editor == nil) return;
+    [editor selectPrimitiveAtIndex:0];
+    UDEffectValueField *start = [self field:@"start" part:0 group:@"alpha" in:editor.primitiveColumn];
+    XCTAssertEqualObjects(start.stringValue, @"");
+    [self type:@"0.5" into:start of:editor];
+    XCTAssertTrue([editor.currentText containsString:@"\talpha\n\t{\n\t\tstart 0.5\n\t}\n"], @"%@", editor.currentText);
+    XCTAssertEqualWithAccuracy([editor.effectFile.multiplayer primitiveOfGroup:editor.selectedPrimitive].alphaStart.min, 0.5f, 0.001f);
+    [self assertReadAgain:editor];
+    NSString *added = editor.currentText;
+    [self assertUndoOf:@"alpha start" in:editor before:UDTestEffect after:added];
+
+    [self type:@"" into:[self field:@"start" part:0 group:@"alpha" in:editor.primitiveColumn] of:editor];
+    XCTAssertEqualObjects(editor.currentText, UDTestEffect, @"the group with its last key");
+    [self assertUndoOf:@"alpha start" in:editor before:added after:UDTestEffect];
+}
+
+- (void)testAColourIsPickedBetweenTwo {
+    UDEffectEditorViewController *editor = [self openEffect];
+    if (editor == nil) return;
+    [editor selectPrimitiveAtIndex:0];
+    NSArray *wells = UDEffectViewsOfClass([self row:@"start" group:@"rgb" in:editor.primitiveColumn], [UDEffectColorWell class]);
+    XCTAssertEqual(wells.count, 2u);
+    UDEffectColorWell *least = [wells[0] part] == 0 ? wells[0] : wells[1];
+    UDEffectColorWell *most = least == wells[0] ? wells[1] : wells[0];
+    NSColor *shown = [least.color colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
+    XCTAssertEqualWithAccuracy(shown.greenComponent, 0.8, 0.002);
+    XCTAssertEqualWithAccuracy([most.color colorUsingColorSpaceName:NSCalibratedRGBColorSpace].greenComponent, 0.8, 0.002,
+                               @"one colour: both wells it");
+    most.color = [NSColor colorWithCalibratedRed:0 green:0 blue:1 alpha:1];
+    [NSApp sendAction:most.action to:most.target from:most];
+    XCTAssertTrue([editor.currentText containsString:@"\t\tstart 1 0.8 0.4 0 0 1\n"], @"%@", editor.currentText);
+    [self assertReadAgain:editor];
+    [self assertUndoOf:@"rgb start" in:editor before:UDTestEffect after:editor.currentText];
+    // the same colour again: written as one
+    most.color = [NSColor colorWithCalibratedRed:1 green:0.8 blue:0.4 alpha:1];
+    [NSApp sendAction:most.action to:most.target from:most];
+    XCTAssertEqualObjects(editor.currentText, UDTestEffect);
 }
 
 - (void)testFlagsAreTickedAndUnticked {
     UDEffectEditorViewController *editor = [self openEffect];
     if (editor == nil) return;
-    XCTAssertEqual(editor.flagsTable.numberOfRows, 0, @"no primitive chosen, no flags");
     [editor selectPrimitiveAtIndex:0];
-    NSTableView *flags = editor.flagsTable;
-    XCTAssertGreaterThan(flags.numberOfRows, 0);
-    NSInteger useAlpha = -1;
-    NSTableColumn *flagColumn = [flags tableColumnWithIdentifier:@"flag"], *on = [flags tableColumnWithIdentifier:@"on"];
-    for (NSInteger row = 0; row < flags.numberOfRows; row++) {
-        if ([[editor tableView:flags objectValueForTableColumn:flagColumn row:row] isEqual:@"useAlpha"]) useAlpha = row;
-    }
-    XCTAssertGreaterThanOrEqual(useAlpha, 0);
-    XCTAssertEqualObjects([editor tableView:flags objectValueForTableColumn:on row:useAlpha], @NO);
-    [editor tableView:flags setObjectValue:@YES forTableColumn:on row:useAlpha];
+    UDEffectFlagButton *useAlpha = [self flag:@"useAlpha" of:@"flags" group:nil in:editor];
+    XCTAssertEqual(useAlpha.state, NSControlStateValueOff);
+    [useAlpha performClick:nil];
     XCTAssertTrue([editor.currentText containsString:@"\tflags useAlpha\n"], @"%@", editor.currentText);
-    XCTAssertEqualObjects([editor tableView:flags objectValueForTableColumn:on row:useAlpha], @YES);
+    XCTAssertEqual([self flag:@"useAlpha" of:@"flags" group:nil in:editor].state, NSControlStateValueOn);
     XCTAssertTrue([editor.effectFile.multiplayer primitiveOfGroup:editor.selectedPrimitive].flags & UDFxUseAlpha);
     [self assertReadAgain:editor];
     NSString *ticked = editor.currentText;
     [self assertUndoOf:@"Set useAlpha" in:editor before:UDTestEffect after:ticked];
 
     // the last one off: the key goes
-    [editor setFlag:@"useAlpha" of:@"flags" on:NO];
+    [[self flag:@"useAlpha" of:@"flags" group:nil in:editor] performClick:nil];
     XCTAssertEqualObjects(editor.currentText, UDTestEffect);
     [self assertUndoOf:@"Clear useAlpha" in:editor before:ticked after:UDTestEffect];
 
-    // spawn flags the same
-    XCTAssertTrue([editor setFlag:@"orgOnSphere" of:@"spawnFlags" on:YES]);
+    // spawn flags the same; a value group's, in it
+    XCTAssertTrue([editor setFlag:@"orgOnSphere" of:@"spawnFlags" inValueGroup:nil on:YES]);
     XCTAssertTrue([editor.currentText containsString:@"\tspawnFlags orgOnSphere\n"]);
     XCTAssertTrue([editor.effectFile.multiplayer primitiveOfGroup:editor.selectedPrimitive].spawnFlags & UDFxOrgOnSphere);
+    UDEffectFlagButton *wave = [self flag:@"wave" of:@"flags" group:@"size" in:editor];
+    XCTAssertEqual([self flag:@"linear" of:@"flags" group:@"size" in:editor].state, NSControlStateValueOn);
+    [wave performClick:nil];
+    XCTAssertTrue([editor.currentText containsString:@"\t\tend 1\n\t\tflags linear wave\n"], @"%@", editor.currentText);
     [self assertReadAgain:editor];
+
+    // the other game's flags: shown, not to be ticked
+    XCTAssertTrue([self flag:@"relative" of:@"flags" group:nil in:editor].isEnabled, @"multiplayer's");
+    XCTAssertFalse([self flag:@"lessAttenuation" of:@"spawnFlags" group:nil in:editor].isEnabled, @"single player's");
 }
 
-- (void)testKeysAreAddedAndTakenOut {
+- (void)testListsOfNamesArePickedTypedAndTakenOut {
     UDEffectEditorViewController *editor = [self openEffect];
     if (editor == nil) return;
-    [editor selectPrimitiveAtIndex:2];      // the sound
-    NSPopUpButton *popUp = editor.addKeyPopUp;
-    XCTAssertNil([popUp itemWithTitle:@"delay"], @"what it has is not offered");
-    XCTAssertNil([popUp itemWithTitle:@"flags"], @"flags are ticked in Flags");
-    XCTAssertNotNil([popUp itemWithTitle:@"origin"]);
-    [popUp selectItemWithTitle:@"origin"];
-    [editor addKey:popUp];
-    NSString *added = editor.currentText;
-    XCTAssertTrue([added containsString:@"\torigin 0 0 0\n}\n"], @"%@", added);
-    [self assertReadAgain:editor];
-    [self assertUndoOf:@"Add origin" in:editor before:UDTestEffect after:added];
+    [editor selectPrimitiveAtIndex:0];
+    UDEffectListView *shaders = [self list:@"shaders" in:editor];
+    XCTAssertEqual(shaders.table.numberOfRows, 1);
+    NSTableColumn *name = [shaders.table tableColumnWithIdentifier:@"name"];
+    XCTAssertNotNil([shaders.table tableColumnWithIdentifier:@"image"], @"a shader's picture beside it");
+    XCTAssertEqualObjects([editor tableView:shaders.table objectValueForTableColumn:name row:0], @"gfx/udtest/spark");
 
-    // a value group, and a key in it
-    [popUp selectItemWithTitle:@"rgb"];
-    [editor addKey:popUp];
-    XCTAssertTrue([editor.currentText containsString:@"\trgb\n\t{\n\t}\n}\n"], @"%@", editor.currentText);
-    NSInteger rgb = [self rowOfKey:@"rgb" in:editor];
-    XCTAssertGreaterThanOrEqual(rgb, 0);
-    [editor.keysOutline selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)rgb] byExtendingSelection:NO];
-    XCTAssertNotNil([popUp itemWithTitle:@"start"], @"a value group's keys offered in it");
-    [popUp selectItemWithTitle:@"start"];
-    [editor addKey:popUp];
-    XCTAssertTrue([editor.currentText containsString:@"\t{\n\t\tstart 1 1 1\n\t}\n"], @"a colour starts white: %@", editor.currentText);
+    XCTAssertTrue(([editor setNames:@[ @"gfx/udtest/spark", @"gfx/udtest/ember" ] ofList:@"shaders"]));
+    XCTAssertTrue([editor.currentText containsString:@"\t\tgfx/udtest/spark\n\t\tgfx/udtest/ember\n"], @"%@", editor.currentText);
+    XCTAssertEqual(shaders.table.numberOfRows, 2);
     [self assertReadAgain:editor];
+    NSString *two = editor.currentText;
+    [self assertUndoOf:@"shaders" in:editor before:UDTestEffect after:two];
 
-    // the key chosen taken out, and put back by Undo
-    NSString *before = editor.currentText;
-    NSInteger delay = [self rowOfKey:@"delay" in:editor];
-    [editor.keysOutline selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)delay] byExtendingSelection:NO];
-    [editor removeKey:nil];
-    XCTAssertFalse([editor.currentText containsString:@"delay 100"]);
-    [self assertReadAgain:editor];
-    [self assertUndoOf:@"Remove delay" in:editor before:before after:editor.currentText];
+    // one typed over in its row; the one chosen taken out
+    [editor tableView:shaders.table setObjectValue:@"gfx/udtest/flare" forTableColumn:name row:1];
+    XCTAssertEqualObjects([editor namesOfList:@"shaders"], (@[ @"gfx/udtest/spark", @"gfx/udtest/flare" ]));
+    [shaders.table selectRowIndexes:[NSIndexSet indexSetWithIndex:1] byExtendingSelection:NO];
+    [editor removeListItem:shaders.table];
+    XCTAssertEqualObjects(editor.currentText, UDTestEffect);
+
+    // a key it has not, written as one name
+    XCTAssertTrue([editor setNames:@[ @"udtest/sparks" ] ofList:@"impactfx"]);
+    XCTAssertTrue([editor.currentText containsString:@"\timpactfx udtest/sparks\n"], @"%@", editor.currentText);
+    XCTAssertTrue([editor setNames:@[] ofList:@"impactfx"]);
+    XCTAssertEqualObjects(editor.currentText, UDTestEffect);
+
+    // what the pickers offer: the game's shaders and effects, as the keys name them
+    NSMutableArray *details = [NSMutableArray array];
+    UDReferenceField *field = [UDReferenceField fieldTitled:@"" key:@"shaders" controller:editor kind:UDReferenceShaders];
+    XCTAssertTrue([[UDReferencePicker namesFor:field workspace:editor.workspace details:details] containsObject:@"gfx/udtest/spark"]);
+    field.kind = UDReferenceEffects;
+    XCTAssertTrue([[UDReferencePicker namesFor:field workspace:editor.workspace details:details] containsObject:@"udtest/sparks"]);
 }
 
 - (void)testPrimitivesAreAddedDuplicatedAndTakenOut {
@@ -392,7 +558,7 @@ static NSString *const UDEffectPath = @"effects/udtest/sparks.efx";
                                     windowNumber:timeline.window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1];
     [timeline mouseDown:click];
     XCTAssertEqual(editor.primitivesTable.selectedRow, 1, @"the lane's primitive chosen");
-    XCTAssertEqualObjects(editor.keysTitleField.stringValue, @"light");
+    XCTAssertEqualObjects(editor.primitiveTitleField.stringValue, @"Light");
     XCTAssertEqual(editor.preview.time, [timeline timeAtX:inLane.x]);
     XCTAssertFalse(editor.preview.playing, @"scrubbing pauses it");
 }
@@ -448,13 +614,16 @@ static NSString *const UDEffectPath = @"effects/udtest/sparks.efx";
     if (editor == nil) return;
     XCTAssertTrue(editor.dialect.isMultiplayer);
     [editor selectPrimitiveAtIndex:0];
-    XCTAssertNotNil([editor.addKeyPopUp itemWithTitle:@"wind"], @"multiplayer's wind");
+    XCTAssertTrue([self shows:@"wind" group:nil in:editor], @"multiplayer's wind");
+    XCTAssertFalse([self shows:@"cullrange" group:nil in:editor]);
     [editor.dialectPopUp selectItemWithTag:0];
     [editor chooseDialect:editor.dialectPopUp];
     XCTAssertFalse(editor.dialect.isMultiplayer);
     XCTAssertEqual(editor.preview.dialect, editor.dialect);
-    XCTAssertNil([editor.addKeyPopUp itemWithTitle:@"wind"], @"single player has none");
-    XCTAssertNotNil([editor.addKeyPopUp itemWithTitle:@"cullrange"]);
+    XCTAssertFalse([self shows:@"wind" group:nil in:editor], @"single player has none");
+    XCTAssertTrue([self shows:@"cullrange" group:nil in:editor]);
+    XCTAssertFalse([self flag:@"relative" of:@"flags" group:nil in:editor].isEnabled);
+    XCTAssertTrue([self flag:@"lessAttenuation" of:@"spawnFlags" group:nil in:editor].isEnabled);
     [editor.preview seekTo:200];
     XCTAssertEqual(editor.preview.activeCount, 9u);
 }

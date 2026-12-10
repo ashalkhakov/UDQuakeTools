@@ -53,6 +53,77 @@
     }
     return [values componentsJoinedByString:@" "];
 }
+
+/// The numbers' names in its syntax, those before "[" required: an rgb
+/// group's start and end the colour's (the syntax's "rgb:" form).
+- (NSArray<NSString *> *)_numberNamesInGroup:(NSString *)group required:(NSUInteger *)required {
+    NSString *syntax = self.syntax;
+    if (group != nil && [group caseInsensitiveCompare:@"rgb"] == NSOrderedSame
+        && ([self.canonicalName isEqualToString:@"start"] || [self.canonicalName isEqualToString:@"end"])) {
+        syntax = @"<r> <g> <b> [<r> <g> <b>]";
+    }
+    NSRange other = [syntax rangeOfString:@" or "];
+    if (other.location != NSNotFound) syntax = [syntax substringToIndex:other.location];
+    NSRange aside = [syntax rangeOfString:@" ("];
+    if (aside.location != NSNotFound) syntax = [syntax substringToIndex:aside.location];
+    static NSString *const numbers[] = { @"x", @"y", @"z", @"r", @"g", @"b", @"min", @"max", @"pitch", @"yaw", @"roll",
+                                         @"milliseconds", @"distance" };
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    NSUInteger before = NSNotFound;
+    for (NSString *part in [syntax componentsSeparatedByString:@" "]) {
+        NSString *bare = [[part stringByReplacingOccurrencesOfString:@"[" withString:@""] stringByReplacingOccurrencesOfString:@"]" withString:@""];
+        if ([part hasPrefix:@"["] && before == NSNotFound) before = names.count;
+        if (bare.length == 0) continue;
+        if ([bare hasPrefix:@"<"] && [bare hasSuffix:@">"]) bare = [bare substringWithRange:NSMakeRange(1, bare.length - 2)];
+        BOOL number = NO;
+        for (size_t i = 0; i < sizeof numbers / sizeof numbers[0]; i++) number = number || [bare isEqualToString:numbers[i]];
+        // a value of something else (a name, flags) is no numbers
+        if (!number) return @[];
+        [names addObject:bare];
+    }
+    if (required) *required = before == NSNotFound ? names.count : before;
+    return names;
+}
+
+- (NSUInteger)numberCountInGroup:(NSString *)group {
+    return [self _numberNamesInGroup:group required:NULL].count;
+}
+
+- (NSUInteger)requiredNumberCountInGroup:(NSString *)group {
+    NSUInteger required = 0;
+    return [self _numberNamesInGroup:group required:&required].count > 0 ? required : 0;
+}
+
+- (NSArray<NSString *> *)numbersOfValue:(NSString *)value inGroup:(NSString *)group {
+    NSUInteger count = [self numberCountInGroup:group];
+    NSMutableArray<NSString *> *numbers = [NSMutableArray array];
+    for (NSString *part in [value ?: @"" componentsSeparatedByCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]) {
+        if (part.length > 0 && numbers.count < count) [numbers addObject:part];
+    }
+    while (numbers.count < count) [numbers addObject:@""];
+    return numbers;
+}
+
+- (NSString *)valueOfNumbers:(NSArray<NSString *> *)numbers inGroup:(NSString *)group {
+    NSUInteger count = [self numberCountInGroup:group];
+    NSUInteger required = [self requiredNumberCountInGroup:group];
+    if (count == 0 || numbers.count < count) return nil;
+    BOOL any = NO, anyOptional = NO;
+    for (NSUInteger i = 0; i < count; i++) {
+        BOOL given = numbers[i].length > 0;
+        any = any || given;
+        if (i >= required) anyOptional = anyOptional || given;
+    }
+    if (!any) return nil;
+    NSMutableArray<NSString *> *written = [NSMutableArray array];
+    for (NSUInteger i = 0; i < required; i++) [written addObject:numbers[i].length > 0 ? numbers[i] : @"0"];
+    if (anyOptional && required > 0) {
+        for (NSUInteger i = required; i < count; i++) {
+            [written addObject:numbers[i].length > 0 ? numbers[i] : written[(i - required) % required]];
+        }
+    }
+    return [written componentsJoinedByString:@" "];
+}
 @end
 
 /// A row of a table: a word, what it is another name of (or NULL), its
@@ -314,6 +385,93 @@ static NSArray<UDEffectWord *> *UDWords(const UDEffectRow *rows, size_t count, i
     NSString *key = [self keyOfPlace:place].canonicalName;
     return [key isEqualToString:@"playfx"] || [key isEqualToString:@"impactfx"]
         || [key isEqualToString:@"deathfx"] || [key isEqualToString:@"emitfx"];
+}
+
+- (UDEffectPrimitiveType)typeOfGroup:(UDGPGroup *)group {
+    UDEffectWord *word = group.name.text != nil ? [UDEffectDialect word:group.name.text in:_primitiveTypes] : nil;
+    return word != nil ? (UDEffectPrimitiveType)word.value : UDEffectPrimitiveNone;
+}
+
+- (NSArray<NSString *> *)keysReadByType:(UDEffectPrimitiveType)type {
+    if (type == UDEffectPrimitiveNone) return @[];
+    // every type: the template's own (ParseEffect's count, delay), the
+    // origin CreateEffect works out first (orgOnSphere's and orgOnCylinder's
+    // radius and height), the flags
+    NSMutableArray<NSString *> *keys = [NSMutableArray arrayWithArray:@[ @"name", @"count", @"delay", @"origin", @"radius",
+                                                                       @"height", @"flags", @"spawnFlags" ]];
+    if (self.readsCullRange) [keys addObject:@"cullrange"];
+    BOOL moves = type == UDEffectPrimitiveParticle || type == UDEffectPrimitiveOrientedParticle
+              || type == UDEffectPrimitiveTail || type == UDEffectPrimitiveEmitter;
+    BOOL flash = type == UDEffectPrimitiveScreenFlash;
+    // what each FX_Add… (or the sound, the runner, the shake) is given
+    if (type != UDEffectPrimitiveSound && type != UDEffectPrimitiveFxRunner && type != UDEffectPrimitiveDecal) [keys addObject:@"life"];
+    if (moves) {
+        // the velocity, the acceleration and gravity of "the types that
+        // really use velocity and acceleration"; their bounding box,
+        // elasticity, and what they play dying and hitting
+        [keys addObjectsFromArray:@[ @"velocity", @"acceleration", @"gravity", @"min", @"max", @"bounce", @"deathfx", @"impactfx" ]];
+        if (self.isMultiplayer) [keys addObjectsFromArray:@[ @"wind", @"materialImpact" ]];
+    }
+    if (type == UDEffectPrimitiveLine || type == UDEffectPrimitiveElectricity) [keys addObject:@"origin2"];
+    // a line's or bolt's end traced: traceImpactFx plays its impactfx (and
+    // single player's FX_AddLine is given them)
+    if (type == UDEffectPrimitiveLine || type == UDEffectPrimitiveElectricity) [keys addObject:@"impactfx"];
+    if (type == UDEffectPrimitiveElectricity) [keys addObject:@"bounce"];                 // its chaos
+    if (type == UDEffectPrimitiveParticle || type == UDEffectPrimitiveOrientedParticle) {
+        [keys addObjectsFromArray:@[ @"rotation", @"rotationDelta" ]];
+    }
+    if (type == UDEffectPrimitiveDecal) [keys addObject:@"rotation"];
+    if (type == UDEffectPrimitiveEmitter) {
+        [keys addObjectsFromArray:@[ @"angle", @"angleDelta", @"density", @"variance", @"emitfx", @"models" ]];
+    }
+    if (type == UDEffectPrimitiveSound) [keys addObject:@"sounds"];
+    if (type == UDEffectPrimitiveFxRunner) [keys addObject:@"playfx"];
+    if (type == UDEffectPrimitiveCameraShake) [keys addObject:@"intensity"];               // its bounce
+    // the media handle a shader's: not for a light (FX_AddLight is given none), nor those that play
+    // or shake, nor an emitter's (its model)
+    if (type != UDEffectPrimitiveSound && type != UDEffectPrimitiveFxRunner && type != UDEffectPrimitiveCameraShake
+        && type != UDEffectPrimitiveEmitter && type != UDEffectPrimitiveLight) {
+        [keys addObject:@"shaders"];
+    }
+    // the value groups: rgb for all but those three; each the others its FX_Add… is given
+    if (type != UDEffectPrimitiveSound && type != UDEffectPrimitiveFxRunner && type != UDEffectPrimitiveCameraShake) [keys addObject:@"rgb"];
+    BOOL sized = type != UDEffectPrimitiveSound && type != UDEffectPrimitiveFxRunner && type != UDEffectPrimitiveCameraShake
+              && !(flash && !self.isMultiplayer);
+    if (sized) [keys addObject:@"size"];
+    if (sized && type != UDEffectPrimitiveLight) [keys addObject:@"alpha"];
+    if (type == UDEffectPrimitiveCylinder) [keys addObject:@"size2"];
+    if (type == UDEffectPrimitiveCylinder || type == UDEffectPrimitiveTail) [keys addObject:@"length"];
+    // no two of a name
+    NSMutableArray<NSString *> *unique = [NSMutableArray array];
+    for (NSString *key in keys) if (![unique containsObject:key]) [unique addObject:key];
+    return unique;
+}
+
+- (BOOL)type:(UDEffectPrimitiveType)type reads:(NSString *)key {
+    for (NSString *read in [self keysReadByType:type]) {
+        if ([read caseInsensitiveCompare:key] == NSOrderedSame) return YES;
+    }
+    return NO;
+}
+
+- (UDGPValue *)pairOfKey:(NSString *)key inGroup:(UDGPGroup *)group {
+    NSArray<UDEffectWord *> *words = [self wordsOfGroup:group];
+    NSString *canonical = [UDEffectDialect word:key in:words].canonicalName ?: key;
+    for (UDGPValue *pair in group.pairs) {
+        NSString *name = pair.name.text ?: @"";
+        NSString *its = [UDEffectDialect word:name in:words].canonicalName ?: name;
+        if ([its caseInsensitiveCompare:canonical] == NSOrderedSame) return pair;
+    }
+    return nil;
+}
+
+- (UDGPGroup *)valueGroupNamed:(NSString *)name inPrimitive:(UDGPGroup *)primitive {
+    NSString *canonical = [UDEffectDialect word:name in:_primitiveGroups].canonicalName ?: name;
+    for (UDGPGroup *group in primitive.subGroups) {
+        NSString *its = [UDEffectDialect word:group.name.text ?: @"" in:_primitiveGroups].canonicalName;
+        if (its != nil && [its caseInsensitiveCompare:canonical] == NSOrderedSame) return group;
+    }
+    return nil;
 }
 
 - (BOOL)readsCullRange {

@@ -52,6 +52,7 @@ QUARRY_OBJC_FILES = \
     Preview/UDTransportController.m \
     Preview/UDFXTimelineView.m \
     Preview/UDEffectPreview.m \
+    Preview/UDImageAppKit.m \
     GUIEditor/UDGuiPlayer.m \
     GUIEditor/UDGuiEditorOptionsController.m \
     GUIEditor/UDGuiItemPropertiesController.m \
@@ -65,6 +66,7 @@ QUARRY_OBJC_FILES = \
     MenuEditor/UDMenuEditorViewController.m \
     EffectEditor/UDEffectTimelineView.m \
     EffectEditor/UDEffectStageView.m \
+    EffectEditor/UDEffectInspectorViews.m \
     EffectEditor/UDEffectEditorViewController.m \
     Configs/UDConfigEditing.m \
     Configs/UDAnimationConfigEditorViewController.m \

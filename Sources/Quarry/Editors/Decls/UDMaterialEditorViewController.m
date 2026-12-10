@@ -3,6 +3,7 @@
 #import "UDDeclManagedObjects.h"
 #import "UDDeclTextChecker.h"
 #import "UDImageProgram.h"
+#import "UDImageAppKit.h"
 #import "UDMaterialParser.h"
 #import "UDGameWorkspace.h"
 #import "UDParticlePreview.h"
@@ -391,17 +392,6 @@ static NSArray<NSArray<NSString *> *> *UDMaterialExpressionKeys(void) {
     return nil;
 }
 
-static NSImage *UDImageFromPixels(UDImage *image) {
-    NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:image.width pixelsHigh:image.height
-                                                                 bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO
-                                                                colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:image.width * 4
-                                                                  bitsPerPixel:32];
-    memcpy(rep.bitmapData, image.pixels.bytes, (size_t)(image.width * image.height * 4));
-    NSImage *result = [[NSImage alloc] initWithSize:NSMakeSize(image.width, image.height)];
-    [result addRepresentation:rep];
-    return result;
-}
-
 - (void)showPreview {
     if (self.parser == nil) [self reparse];
     UDMaterialStageInfo *stage = [self selectedStageInfo];
@@ -419,7 +409,7 @@ static NSImage *UDImageFromPixels(UDImage *image) {
         NSString *problem = nil;
         UDImage *pixels = [UDImageProgram imageNamed:stage.imageName fileSystem:self.workspace.fileSystem problem:&problem];
         if (pixels != nil) {
-            image = UDImageFromPixels(pixels);
+            image = [pixels ud_appKitImage];
             label = [NSString stringWithFormat:@"%@ (%d × %d)", stage.imageName, pixels.width, pixels.height];
         } else {
             label = problem ?: stage.imageName;

@@ -27,6 +27,18 @@ Window_Init
     return NULL;
 }
 
++ (NSArray<NSString *> *)keywordNames {
+    return @[];
+}
+
++ (NSArray<NSString *> *)keywordNames:(const char *const (*)[2])pairs {
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    for (int i = 0; pairs[i][0] != NULL; i++) {
+        [names addObject:@(pairs[i][0])];
+    }
+    return names;
+}
+
 - (BOOL)parseKeyword:(const char *)keyword start:(int)start line:(int)line from:(UDMenuSource *)src
          unknownFormat:(NSString *)unknown failedFormat:(NSString *)failed {
     SEL parse = [[self class] parseSelectorForKeyword:keyword];

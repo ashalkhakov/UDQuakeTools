@@ -1,0 +1,168 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * UDMenuEditingTests.m — a menu file edited a keyword at a time: only the
+ * keyword's tokens change in the text, the window reads it again (a macro
+ * of the file's #include too), the places recorded after it move; a value
+ * that does not read is refused; a keyword added on a line of its own,
+ * one taken out leaving the engine's default.
+ */
+
+#import <XCTest/XCTest.h>
+#import "UDMenuDefs.h"
+#import "UDMenuDisplay.h"
+#import "UDMenuEditing.h"
+#import "UDMenuScripting.h"
+#import "UDMenuTestFiles.h"
+
+static NSString *const UDMenuEditDefs =
+    @"#define ITEM_TYPE_TEXT 0\n"
+    @"#define ITEM_TYPE_BUTTON 1\n";
+
+static NSString *const UDMenuEditFile =
+    @"#include \"ui/menudef.h\"\n"
+    @"{\n"
+    @"  menuDef {\n"
+    @"    name \"ud\"   // the menu\n"
+    @"    rect 100 50 300 200\n"
+    @"    itemDef {\n"
+    @"      name a\n"
+    @"      type ITEM_TYPE_TEXT\n"
+    @"      rect 10 10 100 20   // where it is\n"
+    @"      text \"A\"\n"
+    @"    }\n"
+    @"    itemDef {\n"
+    @"      name b\n"
+    @"      rect 10 40 100 20\n"
+    @"      text \"B\"\n"
+    @"    }\n"
+    @"  }\n"
+    @"}\n";
+
+@interface UDMenuEditingTests : XCTestCase
+@end
+
+@implementation UDMenuEditingTests {
+    UDMenuDisplay *_display;
+    NSData *_text;
+}
+
+- (UDMenu *)load {
+    UDMenuTestFiles *files = [[UDMenuTestFiles alloc] init];
+    files.files = @{ @"ui/menudef.h": UDMenuEditDefs };
+    _display = [[UDMenuDisplay alloc] initWithFileSystem:files module:UDMenuModuleUI];
+    _text = UDMenuTextData(UDMenuEditFile);
+    [_display parseMenuText:_text name:@"ui/ud.menu"];
+    XCTAssertEqual(_display.problems.count, 0u, @"%@", _display.problems);
+    return [_display menuNamed:@"ud"];
+}
+
+- (NSString *)textString {
+    return [[NSString alloc] initWithData:_text encoding:NSISOLatin1StringEncoding];
+}
+
+/// @a keyword of @a window made @a value: checked, the text edited, the
+/// places moved, the window read again.
+- (BOOL)set:(NSString *)keyword value:(NSString *)value of:(UDMenuWindow *)window problem:(NSString **)problem {
+    UDMenuTextEdit *edit = [window editSettingKeyword:keyword value:value inText:_text];
+    NSData *after = [edit applyTo:_text];
+    if (![window canReadEdit:edit inText:after display:_display problem:problem]) return NO;
+    _text = after;
+    [_display followEdit:edit ofFile:@"ui/ud.menu"];
+    return [window readEdit:edit inText:after display:_display];
+}
+
+- (void)testSettingAKeywordChangesItsTokensAloneAndTheItemReadsIt {
+    UDMenu *menu = [self load];
+    UDMenuItem *a = menu.items[0], *b = menu.items[1];
+    XCTAssertEqual(a->rect.x, 110.0f, @"placed in its menu");
+
+    XCTAssertTrue([self set:@"rect" value:@"20 15 120 24" of:a problem:NULL]);
+    NSString *expected = [UDMenuEditFile stringByReplacingOccurrencesOfString:@"rect 10 10 100 20   // where it is"
+                                                                   withString:@"rect 20 15 120 24   // where it is"];
+    XCTAssertEqualObjects([self textString], expected, @"its comment, its spacing as they were");
+    XCTAssertEqual(a->rectClient.x, 20.0f);
+    XCTAssertEqual(a->rectClient.h, 24.0f);
+    XCTAssertEqual(a->rect.x, 120.0f, @"placed again");
+
+    // what is after it moved: b's keywords read where they now are
+    XCTAssertEqualObjects([[b keywordNamed:@"text"] valueInText:_text], @"\"B\"");
+    XCTAssertEqualObjects([[a keywordNamed:@"rect"] valueInText:_text], @"20 15 120 24");
+    XCTAssertTrue([self set:@"rect" value:@"10 44 100 20" of:b problem:NULL]);
+    XCTAssertEqual(b->rectClient.y, 44.0f);
+    XCTAssertTrue([[self textString] containsString:@"name b\n      rect 10 44 100 20\n"]);
+}
+
+- (void)testAValueReadsTheFilesMacros {
+    UDMenu *menu = [self load];
+    UDMenuItem *a = menu.items[0];
+    XCTAssertTrue([self set:@"type" value:@"ITEM_TYPE_BUTTON" of:a problem:NULL]);
+    XCTAssertEqual(a->type, 1);
+    XCTAssertTrue([[self textString] containsString:@"type ITEM_TYPE_BUTTON\n"]);
+}
+
+- (void)testAValueThatDoesNotReadIsRefusedAndNothingChanges {
+    UDMenu *menu = [self load];
+    UDMenuItem *a = menu.items[0];
+    NSString *problem = nil;
+    XCTAssertFalse([self set:@"rect" value:@"10 10" of:a problem:&problem]);
+    XCTAssertNotNil(problem);
+    XCTAssertFalse([self set:@"rect" value:@"1 2 3 4 5" of:a problem:&problem], @"more than the value");
+    XCTAssertTrue([problem containsString:@"5"], @"%@", problem);
+    XCTAssertEqualObjects([self textString], UDMenuEditFile);
+    XCTAssertEqual(a->rectClient.w, 100.0f);
+}
+
+- (void)testAKeywordNotThereIsAddedOnALineOfItsOwn {
+    UDMenu *menu = [self load];
+    UDMenuItem *b = menu.items[1];
+    XCTAssertTrue([self set:@"textscale" value:@"0.3" of:b problem:NULL]);
+    XCTAssertTrue([[self textString] containsString:@"      text \"B\"\n      textscale 0.3\n    }\n"], @"%@", [self textString]);
+    XCTAssertEqualWithAccuracy(b->textscale, 0.3f, 0.0001f);
+    XCTAssertEqualObjects([[b keywordNamed:@"textscale"] valueInText:_text], @"0.3");
+
+    // a menu's goes before its items
+    XCTAssertTrue([self set:@"fullscreen" value:@"0" of:menu problem:NULL]);
+    XCTAssertTrue([[self textString] containsString:@"    rect 100 50 300 200\n    fullscreen 0\n    itemDef {"], @"%@", [self textString]);
+    XCTAssertEqualObjects([[b keywordNamed:@"textscale"] valueInText:_text], @"0.3", @"moved with it");
+}
+
+- (void)testAKeywordTakenOutLeavesTheDefault {
+    UDMenu *menu = [self load];
+    UDMenuItem *b = menu.items[1];
+    UDMenuTextEdit *edit = [b editRemovingKeyword:@"rect" inText:_text];
+    XCTAssertNotNil(edit);
+    _text = [edit applyTo:_text];
+    [_display followEdit:edit ofFile:@"ui/ud.menu"];
+    XCTAssertTrue([[self textString] containsString:@"      name b\n      text \"B\"\n"], @"the line gone: %@", [self textString]);
+
+    UDMenuItem *reread = (UDMenuItem *)[_display rereadWindow:b fromText:_text];
+    XCTAssertNotNil(reread, @"%@ %@", _display.problems, [self textString]);
+    XCTAssertEqual(menu.items[1], reread, @"in its place");
+    XCTAssertEqual(reread->rectClient.w, 0.0f, @"Item_Init's");
+    XCTAssertEqualObjects(reread->text, @"B");
+    XCTAssertEqualObjects([[reread keywordNamed:@"text"] valueInText:_text], @"\"B\"");
+    XCTAssertNil([reread keywordNamed:@"rect"]);
+    XCTAssertEqualObjects([_display pathOfWindow:reread], (@[@0, @1]));
+    XCTAssertEqual([_display windowAtPath:(@[@0, @1]) ofFile:@"ui/ud.menu"], reread);
+}
+
+- (void)testTheMenusRectMovesItsItems {
+    UDMenu *menu = [self load];
+    NSString *problem = nil;
+    XCTAssertTrue([self set:@"rect" value:@"0 0 300 200" of:menu problem:&problem], @"%@", problem);
+    XCTAssertEqual(menu->rect.x, 0.0f);
+    XCTAssertEqual(menu.items[0]->rect.x, 10.0f);
+    XCTAssertEqual(menu.items[1]->rect.y, 40.0f);
+}
+
+- (void)testADragsRectIsNotTheFilesUntilWritten {
+    UDMenu *menu = [self load];
+    UDMenuItem *a = menu.items[0];
+    [a moveToKeywordRect:(UDMenuRect){ 30, 30, 100, 20 }];
+    XCTAssertEqual(a->rect.x, 130.0f);
+    XCTAssertEqualObjects([[a keywordNamed:@"rect"] valueInText:_text], @"10 10 100 20");
+    XCTAssertEqualObjects(UDMenuNumberText(30), @"30");
+    XCTAssertEqualObjects(UDMenuNumberText(-2.5f), @"-2.5");
+}
+
+@end

@@ -49,12 +49,17 @@ NS_ASSUME_NONNULL_BEGIN
 /// Its keyword table (KeywordHash_Find's, Q_stricmp's case): the method
 /// that reads @a keyword's value, NULL for none.
 + (nullable SEL)parseSelectorForKeyword:(const char *)keyword;
+/// Not in the engine: its table's keywords, in the table's order (none
+/// here; a menu's, an item's).
++ (NSArray<NSString *> *)keywordNames;
 
 /// For a subclass's table: KeywordHash_Add's, a dictionary of @a pairs
 /// ({keyword, method name}, ending in NULLs), its keywords lower-cased (the
 /// lookup is Q_stricmp's); and KeywordHash_Find's, in it.
 + (NSDictionary<NSString *, NSString *> *)keywordTable:(const char *_Nullable const (*_Nonnull)[2])pairs;
 + (nullable SEL)selectorForKeyword:(const char *)keyword inTable:(NSDictionary<NSString *, NSString *> *)table;
+/// The keywords of @a pairs, in order (for +keywordNames).
++ (NSArray<NSString *> *)keywordNames:(const char *_Nullable const (*_Nonnull)[2])pairs;
 
 /// The keyword just read (its token @a keyword at @a start) read on with
 /// its table's method, noted where it is: NO where its method failed.

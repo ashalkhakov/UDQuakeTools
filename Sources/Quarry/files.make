@@ -59,6 +59,7 @@ QUARRY_OBJC_FILES = \
     GUIEditor/UDGuiEditorViewController.m \
     MenuEditor/UDMenuPlayer.m \
     MenuEditor/UDMenuView.m \
+    MenuEditor/UDMenuCanvas.m \
     MenuEditor/UDMenuEditorViewController.m \
     Scripts/UDScriptServer.m \
     Window/UDTabBadge.m \

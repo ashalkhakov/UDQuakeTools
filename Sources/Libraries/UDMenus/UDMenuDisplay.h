@@ -56,6 +56,8 @@ typedef NS_ENUM(NSInteger, UDMenuFont) {
 - (instancetype)initWithFileSystem:(id<idFileSystemReading>)fileSystem module:(UDMenuModule)module;
 
 @property (nonatomic, readonly) UDMenuModule module;
+/// Where its files are read from (and their #includes).
+@property (nonatomic, readonly, nullable) id<idFileSystemReading> fileSystem;
 @property (nonatomic, readonly) UDMenuAssets *assets;
 /// Menus[] (menuCount of them): at most UD_MAX_MENUS.
 @property (nonatomic, readonly) NSMutableArray<UDMenu *> *menus;

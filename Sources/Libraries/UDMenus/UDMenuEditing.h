@@ -1,0 +1,104 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * UDMenuEditing.h — not in the engine: a menu file edited a keyword at a
+ * time. An edit changes the keyword's tokens in the file's text and
+ * nothing else of it (its spacing, its comments, its #defines as written);
+ * the window it is of reads the keyword again through its keyword table
+ * (Menu_Parse's, Item_Parse's), from a source that has the file's
+ * #include and #define lines before it, so a value that names a macro
+ * (ITEM_TYPE_BUTTON) reads as the file's does. The places recorded of the
+ * file's windows and keywords move with each edit.
+ *
+ * The text is the file's as the display read it: Latin-1, a byte to a
+ * character (UDMenuPlayer gives the display its text so), so a range of
+ * its bytes is the same range of the text's characters.
+ */
+
+#import "UDMenuDisplay.h"
+
+NS_ASSUME_NONNULL_BEGIN
+
+/// A change of a menu file's text: the bytes of @a range replaced.
+@interface UDMenuTextEdit : NSObject
+- (instancetype)initWithRange:(NSRange)range replacement:(NSString *)replacement keywordStart:(NSUInteger)keywordStart;
+@property (nonatomic, readonly) NSRange range;
+@property (nonatomic, readonly, copy) NSString *replacement;
+/// Where the keyword it writes starts in the text after it (NSNotFound for
+/// an edit that writes none: a removal).
+@property (nonatomic, readonly) NSUInteger keywordStart;
+/// The text after it.
+- (NSData *)applyTo:(NSData *)text;
+/// Where @a range, of the text before it, is in the text after it: moved
+/// when it is after the edit, longer or shorter when it holds it.
+- (NSRange)rangeAfter:(NSRange)range;
+@end
+
+/// The bytes of @a string in the files' text (Latin-1, lossy).
+NSData *UDMenuTextData(NSString *string);
+/// A number as a value is written: whole numbers without a point.
+NSString *UDMenuNumberText(float value);
+
+@interface UDMenuKeyword (UDMenuEditing)
+/// Its value as @a text has it: what follows the keyword, to its end.
+- (NSString *)valueInText:(NSData *)text;
+@end
+
+@interface UDMenuWindow (UDMenuEditing)
+
+/// The keyword of @a keyword's name (case ignored) the file has for it,
+/// the last there is (the one the engine's value came from); nil for none.
+- (nullable UDMenuKeyword *)keywordNamed:(NSString *)keyword;
+
+/// The edit of @a text that makes @a keyword's value @a value: its value's
+/// tokens replaced; or, where it has none, a line of it after its last
+/// keyword (a menu's before its items), as that line is indented.
+- (UDMenuTextEdit *)editSettingKeyword:(NSString *)keyword value:(NSString *)value inText:(NSData *)text;
+/// The edit of @a text that takes @a keyword's line out; nil where it has
+/// none.
+- (nullable UDMenuTextEdit *)editRemovingKeyword:(NSString *)keyword inText:(NSData *)text;
+
+/// Whether @a edit's keyword, in @a text (the text after it), reads (its
+/// table's method succeeds on all of what the edit wrote), tried on a
+/// window of its kind made for it; the error the parse printed in
+/// @a problem where it does not.
+- (BOOL)canReadEdit:(UDMenuTextEdit *)edit inText:(NSData *)text display:(UDMenuDisplay *)display
+            problem:(NSString *_Nullable *_Nullable)problem;
+/// @a edit's keyword read from @a text (the text after it) into this
+/// window, its record there made or moved; the window placed again
+/// (Menu_PostParse, Item_UpdatePosition). NO where it does not read.
+- (BOOL)readEdit:(UDMenuTextEdit *)edit inText:(NSData *)text display:(UDMenuDisplay *)display;
+
+/// Its range and its keywords' after @a edit of the text.
+- (void)followEdit:(UDMenuTextEdit *)edit;
+
+/// The rect its "rect" keyword gives: a menu's, an item's in its menu.
+@property (nonatomic, readonly) UDMenuRect keywordRect;
+/// Its rect on the screen.
+@property (nonatomic, readonly) UDMenuRect screenRect;
+/// Whether the canvas may move and size it: not a full screen menu.
+@property (nonatomic, readonly) BOOL canMoveAndSize;
+/// Its "rect" made @a rect (not in the text: a drag's), and placed again.
+- (void)moveToKeywordRect:(UDMenuRect)rect;
+
+@end
+
+@interface UDMenuDisplay (UDMenuEditing)
+
+/// The places recorded of @a file's windows and keywords after @a edit of
+/// its text.
+- (void)followEdit:(UDMenuTextEdit *)edit ofFile:(NSString *)file;
+
+/// @a window read again from @a text, a new window in its place (where a
+/// keyword taken out leaves the engine's default, which only a new one
+/// has); a menu reopened if it was open. The new window, nil where it no
+/// longer reads.
+- (nullable UDMenuWindow *)rereadWindow:(UDMenuWindow *)window fromText:(NSData *)text;
+
+/// Where @a window is among its file's: its menu's index among the file's
+/// menus, then its index among the menu's items (for an item).
+- (nullable NSArray<NSNumber *> *)pathOfWindow:(UDMenuWindow *)window;
+- (nullable UDMenuWindow *)windowAtPath:(NSArray<NSNumber *> *)path ofFile:(NSString *)file;
+
+@end
+
+NS_ASSUME_NONNULL_END

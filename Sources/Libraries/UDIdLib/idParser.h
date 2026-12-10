@@ -82,6 +82,11 @@ typedef struct indent_s {
     // start to the last one's end (a Team Arena menu's, edited in place).
     int                  baseTokenStart;
     int                  baseTokenEnd;
+    // The token a string's look-ahead (for a string after it to join) read
+    // and put back, and where it was: read again, it is there again.
+    idToken             *lookaheadToken;
+    int                  lookaheadStart;
+    int                  lookaheadEnd;
 }
 
 @property (weak, nonatomic) id<idFileSystemReading>fileSystem;

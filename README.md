@@ -108,6 +108,12 @@ sits in UDCode, [UDCode](docs/UDCODE.md).
   sized on a canvas with handles and a grid. A timeline takes the GUI to
   any moment, and the windows' properties and scripts are edited in
   inspectors.
+- **A Team Arena menu editor.** A `.menu` file runs with the list it is in
+  (`ui/menus.txt`, `ui/ingame.txt`, `ui/hud.txt`), its scripts, focus and
+  keys working as in the game. In Design mode, the open menu's items are
+  selected, moved and sized on a canvas, and their keywords are edited in
+  the inspector. Each edit rewrites only that keyword's tokens in the file,
+  and is undone as one.
 - **A script editor and debugger.** `.script` files get highlighting, parse
   errors as you type, completion of events and functions with their
   arguments, help on hover, and Jump to Definition across the mod. Run starts

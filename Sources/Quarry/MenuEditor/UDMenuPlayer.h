@@ -35,8 +35,11 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, readonly, nullable) NSString *openMenuName;
 /// The menus closed, @a name's opened (Menus_CloseAll, Menus_OpenByName).
 - (void)openMenuNamed:(NSString *)name;
-/// Loaded again as it was, its time 0 again.
+/// Loaded again as it was (as edited since), its time 0 again.
 - (void)restart;
+/// @a text the file's as its menus have been edited to (a keyword at a
+/// time, UDMenuEditing): not read again, but what -restart reads.
+- (void)keepText:(NSString *)text;
 
 /// What loading the file said: each problem's line (1-based), message and
 /// whether it is an error, as dictionaries ("line", "message", "error").

@@ -104,6 +104,13 @@ Item_Init
     return self;
 }
 
++ (NSArray<NSString *> *)keywordNames {
+    static NSArray<NSString *> *names;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ names = [self keywordNames:itemParseKeywords]; });
+    return names;
+}
+
 + (SEL)parseSelectorForKeyword:(const char *)keyword {
     static NSDictionary *table;
     static dispatch_once_t once;

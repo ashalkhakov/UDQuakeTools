@@ -30,7 +30,8 @@ NS_ASSUME_NONNULL_BEGIN
 @interface UDMenuKeyword : NSObject
 - (instancetype)initWithKeyword:(NSString *)keyword range:(NSRange)range line:(NSInteger)line;
 @property (nonatomic, readonly, copy) NSString *keyword;
-@property (nonatomic, readonly) NSRange range;          // bytes of the file's text
+/// Bytes of the file's text; an edit of the text moves it (UDMenuEditing).
+@property (nonatomic) NSRange range;
 @property (nonatomic, readonly) NSInteger line;
 @end
 

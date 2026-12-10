@@ -167,6 +167,10 @@ static const NSTimeInterval UDMenuFrameInterval = 1.0 / 60.0;
     [self loadText:self.text path:self.path menu:open];
 }
 
+- (void)keepText:(NSString *)text {
+    self.text = text;
+}
+
 #pragma mark - Frames
 
 - (void)setPlaying:(BOOL)playing {

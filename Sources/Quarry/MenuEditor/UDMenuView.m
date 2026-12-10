@@ -8,6 +8,8 @@
 #import "UDMenuRenderer.h"
 #import "UDMenuKeyCodes.h"
 #import "UDGuiGLView.h"
+#import "UDMenuCanvas.h"
+#import "UDOverlay.h"
 
 #ifdef __APPLE__
 #define UDCompositeCopy NSCompositingOperationCopy
@@ -56,6 +58,11 @@ int UDMenuKeyForEvent(NSEvent *event) {
     NSEventModifierFlags _modifiers;
     UDGuiGLView *_glView;
     NSImage *_picture;
+    UDOverlay *_overlay;
+}
+
+- (UDOverlay *)overlay {
+    return _overlay;
 }
 
 - (instancetype)initWithFrame:(NSRect)frame {
@@ -98,6 +105,7 @@ int UDMenuKeyForEvent(NSEvent *event) {
 
 - (void)showFrame {
     UDMenuPlayer *player = self.player;
+    [self _renderOverlay];
     if (_glView == nil) {
         _picture = player.frame;
         self.needsDisplay = YES;
@@ -105,7 +113,27 @@ int UDMenuKeyForEvent(NSEvent *event) {
     }
     _glView.pictureSize = player.renderer.screenSize;
     _glView.guiRect = self.screenRect;
+    _glView.overlay = _overlay;
     _glView.triangles = player.triangles;
+}
+
+- (void)setCanvas:(UDMenuCanvas *)canvas {
+    _canvas = canvas;
+    [self showFrame];
+}
+
+/// The canvas drawn into the overlay where the screen now is.
+- (void)_renderOverlay {
+    UDMenuCanvas *canvas = self.canvas;
+    if (canvas == nil) {
+        _overlay = nil;
+        return;
+    }
+    if (_overlay == nil) _overlay = [[UDOverlay alloc] init];
+    [_overlay clear];
+    NSRect rect = self.screenRect;
+    canvas.scale = (float)self.scale;
+    [canvas renderInto:_overlay originX:(float)NSMinX(rect) y:(float)NSMinY(rect) scale:(float)self.scale];
 }
 
 - (BOOL)isFlipped {
@@ -149,6 +177,7 @@ int UDMenuKeyForEvent(NSEvent *event) {
     [super setFrameSize:size];
     [self _resetTracking];
     _glView.guiRect = self.screenRect;
+    if (self.canvas) [self showFrame];      // the overlay where the screen is
 }
 
 #pragma mark - Drawing
@@ -156,8 +185,36 @@ int UDMenuKeyForEvent(NSEvent *event) {
 - (void)drawRect:(NSRect)dirtyRect {
     [[NSColor blackColor] setFill];
     NSRectFill(NSIntersectionRect(dirtyRect, self.bounds));
-    if (_picture == nil) return;
-    [_picture drawInRect:self.screenRect fromRect:NSZeroRect operation:UDCompositeCopy fraction:1 respectFlipped:YES hints:nil];
+    if (_picture != nil) {
+        [_picture drawInRect:self.screenRect fromRect:NSZeroRect operation:UDCompositeCopy fraction:1 respectFlipped:YES hints:nil];
+    }
+    [self _drawOverlay];
+}
+
+/// The overlay in software (UDGuiView's): its triangles filled, its lines
+/// a point wide.
+- (void)_drawOverlay {
+    UDOverlay *overlay = _glView == nil ? _overlay : nil;
+    if (overlay == nil) return;
+    const UDOverlayVertex *t = overlay.triangleVertices;
+    for (NSUInteger i = 0; i + 2 < overlay.triangleVertexCount; i += 3) {
+        [[NSColor colorWithDeviceRed:t[i].r green:t[i].g blue:t[i].b alpha:t[i].a] setFill];
+        NSBezierPath *path = [NSBezierPath bezierPath];
+        [path moveToPoint:NSMakePoint(t[i].x, t[i].y)];
+        [path lineToPoint:NSMakePoint(t[i + 1].x, t[i + 1].y)];
+        [path lineToPoint:NSMakePoint(t[i + 2].x, t[i + 2].y)];
+        [path closePath];
+        [path fill];
+    }
+    const UDOverlayVertex *l = overlay.lineVertices;
+    for (NSUInteger i = 0; i + 1 < overlay.lineVertexCount; i += 2) {
+        [[NSColor colorWithDeviceRed:l[i].r green:l[i].g blue:l[i].b alpha:l[i].a] setStroke];
+        NSBezierPath *path = [NSBezierPath bezierPath];
+        path.lineWidth = 1;
+        [path moveToPoint:NSMakePoint(l[i].x + 0.5, l[i].y + 0.5)];
+        [path lineToPoint:NSMakePoint(l[i + 1].x + 0.5, l[i + 1].y + 0.5)];
+        [path stroke];
+    }
 }
 
 #pragma mark - The mouse
@@ -179,16 +236,32 @@ int UDMenuKeyForEvent(NSEvent *event) {
 }
 
 - (void)_moveMouse:(NSEvent *)event {
+    if (self.canvas) return;
     NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
     [self.player moveMouseTo:[self screenPointFromView:point]];
 }
 
+- (NSPoint)_screenPointOf:(NSEvent *)event {
+    return [self screenPointFromView:[self convertPoint:event.locationInWindow fromView:nil]];
+}
+
 - (void)mouseMoved:(NSEvent *)event         { [self _moveMouse:event]; }
-- (void)mouseDragged:(NSEvent *)event       { [self _moveMouse:event]; }
+
+- (void)mouseDragged:(NSEvent *)event {
+    UDMenuCanvas *canvas = self.canvas;
+    if (canvas == nil) {
+        [self _moveMouse:event];
+        return;
+    }
+    NSPoint point = [self _screenPointOf:event];
+    [canvas mouseDragToX:(float)point.x y:(float)point.y];
+    [self showFrame];
+}
 - (void)rightMouseDragged:(NSEvent *)event  { [self _moveMouse:event]; }
 - (void)otherMouseDragged:(NSEvent *)event  { [self _moveMouse:event]; }
 
 - (void)_button:(int)key event:(NSEvent *)event down:(BOOL)down {
+    if (self.canvas) return;            // designing: the left button's alone
     if (down) {
         [self.window makeFirstResponder:self];
     }
@@ -196,14 +269,36 @@ int UDMenuKeyForEvent(NSEvent *event) {
     [self.player key:key down:down];
 }
 
-- (void)mouseDown:(NSEvent *)event       { [self _button:Q3_K_MOUSE1 event:event down:YES]; }
-- (void)mouseUp:(NSEvent *)event         { [self _button:Q3_K_MOUSE1 event:event down:NO]; }
+- (void)mouseDown:(NSEvent *)event {
+    UDMenuCanvas *canvas = self.canvas;
+    if (canvas == nil) {
+        [self _button:Q3_K_MOUSE1 event:event down:YES];
+        return;
+    }
+    [self.window makeFirstResponder:self];
+    NSPoint point = [self _screenPointOf:event];
+    NSEventModifierFlags flags = event.modifierFlags;
+    [canvas mouseDownAtX:(float)point.x y:(float)point.y shift:(flags & NSEventModifierFlagShift) != 0
+                   below:(flags & NSEventModifierFlagOption) != 0];
+    [self showFrame];
+}
+
+- (void)mouseUp:(NSEvent *)event {
+    UDMenuCanvas *canvas = self.canvas;
+    if (canvas == nil) {
+        [self _button:Q3_K_MOUSE1 event:event down:NO];
+        return;
+    }
+    [canvas mouseUp];
+    [self showFrame];
+}
 - (void)rightMouseDown:(NSEvent *)event  { [self _button:Q3_K_MOUSE2 event:event down:YES]; }
 - (void)rightMouseUp:(NSEvent *)event    { [self _button:Q3_K_MOUSE2 event:event down:NO]; }
 - (void)otherMouseDown:(NSEvent *)event  { [self _button:Q3_K_MOUSE3 event:event down:YES]; }
 - (void)otherMouseUp:(NSEvent *)event    { [self _button:Q3_K_MOUSE3 event:event down:NO]; }
 
 - (void)scrollWheel:(NSEvent *)event {
+    if (self.canvas) return;
     CGFloat delta = event.deltaY;
     if (delta == 0) return;
     // a wheel notch is a key pressed and let go (IN_ProcessEvents')
@@ -217,6 +312,10 @@ int UDMenuKeyForEvent(NSEvent *event) {
 - (void)keyDown:(NSEvent *)event {
     if (event.modifierFlags & NSEventModifierFlagCommand) {
         [super keyDown:event];      // the menus'
+        return;
+    }
+    if (self.canvas) {
+        [self _designKey:event];
         return;
     }
     int key = UDMenuKeyForEvent(event);
@@ -237,7 +336,27 @@ int UDMenuKeyForEvent(NSEvent *event) {
     }
 }
 
+/// rvGEWorkspace::HandleKeyDown's: the arrows nudge the selection a point
+/// (shift sizes it).
+- (void)_designKey:(NSEvent *)event {
+    NSString *characters = event.charactersIgnoringModifiers;
+    unichar c = characters.length ? [characters characterAtIndex:0] : 0;
+    float x = 0, y = 0;
+    switch (c) {
+        case NSLeftArrowFunctionKey:    x = -1; break;
+        case NSRightArrowFunctionKey:   x = 1; break;
+        case NSUpArrowFunctionKey:      y = -1; break;
+        case NSDownArrowFunctionKey:    y = 1; break;
+        default:
+            [super keyDown:event];
+            return;
+    }
+    [self.canvas nudgeX:x y:y size:(event.modifierFlags & NSEventModifierFlagShift) != 0];
+    [self showFrame];
+}
+
 - (void)keyUp:(NSEvent *)event {
+    if (self.canvas) return;
     int key = UDMenuKeyForEvent(event);
     if (key != 0) {
         [self.player key:key down:NO];
@@ -246,6 +365,10 @@ int UDMenuKeyForEvent(NSEvent *event) {
 
 - (void)flagsChanged:(NSEvent *)event {
     NSEventModifierFlags flags = event.modifierFlags;
+    if (self.canvas) {
+        _modifiers = flags;
+        return;
+    }
     static const struct { NSEventModifierFlags flag; int key; } keys[] = {
         { NSEventModifierFlagShift, Q3_K_SHIFT },
         { NSEventModifierFlagControl, Q3_K_CTRL },

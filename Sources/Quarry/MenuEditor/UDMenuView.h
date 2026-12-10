@@ -10,7 +10,7 @@
 
 #import <AppKit/AppKit.h>
 
-@class UDMenuPlayer;
+@class UDMenuPlayer, UDMenuCanvas, UDOverlay;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -22,8 +22,15 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) BOOL drawsWithGL;
 @property (nonatomic, strong, readonly, nullable) NSView *glView;
 
-/// The player's last frame shown.
+/// The player's last frame shown (and, designing, the canvas over it).
 - (void)showFrame;
+
+/// Designing: the canvas the mouse and the arrows edit instead of the
+/// menus being run, drawn over them. Nil, and they run.
+@property (nonatomic, weak, nullable) UDMenuCanvas *canvas;
+/// What was last drawn over the menus (the canvas's selection), in the
+/// view's points; nil when not designing.
+@property (nonatomic, strong, readonly, nullable) UDOverlay *overlay;
 
 /// The screen in the view (its points, y down), and its scale.
 @property (nonatomic, readonly) NSRect screenRect;

@@ -35,10 +35,10 @@ What the game edits structurally is a custom document (VS Code's
 
 | Opened | Its document | Its editor |
 |---|---|---|
-| A material, particle, FX, articulated figure, entityDef, mapDef, PDA, sound shader, skin or table | `UQDeclDocument`: the decl as Core Data objects, through the decl manager and the decl store (`UDDeclIncrementalStore`); undo is its context's | the decl's editor, with its inspector panes |
+| A material, particle, FX, articulated figure, entityDef, mapDef, PDA, sound shader, skin, table or (idTech 3) shader | `UQDeclDocument`: the decl as Core Data objects, through the decl manager and the decl store (`UDDeclIncrementalStore`); undo is its context's | the decl's editor, with its inspector panes |
 | A GUI (`.gui`) | `UQGuiDocument`: its text, which the canvas edits | the GUI editor; its windows in the left pane, its inspectors on the right |
 | A pak (`.pk4`, `.pk3`, `.pak`) | `UQPakDocument` | Pak Manager's browser |
-| A script, or any other decl | UDCode's own text document | UDCode's editor, idScript's or idDecl's mode |
+| A script, a `.shader` file, or any other decl | UDCode's own text document | UDCode's editor, idScript's, the shader's or idDecl's mode |
 
 `UQEditorHost` puts a Quarry editor in a UDCode tab: its navigator panes in
 a split on the left, its inspector panes in UDCode's inspector, its issues

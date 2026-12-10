@@ -33,3 +33,4 @@
 #import "UDDeclPDA.h"
 #import "UDDeclParticle.h"
 #import "UDDeclMaterial.h"
+#import "UDDeclShader.h"

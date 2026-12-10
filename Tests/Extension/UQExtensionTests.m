@@ -256,6 +256,7 @@ static NSString *const UQMaterial =
     [extension extensionDidLoad:[NSBundle bundleForClass:[UQExtension class]]];
     XCTAssertNotEqual([extension languageFuncForIdentifier:@"idscript"], NULL);
     XCTAssertNotEqual([extension languageFuncForIdentifier:@"iddecl"], NULL);
+    XCTAssertNotEqual([extension languageFuncForIdentifier:@"idshader"], NULL);
     XCTAssertEqual([extension languageFuncForIdentifier:@"json"], NULL);
     NSString *plist = [[NSBundle bundleForClass:[UQExtension class]] pathForResource:@"LanguageInfo" ofType:@"plist"];
     NSDictionary *info = [NSDictionary dictionaryWithContentsOfFile:plist];

@@ -197,7 +197,7 @@ static NSString *UDDiagnosticKey(UDDiagnosticItem *diagnostic) {
 
 - (void)_showSourceText:(NSString *)text {
     UDCodeDocument *code = [[UDCodeDocument alloc] initWithText:@"" fileURL:nil
-        languageMode:[[UDLanguageModeRegistry sharedRegistry] modeForIdentifier:@"iddecl"]];
+        languageMode:[[UDLanguageModeRegistry sharedRegistry] modeForIdentifier:[UDBaseEditorViewController languageForDeclType:self.document.declType]]];
     self.sourceSession = [[UDEditorSession alloc] initWithDocument:code];
     self.sourceEditor = [[UDCodeEditorViewController alloc] initWithTextStorage:self.sourceSession.textStorage];
     [self.sourceEditor configureForLanguageMode:code.languageMode];

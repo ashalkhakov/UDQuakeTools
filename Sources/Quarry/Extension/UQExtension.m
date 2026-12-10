@@ -20,6 +20,7 @@
 typedef struct TSLanguage TSLanguage;
 const TSLanguage *tree_sitter_idscript(void);
 const TSLanguage *tree_sitter_iddecl(void);
+const TSLanguage *tree_sitter_idshader(void);
 
 /// The README's screenshots asked for ($UQ_OPEN): editors are remembered for it.
 static BOOL UQScreenshotScene(void) {
@@ -47,6 +48,7 @@ static BOOL UQScreenshotScene(void) {
 - (const void *)languageFuncForIdentifier:(NSString *)identifier {
     if ([identifier isEqualToString:@"idscript"]) return tree_sitter_idscript;
     if ([identifier isEqualToString:@"iddecl"]) return tree_sitter_iddecl;
+    if ([identifier isEqualToString:@"idshader"]) return tree_sitter_idshader;
     return NULL;
 }
 

@@ -20,8 +20,11 @@ UDDecls_OBJC_FILES = \
     UDDeclSound.m \
     UDDeclFX.m \
     UDDeclAF.m \
+    UDDeclKeywordDecl.m \
     UDDeclMaterial.m \
     UDMaterialParser.m \
+    UDShaderParser.m \
+    UDDeclShader.m \
     UDDeclPDA.m \
     UDDeclParticle.m \
     UDDeclIncrementalStore.m \
@@ -41,8 +44,11 @@ UDDecls_HEADER_FILES = \
     UDDeclSound.h \
     UDDeclFX.h \
     UDDeclAF.h \
+    UDDeclKeywordDecl.h \
     UDDeclMaterial.h \
     UDMaterialParser.h \
+    UDShaderParser.h \
+    UDDeclShader.h \
     UDDeclPDA.h \
     UDDeclParticle.h \
     UDDeclIncrementalStore.h \

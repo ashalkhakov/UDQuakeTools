@@ -16,12 +16,17 @@
     // 1. Analyze parent directory name
     if (url) {
         NSString *parentDirName = [[url.path stringByDeletingLastPathComponent] lastPathComponent].lowercaseString;
+        NSString *ext = url.pathExtension.lowercaseString;
         if ([parentDirName isEqualToString:@"id1"]) {
             detectedType = UDGameTypeQuake1;
         } else if ([parentDirName isEqualToString:@"baseq2"] || [parentDirName isEqualToString:@"rogue"] || [parentDirName isEqualToString:@"xatrix"]) {
             detectedType = UDGameTypeQuake2;
         } else if ([parentDirName isEqualToString:@"baseq3"] || [parentDirName isEqualToString:@"missionpack"]) {
             detectedType = UDGameTypeQuake3;
+        } else if ([parentDirName isEqualToString:@"main"]) {
+            detectedType = UDGameTypeRTCW;
+        } else if ([parentDirName isEqualToString:@"base"] && [ext isEqualToString:@"pk3"]) {
+            detectedType = UDGameTypeJediAcademy; // Doom 3's base has pk4s
         } else if ([parentDirName isEqualToString:@"base"] || [parentDirName isEqualToString:@"d3xp"]) {
             detectedType = UDGameTypeDoom3;
         } else if ([parentDirName isEqualToString:@"data"]) {
@@ -32,8 +37,13 @@
     // 2. Analyze filename if not detected yet
     if (detectedType == UDGameTypeUnknown && url) {
         NSString *ext = url.pathExtension.lowercaseString;
+        NSString *name = url.lastPathComponent.lowercaseString;
         if ([ext isEqualToString:@"pk4"]) {
             detectedType = UDGameTypeDoom3;
+        } else if ([ext isEqualToString:@"pk3"] && ([name hasPrefix:@"mp_pak"] || [name hasPrefix:@"sp_pak"])) {
+            detectedType = UDGameTypeRTCW;
+        } else if ([ext isEqualToString:@"pk3"] && [name hasPrefix:@"assets"]) {
+            detectedType = UDGameTypeJediAcademy;
         } else if ([ext isEqualToString:@"pk3"]) {
             detectedType = UDGameTypeQuake3;
         }

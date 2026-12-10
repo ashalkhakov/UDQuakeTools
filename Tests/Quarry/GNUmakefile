@@ -33,6 +33,7 @@ QuarryTests_OBJC_FILES = \
     UDPDAEditorTests.m \
     UDTableSkinEditorTests.m \
     UDDeclEditorTests.m \
+    UDShaderEditorTests.m \
     UDDoom3WorkspaceTests.m \
     UDPakInstallTests.m \
     UDGuiViewerTests.m \

@@ -382,18 +382,31 @@ void ListHuffmanFrequencies_f(void) {
 
 @property (nonatomic, readonly) NSString *typeName;
 @property (nonatomic, readonly) declType_t type;
+// (not the engine's) how the type's files are read: see
+// -registerDeclType:typeName:lexerFlags:bracedSectionsSkipComments:
+@property (nonatomic, readonly) int lexerFlags;
+@property (nonatomic, readonly) BOOL bracedSectionsSkipComments;
 
 -(instancetype)initWithTypeName:(NSString *)typeName type:(declType_t)type;
+-(instancetype)initWithTypeName:(NSString *)typeName type:(declType_t)type
+                     lexerFlags:(int)lexerFlags bracedSectionsSkipComments:(BOOL)skipComments;
 
 @end
 
 @implementation idDeclType
 
 -(instancetype)initWithTypeName:(NSString *)typeName type:(declType_t)type {
+    return [self initWithTypeName:typeName type:type lexerFlags:DECL_LEXER_FLAGS bracedSectionsSkipComments:NO];
+}
+
+-(instancetype)initWithTypeName:(NSString *)typeName type:(declType_t)type
+                     lexerFlags:(int)lexerFlags bracedSectionsSkipComments:(BOOL)skipComments {
     self = [super init];
     if (self) {
         _typeName = typeName;
         _type = type;
+        _lexerFlags = lexerFlags;
+        _bracedSectionsSkipComments = skipComments;
     }
     return self;
 }
@@ -645,6 +658,8 @@ static void DeclManager_ClearGuides( void ) {
 @end
 
 @interface idDeclManager (Local)
+
+-(BOOL)bracedSectionsSkipCommentsForType:(declType_t)type;
 
 -(void)incrIndent;
 -(void)decrIndent;
@@ -1039,8 +1054,17 @@ static BOOL DeclManager_WriteProgramImagesEnabled(void) {
     [self parseGuides];
     // jmarshall end
 
-    // Which decls there are is the game's: Doom 3's are below, as dhewm3's
-    // idDeclManagerLocal::Init and idGameLocal::Init register them.
+    // Which decls there are is the game's: idTech 3's shaders, or Doom 3's
+    // below, as dhewm3's idDeclManagerLocal::Init and idGameLocal::Init
+    // register them.
+    if (_settings.game == UDGameTypeQuake3 || _settings.game == UDGameTypeRTCW || _settings.game == UDGameTypeJediAcademy) {
+        // (not the engine's) shaders are the renderer's in idTech 3, read
+        // as COM_ParseExt reads them; Jedi Academy keeps them in shaders/
+        [self registerDeclType:DECL_SHADER typeName:@"shader"
+                    lexerFlags:[idDeclManager shaderLexerFlagsForGame:_settings.game] bracedSectionsSkipComments:YES];
+        NSString *folder = _settings.game == UDGameTypeJediAcademy ? @"shaders" : @"scripts";
+        return [self registerShaderFolder:folder extension:@".shader" error:error];
+    }
     if (_settings.game != UDGameTypeDoom3) {
         if (error != NULL) {
             NSString *message = [NSString stringWithFormat:@"%@ has no decls this version can read.",
@@ -1392,6 +1416,27 @@ static BOOL DeclManager_WriteProgramImagesEnabled(void) {
 }
 
 -(void)registerDeclType:(declType_t)type typeName:(NSString *)typeName {
+    [self registerDeclType:type typeName:typeName lexerFlags:DECL_LEXER_FLAGS bracedSectionsSkipComments:NO];
+}
+
++(int)shaderLexerFlagsForGame:(UDGameType)game {
+    // OpenJK's COM_CompressShader also strips '#' comments from the text it
+    // looks shaders up in
+    return SHADER_LEXER_FLAGS | (game == UDGameTypeJediAcademy ? LEXFL_NUMBERSIGNCOMMENTS : 0);
+}
+
+-(int)lexerFlagsForType:(declType_t)type {
+    idDeclType *declType = (int)type >= 0 && type < DECL_MAX_TYPES ? declTypes[type] : nil;
+    return declType != nil ? declType.lexerFlags : DECL_LEXER_FLAGS;
+}
+
+-(BOOL)bracedSectionsSkipCommentsForType:(declType_t)type {
+    idDeclType *declType = (int)type >= 0 && type < DECL_MAX_TYPES ? declTypes[type] : nil;
+    return declType.bracedSectionsSkipComments;
+}
+
+-(void)registerDeclType:(declType_t)type typeName:(NSString *)typeName
+             lexerFlags:(int)lexerFlags bracedSectionsSkipComments:(BOOL)skipComments {
 
     idDeclType *declType;
     
@@ -1400,7 +1445,8 @@ static BOOL DeclManager_WriteProgramImagesEnabled(void) {
         return;
     }
 
-    declType = [[idDeclType alloc] initWithTypeName:typeName type:type];
+    declType = [[idDeclType alloc] initWithTypeName:typeName type:type
+                                         lexerFlags:lexerFlags bracedSectionsSkipComments:skipComments];
     
     if ((int)type + 1 > DECL_MAX_TYPES) {
         //declTypes.AssureSize( (int)type + 1, NULL );
@@ -1611,6 +1657,161 @@ static BOOL DeclManager_WriteProgramImagesEnabled(void) {
         folderList = nil;
     }
 
+    return YES;
+}
+
+/*
+=================
+SkipBracedSection
+
+idTech 3's (q_shared.c), its tokens idLexer's with SHADER_LEXER_FLAGS:
+"The next token should be an open brace or set depth to 1 if already parsed
+it. Skips until a matching close brace is found. Internal brace depths are
+properly skipped." A brace is a token of that one character, as COM_ParseExt
+returns it (with LEXFL_ONLYSTRINGS idLexer reads it as a name).
+=================
+*/
+static BOOL Q3_SkipBracedSection(idLexer *src, int depth) {
+    idToken token;
+    idToken_Init(&token);
+    do {
+        if (![src readToken:&token error:NULL]) {
+            break;
+        }
+        if (token.text[0] != '\0' && token.text[1] == '\0') {
+            if (token.text[0] == '{') {
+                depth++;
+            } else if (token.text[0] == '}') {
+                depth--;
+            }
+        }
+    } while (depth);
+    return depth == 0;
+}
+
+/*
+====================
+ScanAndLoadShaderFiles' check of a file
+
+"Do a simple check on the shader structure in that file to make sure one bad
+shader file cannot fuck up all other shaders." NO when the engine ignores the
+file. Each game's own: ioq3 (renderergl1/tr_shader.c), iortcw (SP and MP
+alike), OpenJK's multiplayer renderer (codemp/rd-vanilla/tr_shader.cpp; the
+single-player one checks nothing).
+====================
+*/
+static BOOL Q3_ShaderFileIsSound(UDGameType game, NSString *filename, const char *buffer, int length, id<idFileSystemReading> fileSystem) {
+    idLexer *src = [[idLexer alloc] initWithFlags:SHADER_LEXER_FLAGS | LEXFL_NOERRORS | LEXFL_NOWARNINGS fileSystem:fileSystem];
+    if (![src loadMemory:buffer length:length name:filename startLine:1 error:NULL]) {
+        return YES;
+    }
+    idToken token;
+    idToken_Init(&token);
+    while (1) {
+        if (![src readToken:&token error:NULL]) {
+            break;
+        }
+
+        NSString *shaderName = [NSString stringWithUTF8String:token.text] ?: @"";
+        int shaderLine = token.line;
+
+        // OpenJK
+        if (game == UDGameTypeJediAcademy && token.text[0] == '#') {
+            NSLog(@"WARNING: Deprecated shader comment \"%@\" on line %d in file %@.  Ignoring line.", shaderName, shaderLine, filename);
+            [src skipRestOfLine:NULL];
+            continue;
+        }
+
+        BOOL more = [src readToken:&token error:NULL];
+
+        // iortcw
+        if (game == UDGameTypeRTCW && more && strcasecmp(shaderName.UTF8String, token.text) == 0) {
+            NSLog(@"WARNING: In shader file %@...Invalid shader name \"%@\" on line %d.", filename, shaderName, shaderLine);
+            break;
+        }
+
+        if (!more || token.text[0] != '{' || token.text[1] != '\0') {
+            NSString *found = more ? [NSString stringWithFormat:@" (found \"%s\" on line %d)", token.text, token.line] : @"";
+            if (game == UDGameTypeRTCW) {
+                NSLog(@"WARNING: In shader file %@...Shader \"%@\" on line %d is missing opening brace%@...Ignored", filename, shaderName, shaderLine, found);
+            } else {
+                NSLog(@"WARNING: Ignoring shader file %@. Shader \"%@\" on line %d missing opening brace%@.", filename, shaderName, shaderLine, found);
+            }
+            return NO;
+        }
+
+        if (!Q3_SkipBracedSection(src, 1)) {
+            if (game == UDGameTypeRTCW) {
+                // iortcw ignores the file only when it is "common.shader"
+                // ("HACK...Broken shader in pak0.pk3"); the name it compares
+                // is "scripts/common.shader", so it never is.
+                if ([filename caseInsensitiveCompare:@"common.shader"] == NSOrderedSame) {
+                    NSLog(@"WARNING: In shader file %@...Shader \"%@\" on line %d is missing closing brace...Ignored", filename, shaderName, shaderLine);
+                    return NO;
+                }
+                NSLog(@"WARNING: In shader file %@...Shader \"%@\" on line %d is missing closing brace.", filename, shaderName, shaderLine);
+            } else {
+                NSLog(@"WARNING: Ignoring shader file %@. Shader \"%@\" on line %d missing closing brace.", filename, shaderName, shaderLine);
+                return NO;
+            }
+        }
+    }
+    return YES;
+}
+
+/*
+====================
+registerShaderFolder:
+
+ScanAndLoadShaderFiles (ioq3, iortcw, OpenJK), on the decl manager: the
+folder's files as FS_ListFiles gives them (the search paths by priority, a
+pak's files in its order, unsorted), each checked; the engine joins the
+sound ones last file first and looks a shader up at its first definition in
+that text, so the files are loaded in that order and the first definition
+of a name kept, as -loadAndParse: keeps it.
+====================
+*/
+-(BOOL)registerShaderFolder:(NSString *)folder extension:(NSString *)extension error:(NSError **)error {
+    NSTimeInterval start = [[NSProcessInfo processInfo] systemUptime];
+    idDeclFolder *declFolder = [self findOrCreateDeclFolder:folder extension:extension defaultType:DECL_SHADER];
+    if (declFolder == nil) {
+        return YES;
+    }
+
+    idFileList *fileList = [_fileSystem listFiles:folder extension:extension sorted:NO error:error];
+    if (error && *error) {
+        return NO;
+    }
+    NSArray<NSString *> *shaderFiles = fileList.list;
+    if (shaderFiles.count == 0) {
+        NSLog(@"WARNING: no shader files found");
+        return YES;
+    }
+
+    NSMutableArray<NSString *> *sound = [NSMutableArray array];
+    for (NSString *shaderFile in shaderFiles) {
+        NSString *filename = [folder stringByAppendingPathComponent:shaderFile];
+        char *buffer = NULL;
+        int length = [_fileSystem readFile:filename buffer:(void **)&buffer timestamp:NULL error:error];
+        if (length < 0) {
+            return NO;      // "Couldn't load %s"
+        }
+        if (Q3_ShaderFileIsSound(_settings.game, filename, buffer, length, _fileSystem)) {
+            [sound addObject:filename];
+        }
+        [_fileSystem freeFile:buffer error:NULL];
+    }
+    [_fileSystem freeFileList:fileList];
+
+    for (NSString *filename in sound.reverseObjectEnumerator) {
+        idDeclFile *declFile = [self findOrCreateLoadedDeclFile:filename defaultType:DECL_SHADER];
+        if (![declFile loadAndParse:NO error:error]) {
+            return NO;
+        }
+    }
+
+    NSLog(@"%dms to load %dk of %@\n", (int)(([[NSProcessInfo processInfo] systemUptime] - start) * 1000.0),
+          ([self totalTextMemory:DECL_SHADER] + 1023) / 1024, [self declTypeName:DECL_SHADER]);
     return YES;
 }
 
@@ -3229,7 +3430,10 @@ void idDeclManagerLocal::TouchDecl_f( const idCmdArgs &args ) {
         decl->redefinedInReload = NO;
     }
     
-    [src setFlags:DECL_LEXER_FLAGS];
+    // (not the engine's) a file is read as its default type's are: Doom 3's
+    // decls with DECL_LEXER_FLAGS, idTech 3's shaders as COM_ParseExt reads
+    [src setFlags:[declManager lexerFlagsForType:defaultType]];
+    const BOOL skipComments = [declManager bracedSectionsSkipCommentsForType:defaultType];
     
     dirty = NO;
     [removedSpans removeAllObjects];
@@ -3322,7 +3526,7 @@ void idDeclManagerLocal::TouchDecl_f( const idCmdArgs &args ) {
         if (guide) {
             [declManager evaluateGuide:name source:src definition:declDefinition error:error];
         } else {
-            [src parseBracedSectionExact:declDefinition tabs:-1 error:error];
+            [src parseBracedSectionExact:declDefinition tabs:-1 skippingCommentsAndStrings:skipComments error:error];
         }
         [declManager evaluateInlineGuide:name definition:declDefinition error:error];
         size = [src fileOffset] - startMarker;
@@ -4072,7 +4276,7 @@ bool rvDeclGuide::Evaluate( idLexer *src, idStr &definition ) {
 }
 
 -(BOOL)parse:(NSMutableData *)text noCaching:(BOOL)cache error:(NSError **)error {
-    idLexer *src = [[idLexer alloc] initWithFlags:DECL_LEXER_FLAGS fileSystem:declManager.fileSystem];
+    idLexer *src = [[idLexer alloc] initWithFlags:[declManager lexerFlagsForType:[self type]] fileSystem:declManager.fileSystem];
     
     if (![src loadMemory:text.bytes length:text.length-1 name:[self fileName] startLine:[self lineNum] error:error]) {
         return NO;
@@ -4125,7 +4329,7 @@ bool rvDeclGuide::Evaluate( idLexer *src, idStr &definition ) {
     NSMutableData *parseText = declText;
     
     if (strncasecmp(parseText.bytes, "{ STUB:", 7) == 0) {
-        idLexer *stubLexer = [[idLexer alloc] initWithFlags:DECL_LEXER_FLAGS fileSystem:declManager.fileSystem];
+        idLexer *stubLexer = [[idLexer alloc] initWithFlags:[declManager lexerFlagsForType:[self type]] fileSystem:declManager.fileSystem];
         if (![stubLexer loadMemory:parseText.bytes length:parseText.length-1 name:[self fileName] startLine:[self lineNum] error:error]) {
             return NO;
         }
@@ -4154,7 +4358,7 @@ bool rvDeclGuide::Evaluate( idLexer *src, idStr &definition ) {
                     NSMutableString *definition = [[NSMutableString alloc] init];
                     [definition appendFormat:@"%s", (char *)sourceText.bytes];
                     
-                    idLexer *sourceLexer = [[idLexer alloc] initWithFlags:DECL_LEXER_FLAGS fileSystem:declManager.fileSystem];
+                    idLexer *sourceLexer = [[idLexer alloc] initWithFlags:[declManager lexerFlagsForType:[self type]] fileSystem:declManager.fileSystem];
                     idToken token;
                     idToken_Init(&token);
                     if (![sourceLexer loadMemory:sourceText.bytes

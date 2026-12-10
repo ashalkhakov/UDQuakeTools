@@ -52,6 +52,9 @@
                                                 <menu key="menu" id="gam-mn-001">
                                                     <items>
                                                         <menuItem title="Doom 3" state="on" tag="5" id="gam-mi-001"/>
+                                                        <menuItem title="Quake 3" tag="4" id="gam-mi-002"/>
+                                                        <menuItem title="Return to Castle Wolfenstein" tag="6" id="gam-mi-003"/>
+                                                        <menuItem title="Jedi Academy" tag="7" id="gam-mi-004"/>
                                                     </items>
                                                 </menu>
                                             </popUpButtonCell>

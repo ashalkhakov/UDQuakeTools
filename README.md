@@ -91,6 +91,13 @@ sits in UDCode, [UDCode](docs/UDCODE.md).
   - **entityDefs and mapDefs:** what they inherit and override.
   - **PDAs** with their emails, audio logs and videos, plus sound shaders,
     skins and tables.
+  - **Shaders** of Quake 3, Return to Castle Wolfenstein and Jedi Academy:
+    keywords, surfaceparms and stages, each game's own keywords for its
+    shaders only, read as that game's ParseShader reads them, with the
+    shader playing on a square as the game's renderer draws it (its
+    deforms, waves, texture coordinate mods and animated maps) and each
+    stage's image as the game loads it. A shader's text, and a `.shader`
+    file, are highlighted by a grammar of their own.
 
   Anything else opens as highlighted text with Test Declaration. A
   declaration is written back the way the engine wrote it, untouched text
@@ -146,7 +153,7 @@ The plan, editor by editor: [ROADMAP.md](ROADMAP.md).
 | `Sources/PakManager/` | Pak Manager's archive browser, the extension's editor of a pak |
 | `Sources/LSPServerKit/`, `Sources/Tools/` | The language-server framework; `udpaktool`, `udscript-lsp`, `udscript-dap` |
 | `UDCodeExtension/` | The extension's manifest (`package.json`), its modes and highlights |
-| `tree-sitter-iddecl/`, `tree-sitter-idscript/` | The grammars the extension's modes highlight with |
+| `tree-sitter-iddecl/`, `tree-sitter-idscript/`, `tree-sitter-idshader/` | The grammars the extension's modes highlight with (decls, scripts, idTech 3 shaders) |
 | `Tests/` | Each library's unit tests; `Tests/Extension` the extension's; `Tests/Quarry` drives the editors through the extension, in a window standing in for UDCode's |
 | `docs/` | Building, UDCode, debugging scripts |
 | `.github/release/udcode.conf` | How the extension is packaged, and UDCode with it |

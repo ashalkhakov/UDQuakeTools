@@ -45,7 +45,9 @@ QUARRY_OBJC_FILES = \
     Editors/Decls/UDFXEditorViewController.m \
     Editors/Decls/UDAFEditorViewController.m \
     Editors/Decls/UDMaterialEditorViewController.m \
+    Editors/Decls/UDShaderEditorViewController.m \
     Preview/UDParticlePreview.m \
+    Preview/UDShaderPreview.m \
     Preview/UDTransportController.m \
     Preview/UDFXTimelineView.m \
     GUIEditor/UDGuiPlayer.m \
@@ -64,7 +66,8 @@ QUARRY_OBJC_FILES = \
 # The grammars, the extension's own modes (UDCodeExtension/Resources/LanguageInfo.plist).
 QUARRY_C_FILES = \
     ../../tree-sitter-idscript/src/parser.c \
-    ../../tree-sitter-iddecl/src/parser.c
+    ../../tree-sitter-iddecl/src/parser.c \
+    ../../tree-sitter-idshader/src/parser.c
 
 QUARRY_RESOURCE_FILES = \
     Quarry.png \
@@ -88,6 +91,7 @@ QUARRY_RESOURCE_FILES = \
     Resources/UDFXEditorView.xib \
     Resources/UDAFEditorView.xib \
     Resources/UDMaterialEditorView.xib \
+    Resources/UDShaderEditorView.xib \
     Resources/UDPDAAudioEditorView.xib \
     Resources/UDPDAEmailEditorView.xib \
     Resources/UDPDAVideoEditorView.xib \
@@ -95,4 +99,5 @@ QUARRY_RESOURCE_FILES = \
     en.lproj/UDTextEditorView.xib \
     ../../UDCodeExtension/Resources/LanguageInfo.plist \
     ../../UDCodeExtension/Resources/highlights-idscript.scm \
-    ../../UDCodeExtension/Resources/highlights-iddecl.scm
+    ../../UDCodeExtension/Resources/highlights-iddecl.scm \
+    ../../UDCodeExtension/Resources/highlights-idshader.scm

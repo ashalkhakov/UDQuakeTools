@@ -359,6 +359,13 @@ static NSString *baseFolder;
                 continue;
             }
         }
+        // (not id's lexer) COM_CompressShader's '#' comments (OpenJK)
+        if ((self->flags & LEXFL_NUMBERSIGNCOMMENTS) && *self->script_p == '#') {
+            while (*self->script_p && *self->script_p != '\n') {
+                self->script_p++;
+            }
+            continue;
+        }
         break;
     }
     return YES;
@@ -1406,6 +1413,8 @@ file as text after it.
             inBlockComment = YES;
         } else if (!opaque && c == '"') {
             inString = YES;
+        } else if (!opaque && c == '#' && (self->flags & LEXFL_NUMBERSIGNCOMMENTS)) {
+            inLineComment = YES;
         }
 
         switch (c) {

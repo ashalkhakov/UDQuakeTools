@@ -13,6 +13,7 @@ UDRenderer_OBJC_FILES = \
     UDMD5Mesh.m \
     UDParticleModel.m \
     UDSoftwareRenderer.m \
+    UDShaderRenderer.m \
     UDFXModel.m \
     UDARBProgram.m \
     idGuiModel.m
@@ -24,6 +25,7 @@ UDRenderer_HEADER_FILES = \
     UDMD5Mesh.h \
     UDParticleModel.h \
     UDSoftwareRenderer.h \
+    UDShaderRenderer.h \
     UDFXModel.h \
     UDARBProgram.h \
     idGuiModel.h

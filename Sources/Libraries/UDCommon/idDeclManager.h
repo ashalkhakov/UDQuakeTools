@@ -89,6 +89,10 @@ typedef enum {
     // new decl types can be added here
     DECL_PLAYER_MODEL,
 
+    // idTech 3's shaders (ioq3, iortcw, OpenJK: scripts/*.shader,
+    // shaders/*.shader), registered for those games instead of Doom 3's decls
+    DECL_SHADER,
+
     DECL_MAX_TYPES            = 32
 } declType_t;
 
@@ -109,6 +113,18 @@ typedef enum {
                                 LEXFL_ALLOWPATHNAMES | \
                                 LEXFL_ALLOWMULTICHARLITERALS | \
                                 LEXFL_ALLOWBACKSLASHSTRINGCONCAT | \
+                                LEXFL_NOFATALERRORS)
+
+// idTech 3 reads shader files with COM_ParseExt: whitespace-delimited words
+// ("textures/b-25/glass3" is one), double-quoted strings without escapes,
+// // and /* */ comments. idLexer's nearest: every token a string or a name
+// with '-' and path characters in it. (Unlike COM_ParseExt, a word still
+// ends at a character no name has, and ' quotes too; no retail shader name
+// of Quake 3, Team Arena, RTCW or Jedi Academy has either.)
+#define SHADER_LEXER_FLAGS      (LEXFL_ONLYSTRINGS | \
+                                LEXFL_NOSTRINGCONCAT | \
+                                LEXFL_NOSTRINGESCAPECHARS | \
+                                LEXFL_ALLOWPATHNAMES | \
                                 LEXFL_NOFATALERRORS)
 
 /*
@@ -218,6 +234,17 @@ typedef enum {
 
 // Registers a new decl type.
 -(void)registerDeclType:(declType_t)type typeName:(NSString *)typeName;
+// (not the engine's) One whose files are read otherwise than Doom 3's: with
+// these lexer flags, and braced sections ended by the braces outside comments
+// and strings (idTech 3's SkipBracedSection) rather than by every brace.
+-(void)registerDeclType:(declType_t)type typeName:(NSString *)typeName
+             lexerFlags:(int)lexerFlags bracedSectionsSkipComments:(BOOL)skipComments;
+// The lexer flags a decl type's text is read with (DECL_LEXER_FLAGS unless
+// it was registered with others).
+-(int)lexerFlagsForType:(declType_t)type;
+/// How @a game's renderer tokenizes its shader text: SHADER_LEXER_FLAGS,
+/// with '#' comments in Jedi Academy's (OpenJK's COM_CompressShader strips them).
++(int)shaderLexerFlagsForGame:(UDGameType)game;
 // jsinger: Added to support loading all decls from a single file
 -(void)startLoadingDecls;
 -(void)finishLoadingDecls;

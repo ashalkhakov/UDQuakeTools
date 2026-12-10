@@ -8,6 +8,7 @@
 #import "UDPathTree.h"
 #import "UDDeclItem.h"
 #import "UDFileItem.h"
+#import "UDBaseEditorViewController.h"
 #import "idDeclManager.h"
 #import "idFileSystem.h"
 #import "idStr.h"
@@ -277,12 +278,13 @@ static NSString *UQEditorText(NSString *text) {
 }
 
 - (NSString *)languageModeOfURL:(NSURL *)url {
-    NSString *path;
-    [UQProject parseURL:url typeName:NULL name:NULL path:&path];
+    NSString *typeName, *path;
+    [UQProject parseURL:url typeName:&typeName name:NULL path:&path];
     NSString *extension = path.pathExtension.lowercaseString;
     if ([extension isEqualToString:@"script"]) return @"idscript";
     if (path) return [[UDLanguageModeRegistry sharedRegistry] modeForFileURL:[NSURL fileURLWithPath:path]].identifier;
-    return @"iddecl";
+    if (!typeName) return @"iddecl";
+    return [UDBaseEditorViewController languageForDeclType:[_workspace.declManager declTypeFromName:typeName]];
 }
 
 - (NSString *)displayNameOfURL:(NSURL *)url {

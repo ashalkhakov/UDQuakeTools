@@ -51,5 +51,31 @@
     XCTAssertEqual(game7.type, UDGameTypeDaikatana, @"Should detect Daikatana for com.udquake.daikatana-pak codec");
 }
 
+- (void)testIdTech3Games {
+    UDGameDetectionService *service = [[UDGameDetectionService alloc] init];
+    NSDictionary<NSString *, NSNumber *> *paks = @{
+        @"/games/quake3/baseq3/pak0.pk3": @(UDGameTypeQuake3),
+        @"/games/quake3/missionpack/pak0.pk3": @(UDGameTypeQuake3),
+        @"/games/rtcw/main/mp_pak0.pk3": @(UDGameTypeRTCW),
+        @"/temp/sp_pak1.pk3": @(UDGameTypeRTCW),
+        @"/games/jka/base/assets0.pk3": @(UDGameTypeJediAcademy),
+        @"/temp/assets1.pk3": @(UDGameTypeJediAcademy),
+        @"/games/doom3/base/pak000.pk4": @(UDGameTypeDoom3),
+    };
+    for (NSString *path in paks) {
+        UDGame *game = [service detectGameForURL:[NSURL fileURLWithPath:path] entries:@[] codecIdentifier:nil];
+        XCTAssertEqual(game.type, paks[path].integerValue, @"%@", path);
+    }
+}
+
+- (void)testEachGameKnowsItsFolderAndPaks {
+    XCTAssertEqualObjects([UDGame gameWithType:UDGameTypeQuake3].defaultGameDirectory, @"baseq3");
+    XCTAssertEqualObjects([UDGame gameWithType:UDGameTypeRTCW].defaultGameDirectory, @"main");
+    XCTAssertEqualObjects([UDGame gameWithType:UDGameTypeJediAcademy].defaultGameDirectory, @"base");
+    XCTAssertEqualObjects([UDGame gameWithType:UDGameTypeDoom3].pakFileExtension, @"pk4");
+    XCTAssertEqualObjects([UDGame gameWithIdentifier:@"rtcw"].pakFileExtension, @"pk3");
+    XCTAssertEqual([UDGame gameWithIdentifier:@"jka"].type, UDGameTypeJediAcademy);
+}
+
 @end
 

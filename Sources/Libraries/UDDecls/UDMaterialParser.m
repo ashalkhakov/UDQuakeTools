@@ -13,7 +13,7 @@
  * renderer's that has fragment programs.
  *
  * As the parse goes, the keywords it reads from the text are noted where
- * they are (UDMaterialTextNode): the editor's model is the text the engine
+ * they are (UDDeclTextRecorder): the editor's model is the text the engine
  * read, cut where the engine cut it.
  */
 
@@ -473,30 +473,6 @@ static const infoParm_t    infoParms[] = {
 
 static const int numInfoParms = sizeof(infoParms) / sizeof (infoParms[0]);
 
-#pragma mark - The text the parse reads
-
-@interface UDMaterialTextNode ()
-@property (nonatomic) UDMaterialTextKind kind;
-@property (nonatomic, copy, nullable) NSString *keyword;
-@property (nonatomic, copy, nullable) NSString *value;
-@property (nonatomic, copy, nullable) NSArray<UDMaterialTextNode *> *children;
-@property (nonatomic) BOOL closed;
-// Where it is in the text's bytes, while the parse goes.
-@property (nonatomic) NSInteger leadingStart;
-@property (nonatomic) NSInteger start;
-@property (nonatomic) NSInteger keywordEnd;
-@property (nonatomic) NSInteger closingStart;
-@property (nonatomic, strong, nullable) NSMutableArray<UDMaterialTextNode *> *mutableChildren;
-@end
-
-@implementation UDMaterialTextNode
-
-- (NSString *)description {
-    return [NSString stringWithFormat:@"<%ld %@ %@>", (long)self.kind, self.keyword ?: @"", self.kind == UDMaterialTextStage ? self.children : self.value];
-}
-
-@end
-
 @interface UDMaterialStageInfo () {
 @public
     shaderStage_t stage;
@@ -600,13 +576,8 @@ static const int numInfoParms = sizeof(infoParms) / sizeof (infoParms[0]);
 @property (nonatomic, strong, nullable) idDeclManager *declManager;
 @property (nonatomic, strong) idLexer *mainSrc;
 @property (nonatomic, strong) NSMutableArray<NSDictionary *> *diagnostics;
-@property (nonatomic, strong) NSMutableArray<UDMaterialTextNode *> *bodyNodes;
-@property (nonatomic, strong) NSMutableArray<NSMutableArray<UDMaterialTextNode *> *> *containers;
-@property (nonatomic, strong) NSMutableArray<UDMaterialTextNode *> *openStages;
-@property (nonatomic, strong, nullable) UDMaterialTextNode *lastNode;
-@property (nonatomic) NSInteger bodyClosingStart;
-@property (nonatomic) BOOL bodyClosed;
-@property (nonatomic, copy, readwrite) NSArray<UDMaterialTextNode *> *body;
+@property (nonatomic, strong, nullable) UDDeclTextRecorder *recorder;
+@property (nonatomic, copy, readwrite) NSArray<UDDeclTextNode *> *body;
 @end
 
 @implementation UDMaterialParser
@@ -730,116 +701,12 @@ static imageRef_t UDImageFromFile( const char *name, textureFilter_t tf, BOOL al
 
 #pragma mark - Noting the text
 
-- (NSString *)sliceFrom:(NSInteger)start to:(NSInteger)end {
-    if ( start < 0 || end < start || (NSUInteger)end > textData.length ) {
-        return @"";
-    }
-    NSData *bytes = [textData subdataWithRange:NSMakeRange((NSUInteger)start, (NSUInteger)(end - start))];
-    return [[NSString alloc] initWithData:bytes encoding:NSUTF8StringEncoding] ?:
-           [[NSString alloc] initWithData:bytes encoding:NSISOLatin1StringEncoding] ?: @"";
+- (UDDeclTextNode *)noteToken:(idToken *)token inLexer:(idLexer *)src kind:(UDDeclTextKind)kind {
+    return [self.recorder noteToken:token inLexer:src kind:kind];
 }
 
-- (NSInteger)offsetOf:(const char *)pointer inLexer:(idLexer *)src {
-    return pointer != NULL ? (NSInteger)( pointer - [src buffer] ) : -1;
-}
-
-/// A keyword read from the text, at the parse's level (the body's, or a
-/// stage's): noted where it is.
-- (UDMaterialTextNode *)noteToken:(idToken *)token inLexer:(idLexer *)src kind:(UDMaterialTextKind)kind {
-    if ( src != self.mainSrc || self.containers.count == 0 ) {
-        return nil;
-    }
-    UDMaterialTextNode *node = [[UDMaterialTextNode alloc] init];
-    node.kind = kind;
-    node.leadingStart = [self offsetOf:token->whiteSpaceStart_p inLexer:src];
-    node.start = [self offsetOf:token->whiteSpaceEnd_p inLexer:src];
-    node.keywordEnd = node.start + (NSInteger)strlen( token->text );
-    node.keyword = UDTokenString( token );
-    [self.containers.lastObject addObject:node];
-    self.lastNode = node;
-    if ( kind == UDMaterialTextStage ) {
-        node.mutableChildren = [NSMutableArray array];
-        node.closingStart = -1;
-        [self.containers addObject:node.mutableChildren];
-        [self.openStages addObject:node];
-    }
-    return node;
-}
-
-/// A close brace: the stage's, or the body's.
 - (void)noteClose:(idToken *)token inLexer:(idLexer *)src {
-    if ( src != self.mainSrc || self.containers.count == 0 ) {
-        return;
-    }
-    NSInteger closingStart = [self offsetOf:token->whiteSpaceStart_p inLexer:src];
-    if ( self.openStages.count > 0 && self.containers.count > 1 ) {
-        UDMaterialTextNode *stage = self.openStages.lastObject;
-        stage.closingStart = closingStart;
-        stage.closed = YES;
-        [self.openStages removeLastObject];
-        [self.containers removeLastObject];
-    } else {
-        self.bodyClosingStart = closingStart;
-        self.bodyClosed = YES;
-        [self.containers removeLastObject];
-    }
-}
-
-/// What each keyword node read (a value the parse keeps none of: the text
-/// after its keyword, to where what follows it begins).
-- (void)finishNodes:(NSArray<UDMaterialTextNode *> *)nodes until:(NSInteger)end {
-    for (NSUInteger i = 0; i < nodes.count; i++) {
-        UDMaterialTextNode *node = nodes[i];
-        NSInteger next = i + 1 < nodes.count ? nodes[i + 1].leadingStart : end;
-        if ( node.kind == UDMaterialTextStage ) {
-            NSInteger childrenEnd = node.closed ? node.closingStart : next;
-            [self finishNodes:node.mutableChildren until:childrenEnd];
-            node.children = node.mutableChildren;
-        } else {
-            if ( node.value == nil && node.kind == UDMaterialTextKeyword ) {
-                node.value = [[self sliceFrom:node.keywordEnd to:next]
-                              stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-            }
-        }
-        node.mutableChildren = nil;
-    }
-}
-
-/// Where the parse gave up: the keyword it was on, and the rest of the
-/// text to the material's close brace, as it is.
-- (void)noteUnparsedRest {
-    UDMaterialTextNode *last = self.lastNode;
-    if ( last == nil || self.bodyClosed ) {
-        return;
-    }
-    // Take the keyword it was on out of the level it was at.
-    NSMutableArray<NSMutableArray<UDMaterialTextNode *> *> *levels = [NSMutableArray arrayWithObject:self.bodyNodes];
-    for (NSUInteger i = 0; i < levels.count; i++) {
-        for (UDMaterialTextNode *node in levels[i]) {
-            if ( node.mutableChildren != nil ) [levels addObject:node.mutableChildren];
-        }
-    }
-    NSMutableArray<UDMaterialTextNode *> *level = nil;
-    for (NSMutableArray<UDMaterialTextNode *> *candidate in levels) {
-        if ( [candidate containsObject:last] ) level = candidate;
-    }
-    // The decl's text ends with its close brace.
-    const char *bytes = textData.bytes;
-    NSInteger end = (NSInteger)textData.length;
-    while ( end > 0 && bytes[end - 1] != '}' ) end--;
-    NSInteger bodyEnd = end > 0 ? end - 1 : (NSInteger)textData.length;
-
-    UDMaterialTextNode *rest = [[UDMaterialTextNode alloc] init];
-    rest.kind = UDMaterialTextUnparsed;
-    rest.leadingStart = last.leadingStart;
-    rest.start = last.start;
-    rest.keyword = last.keyword;
-    rest.value = nil;
-    [level removeObject:last];
-    [level addObject:rest];
-    self.lastNode = rest;
-    // The levels it was in are left unclosed; the body's brace is the text's last.
-    self.bodyClosingStart = bodyEnd;
+    [self.recorder noteClose:token inLexer:src];
 }
 
 #pragma mark - Material.cpp
@@ -1751,7 +1618,7 @@ An open brace has been parsed
             break;
         }
 
-        UDMaterialTextNode *node = [self noteToken:&token inLexer:src kind:UDMaterialTextKeyword];
+        UDDeclTextNode *node = [self noteToken:&token inLexer:src kind:UDDeclTextKeyword];
 
         //BSM Nerve: Added for stage naming in the material editor
         if( UDTokenIcmp( &token, "name") ) {
@@ -2447,8 +2314,8 @@ If there is any error during parsing, defaultShader will be set.
             break;
         }
 
-        UDMaterialTextNode *node = [self noteToken:&token inLexer:src
-                                              kind:UDTokenIs( &token, "{" ) ? UDMaterialTextStage : UDMaterialTextKeyword];
+        UDDeclTextNode *node = [self noteToken:&token inLexer:src
+                                          kind:UDTokenIs( &token, "{" ) ? UDDeclTextStage : UDDeclTextKeyword];
 
         if ( UDTokenIcmp( &token, "qer_editorimage") ) {
             [src readTokenOnLine:&token error:NULL];
@@ -2772,9 +2639,7 @@ Parses the current material definition and finds all necessary images.
     }
     src.diagnostics = self.diagnostics;
     self.mainSrc = src;
-    self.bodyNodes = [NSMutableArray array];
-    self.containers = [NSMutableArray arrayWithObject:self.bodyNodes];
-    self.openStages = [NSMutableArray array];
+    self.recorder = [[UDDeclTextRecorder alloc] initWithText:textData lexer:src];
 
     // reset to the unparsed state
     [self commonInit];
@@ -2788,7 +2653,7 @@ Parses the current material definition and finds all necessary images.
 
     // what the parse did not get through
     if ( [self testMaterialFlag:MF_DEFAULTED] ) {
-        [self noteUnparsedRest];
+        [self.recorder noteUnparsedRest];
     }
 
     //
@@ -2946,10 +2811,8 @@ Parses the current material definition and finds all necessary images.
     free( parsingData );
 
     // the text it went through
-    BOOL gaveUp = [self testMaterialFlag:MF_DEFAULTED] && !self.bodyClosed && self.lastNode != nil;
-    NSInteger bodyEnd = self.bodyClosed || gaveUp ? self.bodyClosingStart : (NSInteger)textData.length;
-    [self finishNodes:self.bodyNodes until:bodyEnd];
-    self.body = self.bodyNodes;
+    self.body = [self.recorder bodyGivingUp:[self testMaterialFlag:MF_DEFAULTED]];
+    self.recorder = nil;
 
     // finish things up
     if ( [self testMaterialFlag:MF_DEFAULTED] ) {

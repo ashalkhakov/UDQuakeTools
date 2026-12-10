@@ -46,12 +46,27 @@ NSNotificationName const UDWorkspaceToolSettingsDidChangeNotification = @"UDWork
                                                       userInfo:@{@"tool": tool}];
 }
 
+/// Another game: the folder and pak extension that were the old game's
+/// defaults become the new one's; ones set otherwise stay.
+- (void)setGame:(UDGameType)game {
+    UDGame *oldGame = [UDGame gameWithType:_game], *newGame = [UDGame gameWithType:game];
+    _game = game;
+    if (self.gamedir.length == 0 || [self.gamedir isEqualToString:oldGame.defaultGameDirectory]) {
+        self.gamedir = newGame.defaultGameDirectory;
+    }
+    if (self.pakFileExtension.length == 0 || [self.pakFileExtension isEqualToString:oldGame.pakFileExtension]) {
+        self.pakFileExtension = newGame.pakFileExtension;
+    }
+}
+
 - (void)applySettingsFromDictionary:(NSDictionary *)dict {
     UDGame *game = dict[@"game"] != nil ? [UDGame gameWithIdentifier:dict[@"game"]] : nil;
-    self.game = game != nil ? game.type : UDGameTypeDoom3;
+    if (game == nil) game = [UDGame gameWithType:UDGameTypeDoom3];
+    _game = game.type;
 
-    self.pakFileExtension = dict[@"pakFileExtension"] ?: @"pk4";
-    self.gamedir = dict[@"gamedir"] ?: @"base";
+    // what the settings leave out is the game's
+    self.pakFileExtension = dict[@"pakFileExtension"] ?: game.pakFileExtension;
+    self.gamedir = dict[@"gamedir"] ?: game.defaultGameDirectory;
 
     self.fs_basepath  = dict[@"fs_basepath"] ?: @"";
     self.fs_homepath  = dict[@"fs_homepath"] ?: @"";

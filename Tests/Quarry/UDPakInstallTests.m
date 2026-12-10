@@ -302,7 +302,8 @@ static NSString *const UDEventsScript =
     [self selectTabLabeled:@"Game" inView:settings.window.contentView];
     NSPopUpButton *game = [self firstSubviewOfClass:[NSPopUpButton class] inView:settings.window.contentView];
     XCTAssertEqualObjects(game.toolTip, @"game", @"the Game tab starts with the game");
-    XCTAssertEqualObjects(game.itemTitles, @[@"Doom 3"], @"the one game whose decls are read");
+    XCTAssertEqualObjects(game.itemTitles, (@[@"Doom 3", @"Quake 3", @"Return to Castle Wolfenstein", @"Jedi Academy"]),
+                          @"the games whose decls are read");
     XCTAssertEqualObjects(game.titleOfSelectedItem, @"Doom 3");
     XCTAssertEqual(settings.scratchWorkspace.game, UDGameTypeDoom3);
     [settings cancel:nil];

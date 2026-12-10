@@ -45,6 +45,9 @@ typedef enum {
     LEXFL_ALLOWMULTICHARLITERALS        = BIT(11),    // allow multi character literals
     LEXFL_ALLOWBACKSLASHSTRINGCONCAT    = BIT(12),    // allow multiple strings seperated by '\' to be concatenated
     LEXFL_ONLYSTRINGS                    = BIT(13),    // parse as whitespace deliminated strings (quoted strings keep quotes)
+    // (not id's lexer) '#' outside a string starts a comment to the end of
+    // the line, as OpenJK's COM_CompressShader takes it in shader files
+    LEXFL_NUMBERSIGNCOMMENTS            = BIT(14),
 // RAVEN BEGIN
 // jsinger: added to support binary writing from the lexer in either byte swapped or non-byte swapped formats
     LEXFL_READBINARY                    = BIT(29),    // read a byte code compiled version of the file

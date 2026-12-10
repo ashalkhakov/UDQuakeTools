@@ -24,6 +24,63 @@ static BOOL UDIsBlank(char c) {
     return [string stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
 }
 
++ (NSArray<NSString *> *)wordsOfValue:(NSString *)value {
+    NSMutableArray<NSString *> *words = [NSMutableArray array];
+    NSUInteger length = value.length, i = 0;
+    while (i < length) {
+        unichar c = [value characterAtIndex:i];
+        if ([[NSCharacterSet whitespaceAndNewlineCharacterSet] characterIsMember:c]) {
+            i++;
+            continue;
+        }
+        NSUInteger start = i;
+        if (c == '"') {
+            i++;
+            while (i < length && [value characterAtIndex:i] != '"') i++;
+            if (i < length) i++;
+        } else if (c == '{') {
+            int depth = 0;
+            for (; i < length; i++) {
+                unichar d = [value characterAtIndex:i];
+                if (d == '{') depth++;
+                if (d == '}' && --depth == 0) {
+                    i++;
+                    break;
+                }
+            }
+        } else {
+            while (i < length && ![[NSCharacterSet whitespaceAndNewlineCharacterSet] characterIsMember:[value characterAtIndex:i]]) i++;
+        }
+        [words addObject:[value substringWithRange:NSMakeRange(start, i - start)]];
+    }
+    return words;
+}
+
++ (NSString *)valueOfString:(NSString *)string {
+    return [NSString stringWithFormat:@"\"%@\"", string];
+}
+
++ (NSString *)stringOfValue:(NSString *)value {
+    NSString *trimmed = [value stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (trimmed.length >= 2 && [trimmed hasPrefix:@"\""] && [trimmed hasSuffix:@"\""]) {
+        return [trimmed substringWithRange:NSMakeRange(1, trimmed.length - 2)];
+    }
+    return trimmed;
+}
+
++ (NSString *)valueOfBlock:(NSString *)contents {
+    NSString *trimmed = [contents stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    return trimmed.length ? [NSString stringWithFormat:@"{ %@ }", trimmed] : @"{ }";
+}
+
++ (NSString *)blockOfValue:(NSString *)value {
+    NSString *trimmed = [value stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if ([trimmed hasPrefix:@"{"] && [trimmed hasSuffix:@"}"]) {
+        trimmed = [trimmed substringWithRange:NSMakeRange(1, trimmed.length - 2)];
+    }
+    return [trimmed stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+}
+
 @end
 
 #pragma mark - A window
@@ -32,7 +89,7 @@ static BOOL UDIsBlank(char c) {
 /// before them blank (its lines kept), but for the file's #include and
 /// #define lines (and their continuations), which the precompiler reads
 /// first; nothing after them.
-static UDMenuSource *UDSourceOfRange(NSData *text, NSRange range, NSString *name, id<idFileSystemReading> fileSystem) {
+static UDMenuSource *UDSourceOfRange(NSData *text, NSRange range, NSString *name, UDMenuDisplay *display) {
     const char *bytes = text.bytes;
     NSMutableData *data = [NSMutableData dataWithLength:NSMaxRange(range)];
     char *out = data.mutableBytes;
@@ -53,7 +110,8 @@ static UDMenuSource *UDSourceOfRange(NSData *text, NSRange range, NSString *name
         i = end + 1;
     }
     memcpy(out + range.location, bytes + range.location, range.length);
-    UDMenuSource *src = [[UDMenuSource alloc] initWithText:data name:name fileSystem:fileSystem];
+    UDMenuSource *src = [[UDMenuSource alloc] initWithText:data name:name fileSystem:display.fileSystem
+                                                   dialect:display.dialect module:display.module];
     src.problems = [NSMutableArray array];
     return src;
 }
@@ -78,6 +136,10 @@ static NSString *UDIndentAt(NSData *text, NSUInteger position) {
 
 @implementation UDMenuWindow (UDMenuEditing)
 
+- (NSString *)windowName {
+    return name;
+}
+
 - (UDMenuKeyword *)keywordNamed:(NSString *)keyword {
     for (UDMenuKeyword *record in self.keywords.reverseObjectEnumerator) {
         if ([record.keyword caseInsensitiveCompare:keyword] == NSOrderedSame) {
@@ -92,13 +154,14 @@ static NSString *UDIndentAt(NSData *text, NSUInteger position) {
     if (record) {
         NSUInteger keywordLength = UDLatin1Data(record.keyword).length;
         NSRange range = NSMakeRange(record.range.location + keywordLength, record.range.length - keywordLength);
-        return [[UDTextEdit alloc] initWithRange:range replacement:[@" " stringByAppendingString:value]
+        return [[UDTextEdit alloc] initWithRange:range replacement:value.length ? [@" " stringByAppendingString:value] : @""
                                         tokenStart:record.range.location];
     }
     // after the last keyword (a menu's own, not an item)
     NSString *indent = nil;
     NSUInteger at = [self _lineAfterKeywords:NO inText:text indent:&indent];
-    NSString *line = [NSString stringWithFormat:@"\n%@%@ %@", indent, keyword, value];
+    NSString *line = value.length ? [NSString stringWithFormat:@"\n%@%@ %@", indent, keyword, value]
+                                  : [NSString stringWithFormat:@"\n%@%@", indent, keyword];
     NSUInteger start = at + 1 + UDLatin1Data(indent).length;
     return [[UDTextEdit alloc] initWithRange:NSMakeRange(at, 0) replacement:line tokenStart:start];
 }
@@ -154,12 +217,12 @@ static BOOL UDReadEdit(UDMenuWindow *window, UDTextEdit *edit, NSData *text, UDM
     NSUInteger editEnd = edit.range.location + UDLatin1Data(edit.replacement).length;
     if (editEnd > text.length || edit.tokenStart > editEnd) return NO;
     UDMenuSource *src = UDSourceOfRange(text, NSMakeRange(edit.tokenStart, editEnd - edit.tokenStart),
-                                        window.fileName ?: @"", display.fileSystem);
+                                        window.fileName ?: @"", display);
     // all before it blank (its directives kept): the keyword is its first token
     idToken token;
     if (![src readToken:&token]) return NO;
     NSString *keyword = @(token.text);
-    SEL parse = [[window class] parseSelectorForKeyword:token.text];
+    SEL parse = [[window class] parserForKeyword:token.text dialect:display.dialect];
     if (parse == NULL || [keyword caseInsensitiveCompare:@"itemDef"] == NSOrderedSame) {
         if (problem) *problem = [NSString stringWithFormat:@"unknown keyword %@", keyword];
         return NO;
@@ -288,6 +351,18 @@ static BOOL UDReadEdit(UDMenuWindow *window, UDTextEdit *edit, NSData *text, UDM
 
 @implementation UDMenuItem (UDMenuItemEditing)
 
+- (int)itemType {
+    return type;
+}
+
+- (UDMenu *)menu {
+    return parent;
+}
+
+- (NSString *)itemText {
+    return text;
+}
+
 - (NSString *)textIn:(NSData *)text {
     NSRange range = self.sourceRange;
     if (range.location == NSNotFound || NSMaxRange(range) > text.length) return nil;
@@ -310,7 +385,7 @@ static BOOL UDReadEdit(UDMenuWindow *window, UDTextEdit *edit, NSData *text, UDM
 @implementation UDMenu (UDMenuEditingKinds)
 
 - (UDMenuWindow *)_scratchWindowIn:(UDMenuDisplay *)display {
-    return [[UDMenu alloc] initWithAssets:self.assets];
+    return [[UDMenu alloc] initWithAssets:self.assets dialect:display.dialect];
 }
 
 - (void)_placeAfterEdit {
@@ -332,6 +407,7 @@ static BOOL UDReadEdit(UDMenuWindow *window, UDTextEdit *edit, NSData *text, UDM
 
 - (UDMenuWindow *)_scratchWindowIn:(UDMenuDisplay *)display {
     UDMenuItem *item = [[UDMenuItem alloc] init];
+    item.dialect = display.dialect;
     item->type = type;
     [item validateTypeData];
     item->parent = parent;
@@ -369,7 +445,7 @@ static BOOL UDReadEdit(UDMenuWindow *window, UDTextEdit *edit, NSData *text, UDM
 - (UDMenuWindow *)rereadWindow:(UDMenuWindow *)window fromText:(NSData *)text {
     NSRange range = window.sourceRange;
     if (range.location == NSNotFound || NSMaxRange(range) > text.length) return nil;
-    UDMenuSource *src = UDSourceOfRange(text, range, window.fileName ?: @"", self.fileSystem);
+    UDMenuSource *src = UDSourceOfRange(text, range, window.fileName ?: @"", self);
     src.problems = self.problems;
     idToken token;
     if (![src readToken:&token]) return nil;      // menudef, itemDef
@@ -381,6 +457,7 @@ static BOOL UDReadEdit(UDMenuWindow *window, UDTextEdit *edit, NSData *text, UDM
         NSUInteger index = [menu.items indexOfObjectIdenticalTo:old];
         if (menu == nil || index == NSNotFound) return nil;
         UDMenuItem *item = [[UDMenuItem alloc] init];
+        item.dialect = self.dialect;
         item.fileName = old.fileName;
         if (![item parse:src]) return nil;
         item.sourceRange = NSMakeRange(start, src.tokenEnd - start);
@@ -394,7 +471,7 @@ static BOOL UDReadEdit(UDMenuWindow *window, UDTextEdit *edit, NSData *text, UDM
     UDMenu *old = (UDMenu *)window;
     NSUInteger index = [self.menus indexOfObjectIdenticalTo:old];
     if (index == NSNotFound) return nil;
-    UDMenu *menu = [[UDMenu alloc] initWithAssets:self.assets];
+    UDMenu *menu = [[UDMenu alloc] initWithAssets:self.assets dialect:self.dialect];
     menu.fileName = old.fileName;
     if (![menu parse:src]) return nil;
     menu.sourceRange = NSMakeRange(start, src.tokenEnd - start);
@@ -411,15 +488,16 @@ static BOOL UDReadEdit(UDMenuWindow *window, UDTextEdit *edit, NSData *text, UDM
     NSUInteger end = edit.range.location + UDLatin1Data(edit.replacement).length;
     if (end > text.length || edit.tokenStart > end) return nil;
     UDMenuSource *src = UDSourceOfRange(text, NSMakeRange(edit.tokenStart, end - edit.tokenStart),
-                                        menu.fileName ?: @"", self.fileSystem);
+                                        menu.fileName ?: @"", self);
     NSMutableArray<UDMenuItem *> *items = [NSMutableArray array];
     idToken token;
     // MenuParse_itemDef's, for each
     while ([src readToken:&token]) {
         if (strcasecmp(token.text, "itemDef") != 0) return nil;
-        if (menu.items.count + items.count >= UD_MAX_MENUITEMS) return nil;
+        if (menu.items.count + items.count >= self.dialect.maxMenuItems) return nil;
         int start = src.tokenStart;
         UDMenuItem *item = [[UDMenuItem alloc] init];
+        item.dialect = self.dialect;
         item.fileName = menu.fileName;
         if (![item parse:src]) return nil;
         item.sourceRange = NSMakeRange((NSUInteger)start, (NSUInteger)(src.tokenEnd - start));

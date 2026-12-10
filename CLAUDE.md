@@ -21,7 +21,8 @@ A release ships each platform's `.udcx` and UDCode with it in
 The libraries are `Sources/Libraries/<library>`, each its own (a GNUstep
 library, an Xcode framework), bottom up: `UDIdLib`, `UDCommon` (the engine's
 framework), `UDArchives` (with the codecs, `Formats/`), `UDImages`,
-`UDDecls`, `UDRenderer`, `UDMenus` (Team Arena's menus), `UDConfigs`
+`UDDecls`, `UDRenderer`, `UDMenus` (Team Arena's, RTCW's and Jedi Academy's
+menus), `UDConfigs`
 (Quake 3's configs), `UDWolfScripts` (RTCW's scripts), `UDEffects` (Jedi
 Academy's effects), `UDUI`, `UDGUIEditor`,
 `UDScripts`, `UDWorkspace`.

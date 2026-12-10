@@ -108,8 +108,11 @@ sits in UDCode, [UDCode](docs/UDCODE.md).
   sized on a canvas with handles and a grid. A timeline takes the GUI to
   any moment, and the windows' properties and scripts are edited in
   inspectors.
-- **A Team Arena menu editor.** A `.menu` file runs with the list it is in
-  (`ui/menus.txt`, `ui/ingame.txt`, `ui/hud.txt`), its scripts, focus and
+- **A menu editor for Team Arena, Return to Castle Wolfenstein and Jedi
+  Academy.** Each game's menus are read and run as that game does it (single
+  player's and multiplayer's apart where they differ: `ui_mp/` and
+  `ui/jamp/` are multiplayer's). A `.menu` file runs with the list it is in
+  (`ui/menus.txt`, `ui/ingame.txt`, `ui/hud.txt`, or the game's own), its scripts, focus and
   keys working as in the game. It runs under the game's cursor, with the
   configs' key bindings (`default.cfg`, `q3config.cfg`, `autoexec.cfg`), so
   the controls menus show and change keys. In Design mode, the open menu's
@@ -195,8 +198,8 @@ The plan, editor by editor: [ROADMAP.md](ROADMAP.md).
 
 | Path | What |
 |---|---|
-| `Sources/Libraries/` | The libraries, bottom up: `UDIdLib` (idLib, ported), `UDCommon` (the engine's file system and decl manager, ported), `UDArchives`, `UDImages`, `UDDecls`, `UDRenderer`, `UDMenus` (Team Arena's menus, ported), `UDConfigs` (Quake 3's animation.cfg, skins and arenas, read as the game reads them), `UDWolfScripts` (RTCW's AI and entity scripts, read as the game reads them), `UDEffects` (Jedi Academy's effect files, read and played as the game reads and plays them), `UDUI` (the GUI code, ported), `UDGUIEditor`, `UDScripts`, `UDWorkspace` |
-| `Sources/Quarry/` | The extension, `UDQuakeTools.bundle`: `Extension` (what UDCode calls: the project, the custom documents, the editors' host, the Editor menu, running and debugging), and Quarry's parts in folders: `Model`, `Documents`, `Window`, `Editors`, `Preview`, `GUIEditor`, `MenuEditor` (Team Arena's menus), `EffectEditor` (Jedi Academy's effects), `Configs` (Quake 3's configs), `Scripts` |
+| `Sources/Libraries/` | The libraries, bottom up: `UDIdLib` (idLib, ported), `UDCommon` (the engine's file system and decl manager, ported), `UDArchives`, `UDImages`, `UDDecls`, `UDRenderer`, `UDMenus` (Team Arena's, RTCW's and Jedi Academy's menus, ported), `UDConfigs` (Quake 3's animation.cfg, skins and arenas, read as the game reads them), `UDWolfScripts` (RTCW's AI and entity scripts, read as the game reads them), `UDEffects` (Jedi Academy's effect files, read and played as the game reads and plays them), `UDUI` (the GUI code, ported), `UDGUIEditor`, `UDScripts`, `UDWorkspace` |
+| `Sources/Quarry/` | The extension, `UDQuakeTools.bundle`: `Extension` (what UDCode calls: the project, the custom documents, the editors' host, the Editor menu, running and debugging), and Quarry's parts in folders: `Model`, `Documents`, `Window`, `Editors`, `Preview`, `GUIEditor`, `MenuEditor` (the games' menus), `EffectEditor` (Jedi Academy's effects), `Configs` (Quake 3's configs), `Scripts` |
 | `Sources/PakManager/` | Pak Manager's archive browser, the extension's editor of a pak |
 | `Sources/LSPServerKit/`, `Sources/Tools/` | The language-server framework; `udpaktool`, `udscript-lsp`, `udscript-dap` |
 | `UDCodeExtension/` | The extension's manifest (`package.json`), its modes and highlights |

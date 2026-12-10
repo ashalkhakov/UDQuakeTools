@@ -48,6 +48,9 @@ typedef enum {
     // (not id's lexer) '#' outside a string starts a comment to the end of
     // the line, as OpenJK's COM_CompressShader takes it in shader files
     LEXFL_NUMBERSIGNCOMMENTS            = BIT(14),
+    // (not id's lexer) a name may start with '@', as Raven's botlib reads a
+    // StringEd key (Jedi Academy's l_script.cpp, PS_ReadToken): @MENUS_PLAY
+    LEXFL_ALLOWATSIGNNAMES              = BIT(15),
 // RAVEN BEGIN
 // jsinger: added to support binary writing from the lexer in either byte swapped or non-byte swapped formats
     LEXFL_READBINARY                    = BIT(29),    // read a byte code compiled version of the file

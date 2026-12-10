@@ -312,10 +312,12 @@ static NSString *UQEditorText(NSString *text) {
             return @[ @[ @"ui", @".menu" ], @[ @"models/players", @".cfg", @"animation.cfg" ], @[ @"models/players", @".skin" ],
                       @[ @"scripts", @".arena" ], @[ @"scripts", @".txt", @"arenas.txt" ] ];
         case UDGameTypeRTCW:
-            // a map's AI characters' and entities' scripts
-            return @[ @[ @"maps", @".ai" ], @[ @"maps", @".script" ] ];
+            // the menus (single player's, multiplayer's), a map's AI
+            // characters' and entities' scripts
+            return @[ @[ @"ui", @".menu" ], @[ @"ui_mp", @".menu" ], @[ @"maps", @".ai" ], @[ @"maps", @".script" ] ];
         case UDGameTypeJediAcademy:
-            return @[ @[ @"effects", @".efx" ] ];
+            // the menus (multiplayer's in ui/jamp), the effects
+            return @[ @[ @"ui", @".menu" ], @[ @"effects", @".efx" ] ];
         default:
             return @[ @[ @"script", @".script" ], @[ @"guis", @".gui" ] ];
     }

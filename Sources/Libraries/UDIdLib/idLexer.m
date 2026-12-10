@@ -867,6 +867,12 @@ static NSString *baseFolder;
             return NO;
         }
     }
+    // a StringEd key, where names may start with '@'
+    else if ((self->flags & LEXFL_ALLOWATSIGNNAMES) && c == '@') {
+        if (![self readName:token error:error]) {
+            return NO;
+        }
+    }
     // names may also start with a slash when pathnames are allowed
     else if ((self->flags & LEXFL_ALLOWPATHNAMES) && ((c == '/' || c == '\\') || c == '.')) {
         if (![self readName:token error:error]) {

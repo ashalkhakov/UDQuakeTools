@@ -1,23 +1,26 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * UDMenuDefs.h — the constants of Team Arena's menus: ioq3's
+ * UDMenuDefs.h — the constants of the games' menus: ioq3's
  * code/ui/ui_shared.h (its limits and window flags) and ui/menudef.h (what
  * a menu file's numbers mean: item types, alignments, text styles, borders,
- * window styles), as the game has them.
+ * window styles), as Team Arena has them, and what RTCW's (iortcw) and Jedi
+ * Academy's (OpenJK) add. Where two games give a value different meanings
+ * (item types 14 and 15, window flag 0x01000000), each has its name here;
+ * the dialect (UDMenuDialect) says which one a file means. A limit that
+ * differs is the dialect's; the largest is the arrays' here.
  */
 
 #ifndef UDMenuDefs_h
 #define UDMenuDefs_h
 
 // ui_shared.h
-#define UD_MAX_MENUS                64
-#define UD_MAX_MENUITEMS            96
 #define UD_MAX_COLOR_RANGES         10
 #define UD_MAX_LB_COLUMNS           16
-#define UD_MAX_MULTI_CVARS          32
-#define UD_MAX_SCRIPT_LENGTH        1024    // PC_Script_Parse's buffer
-#define UD_MAX_MENUDEFFILE          4096    // cgame's hud.txt
+#define UD_MAX_TEXTSCROLL_LINES     256     // Jedi Academy's MAX_TEXTSCROLL_LINES
+#define UD_MAX_MULTI_CVARS          64      // Jedi Academy's (Team Arena's, RTCW's 32: UDMenuDialect)
+#define UD_MAX_SCRIPT_LENGTH        4096    // the longest PC_Script_Parse's buffer (UDMenuDialect)
 #define UD_MAX_EDITFIELD            256
+#define UD_MAX_MENU_KEYS            255     // RTCW's onKey[]
 
 #define WINDOW_MOUSEOVER            0x00000001  // mouse is over it, non exclusive
 #define WINDOW_HASFOCUS             0x00000002  // has cursor focus, exclusive
@@ -43,11 +46,32 @@
 #define WINDOW_POPUP                0x00200000  // popup
 #define WINDOW_BACKCOLORSET         0x00400000  // backcolor was explicitly set
 #define WINDOW_TIMEDVISIBLE         0x00800000  // visibility timing ( NOT implemented )
+// RTCW's and Jedi Academy's
+#define WINDOW_INACTIVE             0x00000008  // Jedi Academy's name of WINDOW_GREY
+#define WINDOW_IGNORE_HUDALPHA      0x01000000  // RTCW: the HUD's alpha not applied to it
+#define WINDOW_PLAYERCOLOR          0x01000000  // Jedi Academy: the player's color (a forecolor < 0)
+#define WINDOW_MODAL                0x02000000  // RTCW multiplayer: a modal menu
+#define WINDOW_SCRIPTWAITING        0x02000000  // Jedi Academy single player: a script deferred
+#define WINDOW_INTRANSITIONMODEL    0x04000000  // Jedi Academy: a model in transition
+#define WINDOW_IGNORE_ESCAPE        0x08000000  // Jedi Academy single player: Escape ignored
 
 #define CVAR_ENABLE                 0x00000001
 #define CVAR_DISABLE                0x00000002
 #define CVAR_SHOW                   0x00000004
 #define CVAR_HIDE                   0x00000008
+#define CVAR_NOTOGGLE               0x00000010  // RTCW multiplayer: a yes/no not toggled by a click
+#define CVAR_SUBSTRING              0x00000010  // Jedi Academy single player: the value a part of the cvar's
+
+// Jedi Academy's itemDef_t flags
+#define ITF_G2VALID                 0x0001      // its Ghoul2 instance is valid
+#define ITF_ISCHARACTER             0x0002      // a character item, uses customRGBA
+#define ITF_ISSABER                 0x0004      // first saber item, draws blade
+#define ITF_ISSABER2                0x0008      // second saber item, draws blade
+#define ITF_ISANYSABER              (ITF_ISSABER|ITF_ISSABER2)
+
+// RTCW's color ranges (menudef.h)
+#define RANGETYPE_ABSOLUTE          0
+#define RANGETYPE_RELATIVE          1
 
 // menudef.h
 #define ITEM_TYPE_TEXT              0       // simple text
@@ -64,10 +88,26 @@
 #define ITEM_TYPE_YESNO             11      // yes no cvar setting
 #define ITEM_TYPE_MULTI             12      // multiple list setting, enumerated
 #define ITEM_TYPE_BIND              13      // multiple list setting, enumerated
+#define ITEM_TYPE_MENUMODEL         14      // RTCW: special menu model
+#define ITEM_TYPE_VALIDFILEFIELD    15      // RTCW single player: text must be valid for use in a dos filename
+#define ITEM_TYPE_TEXTSCROLL        14      // Jedi Academy: scrolling text
+#define ITEM_TYPE_INTSLIDER         15      // Jedi Academy multiplayer: integer slider (hacked on top of slider)
 
 #define ITEM_ALIGN_LEFT             0
 #define ITEM_ALIGN_CENTER           1
 #define ITEM_ALIGN_RIGHT            2
+#define ITEM_ALIGN_CENTER2          3       // RTCW multiplayer: center around the x coord
+
+// RTCW's fonts, an item's textfont (iortcw's menudef.h)
+#define UI_FONT_DEFAULT         0   // auto-chose betwen big/reg/small
+#define UI_FONT_NORMAL          1
+#define UI_FONT_BIG             2
+#define UI_FONT_SMALL           3
+#define UI_FONT_HANDWRITING     4
+
+// Jedi Academy's font styles, or'd into a font's handle (q_shared.h)
+#define UD_JA_STYLE_DROPSHADOW  0x80000000
+#define UD_JA_STYLE_BLINK       0x40000000
 
 #define ITEM_TEXTSTYLE_NORMAL           0
 #define ITEM_TEXTSTYLE_BLINK            1

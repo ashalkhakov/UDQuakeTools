@@ -1,9 +1,11 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * UDMenuItem.h — Team Arena's itemDef_t and the data of its types
- * (listBoxDef_t, editFieldDef_t, multiDef_t, modelDef_t), with Item_Parse
- * and its keyword table (ioq3's code/ui/ui_shared.c). An asset (a shader's
- * or a model's), a sound, is its name here, registered where drawn.
+ * UDMenuItem.h — the games' itemDef_t and the data of its types
+ * (listBoxDef_t, editFieldDef_t, multiDef_t, modelDef_t, Jedi Academy's
+ * textScrollDef_t), with Item_Parse and its keywords' functions (ioq3's
+ * code/ui/ui_shared.c; what iortcw's and OpenJK's add, and where theirs
+ * differ, UDMenuDialect's). An asset (a shader's or a model's), a sound, a
+ * skin, is its name here, registered where drawn.
  */
 
 #import "UDMenuWindow.h"
@@ -38,6 +40,7 @@ typedef struct {
     UDMenuColumnInfo columnInfo[UD_MAX_LB_COLUMNS];
     NSString *_Nullable doubleClick;
     BOOL notselectable;
+    BOOL scrollhidden;          // Jedi Academy
 }
 @end
 
@@ -62,7 +65,7 @@ typedef struct {
     float cvarValue[UD_MAX_MULTI_CVARS];
     int count;
     BOOL strDef;
-    BOOL videoMode;
+    BOOL videoMode;             // ioq3's
 }
 @end
 
@@ -74,6 +77,37 @@ typedef struct {
     float fov_x;
     float fov_y;
     int rotationSpeed;
+    // RTCW's model_animplay
+    int animated;
+    int startframe;
+    int numframes;
+    int loopframes;
+    int fps;
+    int frame;
+    int oldframe;
+    float backlerp;
+    int frameTime;
+    // Jedi Academy's Ghoul2 model
+    float g2mins[3];            // required
+    float g2maxs[3];            // required
+    float g2scale[3];           // optional
+    NSString *_Nullable g2skin; // optional: the skin's name
+    int g2anim;                 // optional: UDMenuDialect's animationNamed:
+}
+@end
+
+/// Jedi Academy's textScrollDef_t
+@interface UDMenuTextScroll : NSObject {
+@public
+    int startPos;
+    int endPos;
+    float lineHeight;
+    int maxLineChars;
+    int drawPadding;
+    int iLineCount;
+    /// pLines: the lines it shows (Item_TextScroll_BuildLines), NSNull for
+    /// one to skip.
+    NSMutableArray *_Nullable pLines;
 }
 @end
 
@@ -108,16 +142,42 @@ typedef struct {
     float special;                      // used for feeder id's etc.. diff per type
     int cursorPos;                      // cursor position in characters
     id _Nullable typeData;              // type specific data
+    // RTCW's and Jedi Academy's
+    int font;                           // RTCW's textfont; Jedi Academy's iMenuFont (font)
+    NSString *_Nullable accept;         // RTCW's onAccept, Jedi Academy's accept: run when Enter is pressed
+    // RTCW's
+    BOOL textSavegameInfo;              // textsavegame
+    int colorRangeType;                 // RANGETYPE_ABSOLUTE or RANGETYPE_RELATIVE
+    // Jedi Academy's
+    NSString *_Nullable text2;          // display text, 2nd line
+    float text2alignx;                  // ( optional ) text2 alignment x coord
+    float text2aligny;                  // ( optional ) text2 alignment y coord
+    NSString *_Nullable descText;       // description text
+    int itemFlags;                      // itemDef_t's flags: ITF_ (its window's are flags)
+    NSString *_Nullable selectionNext;  // single player's
+    NSString *_Nullable selectionPrev;
+    int appearanceSlot;                 // order of appearance
+    int invertYesNo;
+    int xoffset;                        // used for yes/no and multi
+    BOOL disabled;                      // multiplayer's: does not get focus or act on its hotkey
+    int value;                          // single player's: an auto-wrapped text's lines (its scroll), a multi's value without a cvar
 }
 
 /// Item_Init: a text scale of 0.55, the window's defaults.
 - (instancetype)init;
 
-/// Item_Parse: "{ keyword value … }" from @a src. NO, an error printed,
-/// where a keyword's value does not parse or the file ends.
+/// Item_Parse: "{ keyword value … }" from @a src, its dialect's keywords.
+/// NO, an error printed, where a keyword's value does not parse or the file
+/// ends.
 - (BOOL)parse:(UDMenuSource *)src;
 
-/// Item_ValidateTypeData: its type's data, made once its type is known.
+/// The dialect it was read in (its menu's), Team Arena's before.
+@property (nonatomic, strong) UDMenuDialect *dialect;
+/// Whether its dialect is one of @a dialects.
+- (BOOL)is:(UDMenuDialects)dialects;
+
+/// Item_ValidateTypeData: its type's data, made once its type is known
+/// (the dialect's types).
 - (void)validateTypeData;
 /// Item_InitControls: a list box back at its top.
 - (void)initControls;
@@ -126,6 +186,7 @@ typedef struct {
 @property (nonatomic, readonly, nullable) UDMenuEditField *editField;  // when an edit field's (text, sliders, …)
 @property (nonatomic, readonly, nullable) UDMenuMulti *multi;
 @property (nonatomic, readonly, nullable) UDMenuModel *model;
+@property (nonatomic, readonly, nullable) UDMenuTextScroll *textScroll;
 
 /// Item_SetScreenCoords: placed at its rectClient from (@a x, @a y).
 - (void)setScreenCoordsX:(float)x y:(float)y;

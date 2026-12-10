@@ -18,8 +18,10 @@ static NSURL *UQUnusedURL(void) {
     if ([extension caseInsensitiveCompare:@"gui"] == NSOrderedSame) return UQSourceKindGui;
     // CFxScheduler::RegisterEffect's effects/…/(name).efx
     if (workspace.game == UDGameTypeJediAcademy && [extension caseInsensitiveCompare:@"efx"] == NSOrderedSame) return UQSourceKindEffect;
+    // the menus: Team Arena's, RTCW's, Jedi Academy's (UDMenuDialect)
+    if ((workspace.game == UDGameTypeQuake3 || workspace.game == UDGameTypeRTCW || workspace.game == UDGameTypeJediAcademy)
+        && [extension caseInsensitiveCompare:@"menu"] == NSOrderedSame) return UQSourceKindMenu;
     if (workspace.game != UDGameTypeQuake3) return UQSourceKindNone;
-    if ([extension caseInsensitiveCompare:@"menu"] == NSOrderedSame) return UQSourceKindMenu;
     // CG_ParseAnimationFile's models/players/<model>/animation.cfg
     if ([path.lastPathComponent caseInsensitiveCompare:@"animation.cfg"] == NSOrderedSame) return UQSourceKindAnimationConfig;
     // RE_RegisterSkin's

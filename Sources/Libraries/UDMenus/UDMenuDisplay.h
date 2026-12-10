@@ -1,11 +1,11 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * UDMenuDisplay.h — what Team Arena's menus are loaded into: ui_shared.c's
- * Menus[] (ioq3's code/ui/ui_shared.c) and the display context's assets
- * (cachedAssets_t), filled as the UI module (ui_main.c: UI_LoadMenus,
- * Load_Menu, UI_ParseMenu, Asset_Parse) or the cgame (cg_main.c:
- * CG_LoadMenus, CG_Load_Menu, CG_ParseMenu, CG_Asset_Parse) fills them:
- * menus.txt's menus, or hud.txt's.
+ * UDMenuDisplay.h — what the games' menus are loaded into: ui_shared.c's
+ * Menus[] (ioq3's code/ui/ui_shared.c; iortcw's, OpenJK's) and the display
+ * context's assets (cachedAssets_t), filled as the UI module (ui_main.c:
+ * UI_LoadMenus, Load_Menu, UI_ParseMenu, Asset_Parse) or the cgame
+ * (cg_main.c: CG_LoadMenus, CG_Load_Menu, CG_ParseMenu, CG_Asset_Parse)
+ * of its dialect's game fills them: menus.txt's menus, or hud.txt's.
  */
 
 #import <Foundation/Foundation.h>
@@ -17,21 +17,21 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-typedef NS_ENUM(NSInteger, UDMenuModule) {
-    UDMenuModuleUI,             // ui_main.c: the menus (ui/menus.txt, ui/ingame.txt)
-    UDMenuModuleCGame           // cg_main.c: the HUD (ui/hud.txt)
-};
-
+/// The assets' fonts: Team Arena's textFont, smallFont, bigFont; RTCW's
+/// handwritingFont; Jedi Academy's qhMediumFont (the text font),
+/// qhSmallFont, qhSmall2Font, qhBigFont.
 typedef NS_ENUM(NSInteger, UDMenuFont) {
-    UDMenuFontText, UDMenuFontSmall, UDMenuFontBig
+    UDMenuFontText, UDMenuFontSmall, UDMenuFontBig, UDMenuFontSmall2, UDMenuFontHandwriting,
+    UDMenuFontCount,
+    UDMenuFontMedium = UDMenuFontText
 };
 
 /// cachedAssets_t, what the files say of it: a font, a shader, a sound is
 /// its name (and a font its point size), registered where drawn.
 @interface UDMenuAssets : NSObject {
 @public
-    NSString *_Nullable fontName[3];        // textFont, smallFont, bigFont (UDMenuFont)
-    int fontPointSize[3];
+    NSString *_Nullable fontName[UDMenuFontCount];
+    int fontPointSize[UDMenuFontCount];
     BOOL fontRegistered;
     NSString *_Nullable cursorStr;
     NSString *_Nullable gradientBar;
@@ -46,20 +46,37 @@ typedef NS_ENUM(NSInteger, UDMenuFont) {
     float shadowY;
     float shadowColor[4];
     float shadowFadeClamp;
+    /// Jedi Academy single player's registeredFonts (UI_RegisterFont): the
+    /// fonts' names in the order registered, each once; an item's font n
+    /// is the n-th (UI_MenuFontToReal).
+    NSMutableArray<NSString *> *_Nullable registeredFonts;
+    /// The games' other sounds (Jedi Academy's moveRollSound,
+    /// datapadmoveSaberSound1, forceChosenSound…), by keyword.
+    NSMutableDictionary<NSString *, NSString *> *_Nullable sounds;
 }
 /// trap_R_RegisterFont( name, pointSize, &font )
 - (void)registerFont:(NSString *)name pointSize:(int)pointSize as:(UDMenuFont)font;
+/// Jedi Academy single player's UI_RegisterFont: @a name added to
+/// registeredFonts, where it is not there.
+- (void)uiRegisterFont:(NSString *)name;
 @end
 
 @interface UDMenuDisplay : NSObject
 
+/// @a module's of @a dialect's game.
+- (instancetype)initWithFileSystem:(id<idFileSystemReading>)fileSystem module:(UDMenuModule)module
+                           dialect:(UDMenuDialect *)dialect;
+/// Team Arena's.
 - (instancetype)initWithFileSystem:(id<idFileSystemReading>)fileSystem module:(UDMenuModule)module;
 
 @property (nonatomic, readonly) UDMenuModule module;
+@property (nonatomic, readonly) UDMenuDialect *dialect;
+/// Whether its dialect is one of @a dialects.
+- (BOOL)is:(UDMenuDialects)dialects;
 /// Where its files are read from (and their #includes).
 @property (nonatomic, readonly, nullable) id<idFileSystemReading> fileSystem;
 @property (nonatomic, readonly) UDMenuAssets *assets;
-/// Menus[] (menuCount of them): at most UD_MAX_MENUS.
+/// Menus[] (menuCount of them): at most its dialect's MAX_MENUS.
 @property (nonatomic, readonly) NSMutableArray<UDMenu *> *menus;
 /// What loading printed: errors and warnings, each with its file and line.
 @property (nonatomic, readonly) NSMutableArray<UDMenuProblem *> *problems;
@@ -110,6 +127,15 @@ typedef NS_ENUM(NSInteger, UDMenuFont) {
 /// Cvar_FindVar's: whether the cvar has been set.
 - (BOOL)hasCvar:(NSString *)name;
 
+/// Com_Printf's: a line of the load's or of a script's, a problem of
+/// @a file's (no line).
+- (void)print:(NSString *)message file:(NSString *)file isError:(BOOL)isError;
+
+/// Jedi Academy's ui_deferredScript, ui_deferredScriptItem (Script_Defer):
+/// a script put off, and the item it runs on.
+@property (nonatomic, copy, nullable) NSString *deferredScript;
+@property (nonatomic, weak, nullable) UDMenuItem *deferredScriptItem;
+
 /// The client's keys' bindings (cl_keys.c: what the configs bind,
 /// UDMenuConsole), and the UI's commands a bind item can be (g_bindings:
 /// their keys read from the client's as the UI starts, Controls_GetConfig).
@@ -136,16 +162,26 @@ typedef NS_ENUM(NSInteger, UDMenuFont) {
 - (void)drawTopBottomX:(float)x y:(float)y w:(float)w h:(float)h size:(float)size;
 
 /// DC->textWidth, DC->textHeight (Text_Width, Text_Height): @a text in the
-/// font its scale picks, its first @a limit characters (0 all).
-- (int)textWidth:(nullable NSString *)text scale:(float)scale limit:(int)limit;
-- (int)textHeight:(nullable NSString *)text scale:(float)scale limit:(int)limit;
+/// font its scale picks (RTCW single player's: its @a font, UI_FONT_*; Jedi
+/// Academy's: the font of its iMenuFont, its height the font's), its first
+/// @a limit characters (0 all).
+- (int)textWidth:(nullable NSString *)text font:(int)font scale:(float)scale limit:(int)limit;
+- (int)textHeight:(nullable NSString *)text font:(int)font scale:(float)scale limit:(int)limit;
 /// DC->drawText (Text_Paint, CG_Text_Paint): @a text's baseline at @a x
-/// @a y, ^ color codes and @a style's shadow drawn.
-- (void)drawTextX:(float)x y:(float)y scale:(float)scale color:(const float *)color text:(nullable NSString *)text
+/// @a y, ^ color codes and @a style's shadow drawn. Jedi Academy's: its top
+/// at @a x @a y, @a limit the most pixels (R_Font_DrawString).
+- (void)drawTextX:(float)x y:(float)y font:(int)font scale:(float)scale color:(const float *)color text:(nullable NSString *)text
            adjust:(float)adjust limit:(int)limit style:(int)style;
 /// DC->drawTextWithCursor (Text_PaintWithCursor; the cgame's draws the text alone)
-- (void)drawTextWithCursorX:(float)x y:(float)y scale:(float)scale color:(const float *)color text:(nullable NSString *)text
+- (void)drawTextWithCursorX:(float)x y:(float)y font:(int)font scale:(float)scale color:(const float *)color text:(nullable NSString *)text
                   cursorPos:(int)cursorPos cursor:(char)cursor limit:(int)limit style:(int)style;
+
+/// Jedi Academy's SE_GetString: the string of a StringEd reference
+/// ("MENUS_PLAY"), the game's English (strings/english/*.str); "" for none.
+- (NSString *)stringEdString:(NSString *)reference;
+/// @a text as Jedi Academy shows it: an "@" reference its string; as it is
+/// otherwise (and in the other games).
+- (NSString *)resolvedText:(NSString *)text;
 
 /// The assets' shaders (AssetCache's; DC->whiteShader).
 @property (nonatomic, readonly, nullable) id whiteShader;

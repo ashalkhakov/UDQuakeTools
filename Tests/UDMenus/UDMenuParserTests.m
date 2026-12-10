@@ -198,11 +198,11 @@ static NSString *const UDMenuTestMenu =
 
 - (void)testTooManyItemsAreReadAsTheMenusKeywords {
     NSMutableString *text = [NSMutableString stringWithString:@"menuDef {\n"];
-    for (int i = 0; i < UD_MAX_MENUITEMS + 1; i++) [text appendString:@"  itemDef { text \"x\" }\n"];
+    for (int i = 0; i < [UDMenuDialect teamArena].maxMenuItems + 1; i++) [text appendString:@"  itemDef { text \"x\" }\n"];
     [text appendString:@"}\n"];
     UDMenuDisplay *display = [self displayOf:@{ @"ui/ud_test.menu": text } module:UDMenuModuleUI];
     NSArray<UDMenu *> *menus = [display parseMenuFile:@"ui/ud_test.menu"];
-    XCTAssertEqual(menus[0].items.count, (NSUInteger)UD_MAX_MENUITEMS);
+    XCTAssertEqual(menus[0].items.count, (NSUInteger)[UDMenuDialect teamArena].maxMenuItems);
     XCTAssertEqualObjects([self messagesOf:display].firstObject, @"unknown menu keyword {", @"%@", display.problems);
 }
 

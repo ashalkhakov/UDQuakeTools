@@ -33,6 +33,7 @@ QUARRY_OBJC_FILES = \
     Editors/UDStructuredTextEditorViewController.m \
     Editors/UDImageViewerViewController.m \
     Editors/UDTopClipView.m \
+    Editors/UDInspectorViews.m \
     Editors/UDReferencePicker.m \
     Editors/UDExpressionTextStorage.m \
     Editors/UDExpressionEditor.m \
@@ -66,7 +67,6 @@ QUARRY_OBJC_FILES = \
     MenuEditor/UDMenuEditorViewController.m \
     EffectEditor/UDEffectTimelineView.m \
     EffectEditor/UDEffectStageView.m \
-    EffectEditor/UDEffectInspectorViews.m \
     EffectEditor/UDEffectEditorViewController.m \
     Configs/UDConfigEditing.m \
     Configs/UDAnimationConfigEditorViewController.m \

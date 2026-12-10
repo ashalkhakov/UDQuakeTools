@@ -1,24 +1,26 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * UDMenuEditorViewController.h — a Team Arena menu file's tab (ui/*.menu):
- * its menus running (UDMenuPlayer, in a UDMenuView) as the game runs them,
- * one of them open (the file's first, or the one chosen), their clock
- * running or stopped; or, in Design, the open menu on a canvas
- * (UDMenuCanvas): its items selected, moved and sized, their keywords in
- * the inspector. Each edit is a keyword's: its tokens written in the text
- * and nothing else of it, the window reading it again (UDMenuEditing), one
- * Undo. Under Editor | Source, its text in the code editor (the text
+ * UDMenuEditorViewController.h — a menu file's tab (ui/*.menu; Team
+ * Arena's, RTCW's, Jedi Academy's): its menus running (UDMenuPlayer, in a
+ * UDMenuView) as the game runs them, one of them open (the file's first,
+ * or the one chosen), their clock running or stopped; or, in Design, the
+ * open menu on a canvas (UDMenuCanvas): its items selected, moved and
+ * sized, their keywords in the inspector's typed rows. The navigator's
+ * outline has the file's menus and items, any of them chosen there, those
+ * under others too. Each edit is a keyword's: its tokens written in the
+ * text and nothing else of it, the window reading it again
+ * (UDMenuEditing), one Undo. Under Editor | Source, its text in the code editor (the text
  * editor's, whose document saves it). Back from the source, an edited text
  * is run instead, what parsing it said in the tab's Issues.
  */
 
 #import "UDStructuredTextEditorViewController.h"
 
-@class UDMenuPlayer, UDMenuView, UDMenuCanvas, UDMenuWindow;
+@class UDMenuPlayer, UDMenuView, UDMenuCanvas, UDMenuWindow, UDInspectorColumnView;
 
 NS_ASSUME_NONNULL_BEGIN
 
-@interface UDMenuEditorViewController : UDStructuredTextEditorViewController <UDInspecting, NSTableViewDataSource, NSTableViewDelegate>
+@interface UDMenuEditorViewController : UDStructuredTextEditorViewController <UDInspecting, UDNavigating, NSOutlineViewDataSource, NSOutlineViewDelegate>
 
 @property (nonatomic, strong, readonly, nullable) UDMenuPlayer *player;
 
@@ -66,26 +68,46 @@ NS_ASSUME_NONNULL_BEGIN
 /// Whether @a action (one of the five above) can be done now.
 - (BOOL)validateDesignAction:(SEL)action;
 
-/// The inspector's Layout: the first selected window's "rect" (an item's
-/// in its menu); an edit moves or sizes every selected one by as much.
-@property (strong) IBOutlet NSView *layoutView;
-@property (weak) IBOutlet NSTextField *layoutPlaceholder;
-@property (weak) IBOutlet NSTextField *layoutXField;
-@property (weak) IBOutlet NSTextField *layoutYField;
-@property (weak) IBOutlet NSTextField *layoutWField;
-@property (weak) IBOutlet NSTextField *layoutHField;
-- (IBAction)layoutChanged:(nullable id)sender;
+/// The navigator's Menus: the file's menus, each one's items in the order
+/// they are drawn (the last on top). A row chosen chooses its window on
+/// the canvas, in Design, its menu opened (an item under others chosen
+/// there as one on top); the canvas's choice chooses the rows.
+@property (strong) IBOutlet NSView *menusView;
+@property (weak) IBOutlet NSOutlineView *menusOutline;
 
-/// The inspector's Keywords: the first selected window's keywords as the
-/// file has them, each value editable; + adds one of its table's
-/// (Menu_Parse's, Item_Parse's), − takes the selected one out.
-@property (strong) IBOutlet NSView *keywordsView;
-@property (weak) IBOutlet NSTableView *keywordsTable;
-@property (weak) IBOutlet NSPopUpButton *addKeywordPopUp;
-@property (weak) IBOutlet NSButton *removeKeywordButton;
-@property (weak) IBOutlet NSTextField *keywordsProblemField;
-- (IBAction)addKeyword:(nullable id)sender;
-- (IBAction)removeKeyword:(nullable id)sender;
+/// The inspector's Menu: the open menu's keywords, Item: the first chosen
+/// item's, a row each, in groups (UDInspectorViews; which shown, the
+/// dialect's keywords, and for an item its type's). An edit is the
+/// keyword's (setKeyword:…), of each chosen item, one Undo; a rect's
+/// moves or sizes each by as much as the first.
+@property (strong) IBOutlet NSView *menuInspectorView;
+@property (weak) IBOutlet NSScrollView *menuScroll;
+@property (weak) IBOutlet UDInspectorColumnView *menuColumn;
+@property (weak) IBOutlet NSTextField *menuTitleField;
+@property (weak) IBOutlet NSTextField *menuSummaryField;
+@property (weak) IBOutlet NSTextField *noMenuField;
+@property (weak) IBOutlet NSTextField *menuProblemField;
+@property (strong) IBOutlet NSView *itemInspectorView;
+@property (weak) IBOutlet NSScrollView *itemScroll;
+@property (weak) IBOutlet UDInspectorColumnView *itemColumn;
+@property (weak) IBOutlet NSTextField *itemTitleField;
+@property (weak) IBOutlet NSTextField *itemSummaryField;
+@property (weak) IBOutlet NSTextField *noItemField;
+@property (weak) IBOutlet NSTextField *itemProblemField;
+/// The Item's type: the dialect's types (menudef.h's names).
+@property (weak) IBOutlet NSPopUpButton *itemTypePopUp;
+
+/// The canvas's choice changed (its selection action): the inspector and
+/// the outline as it is.
+- (void)canvasSelectionDidChange:(nullable id)sender;
+
+/// A field's value written (its part of the keyword's), a well's colour,
+/// a check box's keyword (put in or taken out; 1 or 0), a pop-up's word
+/// (its name where the game reads the name, else its number).
+- (IBAction)changeValue:(nullable id)sender;
+- (IBAction)setColorOfWell:(nullable id)sender;
+- (IBAction)changeFlag:(nullable id)sender;
+- (IBAction)chooseValue:(nullable id)sender;
 
 @end
 

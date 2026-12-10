@@ -10,12 +10,15 @@ UDLIBS_DIR = ..
 include $(UDLIBS_DIR)/Libraries.make
 
 UDMenus_OBJC_FILES = \
+    UDMenuDialect.m \
     UDMenuSource.m \
     UDMenuWindow.m \
     UDMenuItem.m \
     UDMenu.m \
     UDMenuDisplay.m \
     UDMenuFontInfo.m \
+    UDMenuJAFont.m \
+    UDStringEdPackage.m \
     UDMenuRenderer.m \
     UDMenuPainting.m \
     UDMenuScripting.m \
@@ -30,12 +33,15 @@ UDMenus_INCLUDE_DIRS = $(call ud_own_includes,UDMenus)
 UDMenus_HEADER_FILES_DIR = .
 UDMenus_HEADER_FILES = \
     UDMenuDefs.h \
+    UDMenuDialect.h \
     UDMenuSource.h \
     UDMenuWindow.h \
     UDMenuItem.h \
     UDMenu.h \
     UDMenuDisplay.h \
     UDMenuFontInfo.h \
+    UDMenuJAFont.h \
+    UDStringEdPackage.h \
     UDMenuRendering.h \
     UDMenuRenderer.h \
     UDMenuPainting.h \

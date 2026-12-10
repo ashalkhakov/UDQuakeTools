@@ -16,15 +16,6 @@
 #import "UDGuiPlayer.h"
 #import "idFileSystem.h"
 
-/// The lists a menu file can be in, in the order they are looked in, and
-/// who loads each: ui_main.c's UI_LoadMenus (menus.txt at start, ingame.txt
-/// in a game), cg_main.c's CG_LoadMenus (cg_hudFiles' ui/hud.txt).
-static const struct { const char *list; UDMenuModule module; } UDMenuLists[] = {
-    { "ui/menus.txt", UDMenuModuleUI },
-    { "ui/ingame.txt", UDMenuModuleUI },
-    { "ui/hud.txt", UDMenuModuleCGame },
-};
-
 /// A frame each 1/60 s.
 static const NSTimeInterval UDMenuFrameInterval = 1.0 / 60.0;
 
@@ -92,30 +83,47 @@ static const NSTimeInterval UDMenuFrameInterval = 1.0 / 60.0;
 
 #pragma mark - Loading
 
-/// A display of @a list's menus, loaded by its module.
-- (UDMenuDisplay *)_displayOfList:(NSString *)list module:(UDMenuModule)module {
-    UDMenuDisplay *display = [[UDMenuDisplay alloc] initWithFileSystem:self.workspace.fileSystem module:module];
+/// A display of @a list's menus, loaded by its module of @a dialect's game.
+- (UDMenuDisplay *)_displayOfList:(UDMenuList *)list dialect:(UDMenuDialect *)dialect {
+    UDMenuDisplay *display = [[UDMenuDisplay alloc] initWithFileSystem:self.workspace.fileSystem module:list.module
+                                                               dialect:dialect];
     [display executeConfigs];       // Com_Init's, before the UI starts
-    [display loadMenus:list reset:YES];
+    [display loadMenus:list.path reset:YES];
     return display;
+}
+
+/// The dialects a menu file at @a qpath may be read in, the one its folder
+/// says first (RTCW's ui_mp, Jedi Academy's ui/jamp: multiplayer's).
+- (NSArray<UDMenuDialect *> *)_dialectsOfFile:(NSString *)qpath {
+    UDGameType game = self.workspace.game;
+    UDMenuDialect *first = [UDMenuDialect dialectOfGame:game path:qpath];
+    NSMutableArray<UDMenuDialect *> *dialects = [NSMutableArray arrayWithObject:first];
+    for (UDMenuDialect *dialect in [UDMenuDialect dialectsOfGame:game]) {
+        if (dialect != first) [dialects addObject:dialect];
+    }
+    return dialects;
 }
 
 - (BOOL)loadText:(NSString *)text path:(NSString *)qpath menu:(NSString *)menuName {
     self.path = qpath;
     self.text = text;
 
-    // the list it is in: the first that loads a menu of it
+    // the list it is in: the first that loads a menu of it, of the games'
+    // that may read it (the UI's lists, then the cgame's: UI_LoadMenus's
+    // menus.txt at start, ingame.txt in a game; CG_LoadMenus's cg_hudFiles)
     UDMenuDisplay *display = nil;
     self.listFile = nil;
-    for (size_t i = 0; i < sizeof(UDMenuLists) / sizeof(UDMenuLists[0]); i++) {
-        NSString *list = @(UDMenuLists[i].list);
-        UDMenuDisplay *candidate = [self _displayOfList:list module:UDMenuLists[i].module];
-        if (display == nil) display = candidate;       // menus.txt's, for a file in none
-        if ([candidate menusOfFile:qpath].count > 0) {
-            display = candidate;
-            self.listFile = list;
-            break;
+    for (UDMenuDialect *dialect in [self _dialectsOfFile:qpath]) {
+        for (UDMenuList *list in dialect.menuLists) {
+            UDMenuDisplay *candidate = [self _displayOfList:list dialect:dialect];
+            if (display == nil) display = candidate;       // the first list's, for a file in none
+            if ([candidate menusOfFile:qpath].count > 0) {
+                display = candidate;
+                self.listFile = list.path;
+                break;
+            }
         }
+        if (self.listFile) break;
     }
     NSUInteger problemsBefore = display.problems.count;
     NSArray<UDMenu *> *menus;

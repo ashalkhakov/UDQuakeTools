@@ -1,43 +1,12 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
  * UDMenu.m — Menu_Parse and its keywords' functions (ioq3's
- * code/ui/ui_shared.c, MenuParse_*), each the method of its name.
+ * code/ui/ui_shared.c, MenuParse_*), each the method of its name; where a
+ * game's differs (iortcw's, OpenJK's), its dialect's.
  */
 
 #import "UDMenu.h"
 #import "UDMenuDisplay.h"
-
-static const char *const menuParseKeywords[][2] = {
-    {"font", "MenuParse_font:"},
-    {"name", "MenuParse_name:"},
-    {"fullscreen", "MenuParse_fullscreen:"},
-    {"rect", "MenuParse_rect:"},
-    {"style", "MenuParse_style:"},
-    {"visible", "MenuParse_visible:"},
-    {"onOpen", "MenuParse_onOpen:"},
-    {"onClose", "MenuParse_onClose:"},
-    {"onESC", "MenuParse_onESC:"},
-    {"border", "MenuParse_border:"},
-    {"borderSize", "MenuParse_borderSize:"},
-    {"backcolor", "MenuParse_backcolor:"},
-    {"forecolor", "MenuParse_forecolor:"},
-    {"bordercolor", "MenuParse_bordercolor:"},
-    {"focuscolor", "MenuParse_focuscolor:"},
-    {"disablecolor", "MenuParse_disablecolor:"},
-    {"outlinecolor", "MenuParse_outlinecolor:"},
-    {"background", "MenuParse_background:"},
-    {"ownerdraw", "MenuParse_ownerdraw:"},
-    {"ownerdrawFlag", "MenuParse_ownerdrawFlag:"},
-    {"outOfBoundsClick", "MenuParse_outOfBounds:"},
-    {"soundLoop", "MenuParse_soundLoop:"},
-    {"itemDef", "MenuParse_itemDef:"},
-    {"cinematic", "MenuParse_cinematic:"},
-    {"popup", "MenuParse_popup:"},
-    {"fadeClamp", "MenuParse_fadeClamp:"},
-    {"fadeCycle", "MenuParse_fadeCycle:"},
-    {"fadeAmount", "MenuParse_fadeAmount:"},
-    {NULL, NULL}
-};
 
 @implementation UDMenu
 
@@ -45,9 +14,14 @@ static const char *const menuParseKeywords[][2] = {
 Menu_Init
 */
 - (instancetype)initWithAssets:(UDMenuAssets *)assets {
+    return [self initWithAssets:assets dialect:[UDMenuDialect teamArena]];
+}
+
+- (instancetype)initWithAssets:(UDMenuAssets *)assets dialect:(UDMenuDialect *)dialect {
     self = [super init];
     if (self) {
         _assets = assets;
+        _dialect = dialect;
         _items = [NSMutableArray array];
         cursorItem = -1;
         fadeAmount = assets->fadeAmount;
@@ -57,18 +31,17 @@ Menu_Init
     return self;
 }
 
-+ (NSArray<NSString *> *)keywordNames {
-    static NSArray<NSString *> *names;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{ names = [self keywordNames:menuParseKeywords]; });
-    return names;
++ (NSArray<NSString *> *)keywordsOfDialect:(UDMenuDialect *)dialect {
+    return dialect.menuKeywords;
 }
 
-+ (SEL)parseSelectorForKeyword:(const char *)keyword {
-    static NSDictionary *table;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{ table = [self keywordTable:menuParseKeywords]; });
-    return [self selectorForKeyword:keyword inTable:table];
++ (SEL)parserForKeyword:(const char *)keyword dialect:(UDMenuDialect *)dialect {
+    return [dialect menuKeywordParser:keyword];
+}
+
+/// Whether its dialect is one of @a dialects.
+- (BOOL)is:(UDMenuDialects)dialects {
+    return [self.dialect isOneOf:dialects];
 }
 
 /*
@@ -108,7 +81,15 @@ Menu_PostParse
     }
     UDMenuAssets *assets = self.assets;
     if (!assets->fontRegistered) {
-        [assets registerFont:font pointSize:48 as:UDMenuFontText];   // DC->registerFont(menu->font, 48, &DC->Assets.textFont)
+        if ([self is:UDMenuJA]) {
+            // DC->Assets.qhMediumFont = DC->RegisterFont(menu->font) (single
+            // player's UI_RegisterFont)
+            [assets registerFont:font pointSize:0 as:UDMenuFontMedium];
+            if ([self is:UDMenuJASP]) [assets uiRegisterFont:font];
+        } else {
+            // DC->registerFont(menu->font, 48, &DC->Assets.textFont)
+            [assets registerFont:font pointSize:48 as:UDMenuFontText];
+        }
         assets->fontRegistered = YES;
     }
     return YES;
@@ -126,8 +107,16 @@ Menu_PostParse
     return [handle parseRect:&rect];
 }
 
+// style <integer>; Jedi Academy single player's by name
 - (BOOL)MenuParse_style:(UDMenuSource *)handle {
-    return [handle parseInt:&style];
+    if ([self is:UDMenuJASP]) {
+        return [self parseName:handle into:&style lookUp:@selector(windowStyleNamed:) warning:@"Unknown menu style value '%@'"];
+    }
+    if (![handle parseInt:&style]) {
+        if ([self is:UDMenuJAMP]) [handle warning:@"Unknown menu style value"];
+        return NO;
+    }
+    return YES;
 }
 
 - (BOOL)MenuParse_visible:(UDMenuSource *)handle {
@@ -182,6 +171,11 @@ Menu_PostParse
     for (i = 0; i < 4; i++) {
         if (![handle parseFloat:&f]) {
             return NO;
+        }
+        if ([self is:UDMenuJA] && f < 0) {
+            // the player's color
+            flags |= WINDOW_PLAYERCOLOR;
+            return YES;
         }
         foreColor[i] = f;
         flags |= WINDOW_FORECOLORSET;
@@ -287,8 +281,10 @@ Menu_PostParse
 }
 
 - (BOOL)MenuParse_itemDef:(UDMenuSource *)handle {
-    if (self.items.count < UD_MAX_MENUITEMS) {
+    int maxItems = self.dialect.maxMenuItems;
+    if (self.items.count < maxItems) {
         UDMenuItem *item = [[UDMenuItem alloc] init];
+        item.dialect = self.dialect;
         item.fileName = handle.fileName;
         int start = handle.tokenStart;
         if (![item parse:handle]) {
@@ -300,6 +296,119 @@ Menu_PostParse
         [item initControls];
         item->parent = self;
         [self.items addObject:item];
+    } else if ([self is:UDMenuJASP]) {
+        [handle warning:@"Exceeded item/menu max of %d", maxItems];
+    }
+    return YES;
+}
+
+// RTCW's
+
+// execKey <key> { <script> }: the script run when the key (the token's
+// first character) is pressed
+- (BOOL)MenuParse_execKey:(UDMenuSource *)handle {
+    idToken token;
+    if (![handle readToken:&token]) {      // PC_Char_Parse
+        return NO;
+    }
+    char keyname = token.text[0];
+    // single player's index is unsigned; multiplayer's a signed char, which
+    // only an index past 127 makes negative: none is kept for it here
+    int keyindex = [self is:UDMenuWolfSP] ? (unsigned char)keyname : keyname;
+    NSString *script;
+    if (![handle parseScript:&script]) {
+        return NO;
+    }
+    if (keyindex >= 0 && keyindex < UD_MAX_MENU_KEYS) {
+        onKey[keyindex] = script;
+    }
+    return YES;
+}
+
+// execKeyInt <key code> { <script> }
+- (BOOL)MenuParse_execKeyInt:(UDMenuSource *)handle {
+    int keyname;
+    if (![handle parseInt:&keyname]) {
+        return NO;
+    }
+    NSString *script;
+    if (![handle parseScript:&script]) {
+        return NO;
+    }
+    // the game doesn't check: past the array is past its menu
+    if (keyname >= 0 && keyname < UD_MAX_MENU_KEYS) {
+        onKey[keyname] = script;
+    }
+    return YES;
+}
+
+- (BOOL)MenuParse_onROQDone:(UDMenuSource *)handle {
+    return [handle parseScript:&onROQDone];
+}
+
+- (BOOL)MenuParse_modal:(UDMenuSource *)handle {
+    flags |= WINDOW_MODAL;
+    return YES;
+}
+
+// Jedi Academy's
+
+- (BOOL)MenuParse_onAccept:(UDMenuSource *)handle {
+    return [handle parseScript:&onAccept];
+}
+
+- (BOOL)MenuParse_descX:(UDMenuSource *)handle {
+    return [handle parseInt:&descX];
+}
+
+- (BOOL)MenuParse_descY:(UDMenuSource *)handle {
+    return [handle parseInt:&descY];
+}
+
+- (BOOL)MenuParse_descScale:(UDMenuSource *)handle {
+    return [handle parseFloat:&descScale];
+}
+
+- (BOOL)MenuParse_descTextStyle:(UDMenuSource *)handle {
+    return [handle parseInt:&descTextStyle];
+}
+
+- (BOOL)MenuParse_appearanceIncrement:(UDMenuSource *)handle {
+    return [handle parseFloat:&appearanceIncrement];
+}
+
+// descAlignment <integer>; single player's by name
+- (BOOL)MenuParse_descAlignment:(UDMenuSource *)handle {
+    if ([self is:UDMenuJASP]) {
+        return [self parseName:handle into:&descAlignment lookUp:@selector(alignmentNamed:) warning:@"Unknown desc alignment value '%@'"];
+    }
+    if (![handle parseInt:&descAlignment]) {
+        [handle warning:@"Unknown desc alignment value"];
+        return NO;
+    }
+    return YES;
+}
+
+- (BOOL)MenuParse_descColor:(UDMenuSource *)handle {
+    int i;
+    float f;
+
+    for (i = 0; i < 4; i++) {
+        if (![handle parseFloat:&f]) {
+            return NO;
+        }
+        descColor[i] = f;
+    }
+    return YES;
+}
+
+- (BOOL)MenuParse_ignoreescape:(UDMenuSource *)handle {
+    int i;
+    if (![handle parseInt:&i]) {
+        return NO;
+    }
+    if (i) {
+        flags |= WINDOW_IGNORE_ESCAPE;
     }
     return YES;
 }
@@ -311,17 +420,21 @@ Menu_Parse
 */
 - (BOOL)parse:(UDMenuSource *)handle {
     idToken token;
+    // Jedi Academy single player's reads words (PC_ParseExt), warning
+    BOOL com = !handle.dialect.readsWithPrecompiler;
 
     if (![handle readToken:&token])
         return NO;
     if (*token.text != '{') {
+        if (com) [handle warning:@"Misplaced {"];
         return NO;
     }
 
     while ( 1 ) {
 
         if (![handle readToken:&token]) {
-            [handle error:@"end of file inside menu"];
+            if (com) [handle warning:@"End of file inside menu."];
+            else [handle error:@"end of file inside menu"];
             return NO;
         }
 
@@ -329,8 +442,13 @@ Menu_Parse
             return YES;
         }
 
-        if (![self parseKeyword:token.text start:handle.tokenStart line:handle.line from:handle
-                  unknownFormat:@"unknown menu keyword %s" failedFormat:@"couldn't parse menu keyword %s"]) {
+        if (com) {
+            if (![self parseKeyword:token.text start:handle.tokenStart line:handle.line from:handle
+                      unknownFormat:@"Unknown menu keyword %s" failedFormat:@"Couldn't parse menu keyword %s as %s"]) {
+                return NO;
+            }
+        } else if (![self parseKeyword:token.text start:handle.tokenStart line:handle.line from:handle
+                         unknownFormat:@"unknown menu keyword %s" failedFormat:@"couldn't parse menu keyword %s"]) {
             return NO;
         }
     }

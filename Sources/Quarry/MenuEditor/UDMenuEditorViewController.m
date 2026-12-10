@@ -9,6 +9,8 @@
 #import "UDMenuCanvas.h"
 #import "UDMenuDisplay.h"
 #import "UDMenuEditing.h"
+#import "UDMenuDefs.h"
+#import "UDInspectorViews.h"
 #import "UDWorkspaceItem.h"
 #import "UDTextFileDocument.h"
 #import <UDCodeKit/UDDiagnosticStore.h>
@@ -31,6 +33,44 @@ static NSString *const UDItemLocation = @"location";
 static NSString *const UDItemText = @"text";
 static NSString *const UDItemKeywordOffset = @"keywordOffset";
 
+/// A keyword's index in @a keywords, case ignored.
+static NSUInteger UDIndexOfKeyword(NSArray<NSString *> *keywords, NSString *keyword) {
+    if (keyword.length == 0) return NSNotFound;
+    for (NSUInteger i = 0; i < keywords.count; i++) {
+        if ([keywords[i] caseInsensitiveCompare:keyword] == NSOrderedSame) return i;
+    }
+    return NSNotFound;
+}
+
+/// A word of a value as a number: 0 where it is none (a macro's name).
+static double UDNumberOfWord(NSString *word) {
+    return word.doubleValue;
+}
+
+/// A pop-up's item standing for a word as the file has it, not one of its own.
+static const NSInteger UDValueAsWritten = -1000;
+
+/// Whether @a word is an integer, all of it.
+static BOOL UDIsInteger(NSString *word) {
+    NSScanner *scanner = [NSScanner scannerWithString:word];
+    NSInteger value = 0;
+    return [scanner scanInteger:&value] && scanner.isAtEnd;
+}
+
+/// Whether @a text is a number as the game's atof would read all of.
+static BOOL UDIsNumber(NSString *text) {
+    NSScanner *scanner = [NSScanner scannerWithString:text];
+    double value = 0;
+    return [scanner scanDouble:&value] && scanner.isAtEnd;
+}
+
+/// @a value for each of @a windows.
+static NSArray *UDSame(id value, NSUInteger count) {
+    NSMutableArray *values = [NSMutableArray array];
+    for (NSUInteger i = 0; i < count; i++) [values addObject:value ?: [NSNull null]];
+    return values;
+}
+
 @interface UDMenuEditorViewController ()
 @property (nonatomic, strong, readwrite, nullable) UDMenuPlayer *player;
 @property (nonatomic, strong, readwrite) UDMenuCanvas *canvas;
@@ -38,13 +78,16 @@ static NSString *const UDItemKeywordOffset = @"keywordOffset";
 @property (nonatomic) int statusTenths;
 /// Whether the clock ran before Design stopped it.
 @property (nonatomic) BOOL playingBeforeDesign;
-/// The Keywords pane's rows: the keywords' names, and the one being added.
-@property (nonatomic, copy) NSArray<NSString *> *keywordRows;
-@property (nonatomic, copy, nullable) NSString *pendingKeyword;
+/// Whether the outline's choice is being made as the canvas's is (not the
+/// user's choice).
+@property (nonatomic) BOOL syncingOutline;
+/// The menus closed in the outline by hand, by name.
+@property (nonatomic, strong) NSMutableSet<NSString *> *collapsedMenus;
 @end
 
 @implementation UDMenuEditorViewController {
     NSArray<UDEditorPane *> *_panes;
+    NSArray<UDEditorPane *> *_navigatorPanes;
 }
 
 - (NSString *)viewerNibName {
@@ -52,7 +95,7 @@ static NSString *const UDItemKeywordOffset = @"keywordOffset";
 }
 
 - (void)viewerDidLoad {
-    self.keywordRows = @[];
+    self.collapsedMenus = [NSMutableSet set];
     self.canvas = [[UDMenuCanvas alloc] init];
     self.canvas.target = self;
     self.canvas.action = @selector(canvasDidEdit:);
@@ -142,12 +185,16 @@ static NSString *const UDItemKeywordOffset = @"keywordOffset";
     if (name.length == 0) return;
     [self.player openMenuNamed:name];
     [self _designOpenMenu];
+    [self _showSelection];
     [self _redraw];
 }
 
 - (IBAction)restart:(id)sender {
     [self.player restart];
     [self _designOpenMenu];
+    // its windows read again: the old ones chosen no more
+    [self.canvas select:@[]];
+    [self _showSelection];
     self.statusTenths = -1;
     [self _showStatus];
 }
@@ -184,13 +231,15 @@ static NSString *const UDItemKeywordOffset = @"keywordOffset";
     player.drawsCursor = !designing;
     [self _showPlaying];
     [self _redraw];
-    if (designing) [self showInspectorPaneTitled:@"Layout"];
+    if (designing) [self showInspectorPaneTitled:@"Item"];
 }
 
 #pragma mark - The canvas
 
 - (void)canvasSelectionDidChange:(id)sender {
-    self.pendingKeyword = nil;
+    if (self.syncingOutline) return;
+    self.menuProblemField.stringValue = @"";
+    self.itemProblemField.stringValue = @"";
     [self _showSelection];
 }
 
@@ -476,155 +525,451 @@ static NSString *const UDItemKeywordOffset = @"keywordOffset";
     [self _redraw];
 }
 
+#pragma mark - The navigator
+
+- (NSArray<UDEditorPane *> *)navigatorPanes {
+    if (self.menusView == nil) return @[];
+    if (_navigatorPanes == nil) {
+        _navigatorPanes = @[
+            [UDEditorPane paneWithTitle:@"Menus" letters:@"M" red:0.35 green:0.60 blue:0.55 view:self.menusView],
+        ];
+    }
+    return _navigatorPanes;
+}
+
+/// The file's menus.
+- (NSArray<UDMenu *> *)_menus {
+    if (self.player.display == nil || self.item.path == nil) return @[];
+    return [self.player.display menusOfFile:self.item.path];
+}
+
+/// The outline again: its menus open but those closed by hand, the chosen
+/// windows' rows chosen.
+- (void)_reloadOutline {
+    NSOutlineView *outline = self.menusOutline;
+    if (outline == nil) return;
+    self.syncingOutline = YES;
+    [outline reloadData];
+    for (UDMenu *menu in [self _menus]) {
+        NSString *name = menu.windowName ?: @"";
+        if (![self.collapsedMenus containsObject:name]) [outline expandItem:menu];
+    }
+    self.syncingOutline = NO;
+    [self _showOutlineSelection];
+}
+
+/// The canvas's chosen windows' rows chosen, the first shown.
+- (void)_showOutlineSelection {
+    NSOutlineView *outline = self.menusOutline;
+    if (outline == nil) return;
+    self.syncingOutline = YES;
+    NSMutableIndexSet *rows = [NSMutableIndexSet indexSet];
+    for (UDMenuWindow *window in self.canvas.selection) {
+        if ([window isKindOfClass:[UDMenuItem class]]) [outline expandItem:[(UDMenuItem *)window menu]];
+        NSInteger row = [outline rowForItem:window];
+        if (row >= 0) [rows addIndex:(NSUInteger)row];
+    }
+    [outline selectRowIndexes:rows byExtendingSelection:NO];
+    if (rows.count > 0) [outline scrollRowToVisible:(NSInteger)rows.firstIndex];
+    self.syncingOutline = NO;
+}
+
+- (NSInteger)outlineView:(NSOutlineView *)outlineView numberOfChildrenOfItem:(id)item {
+    if (item == nil) return (NSInteger)[self _menus].count;
+    if ([item isKindOfClass:[UDMenu class]]) return (NSInteger)[(UDMenu *)item items].count;
+    return 0;
+}
+
+- (id)outlineView:(NSOutlineView *)outlineView child:(NSInteger)index ofItem:(id)item {
+    NSArray *children = item == nil ? [self _menus] : [(UDMenu *)item items];
+    return children[(NSUInteger)index];
+}
+
+- (BOOL)outlineView:(NSOutlineView *)outlineView isItemExpandable:(id)item {
+    return [item isKindOfClass:[UDMenu class]] && [(UDMenu *)item items].count > 0;
+}
+
+/// An item's short type: "button" for ITEM_TYPE_BUTTON.
+- (NSString *)_shortTypeOf:(UDMenuItem *)item {
+    NSString *name = [self.player.display.dialect nameOfItemType:item.itemType];
+    if (name == nil) return [NSString stringWithFormat:@"%d", item.itemType];
+    return [name hasPrefix:@"ITEM_TYPE_"] ? [name substringFromIndex:10].lowercaseString : name;
+}
+
+- (id)outlineView:(NSOutlineView *)outlineView objectValueForTableColumn:(NSTableColumn *)column byItem:(id)item {
+    BOOL isType = [column.identifier isEqualToString:@"type"];
+    if ([item isKindOfClass:[UDMenu class]]) {
+        UDMenu *menu = item;
+        if (isType) return menu == self.canvas.menu ? @"menu, open" : @"menu";
+        return menu.windowName.length ? menu.windowName : @"(no name)";
+    }
+    UDMenuItem *menuItem = item;
+    if (isType) return [self _shortTypeOf:menuItem];
+    if (menuItem.windowName.length) return menuItem.windowName;
+    if (menuItem.itemText.length) return [NSString stringWithFormat:@"“%@”", menuItem.itemText];
+    NSUInteger index = [menuItem.menu.items indexOfObjectIdenticalTo:menuItem];
+    return [NSString stringWithFormat:@"itemDef %lu", (unsigned long)index + 1];
+}
+
+- (BOOL)outlineView:(NSOutlineView *)outlineView shouldEditTableColumn:(NSTableColumn *)column item:(id)item {
+    return NO;
+}
+
+- (void)outlineViewItemDidExpand:(NSNotification *)notification {
+    if (self.syncingOutline) return;
+    UDMenu *menu = notification.userInfo[@"NSObject"];
+    if ([menu isKindOfClass:[UDMenu class]]) [self.collapsedMenus removeObject:menu.windowName ?: @""];
+}
+
+- (void)outlineViewItemDidCollapse:(NSNotification *)notification {
+    if (self.syncingOutline) return;
+    UDMenu *menu = notification.userInfo[@"NSObject"];
+    if ([menu isKindOfClass:[UDMenu class]]) [self.collapsedMenus addObject:menu.windowName ?: @""];
+}
+
+/// Rows chosen: their windows chosen on the canvas, in Design; the menu of
+/// the first opened where another is open (its windows alone chosen).
+- (void)outlineViewSelectionDidChange:(NSNotification *)notification {
+    if (self.syncingOutline) return;
+    NSOutlineView *outline = self.menusOutline;
+    NSMutableArray<UDMenuWindow *> *chosen = [NSMutableArray array];
+    NSIndexSet *rows = outline.selectedRowIndexes;
+    for (NSUInteger row = rows.firstIndex; row != NSNotFound; row = [rows indexGreaterThanIndex:row]) {
+        id window = [outline itemAtRow:(NSInteger)row];
+        if (window) [chosen addObject:window];
+    }
+    if (chosen.count == 0) {
+        if (self.designing) [self.canvas select:@[]];
+        [self _showSelection];
+        return;
+    }
+    UDMenuWindow *first = chosen.firstObject;
+    UDMenu *menu = [first isKindOfClass:[UDMenu class]] ? (UDMenu *)first : [(UDMenuItem *)first menu];
+    if (menu != self.canvas.menu && menu.windowName.length) {
+        [self.player openMenuNamed:menu.windowName];
+        [self.menuPopUp selectItemWithTitle:menu.windowName];
+        [self _designOpenMenu];
+    }
+    if (!self.designing) self.designing = YES;
+    NSMutableArray<UDMenuWindow *> *selection = [NSMutableArray array];
+    for (UDMenuWindow *window in chosen) {
+        UDMenu *of = [window isKindOfClass:[UDMenu class]] ? (UDMenu *)window : [(UDMenuItem *)window menu];
+        if (of == self.canvas.menu) [selection addObject:window];
+    }
+    self.syncingOutline = YES;
+    [self.canvas select:selection];
+    self.syncingOutline = NO;
+    [self _showSelection];
+    [self _redraw];
+}
+
 #pragma mark - The inspector
 
 - (NSArray<UDEditorPane *> *)inspectorPanes {
-    if (self.layoutView == nil) return @[];
+    if (self.menuInspectorView == nil) return @[];
     if (_panes == nil) {
         _panes = @[
-            [UDEditorPane paneWithTitle:@"Layout" letters:@"La" red:0.42 green:0.58 blue:0.40 view:self.layoutView],
-            [UDEditorPane paneWithTitle:@"Keywords" letters:@"K" red:0.62 green:0.42 blue:0.68 view:self.keywordsView],
+            [UDEditorPane paneWithTitle:@"Menu" letters:@"Me" red:0.42 green:0.58 blue:0.40 view:self.menuInspectorView],
+            [UDEditorPane paneWithTitle:@"Item" letters:@"It" red:0.62 green:0.42 blue:0.68 view:self.itemInspectorView],
         ];
     }
     return _panes;
 }
 
-/// The first selected window, the one the inspector shows.
-- (UDMenuWindow *)_shownWindow {
-    return self.canvas.selection.firstObject;
-}
-
-/// The inspector as the selection is.
-- (void)_showSelection {
-    UDMenuWindow *window = [self _shownWindow];
-    BOOL some = window != nil;
-
-    // Layout
-    NSArray<NSTextField *> *fields = @[ self.layoutXField, self.layoutYField, self.layoutWField, self.layoutHField ];
-    UDMenuRect r = some ? window.keywordRect : (UDMenuRect){ 0, 0, 0, 0 };
-    float values[4] = { r.x, r.y, r.w, r.h };
-    for (NSUInteger i = 0; i < fields.count; i++) {
-        fields[i].stringValue = some ? UDNumberText(values[i]) : @"";
-        fields[i].enabled = some && window.canMoveAndSize;
-    }
-    self.layoutPlaceholder.hidden = some;
-
-    // Keywords
-    NSMutableArray<NSString *> *rows = [NSMutableArray array];
-    for (UDMenuKeyword *record in window.keywords) {
-        if ([record.keyword caseInsensitiveCompare:@"itemDef"] == NSOrderedSame) continue;
-        BOOL seen = NO;
-        for (NSString *row in rows) {
-            if ([row caseInsensitiveCompare:record.keyword] == NSOrderedSame) seen = YES;
-        }
-        if (!seen) [rows addObject:record.keyword];
-    }
-    if (self.pendingKeyword) [rows addObject:self.pendingKeyword];
-    self.keywordRows = rows;
-    [self.keywordsTable reloadData];
-
-    NSPopUpButton *add = self.addKeywordPopUp;
-    while (add.numberOfItems > 1) [add removeItemAtIndex:1];     // the first, the pull-down's title
-    for (NSString *keyword in [[window class] keywordNames]) {
-        if ([keyword caseInsensitiveCompare:@"itemDef"] == NSOrderedSame) continue;
-        [add addItemWithTitle:keyword];
-    }
-    add.enabled = some;
-    self.removeKeywordButton.enabled = some;
-}
-
-- (IBAction)layoutChanged:(id)sender {
-    UDMenuWindow *first = [self _shownWindow];
-    if (first == nil) return;
-    UDMenuRect shown = first.keywordRect;
-    float d[4] = {
-        self.layoutXField.floatValue - shown.x, self.layoutYField.floatValue - shown.y,
-        self.layoutWField.floatValue - shown.w, self.layoutHField.floatValue - shown.h,
-    };
-    if (d[0] == 0 && d[1] == 0 && d[2] == 0 && d[3] == 0) return;
-    NSString *name = (d[2] != 0 || d[3] != 0) ? @"Size" : @"Move";
-    NSUndoManager *undoManager = self.document.undoManager;
-    [undoManager beginUndoGrouping];
+/// The chosen items, the first the one the Item pane shows.
+- (NSArray<UDMenuItem *> *)_chosenItems {
+    NSMutableArray<UDMenuItem *> *items = [NSMutableArray array];
     for (UDMenuWindow *window in self.canvas.selection) {
-        if (!window.canMoveAndSize) continue;
-        UDMenuRect r = window.keywordRect;
-        NSString *value = [NSString stringWithFormat:@"%@ %@ %@ %@", UDNumberText(r.x + d[0]), UDNumberText(r.y + d[1]),
-                           UDNumberText(MAX(0, r.w + d[2])), UDNumberText(MAX(0, r.h + d[3]))];
-        [self setKeyword:@"rect" value:value ofWindow:window named:name problem:NULL];
+        if ([window isKindOfClass:[UDMenuItem class]]) [items addObject:(UDMenuItem *)window];
+    }
+    return items;
+}
+
+/// The windows an edit of a control of @a view's is of: the open menu (the
+/// Menu pane's), or the chosen items (the Item pane's).
+- (NSArray<UDMenuWindow *> *)_windowsOfView:(NSView *)view {
+    if (self.menuColumn != nil && [view isDescendantOf:self.menuColumn]) {
+        return self.canvas.menu ? @[ self.canvas.menu ] : @[];
+    }
+    return [self _chosenItems];
+}
+
+/// The value @a window's @a keyword has in the text; nil for none.
+- (nullable NSString *)_valueOfKeyword:(NSString *)keyword ofWindow:(UDMenuWindow *)window {
+    return [self _valueOfKeyword:keyword ofWindow:window inText:UDLatin1Data(self.currentText)];
+}
+
+- (nullable NSString *)_valueOfKeyword:(NSString *)keyword ofWindow:(UDMenuWindow *)window inText:(NSData *)text {
+    UDMenuKeyword *record = [window keywordNamed:keyword];
+    return record ? [record valueInText:text] : nil;
+}
+
+/// The inspector and the outline as the canvas's choice is (the outline
+/// read again: its windows' names, their items, may have changed).
+- (void)_showSelection {
+    [self _showInspector];
+    [self _reloadOutline];
+}
+
+- (void)_showInspector {
+    UDMenuDialect *dialect = self.player.display.dialect;
+    UDMenu *menu = self.canvas.menu;
+    self.noMenuField.hidden = menu != nil;
+    self.menuScroll.hidden = menu == nil;
+    if (menu) {
+        self.menuTitleField.stringValue = menu.windowName.length
+            ? [NSString stringWithFormat:@"Menu “%@”", menu.windowName] : @"Menu";
+        NSUInteger count = menu.items.count;
+        self.menuSummaryField.stringValue = [NSString stringWithFormat:@"%lu item%@; read as %@ reads it.",
+                                             (unsigned long)count, count == 1 ? @"" : @"s", dialect.name ?: @"the game"];
+        [self _showRowsIn:self.menuColumn of:menu typeName:nil];
+    }
+
+    NSArray<UDMenuItem *> *items = [self _chosenItems];
+    UDMenuItem *item = items.firstObject;
+    self.noItemField.hidden = item != nil;
+    self.itemScroll.hidden = item == nil;
+    if (item) {
+        NSPopUpButton *types = self.itemTypePopUp;
+        [types removeAllItems];
+        for (int type = 0; type <= ITEM_TYPE_VALIDFILEFIELD; type++) {
+            NSString *name = [dialect nameOfItemType:type];
+            if (name == nil) continue;
+            [types addItemWithTitle:[name hasPrefix:@"ITEM_TYPE_"] ? [name substringFromIndex:10] : name];
+            types.lastItem.tag = type;
+        }
+        NSString *typeName = [dialect nameOfItemType:item.itemType];
+        NSString *shown = item.windowName.length ? [NSString stringWithFormat:@" “%@”", item.windowName] : @"";
+        self.itemTitleField.stringValue = [NSString stringWithFormat:@"%@%@", [[self _shortTypeOf:item] capitalizedString], shown];
+        self.itemSummaryField.stringValue = items.count > 1
+            ? [NSString stringWithFormat:@"%lu items chosen: an edit is made to each.", (unsigned long)items.count]
+            : [NSString stringWithFormat:@"An item of “%@”.", item.menu.windowName ?: @"its menu"];
+        [self _showRowsIn:self.itemColumn of:item typeName:typeName];
+    }
+}
+
+/// @a column's rows as @a window is: those of keywords its dialect reads
+/// (in groups shown for @a typeName) shown, each control as the text has
+/// its value.
+- (void)_showRowsIn:(UDInspectorColumnView *)column of:(UDMenuWindow *)window typeName:(nullable NSString *)typeName {
+    if (column == nil) return;
+    UDMenuDialect *dialect = self.player.display.dialect;
+    NSArray<NSString *> *keywords = [[window class] keywordsOfDialect:dialect];
+    for (UDInspectorGroupView *group in column.subviews) {
+        if (![group isKindOfClass:[UDInspectorGroupView class]]) continue;
+        BOOL groupShown = typeName == nil || [group isShownFor:typeName];
+        BOOL any = NO;
+        for (UDInspectorRowView *row in group.rows) {
+            BOOL shown = groupShown && UDIndexOfKeyword(keywords, row.keyName) != NSNotFound;
+            row.hidden = !shown;
+            any = any || shown;
+        }
+        group.hidden = !any;
+    }
+    NSData *text = UDLatin1Data(self.currentText);
+    for (UDInspectorRowView *row in UDInspectorViewsOfClass(column, [UDInspectorRowView class])) {
+        if (row.keyName.length == 0 || row.isHidden) continue;
+        [self _showRow:row value:[self _valueOfKeyword:row.keyName ofWindow:window inText:text]];
+    }
+    [column tile];
+}
+
+/// @a row's controls as @a value (nil, not written) is.
+- (void)_showRow:(UDInspectorRowView *)row value:(nullable NSString *)value {
+    NSString *kind = row.valueKind;
+    NSArray<NSString *> *words = value ? [UDMenuKeyword wordsOfValue:value] : @[];
+    for (UDInspectorValueField *field in UDInspectorViewsOfClass(row, [UDInspectorValueField class])) {
+        NSString *shown = @"";
+        if ([kind isEqualToString:@"text"]) {
+            shown = value ? [UDMenuKeyword stringOfValue:value] : @"";
+        } else if ([kind isEqualToString:@"script"]) {
+            shown = value ? [UDMenuKeyword blockOfValue:value] : @"";
+        } else if ([kind isEqualToString:@"numbers"] || [kind isEqualToString:@"color"]) {
+            shown = (NSUInteger)field.part < words.count ? words[(NSUInteger)field.part] : @"";
+        } else {
+            shown = value ?: @"";
+        }
+        if (![field.stringValue isEqualToString:shown]) field.stringValue = shown;
+    }
+    for (UDInspectorColorWell *well in UDInspectorViewsOfClass(row, [UDInspectorColorWell class])) {
+        CGFloat rgb[3] = { 0, 0, 0 };
+        for (NSUInteger i = 0; i < 3 && i < words.count; i++) rgb[i] = UDNumberOfWord(words[i]);
+        well.color = [NSColor colorWithCalibratedRed:rgb[0] green:rgb[1] blue:rgb[2] alpha:1];
+    }
+    for (UDInspectorFlagButton *button in UDInspectorViewsOfClass(row, [UDInspectorFlagButton class])) {
+        BOOL on = [kind isEqualToString:@"presence"] ? value != nil : (value != nil && words.count > 0 && UDNumberOfWord(words[0]) != 0);
+        button.state = on ? NSControlStateValueOn : NSControlStateValueOff;
+    }
+    for (UDInspectorPopUpButton *popUp in UDInspectorViewsOfClass(row, [UDInspectorPopUpButton class])) {
+        // a word it does not have (a macro's name of the file's): an item of its own
+        for (NSInteger i = popUp.numberOfItems - 1; i >= 0; i--) {
+            if ([popUp itemAtIndex:i].tag == UDValueAsWritten) [popUp removeItemAtIndex:i];
+        }
+        NSString *word = words.firstObject;
+        NSMenuItem *found = nil;
+        for (NSMenuItem *menuItem in popUp.itemArray) {
+            if (word == nil ? menuItem.tag == 0
+                            : ([[popUp wordOfItem:menuItem] caseInsensitiveCompare:word] == NSOrderedSame
+                               || (UDIsInteger(word) && menuItem.tag == word.integerValue))) {
+                found = menuItem;
+                break;
+            }
+        }
+        if (found == nil && word != nil) {
+            // (titled with the word whole: it is shown, never written)
+            [popUp addItemWithTitle:word];
+            popUp.lastItem.tag = UDValueAsWritten;
+            found = popUp.lastItem;
+        }
+        if (found) [popUp selectItem:found];
+    }
+}
+
+#pragma mark - The inspector: edits
+
+/// @a value (nil: taken out) written as @a keyword's of each of
+/// @a windows, one Undo named @a name; NO, and why in the pane's problem
+/// field, at the first it does not read for.
+- (BOOL)_setKeyword:(NSString *)keyword values:(NSArray *)values ofWindows:(NSArray<UDMenuWindow *> *)windows
+              named:(NSString *)name from:(NSView *)control {
+    NSUndoManager *undoManager = self.document.undoManager;
+    NSString *problem = nil;
+    BOOL set = YES;
+    [undoManager beginUndoGrouping];
+    for (NSUInteger i = 0; i < windows.count && set; i++) {
+        id value = values[i];
+        set = [self setKeyword:keyword value:value == [NSNull null] ? nil : value ofWindow:windows[i] named:name problem:&problem];
     }
     [undoManager endUndoGrouping];
     [undoManager setActionName:name];
+    BOOL inMenu = self.menuColumn != nil && [control isDescendantOf:self.menuColumn];
+    NSTextField *problemField = inMenu ? self.menuProblemField : self.itemProblemField;
+    problemField.stringValue = set ? @"" : (problem ?: [NSString stringWithFormat:@"The value of %@ does not read.", keyword]);
+    if (!set) NSBeep();
     [self _showSelection];
+    return set;
 }
 
-- (IBAction)addKeyword:(id)sender {
-    NSString *keyword = self.addKeywordPopUp.titleOfSelectedItem;
-    UDMenuWindow *window = [self _shownWindow];
-    if (window == nil || keyword.length == 0) return;
-    NSUInteger row = NSNotFound;
-    for (NSUInteger i = 0; i < self.keywordRows.count && row == NSNotFound; i++) {
-        if ([self.keywordRows[i] caseInsensitiveCompare:keyword] == NSOrderedSame) row = i;
-    }
-    if (row == NSNotFound) {
-        // a row for it, its value to be typed: written once it has one
-        self.pendingKeyword = keyword;
-        [self _showSelection];
-        row = self.keywordRows.count - 1;
-    }
-    NSTableView *table = self.keywordsTable;
-    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:row] byExtendingSelection:NO];
-    [table editColumn:[table columnWithIdentifier:@"value"] row:(NSInteger)row withEvent:nil select:YES];
-}
+- (IBAction)changeValue:(id)sender {
+    if (![sender isKindOfClass:[UDInspectorValueField class]]) return;
+    UDInspectorValueField *field = sender;
+    UDInspectorRowView *row = field.row;
+    NSString *keyword = row.keyName, *kind = row.valueKind;
+    NSArray<UDMenuWindow *> *windows = [self _windowsOfView:field];
+    if (keyword.length == 0 || windows.count == 0) return;
+    NSString *typed = [field.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    NSString *before = [self _valueOfKeyword:keyword ofWindow:windows.firstObject];
+    NSMutableArray *values = [NSMutableArray array];
 
-- (IBAction)removeKeyword:(id)sender {
-    NSInteger row = self.keywordsTable.selectedRow;
-    UDMenuWindow *window = [self _shownWindow];
-    if (window == nil || row < 0 || row >= (NSInteger)self.keywordRows.count) return;
-    NSString *keyword = self.keywordRows[(NSUInteger)row];
-    if (self.pendingKeyword && [keyword isEqualToString:self.pendingKeyword]) {
-        self.pendingKeyword = nil;
+    if ([kind isEqualToString:@"numbers"] || [kind isEqualToString:@"color"]) {
+        NSUInteger part = (NSUInteger)field.part;
+        NSUInteger count = [kind isEqualToString:@"color"] ? 4 : UDInspectorViewsOfClass(row, [UDInspectorValueField class]).count;
+        NSArray<NSString *> *firstWords = before ? [UDMenuKeyword wordsOfValue:before] : @[];
+        NSString *shown = part < firstWords.count ? firstWords[part] : @"";
+        if ([typed isEqualToString:shown]) return;
+        // a rect's: each moved or sized by as much as the first
+        BOOL byAsMuch = windows.count > 1 && [keyword caseInsensitiveCompare:@"rect"] == NSOrderedSame && UDIsNumber(typed);
+        double delta = UDNumberOfWord(typed) - UDNumberOfWord(shown);
+        for (UDMenuWindow *window in windows) {
+            NSString *own = [self _valueOfKeyword:keyword ofWindow:window];
+            NSMutableArray<NSString *> *words = [(own ? [UDMenuKeyword wordsOfValue:own] : @[]) mutableCopy];
+            while (words.count < MAX(count, part + 1)) [words addObject:@""];
+            if (byAsMuch) {
+                double value = UDNumberOfWord(words[part]) + delta;
+                if (part >= 2) value = MAX(0, value);
+                words[part] = UDNumberText((float)value);
+            } else {
+                words[part] = typed;
+            }
+            BOOL empty = YES;
+            for (NSString *word in words) empty = empty && word.length == 0;
+            for (NSUInteger i = 0; i < words.count; i++) {
+                if (words[i].length == 0) words[i] = [kind isEqualToString:@"color"] && i == 3 ? @"1" : @"0";
+            }
+            [values addObject:empty ? [NSNull null] : [words componentsJoinedByString:@" "]];
+        }
     } else {
-        [self setKeyword:keyword value:nil ofWindow:window named:[@"Remove " stringByAppendingString:keyword] problem:NULL];
+        NSString *value = nil;
+        if ([kind isEqualToString:@"text"]) {
+            if (before && [typed isEqualToString:[UDMenuKeyword stringOfValue:before]]) return;
+            value = typed.length ? [UDMenuKeyword valueOfString:typed] : nil;
+        } else if ([kind isEqualToString:@"script"]) {
+            if (before && [typed isEqualToString:[UDMenuKeyword blockOfValue:before]]) return;
+            value = typed.length ? [UDMenuKeyword valueOfBlock:typed] : nil;
+        } else {
+            if (before && [typed isEqualToString:before]) return;
+            value = typed.length ? typed : nil;
+        }
+        if (value == nil && before == nil) return;
+        [values addObjectsFromArray:UDSame(value, windows.count)];
     }
-    [self _showSelection];
+    [self _setKeyword:keyword values:values ofWindows:windows named:keyword from:field];
 }
 
-#pragma mark - The keywords' table
-
-- (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView {
-    return (NSInteger)self.keywordRows.count;
+- (IBAction)setColorOfWell:(id)sender {
+    if (![sender isKindOfClass:[UDInspectorColorWell class]]) return;
+    UDInspectorColorWell *well = sender;
+    NSString *keyword = well.row.keyName;
+    NSArray<UDMenuWindow *> *windows = [self _windowsOfView:well];
+    NSColor *color = [well.color colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
+    if (keyword.length == 0 || windows.count == 0 || color == nil) return;
+    CGFloat rgb[3] = { color.redComponent, color.greenComponent, color.blueComponent };
+    NSMutableArray *values = [NSMutableArray array];
+    for (UDMenuWindow *window in windows) {
+        NSString *own = [self _valueOfKeyword:keyword ofWindow:window];
+        NSArray<NSString *> *words = own ? [UDMenuKeyword wordsOfValue:own] : @[];
+        NSString *alpha = words.count > 3 ? words[3] : @"1";
+        [values addObject:[NSString stringWithFormat:@"%@ %@ %@ %@", UDNumberText(roundf((float)rgb[0] * 1000) / 1000 + 0.0f),
+                           UDNumberText(roundf((float)rgb[1] * 1000) / 1000 + 0.0f),
+                           UDNumberText(roundf((float)rgb[2] * 1000) / 1000 + 0.0f), alpha]];
+    }
+    [self _setKeyword:keyword values:values ofWindows:windows named:keyword from:well];
 }
 
-- (id)tableView:(NSTableView *)tableView objectValueForTableColumn:(NSTableColumn *)column row:(NSInteger)row {
-    if (row < 0 || row >= (NSInteger)self.keywordRows.count) return nil;
-    NSString *keyword = self.keywordRows[(NSUInteger)row];
-    if ([column.identifier isEqualToString:@"keyword"]) return keyword;
-    UDMenuKeyword *record = [[self _shownWindow] keywordNamed:keyword];
-    return record ? [record valueInText:UDLatin1Data(self.currentText)] : @"";
+- (IBAction)changeFlag:(id)sender {
+    if (![sender isKindOfClass:[UDInspectorFlagButton class]]) return;
+    UDInspectorFlagButton *button = sender;
+    UDInspectorRowView *row = button.row;
+    NSString *keyword = row.keyName;
+    NSArray<UDMenuWindow *> *windows = [self _windowsOfView:button];
+    if (keyword.length == 0 || windows.count == 0) return;
+    BOOL on = button.state == NSControlStateValueOn;
+    // a keyword of no value put in or taken out; a number's 1 or 0
+    id value = [row.valueKind isEqualToString:@"presence"] ? (on ? @"" : nil) : (on ? @"1" : @"0");
+    NSString *name = [NSString stringWithFormat:@"%@ %@", on ? @"Set" : @"Clear", keyword];
+    [self _setKeyword:keyword values:UDSame(value, windows.count) ofWindows:windows named:name from:button];
 }
 
-- (void)tableView:(NSTableView *)tableView setObjectValue:(id)object forTableColumn:(NSTableColumn *)column row:(NSInteger)row {
-    if (![column.identifier isEqualToString:@"value"] || row < 0 || row >= (NSInteger)self.keywordRows.count) return;
-    NSString *keyword = self.keywordRows[(NSUInteger)row];
-    UDMenuWindow *window = [self _shownWindow];
-    NSString *value = [[object description] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    BOOL pending = self.pendingKeyword && [keyword isEqualToString:self.pendingKeyword];
-    if (window == nil || (value.length == 0 && pending)) {
-        self.pendingKeyword = nil;
-        [self _showSelection];
+- (IBAction)chooseValue:(id)sender {
+    if (![sender isKindOfClass:[UDInspectorPopUpButton class]]) return;
+    UDInspectorPopUpButton *popUp = sender;
+    NSString *keyword = popUp.row.keyName;
+    NSArray<UDMenuWindow *> *windows = [self _windowsOfView:popUp];
+    NSMenuItem *chosen = popUp.selectedItem;
+    if (keyword.length == 0 || windows.count == 0 || chosen == nil || chosen.tag == UDValueAsWritten) return;
+    UDMenuDialect *dialect = self.player.display.dialect;
+    NSString *word = [popUp wordOfItem:chosen];
+    NSString *number = [NSString stringWithFormat:@"%ld", (long)chosen.tag];
+    // its name where the game reads names; where the precompiler reads the
+    // file, the name if the file defines it (menudef.h), else the number
+    NSString *problem = nil;
+    if ([dialect readsValueByNameOfKeyword:keyword]) {
+        [self _setKeyword:keyword values:UDSame(word, windows.count) ofWindows:windows named:keyword from:popUp];
         return;
     }
-    NSString *problem = nil;
-    BOOL set = value.length ? [self setKeyword:keyword value:value ofWindow:window named:keyword problem:&problem]
-                            : [self setKeyword:keyword value:nil ofWindow:window named:[@"Remove " stringByAppendingString:keyword] problem:&problem];
-    self.keywordsProblemField.stringValue = set ? @"" : (problem ?: @"The value does not read.");
-    if (!set) NSBeep();
-    if (set) self.pendingKeyword = nil;
-    [self _showSelection];
-}
-
-- (BOOL)tableView:(NSTableView *)tableView shouldEditTableColumn:(NSTableColumn *)column row:(NSInteger)row {
-    return [column.identifier isEqualToString:@"value"];
+    if (dialect.readsWithPrecompiler) {
+        BOOL readsName = YES;
+        for (UDMenuWindow *window in windows) {
+            UDTextEdit *edit = [window editSettingKeyword:keyword value:word inText:UDLatin1Data(self.currentText)];
+            NSData *after = [edit applyTo:UDLatin1Data(self.currentText)];
+            readsName = readsName && [window canReadEdit:edit inText:after display:self.player.display problem:&problem];
+        }
+        if (readsName) {
+            [self _setKeyword:keyword values:UDSame(word, windows.count) ofWindows:windows named:keyword from:popUp];
+            return;
+        }
+    }
+    [self _setKeyword:keyword values:UDSame(number, windows.count) ofWindows:windows named:keyword from:popUp];
 }
 
 @end

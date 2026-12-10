@@ -8,7 +8,7 @@
 
 #import <Foundation/Foundation.h>
 
-@class UDMenuFontInfo;
+@class UDMenuFontInfo, UDMenuJAFont;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -25,6 +25,13 @@ NS_ASSUME_NONNULL_BEGIN
 /// left as it was).
 - (nullable UDMenuFontInfo *)registerFont:(NSString *)fontName pointSize:(int)pointSize;
 
+@optional
+/// Jedi Academy's RE_RegisterFont( name ): the font of fonts/<name>.fontdat
+/// (CFontInfo), its shader fonts/<name> registered; the same one for the
+/// same name. A font of no height where the file is not there.
+- (UDMenuJAFont *)registerJAFont:(NSString *)fontName;
+
+@required
 /// trap_R_SetColor: the color of the pictures drawn from now on; nil white.
 - (void)setColor:(nullable const float *)rgba;
 

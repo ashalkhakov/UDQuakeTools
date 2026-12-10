@@ -18,7 +18,7 @@
 #import "UDBaseEditorViewController.h"
 
 @class UDEffectFile, UDEffectDialect, UDEffectPreview, UDEffectTimelineView, UDEffectStageView, UDTransportController,
-    UDGPGroup, UDEffectColumnView;
+    UDGPGroup, UDInspectorColumnView;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -42,13 +42,13 @@ extern NSString *const UDEffectSource;
 @property (weak) IBOutlet NSTextField *statusField;
 // The inspector's Effect pane: the file's own key (repeatDelay)
 @property (strong) IBOutlet NSView *effectView;
-@property (weak) IBOutlet UDEffectColumnView *effectColumn;
+@property (weak) IBOutlet UDInspectorColumnView *effectColumn;
 @property (weak) IBOutlet NSTextField *effectSummaryField;
 @property (weak) IBOutlet NSTextField *effectProblemField;
 // and its Primitive pane: the chosen primitive's keys, its value groups, its flags
 @property (strong) IBOutlet NSView *primitiveView;
 @property (weak) IBOutlet NSScrollView *primitiveScroll;
-@property (weak) IBOutlet UDEffectColumnView *primitiveColumn;
+@property (weak) IBOutlet UDInspectorColumnView *primitiveColumn;
 @property (weak) IBOutlet NSTextField *primitiveTitleField;
 @property (weak) IBOutlet NSTextField *primitiveSummaryField;
 @property (weak) IBOutlet NSTextField *noPrimitiveField;

@@ -18,12 +18,12 @@ added beside it, by the same rules.
 
 | Role | Here |
 |---|---|
-| **Information holder** knows facts and answers questions about them | a file as the game reads it (`UDEffectFile`, `UDWolfScript`, `UDAnimationConfig`, `UDSkin`, `UDInfoFile`, a menu's `UDMenuWindow`s), its parts (`UDGPGroup`, `UDGPValue`, `UDConfigToken`, `UDEffectTemplate`, `UDPrimitiveTemplate`), the decls' managed objects (`UDDecl*`), `UDArchive`, `UDGame`, a language's words (`UDEffectDialect`, `UDWolfScriptLanguage`) |
+| **Information holder** knows facts and answers questions about them | a file as the game reads it (`UDEffectFile`, `UDWolfScript`, `UDAnimationConfig`, `UDSkin`, `UDInfoFile`, a menu's `UDMenuWindow`s), its parts (`UDGPGroup`, `UDGPValue`, `UDConfigToken`, `UDEffectTemplate`, `UDPrimitiveTemplate`), the decls' managed objects (`UDDecl*`), `UDArchive`, `UDGame`, a language's words (`UDEffectDialect`, `UDWolfScriptLanguage`, `UDMenuDialect`) |
 | **Structurer** keeps objects and the links between them | `idFileSystem` (the search paths and paks), `idDeclManager` (the decls by type and name), `UDGameWorkspace` (a game's settings and engine), `UDMenuDisplay` (the menus loaded), `UDArchiveEditor` (a pak's working copy), `UQProject` (a window's project and its URLs), `UDPathTree` |
 | **Service provider** does one kind of work on request | the ported parsers (`idLexer`, `idParser`, `UDShaderParser`, `UDMaterialParser`, `UDMenuSource`, `UDGPGroup`'s reading), the renderers (`UDShaderRenderer`, `UDSoftwareRenderer`, `UDGuiGLView`), `UDEffectSystem`, `UDDeclTextChecker`, `UDScriptIndex`, `UDZipWriter` |
 | **Coordinator** runs a process by asking others, deciding little | the players (`UDGuiPlayer`, `UDMenuPlayer`, `UDEffectPreview`, `UDShaderPreview`, `UDParticlePreview`), `UQExtension`, `UQCommands`, `UQBuildSystem`, the language servers (`UDGameLanguageServer` and its subclasses) |
 | **Controller** decides how a view answers the user | the editors (`UDBaseEditorViewController`, `UDStructuredTextEditorViewController` and its subclasses, `UDDeclEditorViewController` and its), `UDTransportController`, the canvases (`UDMenuCanvas`, `rvGEWorkspace`) |
-| **Interfacer** turns objects into what a person or another program sees, and back | `UQEditorHost` (an editor in a UDCode tab), `UQSourceDocument`, `UQDeclDocument`, `UQPakDocument` (UDCode's documents), `UDDeclIncrementalStore` (Core Data over the decl manager), the timelines (`UDFXTimelineView`, `UDEffectTimelineView`), `UDEffectStageView`, the effect inspector's views (`UDEffectColumnView` and its rows, fields, wells and flag buttons) |
+| **Interfacer** turns objects into what a person or another program sees, and back | `UQEditorHost` (an editor in a UDCode tab), `UQSourceDocument`, `UQDeclDocument`, `UQPakDocument` (UDCode's documents), `UDDeclIncrementalStore` (Core Data over the decl manager), the timelines (`UDFXTimelineView`, `UDEffectTimelineView`), `UDEffectStageView`, the typed inspectors' views (`UDInspectorColumnView` and its groups, rows, fields, wells, pop-ups and check boxes; the effect editor's and the menu editor's) |
 
 ## Where a responsibility goes
 
@@ -154,11 +154,47 @@ added beside it, by the same rules.
 - **Collaborates with:** `UDEffectSystem`, `UDEffectFloor`,
   `UDShaderRenderer`, `UDGuiGLView` (or `UDSoftwareRenderer`), `UDTransportController`.
 
+### Menu dialect (`UDMenuDialect`; each game's ui_shared.c)
+- **Knows:** one game's menus (Team Arena's, RTCW single player's and
+  multiplayer's, Jedi Academy multiplayer's and single player's): its
+  keyword and script command tables (one table for all five, each entry
+  marked with the games that have it, a keyword's method named the same in
+  each), its limits (MAX_MENUS, MAX_MENUITEMS, the script buffer…), its
+  lists and their fallbacks, how it reads (botlib's precompiler, its global
+  defines and StringEd keys; or single player Jedi Academy's COM_ParseExt
+  words), its item types and the names single player Jedi Academy looks up.
+- **Decides:** which keywords' values it reads by name (single player Jedi
+  Academy's type, style, textalign…), so an editor writes the name there.
+- **Decides (class):** which dialect a game's file is read in (`ui_mp/`,
+  `ui/jamp/`: multiplayer's).
+- **Collaborates with:** nothing; the menus, items, sources and displays ask
+  it. Where a keyword's or command's function differs between games, the
+  method asks its dialect (`-is:`) and does each game's.
+
 ### Menu display and source (`UDMenuDisplay`, `UDMenuSource`; ui_shared.c, ported)
-- **Knows (display):** the menus loaded from a list (menus.txt, ingame.txt,
-  hud.txt), the cached assets, the cvars and key bindings they read.
-- **Does (source):** reads a menu file through the precompiler, keeping where
-  each keyword is; its edits (`UDMenuEditing`) write a keyword's tokens.
+- **Knows (display):** its dialect and module, the menus loaded from a list
+  (the dialect's menus.txt, ingame.txt, hud.txt), the cached assets, the
+  cvars and key bindings they read, a deferred script (Jedi Academy's).
+- **Does (display):** loads a list as its module of its game does
+  (UI_LoadMenus, CG_LoadMenus, Asset_Parse with each game's keywords).
+- **Does (source):** reads a menu file as its dialect reads it (the
+  precompiler, or COM_ParseExt), keeping where each keyword is; its edits
+  (`UDMenuEditing`) write a keyword's tokens. A keyword's value syntax is
+  `UDMenuKeyword`'s (its words, a string's quotes, a script's braces).
+- **Does (painting):** draws each game's way: its fonts (Team Arena's and
+  RTCW's glyph sheets, `UDMenuFontInfo`; Jedi Academy's .fontdat,
+  `UDMenuJAFont`), its text calls, its item types, Jedi Academy's
+  StringEd text (`@MENUS_PLAY`, `UDStringEdPackage`), text scroll,
+  descriptions and appearance slots.
+
+### Jedi Academy's fonts and strings (`UDMenuJAFont`, `UDStringEdPackage`)
+- **Know:** a font's glyphs and metrics as the .fontdat has them (CFontInfo,
+  ported); a language's strings as its .str files have them (the StringEd
+  reader, ported).
+- **Do:** measure a text (RE_Font_StrLenPixels, RE_Font_HeightPixels); look a
+  key up.
+- **Collaborate with:** the renderer, which registers a font's shader; the
+  display, which draws with them.
 
 ### Configs (`UDAnimationConfig`, `UDSkin`, `UDInfoFile`)
 - **Knows:** what the game reads of an animation.cfg, a skin or an arena
@@ -213,11 +249,27 @@ added beside it, by the same rules.
   `UDEffectTimelineView`, `UDEffectStageView`, the inspector's views,
   `UDReferencePicker`, `UDTransportController`.
 
-### Effect inspector's views (`UDEffectColumnView`, `UDEffectGroupView`, `UDEffectRowView`, `UDEffectListView`, `UDEffectValueField`, `UDEffectColorWell`, `UDEffectFlagButton`)
+### Menu editor (`UDMenuEditorViewController`)
+- **Does:** runs a menu file's menus (`UDMenuPlayer`), or designs the open
+  one on a canvas (`UDMenuCanvas`); shows the file's menus and items in the
+  navigator's outline (the order they are drawn in: any of them chosen
+  there, those under others too, their menu opened); shows in the
+  inspector the open menu's keywords (Menu) and the first chosen item's
+  (Item), a typed row each, those its dialect reads and its type uses;
+  turns the user's changes (a value typed, a colour, a check box, a word
+  chosen, a drag, an item added, pasted or taken out) into the file's
+  keyword edits, one Undo each, each chosen item edited.
+- **Collaborates with:** `UDMenuPlayer`, `UDMenuCanvas`, `UDMenuDisplay` and
+  its windows (their keywords, their edits), `UDMenuDialect` (which
+  keywords, which words), the inspector's views.
+
+### Typed inspectors' views (`UDInspectorColumnView`, `UDInspectorGroupView`, `UDInspectorRowView`, `UDInspectorListView`, `UDInspectorValueField`, `UDInspectorColorWell`, `UDInspectorPopUpButton`, `UDInspectorFlagButton`)
 - **Know:** what they show, as the XIB says (user-defined attributes): a
-  row its key, a group its value group, a field which of the key's
-  numbers, a well which colour, a button which flag.
+  row its key and how its value is written, a group its value group or the
+  cases it is shown in, a field which of the key's numbers, a well which
+  colour, a pop-up its words' prefix, a button which flag.
 - **Do:** a column stacks the rows and groups shown, as tall as they are.
+- **Used by:** the effect editor and the menu editor.
 
 ### Players (`UDGuiPlayer`, `UDMenuPlayer`)
 - **Does:** run a GUI or a menu file as the game runs it: its clock, the

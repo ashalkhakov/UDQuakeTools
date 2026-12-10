@@ -165,4 +165,34 @@ static NSString *const UDMenuEditFile =
     XCTAssertEqualObjects(UDNumberText(-2.5f), @"-2.5");
 }
 
+- (void)testAKeywordOfNoValueIsWrittenAlone {
+    UDMenu *menu = [self load];
+    UDMenuItem *b = menu.items[1];
+    XCTAssertTrue([self set:@"decoration" value:@"" of:b problem:NULL]);
+    XCTAssertTrue([[self textString] containsString:@"      text \"B\"\n      decoration\n    }\n"], @"%@", [self textString]);
+    XCTAssertTrue(b->flags & WINDOW_DECORATION);
+    XCTAssertEqualObjects([[b keywordNamed:@"decoration"] valueInText:_text], @"");
+}
+
+- (void)testItsWindowsNamesTypesAndMenus {
+    UDMenu *menu = [self load];
+    UDMenuItem *a = menu.items[0];
+    XCTAssertEqualObjects(menu.windowName, @"ud");
+    XCTAssertEqualObjects(a.windowName, @"a");
+    XCTAssertEqual(a.itemType, ITEM_TYPE_TEXT);
+    XCTAssertEqual(a.menu, menu);
+    XCTAssertEqualObjects(a.itemText, @"A");
+}
+
+- (void)testAValuesWordsStringsAndBlocks {
+    XCTAssertEqualObjects([UDMenuKeyword wordsOfValue:@"  1 .5\t-2 "], (@[@"1", @".5", @"-2"]));
+    XCTAssertEqualObjects([UDMenuKeyword wordsOfValue:@"\"a b\" { x ; { y } } c"], (@[@"\"a b\"", @"{ x ; { y } }", @"c"]));
+    XCTAssertEqualObjects([UDMenuKeyword valueOfString:@"Play Now"], @"\"Play Now\"");
+    XCTAssertEqualObjects([UDMenuKeyword stringOfValue:@"\"Play Now\""], @"Play Now");
+    XCTAssertEqualObjects([UDMenuKeyword stringOfValue:@"play"], @"play", @"a word as it is");
+    XCTAssertEqualObjects([UDMenuKeyword valueOfBlock:@" open main ; "], @"{ open main ; }");
+    XCTAssertEqualObjects([UDMenuKeyword blockOfValue:@"{ open main ; }"], @"open main ;");
+    XCTAssertEqualObjects([UDMenuKeyword blockOfValue:@"open"], @"open");
+}
+
 @end

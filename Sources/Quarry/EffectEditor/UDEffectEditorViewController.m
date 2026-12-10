@@ -14,7 +14,7 @@
 #import "UDEffectTimelineView.h"
 #import "UDTransportController.h"
 #import "UDEffectTemplate.h"
-#import "UDEffectInspectorViews.h"
+#import "UDInspectorViews.h"
 #import "UDReferencePicker.h"
 #import "UDGameWorkspace.h"
 
@@ -311,7 +311,7 @@ static NSUInteger UDIndexOfWord(NSArray<NSString *> *words, NSString *word) {
 
 - (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView {
     if (tableView == self.primitivesTable) return (NSInteger)[self _topLevel].subGroups.count;
-    UDEffectListView *list = [self _listOfTable:tableView];
+    UDInspectorListView *list = [self _listOfTable:tableView];
     return list != nil ? (NSInteger)[self namesOfList:list.keyName].count : 0;
 }
 
@@ -324,7 +324,7 @@ static NSUInteger UDIndexOfWord(NSArray<NSString *> *words, NSString *word) {
         if ([column.identifier isEqualToString:@"type"]) return group.name.text ?: @"";
         return [group pairNamed:@"name"].topValue ?: @"";
     }
-    UDEffectListView *list = [self _listOfTable:tableView];
+    UDInspectorListView *list = [self _listOfTable:tableView];
     NSArray<NSString *> *names = list != nil ? [self namesOfList:list.keyName] : @[];
     if (row >= (NSInteger)names.count) return nil;
     if ([column.identifier isEqualToString:@"image"]) return [self.preview pictureOfShaderNamed:names[(NSUInteger)row]];
@@ -350,7 +350,7 @@ static NSUInteger UDIndexOfWord(NSArray<NSString *> *words, NSString *word) {
         return;
     }
     // a list's name typed over (taken out when nothing is typed)
-    UDEffectListView *list = [self _listOfTable:tableView];
+    UDInspectorListView *list = [self _listOfTable:tableView];
     NSMutableArray<NSString *> *names = [[self namesOfList:list.keyName ?: @""] mutableCopy];
     if (list == nil || row >= (NSInteger)names.count || [names[(NSUInteger)row] isEqualToString:name]) return;
     if (name.length > 0) {
@@ -383,14 +383,14 @@ static NSUInteger UDIndexOfWord(NSArray<NSString *> *words, NSString *word) {
 - (nullable UDGPGroup *)_groupOfView:(NSView *)view {
     if (self.effectColumn != nil && [view isDescendantOf:self.effectColumn]) return [self _topLevel];
     UDGPGroup *primitive = self.selectedPrimitive;
-    NSString *groupName = [UDEffectRowView rowOfView:view].group.groupName;
+    NSString *groupName = [UDInspectorRowView rowOfView:view].group.groupName;
     if (groupName.length == 0 || primitive == nil) return primitive;
     return [self.dialect valueGroupNamed:groupName inPrimitive:primitive];
 }
 
 /// The value group a control of @a view's is of (nil: none).
 - (nullable NSString *)_valueGroupNameOfView:(NSView *)view {
-    NSString *groupName = [UDEffectRowView rowOfView:view].group.groupName;
+    NSString *groupName = [UDInspectorRowView rowOfView:view].group.groupName;
     return groupName.length > 0 ? groupName : nil;
 }
 
@@ -429,11 +429,11 @@ static NSUInteger UDIndexOfWord(NSArray<NSString *> *words, NSString *word) {
     UDEffectWord *word = [UDEffectDialect word:primitive.name.text ?: @"" in:dialect.primitiveTypes];
     self.primitiveSummaryField.stringValue = word != nil ? word.summary
         : [NSString stringWithFormat:@"The game knows no primitive \u201C%@\u201D: it reads none of it.", primitive.name.text ?: @""];
-    for (UDEffectGroupView *group in self.primitiveColumn.subviews) {
-        if (![group isKindOfClass:[UDEffectGroupView class]]) continue;
+    for (UDInspectorGroupView *group in self.primitiveColumn.subviews) {
+        if (![group isKindOfClass:[UDInspectorGroupView class]]) continue;
         NSString *groupName = group.groupName.length > 0 ? group.groupName : nil;
         BOOL any = NO;
-        for (UDEffectRowView *row in group.rows) {
+        for (UDInspectorRowView *row in group.rows) {
             BOOL shown = [dialect type:type reads:groupName ?: row.keyName];
             row.hidden = !shown;
             any = any || shown;
@@ -473,7 +473,7 @@ static NSArray<NSString *> *UDWordsOfPair(UDGPValue *pair) {
 /// Each control under @a column as its group's value is.
 - (void)_showControlsIn:(nullable NSView *)column {
     if (column == nil) return;
-    for (UDEffectValueField *field in UDEffectViewsOfClass(column, [UDEffectValueField class])) {
+    for (UDInspectorValueField *field in UDInspectorViewsOfClass(column, [UDInspectorValueField class])) {
         NSString *key = field.row.keyName;
         if (key.length == 0 || field.row.isHidden) continue;
         NSString *groupName = [self _valueGroupNameOfView:field];
@@ -497,7 +497,7 @@ static NSArray<NSString *> *UDWordsOfPair(UDGPValue *pair) {
         if (![field.stringValue isEqualToString:value]) field.stringValue = value;
         [(NSTextFieldCell *)field.cell setPlaceholderString:placeholder];
     }
-    for (UDEffectColorWell *well in UDEffectViewsOfClass(column, [UDEffectColorWell class])) {
+    for (UDInspectorColorWell *well in UDInspectorViewsOfClass(column, [UDInspectorColorWell class])) {
         NSString *key = well.row.keyName;
         if (key.length == 0 || well.row.isHidden) continue;
         NSString *groupName = [self _valueGroupNameOfView:well];
@@ -512,7 +512,7 @@ static NSArray<NSString *> *UDWordsOfPair(UDGPValue *pair) {
         for (NSUInteger i = 0; i < 3; i++) rgb[i] = numbers[at + i].length > 0 ? numbers[at + i].doubleValue : 1;
         well.color = [NSColor colorWithCalibratedRed:rgb[0] green:rgb[1] blue:rgb[2] alpha:1];
     }
-    for (UDEffectFlagButton *button in UDEffectViewsOfClass(column, [UDEffectFlagButton class])) {
+    for (UDInspectorFlagButton *button in UDInspectorViewsOfClass(column, [UDInspectorFlagButton class])) {
         NSString *key = button.row.keyName;
         if (key.length == 0 || button.flagName.length == 0 || button.row.isHidden) continue;
         NSString *groupName = [self _valueGroupNameOfView:button];
@@ -522,7 +522,7 @@ static NSArray<NSString *> *UDWordsOfPair(UDGPValue *pair) {
         // a flag of the other game's: shown, not to be ticked here
         button.enabled = [UDEffectDialect word:button.flagName in:[self _flagWordsOfKey:key inValueGroup:groupName]] != nil;
     }
-    for (UDEffectListView *list in UDEffectViewsOfClass(column, [UDEffectListView class])) {
+    for (UDInspectorListView *list in UDInspectorViewsOfClass(column, [UDInspectorListView class])) {
         if (!list.isHidden) [list.table reloadData];
     }
 }
@@ -537,8 +537,8 @@ static BOOL UDIsNumber(NSString *text) {
 }
 
 - (IBAction)changeValue:(id)sender {
-    if (![sender isKindOfClass:[UDEffectValueField class]]) return;
-    UDEffectValueField *field = sender;
+    if (![sender isKindOfClass:[UDInspectorValueField class]]) return;
+    UDInspectorValueField *field = sender;
     NSString *key = field.row.keyName;
     if (key.length == 0) return;
     NSString *text = [field.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
@@ -569,8 +569,8 @@ static BOOL UDIsNumber(NSString *text) {
 }
 
 - (IBAction)setColorOfWell:(id)sender {
-    if (![sender isKindOfClass:[UDEffectColorWell class]]) return;
-    UDEffectColorWell *well = sender;
+    if (![sender isKindOfClass:[UDInspectorColorWell class]]) return;
+    UDInspectorColorWell *well = sender;
     NSString *key = well.row.keyName;
     NSString *groupName = [self _valueGroupNameOfView:well];
     UDGPGroup *group = [self _groupOfView:well];
@@ -597,8 +597,8 @@ static BOOL UDIsNumber(NSString *text) {
 }
 
 - (IBAction)changeFlag:(id)sender {
-    if (![sender isKindOfClass:[UDEffectFlagButton class]]) return;
-    UDEffectFlagButton *button = sender;
+    if (![sender isKindOfClass:[UDInspectorFlagButton class]]) return;
+    UDInspectorFlagButton *button = sender;
     NSString *key = button.row.keyName;
     if (key.length == 0 || button.flagName.length == 0) return;
     [self setFlag:button.flagName of:key inValueGroup:[self _valueGroupNameOfView:button] on:button.state == NSControlStateValueOn];
@@ -671,8 +671,8 @@ static BOOL UDIsNumber(NSString *text) {
 #pragma mark - The inspector: lists
 
 /// The list row whose table @a tableView is.
-- (nullable UDEffectListView *)_listOfTable:(NSTableView *)tableView {
-    for (UDEffectListView *list in UDEffectViewsOfClass(self.primitiveColumn ?: (NSView *)[NSView new], [UDEffectListView class])) {
+- (nullable UDInspectorListView *)_listOfTable:(NSTableView *)tableView {
+    for (UDInspectorListView *list in UDInspectorViewsOfClass(self.primitiveColumn ?: (NSView *)[NSView new], [UDInspectorListView class])) {
         if (list.table == tableView) return list;
     }
     return nil;
@@ -714,7 +714,7 @@ static BOOL UDIsNumber(NSString *text) {
 
 /// The picker for @a list's names, the one chosen (or @a row's, -1 for a
 /// new one) replaced by the one picked.
-- (void)_pickForList:(UDEffectListView *)list row:(NSInteger)row {
+- (void)_pickForList:(UDInspectorListView *)list row:(NSInteger)row {
     NSWindow *window = self.view.window;
     if (list == nil || list.keyName.length == 0 || window == nil || self.workspace == nil) {
         NSBeep();
@@ -748,19 +748,19 @@ static BOOL UDIsNumber(NSString *text) {
 }
 
 - (IBAction)addListItem:(id)sender {
-    [self _pickForList:(UDEffectListView *)[UDEffectRowView rowOfView:sender] row:-1];
+    [self _pickForList:(UDInspectorListView *)[UDInspectorRowView rowOfView:sender] row:-1];
 }
 
 - (IBAction)pickListItem:(id)sender {
-    UDEffectListView *list = (UDEffectListView *)[UDEffectRowView rowOfView:sender];
+    UDInspectorListView *list = (UDInspectorListView *)[UDInspectorRowView rowOfView:sender];
     [self _pickForList:list row:list.table.selectedRow];
 }
 
 - (IBAction)removeListItem:(id)sender {
-    UDEffectListView *list = (UDEffectListView *)[UDEffectRowView rowOfView:sender];
+    UDInspectorListView *list = (UDInspectorListView *)[UDInspectorRowView rowOfView:sender];
     NSInteger row = list.table.selectedRow;
     NSMutableArray<NSString *> *names = [[self namesOfList:list.keyName ?: @""] mutableCopy];
-    if (![list isKindOfClass:[UDEffectListView class]] || row < 0 || row >= (NSInteger)names.count) {
+    if (![list isKindOfClass:[UDInspectorListView class]] || row < 0 || row >= (NSInteger)names.count) {
         NSBeep();
         return;
     }

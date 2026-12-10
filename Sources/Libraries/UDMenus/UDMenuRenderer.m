@@ -7,6 +7,7 @@
 
 #import "UDMenuRenderer.h"
 #import "UDMenuFontInfo.h"
+#import "UDMenuJAFont.h"
 #import "UDShaderRenderer.h"
 #import "UDSoftwareRenderer.h"
 #import "UDShaderParser.h"
@@ -27,6 +28,8 @@
 @property (nonatomic, strong) UDShaderParser *defaultShader;
 /// registeredFont[]
 @property (nonatomic, strong) NSMutableArray<UDMenuFontInfo *> *registeredFonts;
+/// Jedi Academy's g_mapFontIndexes: a name's font
+@property (nonatomic, strong) NSMutableDictionary<NSString *, UDMenuJAFont *> *jaFonts;
 @property (nonatomic, strong) NSMutableArray<NSString *> *mutableWarnings;
 @property (nonatomic, strong, nullable) UDTriangleList *frame;
 @end
@@ -45,6 +48,7 @@
         _defaultShader = [[UDShaderParser alloc] initWithText:nil name:@"" lightmapIndex:UDShaderLightmapNone
                                                   mipRawImage:YES game:_game fileSystem:_fileSystem];
         _registeredFonts = [NSMutableArray array];
+        _jaFonts = [NSMutableDictionary dictionary];
         _mutableWarnings = [NSMutableArray array];
     }
     return self;
@@ -125,6 +129,27 @@
         [font setShader:[self registerShaderNoMip:[font shaderNameOfGlyph:i]] ofGlyph:i];
     }
     [self.registeredFonts addObject:font];
+    return font;
+}
+
+/*
+RE_RegisterFont_Real (Jedi Academy's): the name's font, read once
+*/
+- (UDMenuJAFont *)registerJAFont:(NSString *)fontName {
+    UDMenuJAFont *font = self.jaFonts[fontName];
+    if (font) return font;
+    // FontDatPath
+    NSString *path = [NSString stringWithFormat:@"fonts/%@.fontdat", fontName.lastPathComponent];
+    void *buffer = NULL;
+    int len = self.fileSystem != nil ? [self.fileSystem readFile:path buffer:&buffer timestamp:NULL error:NULL] : -1;
+    NSData *data = nil;
+    if (len > 0 && buffer) {
+        data = [NSData dataWithBytes:buffer length:(NSUInteger)len];
+        [self.fileSystem freeFile:buffer error:NULL];
+    }
+    font = [[UDMenuJAFont alloc] initWithData:data name:fontName];
+    font.shader = [self registerShaderNoMip:font.fontName];
+    self.jaFonts[fontName] = font;
     return font;
 }
 

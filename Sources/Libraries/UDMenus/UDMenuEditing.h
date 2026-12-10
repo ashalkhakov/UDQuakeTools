@@ -22,17 +22,34 @@ NS_ASSUME_NONNULL_BEGIN
 @interface UDMenuKeyword (UDMenuEditing)
 /// Its value as @a text has it: what follows the keyword, to its end.
 - (NSString *)valueInText:(NSData *)text;
+
+/// A value's words: split at white space, a quoted string one word (its
+/// quotes kept), a braced block one word.
++ (NSArray<NSString *> *)wordsOfValue:(NSString *)value;
+/// @a string as the value of a keyword that reads a string: quoted (a
+/// word the precompiler would read as a macro's name stays a string).
++ (NSString *)valueOfString:(NSString *)string;
+/// A string's value as it is written, its quotes taken off.
++ (NSString *)stringOfValue:(NSString *)value;
+/// A script's or a list's value, "{ … }", of what goes between its braces.
++ (NSString *)valueOfBlock:(NSString *)contents;
+/// What is between a value's braces, trimmed; the value where it has none.
++ (NSString *)blockOfValue:(NSString *)value;
 @end
 
 @interface UDMenuWindow (UDMenuEditing)
+
+/// Its name, as its "name" keyword gave it; nil for none.
+@property (nonatomic, readonly, nullable) NSString *windowName;
 
 /// The keyword of @a keyword's name (case ignored) the file has for it,
 /// the last there is (the one the engine's value came from); nil for none.
 - (nullable UDMenuKeyword *)keywordNamed:(NSString *)keyword;
 
-/// The edit of @a text that makes @a keyword's value @a value: its value's
-/// tokens replaced; or, where it has none, a line of it after its last
-/// keyword (a menu's before its items), as that line is indented.
+/// The edit of @a text that makes @a keyword's value @a value (empty for a
+/// keyword that takes none: decoration): its value's tokens replaced; or,
+/// where it has none, a line of it after its last keyword (a menu's
+/// before its items), as that line is indented.
 - (UDTextEdit *)editSettingKeyword:(NSString *)keyword value:(NSString *)value inText:(NSData *)text;
 /// The edit of @a text that takes @a keyword's line out; nil where it has
 /// none.
@@ -74,6 +91,10 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 @interface UDMenuItem (UDMenuItemEditing)
+/// Its type (menudef.h's ITEM_TYPE_s), its menu, its text as read.
+@property (nonatomic, readonly) int itemType;
+@property (nonatomic, readonly, nullable) UDMenu *menu;
+@property (nonatomic, readonly, nullable) NSString *itemText;
 /// Its "itemDef { … }" as @a text has it, its lines as if its first were
 /// not indented (what Copy takes).
 - (nullable NSString *)textIn:(NSData *)text;

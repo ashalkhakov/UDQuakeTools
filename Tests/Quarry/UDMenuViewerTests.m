@@ -5,8 +5,10 @@
  * (the first opened, its onOpen run), drawn, clicked; another chosen; its
  * edited source run when the viewer comes back, its errors in Issues. In
  * Design: an item dragged, its rect written in the text and nothing else,
- * one Undo; its keywords in the inspector, a value set, a bad one refused,
- * one added and taken out; items added (New Item, Paste), copied, cut and
+ * one Undo; its keywords in the inspector's typed rows, those of its
+ * game and type shown, each kind of value written, a bad one refused,
+ * the chosen items edited together; the outline's menus and items, any
+ * of them chosen there; items added (New Item, Paste), copied, cut and
  * deleted, each one Undo; Tab going from item to item; the game's cursor
  * drawn while the menus run, not while designed.
  */
@@ -26,6 +28,7 @@
 #import "UDOverlay.h"
 #import <objc/runtime.h>
 #import "UDMenuEditing.h"
+#import "UDInspectorViews.h"
 #import <UDCodeKit/UDDiagnosticStore.h>
 
 // An original menu list, and its menu file: the cursor's shader; a panel,
@@ -215,22 +218,35 @@ static NSString *const UDViewerMenuFile =
     return [[editor.player.display menuNamed:@"udtest"] itemNamed:name];
 }
 
-/// The Keywords pane's row of @a keyword, -1 for none.
-- (NSInteger)rowOf:(NSString *)keyword in:(UDMenuEditorViewController *)editor {
-    NSTableView *table = editor.keywordsTable;
-    NSTableColumn *column = [table tableColumnWithIdentifier:@"keyword"];
-    for (NSInteger row = 0; row < [editor numberOfRowsInTableView:table]; row++) {
-        if ([[editor tableView:table objectValueForTableColumn:column row:row] isEqual:keyword]) return row;
+/// The row of @a keyword in @a column, nil for none.
+- (UDInspectorRowView *)row:(NSString *)keyword in:(UDInspectorColumnView *)column {
+    for (UDInspectorRowView *row in UDInspectorViewsOfClass(column, [UDInspectorRowView class])) {
+        if (row.keyName.length && [row.keyName caseInsensitiveCompare:keyword] == NSOrderedSame) return row;
     }
-    return -1;
+    return nil;
 }
 
-/// The Keywords pane's value of @a keyword typed as @a value.
-- (void)setValue:(NSString *)value of:(NSString *)keyword in:(UDMenuEditorViewController *)editor {
-    NSInteger row = [self rowOf:keyword in:editor];
-    XCTAssertGreaterThanOrEqual(row, 0, @"a row for %@", keyword);
-    NSTableView *table = editor.keywordsTable;
-    [editor tableView:table setObjectValue:value forTableColumn:[table tableColumnWithIdentifier:@"value"] row:row];
+/// The row's field of @a part.
+- (UDInspectorValueField *)field:(NSInteger)part of:(UDInspectorRowView *)row {
+    for (UDInspectorValueField *field in UDInspectorViewsOfClass(row, [UDInspectorValueField class])) {
+        if (field.part == part) return field;
+    }
+    return nil;
+}
+
+/// The row's field of @a part typed as @a value, ended.
+- (void)type:(NSString *)value part:(NSInteger)part of:(NSString *)keyword in:(UDInspectorColumnView *)column
+      editor:(UDMenuEditorViewController *)editor {
+    UDInspectorRowView *row = [self row:keyword in:column];
+    XCTAssertNotNil(row, @"a row for %@", keyword);
+    UDInspectorValueField *field = [self field:part of:row];
+    field.stringValue = value;
+    [editor changeValue:field];
+}
+
+/// Whether @a row is shown: it and its group.
+- (BOOL)shows:(UDInspectorRowView *)row {
+    return row != nil && !row.isHidden && !row.group.isHidden;
 }
 
 - (void)testTheDesignsViewsAreConnected {
@@ -241,18 +257,52 @@ static NSString *const UDViewerMenuFile =
     XCTAssertNotNil(editor.modeControl);
     XCTAssertEqual(editor.modeControl.segmentCount, 2);
     XCTAssertTrue(sel_isEqual(editor.modeControl.action, @selector(changeMode:)));
-    for (NSTextField *field in @[ editor.layoutXField, editor.layoutYField, editor.layoutWField, editor.layoutHField ]) {
-        XCTAssertTrue(sel_isEqual(field.action, @selector(layoutChanged:)));
-        XCTAssertEqual(field.target, editor);
+    XCTAssertEqualObjects([editor.inspectorPanes valueForKey:@"title"], (@[@"Menu", @"Item"]));
+    XCTAssertEqualObjects([editor.navigatorPanes valueForKey:@"title"], (@[@"Menus"]));
+    XCTAssertEqual(editor.menusOutline.dataSource, (id)editor);
+    XCTAssertEqual(editor.menusOutline.delegate, (id)editor);
+    XCTAssertNotNil([editor.menusOutline tableColumnWithIdentifier:@"name"]);
+    XCTAssertNotNil([editor.menusOutline tableColumnWithIdentifier:@"type"]);
+    for (id outlet in @[ editor.menuScroll, editor.menuColumn, editor.menuTitleField, editor.menuSummaryField, editor.noMenuField,
+                         editor.menuProblemField, editor.itemScroll, editor.itemColumn, editor.itemTitleField, editor.itemSummaryField,
+                         editor.noItemField, editor.itemProblemField, editor.itemTypePopUp ]) {
+        XCTAssertNotNil(outlet);
     }
-    XCTAssertNotNil(editor.layoutPlaceholder);
-    XCTAssertEqual(editor.keywordsTable.dataSource, (id)editor);
-    XCTAssertEqual(editor.keywordsTable.delegate, (id)editor);
-    XCTAssertNotNil([editor.keywordsTable tableColumnWithIdentifier:@"value"]);
-    XCTAssertTrue(sel_isEqual(editor.addKeywordPopUp.action, @selector(addKeyword:)));
-    XCTAssertTrue(sel_isEqual(editor.removeKeywordButton.action, @selector(removeKeyword:)));
-    XCTAssertNotNil(editor.keywordsProblemField);
-    XCTAssertEqualObjects([editor.inspectorPanes valueForKey:@"title"], (@[@"Layout", @"Keywords"]));
+
+    // each row a keyword of the games' tables, its controls sending to the editor
+    NSMutableSet<NSString *> *known = [NSMutableSet set];
+    for (UDMenuDialect *dialect in @[ [UDMenuDialect teamArena], [UDMenuDialect wolfSinglePlayer], [UDMenuDialect wolfMultiplayer],
+                                      [UDMenuDialect jediAcademyMultiplayer], [UDMenuDialect jediAcademySinglePlayer] ]) {
+        for (NSString *keyword in dialect.itemKeywords) [known addObject:keyword.lowercaseString];
+        for (NSString *keyword in dialect.menuKeywords) [known addObject:keyword.lowercaseString];
+    }
+    NSSet *kinds = [NSSet setWithArray:@[ @"text", @"raw", @"numbers", @"color", @"presence", @"bool", @"choice", @"script" ]];
+    NSUInteger rows = 0;
+    for (UDInspectorColumnView *column in @[ editor.menuColumn, editor.itemColumn ]) {
+        for (UDInspectorRowView *row in UDInspectorViewsOfClass(column, [UDInspectorRowView class])) {
+            if (row.keyName.length == 0) continue;
+            rows++;
+            XCTAssertTrue([known containsObject:row.keyName.lowercaseString], @"%@ is a keyword", row.keyName);
+            XCTAssertTrue([kinds containsObject:row.valueKind], @"%@: %@", row.keyName, row.valueKind);
+        }
+        for (UDInspectorValueField *field in UDInspectorViewsOfClass(column, [UDInspectorValueField class])) {
+            XCTAssertTrue(sel_isEqual(field.action, @selector(changeValue:)));
+            XCTAssertEqual(field.target, editor);
+        }
+        for (UDInspectorColorWell *well in UDInspectorViewsOfClass(column, [UDInspectorColorWell class])) {
+            XCTAssertTrue(sel_isEqual(well.action, @selector(setColorOfWell:)));
+            XCTAssertEqual(well.target, editor);
+        }
+        for (UDInspectorFlagButton *button in UDInspectorViewsOfClass(column, [UDInspectorFlagButton class])) {
+            XCTAssertTrue(sel_isEqual(button.action, @selector(changeFlag:)));
+            XCTAssertEqual(button.target, editor);
+        }
+        for (UDInspectorPopUpButton *popUp in UDInspectorViewsOfClass(column, [UDInspectorPopUpButton class])) {
+            XCTAssertTrue(sel_isEqual(popUp.action, @selector(chooseValue:)));
+            XCTAssertEqual(popUp.target, editor);
+        }
+    }
+    XCTAssertGreaterThan(rows, 100u, @"the menus' and the items' keywords");
 }
 
 - (void)testDesignStopsTheClockAndRunGoesOn {
@@ -272,8 +322,11 @@ static NSString *const UDViewerMenuFile =
     XCTAssertEqualObjects(editor.canvas.selection, (@[[self item:@"go" of:editor]]));
     XCTAssertNotNil(editor.menuView.overlay, @"the selection drawn over it");
     XCTAssertGreaterThan(editor.menuView.overlay.lineVertexCount, 0u);
-    XCTAssertEqualObjects(editor.layoutXField.stringValue, @"400");
-    XCTAssertEqualObjects(editor.layoutWField.stringValue, @"160");
+    UDInspectorRowView *rect = [self row:@"rect" in:editor.itemColumn];
+    XCTAssertEqualObjects([self field:0 of:rect].stringValue, @"400");
+    XCTAssertEqualObjects([self field:2 of:rect].stringValue, @"160");
+    XCTAssertEqual([editor.menusOutline itemAtRow:editor.menusOutline.selectedRow], [self item:@"go" of:editor],
+                   @"its row chosen in the outline");
 
     editor.designing = NO;
     XCTAssertTrue(editor.player.playing, @"running again");
@@ -326,7 +379,47 @@ static NSString *const UDViewerMenuFile =
     XCTAssertEqual([self item:@"go" of:editor]->rectClient.w, 180.0f);
 }
 
-- (void)testTheKeywordsPaneSetsAValueAndRefusesABadOne {
+- (void)testTheItemPaneShowsItsTypesKeywords {
+    UQTestWindow *controller = [self openFixture];
+    if (controller == nil) return;
+    UDMenuEditorViewController *editor = [self openMenuIn:controller];
+    if (editor == nil) return;
+    editor.designing = YES;
+    XCTAssertFalse(editor.noItemField.isHidden, @"no item chosen");
+    [editor.canvas select:@[[self item:@"go" of:editor]]];
+    [editor canvasSelectionDidChange:editor.canvas];
+    XCTAssertTrue(editor.noItemField.isHidden);
+    XCTAssertEqualObjects(editor.itemTitleField.stringValue, @"Button “go”");
+    UDInspectorColumnView *column = editor.itemColumn;
+    XCTAssertEqualObjects([self field:0 of:[self row:@"name" in:column]].stringValue, @"go", @"its quotes, where it had any, off");
+    XCTAssertEqualObjects([self field:0 of:[self row:@"action" in:column]].stringValue, @"setcvar ud_clicked 1", @"its braces off");
+    XCTAssertEqual(editor.itemTypePopUp.selectedItem.tag, ITEM_TYPE_BUTTON);
+    XCTAssertEqualObjects(editor.itemTypePopUp.selectedItem.title, @"BUTTON");
+    UDInspectorPopUpButton *style = UDInspectorViewsOfClass([self row:@"style" in:column], [UDInspectorPopUpButton class]).firstObject;
+    XCTAssertEqualObjects([style wordOfItem:style.selectedItem], @"WINDOW_STYLE_FILLED", @"1, its number");
+    XCTAssertEqualObjects(style.selectedItem.title, @"FILLED", @"what they all start with left out");
+    UDInspectorFlagButton *visible = UDInspectorViewsOfClass([self row:@"visible" in:column], [UDInspectorFlagButton class]).firstObject;
+    XCTAssertEqual(visible.state, NSControlStateValueOn);
+    UDInspectorColorWell *back = UDInspectorViewsOfClass([self row:@"backcolor" in:column], [UDInspectorColorWell class]).firstObject;
+    XCTAssertEqualWithAccuracy(back.color.redComponent, 0.8, 0.001);
+
+    // Team Arena's keywords; a button's groups, not a list's nor a model's
+    XCTAssertTrue([self shows:[self row:@"textscale" in:column]]);
+    XCTAssertFalse([self shows:[self row:@"text2" in:column]], @"Jedi Academy's");
+    XCTAssertFalse([self shows:[self row:@"textfont" in:column]], @"RTCW's");
+    XCTAssertFalse([self shows:[self row:@"elementheight" in:column]], @"a list's");
+    XCTAssertFalse([self shows:[self row:@"asset_model" in:column]], @"a model's");
+
+    // the menu's
+    XCTAssertEqualObjects(editor.menuTitleField.stringValue, @"Menu “udtest”");
+    XCTAssertEqualObjects([self field:0 of:[self row:@"onOpen" in:editor.menuColumn]].stringValue, @"setcvar ud_opened 1");
+    UDInspectorFlagButton *fullscreen = UDInspectorViewsOfClass([self row:@"fullscreen" in:editor.menuColumn], [UDInspectorFlagButton class]).firstObject;
+    XCTAssertEqual(fullscreen.state, NSControlStateValueOn);
+    XCTAssertTrue([self shows:[self row:@"focuscolor" in:editor.menuColumn]]);
+    XCTAssertFalse([self shows:[self row:@"descX" in:editor.menuColumn]], @"Jedi Academy's");
+}
+
+- (void)testTheItemPaneWritesEachKindOfValue {
     UQTestWindow *controller = [self openFixture];
     if (controller == nil) return;
     UDMenuEditorViewController *editor = [self openMenuIn:controller];
@@ -334,59 +427,140 @@ static NSString *const UDViewerMenuFile =
     editor.designing = YES;
     UDMenuItem *go = [self item:@"go" of:editor];
     [editor.canvas select:@[go]];
-    XCTAssertGreaterThanOrEqual([self rowOf:@"backcolor" in:editor], 0);
-    XCTAssertEqual([self rowOf:@"itemDef" in:editor], -1);
-    NSTableColumn *value = [editor.keywordsTable tableColumnWithIdentifier:@"value"];
-    XCTAssertEqualObjects([editor tableView:editor.keywordsTable objectValueForTableColumn:value row:[self rowOf:@"action" in:editor]],
-                          @"{ setcvar ud_clicked 1 }");
+    [editor canvasSelectionDidChange:editor.canvas];
+    UDInspectorColumnView *column = editor.itemColumn;
+    NSUndoManager *undoManager = editor.document.undoManager;
 
-    [self setValue:@"0 1 0 1" of:@"backcolor" in:editor];
-    XCTAssertTrue([editor.currentText containsString:@"\t\t\tbackcolor 0 1 0 1\n\t\t\tvisible 1\n\t\t\taction"]);
-    XCTAssertEqual(go->backColor[1], 1.0f);
-    XCTAssertEqualObjects(editor.document.undoManager.undoActionName, @"backcolor");
+    // a number of the rect's
+    [self type:@"20" part:0 of:@"rect" in:column editor:editor];
+    XCTAssertTrue([editor.currentText containsString:@"rect 20 300 160 60\n"], @"%@", editor.currentText);
+    XCTAssertEqualObjects(undoManager.undoActionName, @"rect");
 
+    // a colour
+    UDInspectorColorWell *back = UDInspectorViewsOfClass([self row:@"backcolor" in:column], [UDInspectorColorWell class]).firstObject;
+    back.color = [NSColor colorWithCalibratedRed:0 green:1 blue:0 alpha:1];
+    [editor setColorOfWell:back];
+    XCTAssertTrue([editor.currentText containsString:@"\t\t\tbackcolor 0 1 0 1\n\t\t\tvisible 1\n"], @"%@", editor.currentText);
+    XCTAssertEqual([self item:@"go" of:editor]->backColor[1], 1.0f);
+
+    // a string, quoted; a script, braced
+    [self type:@"Go On" part:0 of:@"text" in:column editor:editor];
+    XCTAssertTrue([editor.currentText containsString:@"\t\t\ttext \"Go On\"\n\t\t}"], @"%@", editor.currentText);
+    XCTAssertEqualObjects([self item:@"go" of:editor]->text, @"Go On");
+    [self type:@"setcvar ud_clicked 2" part:0 of:@"action" in:column editor:editor];
+    XCTAssertTrue([editor.currentText containsString:@"action { setcvar ud_clicked 2 }\n"]);
+
+    // a keyword of no value, put in and taken out
+    UDInspectorFlagButton *decoration = UDInspectorViewsOfClass([self row:@"decoration" in:column], [UDInspectorFlagButton class]).firstObject;
+    decoration.state = NSControlStateValueOn;
+    [editor changeFlag:decoration];
+    XCTAssertTrue([editor.currentText containsString:@"\t\t\ttext \"Go On\"\n\t\t\tdecoration\n\t\t}"], @"%@", editor.currentText);
+    XCTAssertTrue([self item:@"go" of:editor]->flags & WINDOW_DECORATION);
+    decoration.state = NSControlStateValueOff;
+    [editor changeFlag:decoration];
+    XCTAssertFalse([editor.currentText containsString:@"\t\t\ttext \"Go On\"\n\t\t\tdecoration"]);
+    XCTAssertFalse([self item:@"go" of:editor]->flags & WINDOW_DECORATION);
+
+    // a pop-up's word: its number, where the file defines no name for it
+    UDInspectorPopUpButton *align = UDInspectorViewsOfClass([self row:@"textalign" in:column], [UDInspectorPopUpButton class]).firstObject;
+    [align selectItemWithTitle:@"CENTER"];
+    [editor chooseValue:align];
+    XCTAssertTrue([editor.currentText containsString:@"\t\t\ttextalign 1\n"], @"%@", editor.currentText);
+    XCTAssertEqual([self item:@"go" of:editor]->textalignment, ITEM_ALIGN_CENTER);
+
+    // one that does not read: refused, why said
     NSString *before = editor.currentText;
-    [self setValue:@"1 2" of:@"rect" in:editor];
-    XCTAssertEqualObjects(editor.currentText, before, @"a rect of two numbers does not read");
-    XCTAssertGreaterThan(editor.keywordsProblemField.stringValue.length, 0u);
-    XCTAssertEqual(go->rectClient.w, 160.0f);
+    [self type:@"big" part:0 of:@"textscale" in:column editor:editor];
+    XCTAssertEqualObjects(editor.currentText, before);
+    XCTAssertGreaterThan(editor.itemProblemField.stringValue.length, 0u);
 
-    // Layout: its rect's fields
-    editor.layoutXField.stringValue = @"20";
-    [editor layoutChanged:editor.layoutXField];
-    XCTAssertTrue([editor.currentText containsString:@"rect 20 300 160 60\n"]);
+    // each one Undo
+    [undoManager undo];     // the alignment
+    [undoManager undo];     // decoration out
+    [undoManager undo];     // decoration in
+    [undoManager undo];     // the action
+    [undoManager undo];     // the text
+    [undoManager undo];     // the colour
+    [undoManager undo];     // the rect
+    XCTAssertEqualObjects(editor.currentText, UDViewerMenuFile);
 }
 
-- (void)testAKeywordIsAddedAndTakenOut {
+- (void)testTheMenuPaneWritesTheOpenMenusKeywords {
     UQTestWindow *controller = [self openFixture];
     if (controller == nil) return;
     UDMenuEditorViewController *editor = [self openMenuIn:controller];
     if (editor == nil) return;
     editor.designing = YES;
-    [editor.canvas select:@[[self item:@"go" of:editor]]];
-    XCTAssertGreaterThan(editor.addKeywordPopUp.numberOfItems, 10, @"its table's keywords");
-    [editor.addKeywordPopUp selectItemWithTitle:@"textscale"];
-    [editor addKeyword:editor.addKeywordPopUp];
-    XCTAssertGreaterThanOrEqual([self rowOf:@"textscale" in:editor], 0, @"a row to type its value in");
-    XCTAssertEqualObjects(editor.currentText, UDViewerMenuFile, @"not written without a value");
-    [self setValue:@"0.4" of:@"textscale" in:editor];
-    [self finishEvent];
-    XCTAssertTrue([editor.currentText containsString:@"\t\t\taction { setcvar ud_clicked 1 }\n\t\t\ttextscale 0.4\n\t\t}"],
-                  @"%@", editor.currentText);
+    UDInspectorFlagButton *fullscreen = UDInspectorViewsOfClass([self row:@"fullscreen" in:editor.menuColumn], [UDInspectorFlagButton class]).firstObject;
+    fullscreen.state = NSControlStateValueOff;
+    [editor changeFlag:fullscreen];
+    XCTAssertTrue([editor.currentText containsString:@"\t\tfullscreen 0\n"], @"%@", editor.currentText);
+    XCTAssertEqual([editor.player.display menuNamed:@"udtest"]->fullScreen, 0);
+    [self type:@"setcvar ud_opened 2" part:0 of:@"onOpen" in:editor.menuColumn editor:editor];
+    XCTAssertTrue([editor.currentText containsString:@"onOpen { setcvar ud_opened 2 }\n"]);
+}
+
+- (void)testChosenItemsAreEditedTogether {
+    UQTestWindow *controller = [self openFixture];
+    if (controller == nil) return;
+    UDMenuEditorViewController *editor = [self openMenuIn:controller];
+    if (editor == nil) return;
+    editor.designing = YES;
+    UDMenuItem *panel = [self item:@"panel" of:editor], *go = [self item:@"go" of:editor];
+    [editor.canvas select:@[panel, go]];
+    [editor canvasSelectionDidChange:editor.canvas];
+    XCTAssertTrue([editor.itemSummaryField.stringValue hasPrefix:@"2 items"]);
+    // a rect's x: each moved by as much as the first
+    [self type:@"50" part:0 of:@"rect" in:editor.itemColumn editor:editor];
+    XCTAssertTrue([editor.currentText containsString:@"rect 50 40 300 200\n"], @"%@", editor.currentText);
+    XCTAssertTrue([editor.currentText containsString:@"rect 410 300 160 60\n"], @"%@", editor.currentText);
+    // another keyword: the same value for each
+    [self type:@"0.4" part:0 of:@"textscale" in:editor.itemColumn editor:editor];
+    XCTAssertEqualWithAccuracy([self item:@"panel" of:editor]->textscale, 0.4f, 0.0001f);
     XCTAssertEqualWithAccuracy([self item:@"go" of:editor]->textscale, 0.4f, 0.0001f);
-
-    NSInteger row = [self rowOf:@"textscale" in:editor];
-    [editor.keywordsTable selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
-    [editor removeKeyword:editor.removeKeywordButton];
-    [self finishEvent];
-    XCTAssertEqualObjects(editor.currentText, UDViewerMenuFile, @"its line gone");
-    UDMenuItem *go = [self item:@"go" of:editor];
-    XCTAssertEqualWithAccuracy(go->textscale, 0.55f, 0.0001f, @"Item_Init's again");
-    XCTAssertEqualObjects(editor.canvas.selection, (@[go]), @"the item read again still selected");
-
     [editor.document.undoManager undo];
-    XCTAssertTrue([editor.currentText containsString:@"textscale 0.4\n"]);
-    XCTAssertEqualWithAccuracy([self item:@"go" of:editor]->textscale, 0.4f, 0.0001f);
+    [editor.document.undoManager undo];
+    XCTAssertEqualObjects(editor.currentText, UDViewerMenuFile, @"each edit one Undo");
+}
+
+- (void)testTheOutlineListsTheMenusAndChoosesAnyWindow {
+    UQTestWindow *controller = [self openFixture];
+    if (controller == nil) return;
+    UDMenuEditorViewController *editor = [self openMenuIn:controller];
+    if (editor == nil) return;
+    NSOutlineView *outline = editor.menusOutline;
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    for (NSInteger row = 0; row < outline.numberOfRows; row++) {
+        [names addObject:[editor outlineView:outline objectValueForTableColumn:[outline tableColumnWithIdentifier:@"name"]
+                                      byItem:[outline itemAtRow:row]]];
+    }
+    XCTAssertEqualObjects(names, (@[@"udtest", @"panel", @"go", @"udother"]), @"its menus, their items in the order drawn");
+    XCTAssertEqualObjects([editor outlineView:outline objectValueForTableColumn:[outline tableColumnWithIdentifier:@"type"]
+                                       byItem:[outline itemAtRow:2]], @"button");
+
+    // a row chosen in Run: Design, its window chosen
+    UDMenuItem *panel = [self item:@"panel" of:editor];
+    [outline selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)[outline rowForItem:panel]] byExtendingSelection:NO];
+    XCTAssertTrue(editor.designing);
+    XCTAssertEqualObjects(editor.canvas.selection, (@[panel]), @"a decoration, never chosen with a click, chosen here");
+    XCTAssertEqualObjects(editor.itemTitleField.stringValue, @"Text “panel”");
+
+    // another menu's row: that menu opened
+    UDMenu *other = [editor.player.display menuNamed:@"udother"];
+    [outline selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)[outline rowForItem:other]] byExtendingSelection:NO];
+    XCTAssertEqualObjects(editor.player.openMenuName, @"udother");
+    XCTAssertEqual((id)editor.canvas.menu, (id)other);
+    XCTAssertEqualObjects(editor.canvas.selection, (@[other]));
+    XCTAssertEqualObjects(editor.menuPopUp.titleOfSelectedItem, @"udother");
+
+    // a row's name as its keyword makes it
+    UDMenuItem *go = [self item:@"go" of:editor];
+    [outline selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)[outline rowForItem:go]] byExtendingSelection:NO];
+    XCTAssertEqualObjects(editor.player.openMenuName, @"udtest");
+    [self type:@"start" part:0 of:@"name" in:editor.itemColumn editor:editor];
+    NSInteger row = outline.selectedRow;
+    XCTAssertEqualObjects([editor outlineView:outline objectValueForTableColumn:[outline tableColumnWithIdentifier:@"name"]
+                                       byItem:[outline itemAtRow:row]], @"start", @"still chosen, named anew");
 }
 
 #pragma mark - Items
@@ -450,7 +624,7 @@ static NSString *const UDViewerMenuFile =
                    @"\t\titemDef {\n\t\t\tname item3\n\t\t\trect 20 20 120 30\n\t\t\tstyle 1\n"
                    @"\t\t\tbackcolor .3 .3 .3 1\n\t\t\tvisible 1\n\t\t}\n"];
     XCTAssertEqualObjects(editor.currentText, expected, @"its lines after the last item's, indented as they are");
-    XCTAssertEqualObjects(editor.layoutWField.stringValue, @"120");
+    XCTAssertEqualObjects([self field:2 of:[self row:@"rect" in:editor.itemColumn]].stringValue, @"120");
 
     // its keyword edited: it reads as an item of the text
     XCTAssertTrue([editor setKeyword:@"backcolor" value:@"1 0 0 1" ofWindow:added named:@"backcolor" problem:NULL]);
@@ -558,7 +732,7 @@ static NSString *const UDViewerMenuFile =
     XCTAssertEqualObjects(editor.canvas.selection, (@[panel]), @"none selected: the first");
     [self key:@"\t" flags:0 in:view];
     XCTAssertEqualObjects(editor.canvas.selection, (@[go]));
-    XCTAssertEqualObjects(editor.layoutXField.stringValue, @"400", @"the inspector follows");
+    XCTAssertEqualObjects([self field:0 of:[self row:@"rect" in:editor.itemColumn]].stringValue, @"400", @"the inspector follows");
     [self key:@"\t" flags:0 in:view];
     XCTAssertEqualObjects(editor.canvas.selection, (@[panel]), @"round again");
     [self key:@"\x19" flags:NSEventModifierFlagShift in:view];
@@ -588,5 +762,6 @@ static NSString *const UDViewerMenuFile =
     editor.designing = NO;
     XCTAssertTrue(player.drawsCursor);
 }
+
 
 @end

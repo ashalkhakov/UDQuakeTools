@@ -1,7 +1,7 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * UDMenuWindow.m — Window_Init and the keyword hash's lookup (ioq3's
- * code/ui/ui_shared.c), shared by the menu's and the item's tables.
+ * UDMenuWindow.m — Window_Init (ioq3's code/ui/ui_shared.c), and a
+ * keyword read with its table's method, the menu's and the item's alike.
  */
 
 #import "UDMenuWindow.h"
@@ -23,32 +23,44 @@ Window_Init
     return self;
 }
 
-+ (SEL)parseSelectorForKeyword:(const char *)keyword {
++ (SEL)parserForKeyword:(const char *)keyword dialect:(UDMenuDialect *)dialect {
     return NULL;
 }
 
-+ (NSArray<NSString *> *)keywordNames {
++ (NSArray<NSString *> *)keywordsOfDialect:(UDMenuDialect *)dialect {
     return @[];
 }
 
-+ (NSArray<NSString *> *)keywordNames:(const char *const (*)[2])pairs {
-    NSMutableArray<NSString *> *names = [NSMutableArray array];
-    for (int i = 0; pairs[i][0] != NULL; i++) {
-        [names addObject:@(pairs[i][0])];
+- (BOOL)parseName:(UDMenuSource *)handle into:(int *)value lookUp:(SEL)lookUp warning:(NSString *)warning {
+    NSString *tempStr;
+    if (![handle parseString:&tempStr]) {
+        return NO;
     }
-    return names;
+    UDMenuDialect *dialect = handle.dialect;
+    int (*find)(id, SEL, const char *) = (int (*)(id, SEL, const char *))[dialect methodForSelector:lookUp];
+    int i = find(dialect, lookUp, tempStr.UTF8String);
+    if (i < 0) {
+        [handle warning:warning, tempStr];
+        return YES;
+    }
+    *value = i;
+    return YES;
 }
 
 - (BOOL)parseKeyword:(const char *)keyword start:(int)start line:(int)line from:(UDMenuSource *)src
          unknownFormat:(NSString *)unknown failedFormat:(NSString *)failed {
-    SEL parse = [[self class] parseSelectorForKeyword:keyword];
+    // Jedi Academy single player's are PC_ParseWarning's warnings
+    BOOL warns = !src.dialect.readsWithPrecompiler;
+    SEL parse = [[self class] parserForKeyword:keyword dialect:src.dialect];
     if (!parse) {
-        [src error:unknown, keyword];
+        NSString *message = [NSString stringWithFormat:unknown, keyword];
+        if (warns) [src warning:@"%@", message]; else [src error:@"%@", message];
         return YES;
     }
     BOOL (*func)(id, SEL, UDMenuSource *) = (BOOL (*)(id, SEL, UDMenuSource *))[self methodForSelector:parse];
     if (!func(self, parse, src)) {
-        [src error:failed, keyword];
+        NSString *message = [NSString stringWithFormat:failed, keyword, keyword];
+        if (warns) [src warning:@"%@", message]; else [src error:@"%@", message];
         return NO;
     }
     int end = src.tokenEnd;
@@ -57,19 +69,6 @@ Window_Init
         [self.keywords addObject:[[UDMenuKeyword alloc] initWithKeyword:name range:NSMakeRange(start, end - start) line:line]];
     }
     return YES;
-}
-
-+ (NSDictionary<NSString *, NSString *> *)keywordTable:(const char *const (*)[2])pairs {
-    NSMutableDictionary *table = [NSMutableDictionary dictionary];
-    for (int i = 0; pairs[i][0]; i++) {
-        table[[@(pairs[i][0]) lowercaseString]] = @(pairs[i][1]);
-    }
-    return table;
-}
-
-+ (SEL)selectorForKeyword:(const char *)keyword inTable:(NSDictionary<NSString *, NSString *> *)table {
-    NSString *name = table[[@(keyword) lowercaseString]];
-    return name ? NSSelectorFromString(name) : NULL;
 }
 
 @end

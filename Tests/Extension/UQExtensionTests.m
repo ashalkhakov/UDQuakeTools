@@ -327,11 +327,19 @@ static NSString *const UQMaterial =
 - (void)testTheTreeListsEachGamesOwnFiles {
     [self write:@"Particle\n{\n}\n" to:@"game/base/effects/env/campfire.efx"];
     [self write:@"menuDef\n{\n}\n" to:@"game/base/ui/main.menu"];
+    [self write:@"menuDef\n{\n}\n" to:@"game/base/ui/jamp/main.menu"];
+    [self write:@"{\nmap ud_test\n}\n" to:@"game/base/scripts/ud_test.arena"];
     [self makeTheProjectA:@"jka"];
     UQProject *project = [self startedProject];
     NSArray *top = [self labelsUnder:nil of:project];
     XCTAssertTrue([top containsObject:@"effects"], @"%@", top);
-    XCTAssertFalse([top containsObject:@"ui"], @"a Quake 3 kind: %@", top);
+    XCTAssertTrue([top containsObject:@"ui"], @"the menus, single player's and multiplayer's: %@", top);
+    XCTAssertEqual([UQSourceDocument kindOfPath:@"ui/jamp/main.menu" inWorkspace:project.workspace], UQSourceKindMenu,
+                   @"opened in the menu editor");
+    XCTAssertEqual([UQSourceDocument kindOfPath:@"models/players/x/animation.cfg" inWorkspace:project.workspace],
+                   UQSourceKindNone, @"a Quake 3 kind");
+    XCTAssertEqualObjects([self labelsUnder:[self child:@"ui" under:nil of:project] of:project], (@[ @"jamp", @"main.menu" ]));
+    XCTAssertFalse([top containsObject:@"scripts"], @"a Quake 3 kind: %@", top);
     XCTAssertFalse([top containsObject:@"script"], @"a Doom 3 kind: %@", top);
     id env = [self child:@"env" under:[self child:@"effects" under:nil of:project] of:project];
     UDTreeItem *campfire = [project treeView:(id)nil itemForElement:[self child:@"campfire.efx" under:env of:project]];

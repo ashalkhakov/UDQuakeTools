@@ -12,23 +12,15 @@
  * is run instead, what parsing it said in the tab's Issues.
  */
 
-#import "UDTextEditorViewController.h"
-#import "UDBaseEditorViewController.h"
+#import "UDStructuredTextEditorViewController.h"
 
 @class UDMenuPlayer, UDMenuView, UDMenuCanvas, UDMenuWindow;
 
 NS_ASSUME_NONNULL_BEGIN
 
-@interface UDMenuEditorViewController : UDTextEditorViewController <UDSourceRepresenting, UDInspecting, NSTableViewDataSource, NSTableViewDelegate>
+@interface UDMenuEditorViewController : UDStructuredTextEditorViewController <UDInspecting, NSTableViewDataSource, NSTableViewDelegate>
 
 @property (nonatomic, strong, readonly, nullable) UDMenuPlayer *player;
-
-/// The text as it is now: the source's.
-@property (nonatomic, readonly) NSString *currentText;
-/// @a text the menu file's, one edit the undo manager undoes; run.
-- (void)replaceTextUndoably:(NSString *)text;
-/// @a text the menu file's (reverted to the file's), not an edit; run.
-- (void)reloadText:(NSString *)text;
 
 /// Run | Design: the menus run, or the open one designed (its clock
 /// stopped while it is).
@@ -41,8 +33,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (BOOL)setKeyword:(NSString *)keyword value:(nullable NSString *)value ofWindow:(UDMenuWindow *)window
              named:(NSString *)name problem:(NSString *_Nullable *_Nullable)problem;
 
-// UDMenuViewerView.xib
-@property (strong) IBOutlet NSView *viewerView;
+// UDMenuViewerView.xib (its viewerView the menus running)
 @property (weak) IBOutlet UDMenuView *menuView;
 @property (weak) IBOutlet NSPopUpButton *menuPopUp;
 @property (weak) IBOutlet NSButton *playButton;

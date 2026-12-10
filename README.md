@@ -118,6 +118,16 @@ sits in UDCode, [UDCode](docs/UDCODE.md).
   deleted (the Edit menu, the Delete key, or a right click), and Tab goes
   from one to the next. Each edit rewrites only those tokens or lines in the
   file, and is undone as one.
+- **Quake 3's configs, as tables.** A player model's `animation.cfg` shows
+  its parameters (sex, footsteps, head offset, fixed legs and torso) and
+  its animations' frames, each beside the frames and timing the game makes
+  of them, and adds the Team Arena animations a model lacks. A `.skin`
+  lists its surfaces and shaders, and notes the lines the game skips. An
+  arena file (`scripts/arenas.txt`, `scripts/*.arena`) lists its arenas,
+  the chosen one's keys and values, and its map's levelshot. Each is read
+  as the game reads it, with what the game prints in Issues. Each edit
+  rewrites only its tokens, is undone as one, and Editor | Source shows the
+  text.
 - **A script editor and debugger.** `.script` files get highlighting, parse
   errors as you type, completion of events and functions with their
   arguments, help on hover, and Jump to Definition across the mod. Run starts
@@ -158,8 +168,8 @@ The plan, editor by editor: [ROADMAP.md](ROADMAP.md).
 
 | Path | What |
 |---|---|
-| `Sources/Libraries/` | The libraries, bottom up: `UDIdLib` (idLib, ported), `UDCommon` (the engine's file system and decl manager, ported), `UDArchives`, `UDImages`, `UDDecls`, `UDRenderer`, `UDMenus` (Team Arena's menus, ported), `UDUI` (the GUI code, ported), `UDGUIEditor`, `UDScripts`, `UDWorkspace` |
-| `Sources/Quarry/` | The extension, `UDQuakeTools.bundle`: `Extension` (what UDCode calls: the project, the custom documents, the editors' host, the Editor menu, running and debugging), and Quarry's parts in folders: `Model`, `Documents`, `Window`, `Editors`, `Preview`, `GUIEditor`, `MenuEditor` (Team Arena's menus), `Scripts` |
+| `Sources/Libraries/` | The libraries, bottom up: `UDIdLib` (idLib, ported), `UDCommon` (the engine's file system and decl manager, ported), `UDArchives`, `UDImages`, `UDDecls`, `UDRenderer`, `UDMenus` (Team Arena's menus, ported), `UDConfigs` (Quake 3's animation.cfg, skins and arenas, read as the game reads them), `UDUI` (the GUI code, ported), `UDGUIEditor`, `UDScripts`, `UDWorkspace` |
+| `Sources/Quarry/` | The extension, `UDQuakeTools.bundle`: `Extension` (what UDCode calls: the project, the custom documents, the editors' host, the Editor menu, running and debugging), and Quarry's parts in folders: `Model`, `Documents`, `Window`, `Editors`, `Preview`, `GUIEditor`, `MenuEditor` (Team Arena's menus), `Configs` (Quake 3's configs), `Scripts` |
 | `Sources/PakManager/` | Pak Manager's archive browser, the extension's editor of a pak |
 | `Sources/LSPServerKit/`, `Sources/Tools/` | The language-server framework; `udpaktool`, `udscript-lsp`, `udscript-dap` |
 | `UDCodeExtension/` | The extension's manifest (`package.json`), its modes and highlights |

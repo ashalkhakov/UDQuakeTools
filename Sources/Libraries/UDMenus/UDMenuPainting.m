@@ -8,7 +8,6 @@
 
 #import "UDMenuPainting.h"
 #import "UDMenuDisplay.h"
-#import "UDMenuCOMParse.h"
 
 #define SCROLLBAR_SIZE 16.0
 #define SLIDER_WIDTH 96.0
@@ -1108,3 +1107,13 @@ static void UDTransitionStep(float *client, float effect, float step, int *done)
 }
 
 @end
+
+NSString *UD_String_Parse( const char **p ) {
+	char token[UD_MAX_TOKEN_CHARS];
+
+	UD_COM_ParseExt( p, NO, token );
+	if ( token[0] != 0 ) {
+		return [[NSString alloc] initWithCString:token encoding:NSISOLatin1StringEncoding];
+	}
+	return nil;
+}

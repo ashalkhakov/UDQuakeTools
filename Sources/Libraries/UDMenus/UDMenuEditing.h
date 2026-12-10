@@ -15,28 +15,9 @@
  */
 
 #import "UDMenuDisplay.h"
+#import "UDTextEdit.h"
 
 NS_ASSUME_NONNULL_BEGIN
-
-/// A change of a menu file's text: the bytes of @a range replaced.
-@interface UDMenuTextEdit : NSObject
-- (instancetype)initWithRange:(NSRange)range replacement:(NSString *)replacement keywordStart:(NSUInteger)keywordStart;
-@property (nonatomic, readonly) NSRange range;
-@property (nonatomic, readonly, copy) NSString *replacement;
-/// Where the keyword it writes starts in the text after it (NSNotFound for
-/// an edit that writes none: a removal).
-@property (nonatomic, readonly) NSUInteger keywordStart;
-/// The text after it.
-- (NSData *)applyTo:(NSData *)text;
-/// Where @a range, of the text before it, is in the text after it: moved
-/// when it is after the edit, longer or shorter when it holds it.
-- (NSRange)rangeAfter:(NSRange)range;
-@end
-
-/// The bytes of @a string in the files' text (Latin-1, lossy).
-NSData *UDMenuTextData(NSString *string);
-/// A number as a value is written: whole numbers without a point.
-NSString *UDMenuNumberText(float value);
 
 @interface UDMenuKeyword (UDMenuEditing)
 /// Its value as @a text has it: what follows the keyword, to its end.
@@ -52,24 +33,24 @@ NSString *UDMenuNumberText(float value);
 /// The edit of @a text that makes @a keyword's value @a value: its value's
 /// tokens replaced; or, where it has none, a line of it after its last
 /// keyword (a menu's before its items), as that line is indented.
-- (UDMenuTextEdit *)editSettingKeyword:(NSString *)keyword value:(NSString *)value inText:(NSData *)text;
+- (UDTextEdit *)editSettingKeyword:(NSString *)keyword value:(NSString *)value inText:(NSData *)text;
 /// The edit of @a text that takes @a keyword's line out; nil where it has
 /// none.
-- (nullable UDMenuTextEdit *)editRemovingKeyword:(NSString *)keyword inText:(NSData *)text;
+- (nullable UDTextEdit *)editRemovingKeyword:(NSString *)keyword inText:(NSData *)text;
 
 /// Whether @a edit's keyword, in @a text (the text after it), reads (its
 /// table's method succeeds on all of what the edit wrote), tried on a
 /// window of its kind made for it; the error the parse printed in
 /// @a problem where it does not.
-- (BOOL)canReadEdit:(UDMenuTextEdit *)edit inText:(NSData *)text display:(UDMenuDisplay *)display
+- (BOOL)canReadEdit:(UDTextEdit *)edit inText:(NSData *)text display:(UDMenuDisplay *)display
             problem:(NSString *_Nullable *_Nullable)problem;
 /// @a edit's keyword read from @a text (the text after it) into this
 /// window, its record there made or moved; the window placed again
 /// (Menu_PostParse, Item_UpdatePosition). NO where it does not read.
-- (BOOL)readEdit:(UDMenuTextEdit *)edit inText:(NSData *)text display:(UDMenuDisplay *)display;
+- (BOOL)readEdit:(UDTextEdit *)edit inText:(NSData *)text display:(UDMenuDisplay *)display;
 
 /// Its range and its keywords' after @a edit of the text.
-- (void)followEdit:(UDMenuTextEdit *)edit;
+- (void)followEdit:(UDTextEdit *)edit;
 
 /// The rect its "rect" keyword gives: a menu's, an item's in its menu.
 @property (nonatomic, readonly) UDMenuRect keywordRect;
@@ -86,7 +67,7 @@ NSString *UDMenuNumberText(float value);
 /// The edit of @a text adding @a itemText ("itemDef { … }", one or more,
 /// its lines as if its first were not indented) after the menu's last item
 /// (or its last keyword), indented as that one is.
-- (UDMenuTextEdit *)editAddingItemText:(NSString *)itemText inText:(NSData *)text;
+- (UDTextEdit *)editAddingItemText:(NSString *)itemText inText:(NSData *)text;
 /// Not in the engine: a new item's "itemDef { … }" (a button's look, a
 /// rect of its own), named "item<N>", a name none of its items has.
 - (NSString *)textOfNewItem;
@@ -97,14 +78,14 @@ NSString *UDMenuNumberText(float value);
 /// not indented (what Copy takes).
 - (nullable NSString *)textIn:(NSData *)text;
 /// The edit of @a text taking its lines out.
-- (nullable UDMenuTextEdit *)editRemovingInText:(NSData *)text;
+- (nullable UDTextEdit *)editRemovingInText:(NSData *)text;
 @end
 
 @interface UDMenuDisplay (UDMenuEditing)
 
 /// The places recorded of @a file's windows and keywords after @a edit of
 /// its text.
-- (void)followEdit:(UDMenuTextEdit *)edit ofFile:(NSString *)file;
+- (void)followEdit:(UDTextEdit *)edit ofFile:(NSString *)file;
 
 /// @a window read again from @a text, a new window in its place (where a
 /// keyword taken out leaves the engine's default, which only a new one
@@ -116,7 +97,7 @@ NSString *UDMenuNumberText(float value);
 /// after it) as Menu_Parse reads an itemDef, for @a menu, not yet in it;
 /// nil where any does not read (or is not an itemDef, or the menu would
 /// have too many).
-- (nullable NSArray<UDMenuItem *> *)itemsOfEdit:(UDMenuTextEdit *)edit inText:(NSData *)text menu:(UDMenu *)menu;
+- (nullable NSArray<UDMenuItem *> *)itemsOfEdit:(UDTextEdit *)edit inText:(NSData *)text menu:(UDMenu *)menu;
 /// @a item made @a menu's, at @a index, placed in it.
 - (void)insertItem:(UDMenuItem *)item intoMenu:(UDMenu *)menu atIndex:(NSUInteger)index;
 /// @a item taken out of its menu (and what holds it: the capture, the

@@ -7,70 +7,9 @@
 #import "UDMenuScripting.h"
 #include <strings.h>
 
-NSData *UDMenuTextData(NSString *string) {
-    return [string dataUsingEncoding:NSISOLatin1StringEncoding allowLossyConversion:YES] ?: [NSData data];
-}
-
-NSString *UDMenuNumberText(float value) {
-    if (value == (float)(long)value) {
-        return [NSString stringWithFormat:@"%ld", (long)value];
-    }
-    return [NSString stringWithFormat:@"%g", value];
-}
-
 static BOOL UDIsBlank(char c) {
     return c == ' ' || c == '\t' || c == '\r';
 }
-
-#pragma mark - The edit
-
-@implementation UDMenuTextEdit
-
-- (instancetype)initWithRange:(NSRange)range replacement:(NSString *)replacement keywordStart:(NSUInteger)keywordStart {
-    self = [super init];
-    if (self) {
-        _range = range;
-        _replacement = [replacement copy];
-        _keywordStart = keywordStart;
-    }
-    return self;
-}
-
-- (NSUInteger)replacementLength {
-    return UDMenuTextData(self.replacement).length;
-}
-
-- (NSData *)applyTo:(NSData *)text {
-    NSMutableData *after = [text mutableCopy];
-    NSData *bytes = UDMenuTextData(self.replacement);
-    [after replaceBytesInRange:self.range withBytes:bytes.bytes length:bytes.length];
-    return after;
-}
-
-- (NSRange)rangeAfter:(NSRange)range {
-    if (range.location == NSNotFound) return range;
-    NSUInteger start = self.range.location, end = NSMaxRange(self.range);
-    NSInteger delta = (NSInteger)[self replacementLength] - (NSInteger)self.range.length;
-    // after it: moved
-    if (range.location >= end) {
-        return NSMakeRange((NSUInteger)((NSInteger)range.location + delta), range.length);
-    }
-    // holding it: longer or shorter (a range that ends where text is
-    // inserted does not hold what is inserted; one ending where text is
-    // replaced does)
-    BOOL holds = range.location <= start
-        && (NSMaxRange(range) > end || (self.range.length > 0 && NSMaxRange(range) == end));
-    if (holds) {
-        return NSMakeRange(range.location, (NSUInteger)((NSInteger)range.length + delta));
-    }
-    return range;
-}
-
-- (NSString *)description {
-    return [NSString stringWithFormat:@"<edit %@ → \"%@\">", NSStringFromRange(self.range), self.replacement];
-}
-
-@end
 
 #pragma mark - A keyword
 
@@ -78,7 +17,7 @@ static BOOL UDIsBlank(char c) {
 
 - (NSString *)valueInText:(NSData *)text {
     NSRange range = self.range;
-    NSUInteger keywordLength = UDMenuTextData(self.keyword).length;
+    NSUInteger keywordLength = UDLatin1Data(self.keyword).length;
     if (NSMaxRange(range) > text.length || range.length < keywordLength) return @"";
     NSData *value = [text subdataWithRange:NSMakeRange(range.location + keywordLength, range.length - keywordLength)];
     NSString *string = [[NSString alloc] initWithData:value encoding:NSISOLatin1StringEncoding] ?: @"";
@@ -148,20 +87,20 @@ static NSString *UDIndentAt(NSData *text, NSUInteger position) {
     return nil;
 }
 
-- (UDMenuTextEdit *)editSettingKeyword:(NSString *)keyword value:(NSString *)value inText:(NSData *)text {
+- (UDTextEdit *)editSettingKeyword:(NSString *)keyword value:(NSString *)value inText:(NSData *)text {
     UDMenuKeyword *record = [self keywordNamed:keyword];
     if (record) {
-        NSUInteger keywordLength = UDMenuTextData(record.keyword).length;
+        NSUInteger keywordLength = UDLatin1Data(record.keyword).length;
         NSRange range = NSMakeRange(record.range.location + keywordLength, record.range.length - keywordLength);
-        return [[UDMenuTextEdit alloc] initWithRange:range replacement:[@" " stringByAppendingString:value]
-                                        keywordStart:record.range.location];
+        return [[UDTextEdit alloc] initWithRange:range replacement:[@" " stringByAppendingString:value]
+                                        tokenStart:record.range.location];
     }
     // after the last keyword (a menu's own, not an item)
     NSString *indent = nil;
     NSUInteger at = [self _lineAfterKeywords:NO inText:text indent:&indent];
     NSString *line = [NSString stringWithFormat:@"\n%@%@ %@", indent, keyword, value];
-    NSUInteger start = at + 1 + UDMenuTextData(indent).length;
-    return [[UDMenuTextEdit alloc] initWithRange:NSMakeRange(at, 0) replacement:line keywordStart:start];
+    NSUInteger start = at + 1 + UDLatin1Data(indent).length;
+    return [[UDTextEdit alloc] initWithRange:NSMakeRange(at, 0) replacement:line tokenStart:start];
 }
 
 /// Where a line goes after its last keyword (with @a items, its last item
@@ -200,21 +139,21 @@ static NSRange UDLinesFrom(NSData *text, NSUInteger location, NSUInteger end) {
     return NSMakeRange(start, end - start);
 }
 
-- (UDMenuTextEdit *)editRemovingKeyword:(NSString *)keyword inText:(NSData *)text {
+- (UDTextEdit *)editRemovingKeyword:(NSString *)keyword inText:(NSData *)text {
     UDMenuKeyword *record = [self keywordNamed:keyword];
     if (record == nil || NSMaxRange(record.range) > text.length) return nil;
-    return [[UDMenuTextEdit alloc] initWithRange:UDLinesFrom(text, record.range.location, NSMaxRange(record.range))
-                                     replacement:@"" keywordStart:NSNotFound];
+    return [[UDTextEdit alloc] initWithRange:UDLinesFrom(text, record.range.location, NSMaxRange(record.range))
+                                     replacement:@"" tokenStart:NSNotFound];
 }
 
 /// @a edit's keyword read from @a text into @a window: its keyword token,
 /// its table's method, nothing after; the end of what it read.
-static BOOL UDReadEdit(UDMenuWindow *window, UDMenuTextEdit *edit, NSData *text, UDMenuDisplay *display,
+static BOOL UDReadEdit(UDMenuWindow *window, UDTextEdit *edit, NSData *text, UDMenuDisplay *display,
                        NSUInteger *end, NSString **keywordOut, NSString **problem) {
-    if (edit.keywordStart == NSNotFound) return NO;
-    NSUInteger editEnd = edit.range.location + UDMenuTextData(edit.replacement).length;
-    if (editEnd > text.length || edit.keywordStart > editEnd) return NO;
-    UDMenuSource *src = UDSourceOfRange(text, NSMakeRange(edit.keywordStart, editEnd - edit.keywordStart),
+    if (edit.tokenStart == NSNotFound) return NO;
+    NSUInteger editEnd = edit.range.location + UDLatin1Data(edit.replacement).length;
+    if (editEnd > text.length || edit.tokenStart > editEnd) return NO;
+    UDMenuSource *src = UDSourceOfRange(text, NSMakeRange(edit.tokenStart, editEnd - edit.tokenStart),
                                         window.fileName ?: @"", display.fileSystem);
     // all before it blank (its directives kept): the keyword is its first token
     idToken token;
@@ -242,20 +181,20 @@ static BOOL UDReadEdit(UDMenuWindow *window, UDMenuTextEdit *edit, NSData *text,
     return YES;
 }
 
-- (BOOL)canReadEdit:(UDMenuTextEdit *)edit inText:(NSData *)text display:(UDMenuDisplay *)display problem:(NSString **)problem {
+- (BOOL)canReadEdit:(UDTextEdit *)edit inText:(NSData *)text display:(UDMenuDisplay *)display problem:(NSString **)problem {
     UDMenuWindow *scratch = [self _scratchWindowIn:display];
     scratch.fileName = self.fileName;
     return UDReadEdit(scratch, edit, text, display, NULL, NULL, problem);
 }
 
-- (BOOL)readEdit:(UDMenuTextEdit *)edit inText:(NSData *)text display:(UDMenuDisplay *)display {
+- (BOOL)readEdit:(UDTextEdit *)edit inText:(NSData *)text display:(UDMenuDisplay *)display {
     NSUInteger end = 0;
     NSString *keyword = nil;
     if (!UDReadEdit(self, edit, text, display, &end, &keyword, NULL)) return NO;
-    NSRange range = NSMakeRange(edit.keywordStart, end - edit.keywordStart);
+    NSRange range = NSMakeRange(edit.tokenStart, end - edit.tokenStart);
     UDMenuKeyword *record = nil;
     for (UDMenuKeyword *k in self.keywords) {
-        if (k.range.location == edit.keywordStart) record = k;
+        if (k.range.location == edit.tokenStart) record = k;
     }
     if (record) {
         record.range = range;
@@ -263,7 +202,7 @@ static BOOL UDReadEdit(UDMenuWindow *window, UDMenuTextEdit *edit, NSData *text,
         // its line: the newlines before it
         const char *bytes = text.bytes;
         NSInteger line = 1;
-        for (NSUInteger i = 0; i < edit.keywordStart; i++) {
+        for (NSUInteger i = 0; i < edit.tokenStart; i++) {
             if (bytes[i] == '\n') line++;
         }
         record = [[UDMenuKeyword alloc] initWithKeyword:keyword range:range line:line];
@@ -281,7 +220,7 @@ static BOOL UDReadEdit(UDMenuWindow *window, UDMenuTextEdit *edit, NSData *text,
     return YES;
 }
 
-- (void)followEdit:(UDMenuTextEdit *)edit {
+- (void)followEdit:(UDTextEdit *)edit {
     self.sourceRange = [edit rangeAfter:self.sourceRange];
     for (UDMenuKeyword *record in self.keywords) {
         record.range = [edit rangeAfter:record.range];
@@ -321,13 +260,13 @@ static BOOL UDReadEdit(UDMenuWindow *window, UDMenuTextEdit *edit, NSData *text,
 
 @implementation UDMenu (UDMenuItemEditing)
 
-- (UDMenuTextEdit *)editAddingItemText:(NSString *)itemText inText:(NSData *)text {
+- (UDTextEdit *)editAddingItemText:(NSString *)itemText inText:(NSData *)text {
     NSString *indent = nil;
     NSUInteger at = [self _lineAfterKeywords:YES inText:text indent:&indent];
     NSString *indented = [itemText stringByReplacingOccurrencesOfString:@"\n" withString:[@"\n" stringByAppendingString:indent]];
     NSString *lines = [NSString stringWithFormat:@"\n%@%@", indent, indented];
-    return [[UDMenuTextEdit alloc] initWithRange:NSMakeRange(at, 0) replacement:lines
-                                    keywordStart:at + 1 + UDMenuTextData(indent).length];
+    return [[UDTextEdit alloc] initWithRange:NSMakeRange(at, 0) replacement:lines
+                                    tokenStart:at + 1 + UDLatin1Data(indent).length];
 }
 
 - (NSString *)textOfNewItem {
@@ -359,11 +298,11 @@ static BOOL UDReadEdit(UDMenuWindow *window, UDMenuTextEdit *edit, NSData *text,
     return [own stringByReplacingOccurrencesOfString:[@"\n" stringByAppendingString:indent] withString:@"\n"];
 }
 
-- (UDMenuTextEdit *)editRemovingInText:(NSData *)text {
+- (UDTextEdit *)editRemovingInText:(NSData *)text {
     NSRange range = self.sourceRange;
     if (range.location == NSNotFound || NSMaxRange(range) > text.length) return nil;
-    return [[UDMenuTextEdit alloc] initWithRange:UDLinesFrom(text, range.location, NSMaxRange(range)) replacement:@""
-                                    keywordStart:NSNotFound];
+    return [[UDTextEdit alloc] initWithRange:UDLinesFrom(text, range.location, NSMaxRange(range)) replacement:@""
+                                    tokenStart:NSNotFound];
 }
 
 @end
@@ -418,7 +357,7 @@ static BOOL UDReadEdit(UDMenuWindow *window, UDMenuTextEdit *edit, NSData *text,
 
 @implementation UDMenuDisplay (UDMenuEditing)
 
-- (void)followEdit:(UDMenuTextEdit *)edit ofFile:(NSString *)file {
+- (void)followEdit:(UDTextEdit *)edit ofFile:(NSString *)file {
     for (UDMenu *menu in [self menusOfFile:file]) {
         [menu followEdit:edit];
         for (UDMenuItem *item in menu.items) {
@@ -467,11 +406,11 @@ static BOOL UDReadEdit(UDMenuWindow *window, UDMenuTextEdit *edit, NSData *text,
     return menu;
 }
 
-- (NSArray<UDMenuItem *> *)itemsOfEdit:(UDMenuTextEdit *)edit inText:(NSData *)text menu:(UDMenu *)menu {
-    if (edit.keywordStart == NSNotFound) return nil;
-    NSUInteger end = edit.range.location + UDMenuTextData(edit.replacement).length;
-    if (end > text.length || edit.keywordStart > end) return nil;
-    UDMenuSource *src = UDSourceOfRange(text, NSMakeRange(edit.keywordStart, end - edit.keywordStart),
+- (NSArray<UDMenuItem *> *)itemsOfEdit:(UDTextEdit *)edit inText:(NSData *)text menu:(UDMenu *)menu {
+    if (edit.tokenStart == NSNotFound) return nil;
+    NSUInteger end = edit.range.location + UDLatin1Data(edit.replacement).length;
+    if (end > text.length || edit.tokenStart > end) return nil;
+    UDMenuSource *src = UDSourceOfRange(text, NSMakeRange(edit.tokenStart, end - edit.tokenStart),
                                         menu.fileName ?: @"", self.fileSystem);
     NSMutableArray<UDMenuItem *> *items = [NSMutableArray array];
     idToken token;

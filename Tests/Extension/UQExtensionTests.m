@@ -22,7 +22,7 @@
 #import "UDDeclTable.h"
 #import "UDMaterialEditorViewController.h"
 #import "UDTableEditorViewController.h"
-#import "UQGuiDocument.h"
+#import "UQSourceDocument.h"
 #import "UDGuiEditorViewController.h"
 #import "UDTextFileDocument.h"
 #import "UQPakDocument.h"
@@ -361,9 +361,11 @@ static NSString *const UQMaterial =
 - (void)testAGuiIsACustomDocumentInQuarrysGuiEditorItsWindowsOnTheLeft {
     UQProject *project = [self startedProject];
     NSError *error = nil;
-    XCTAssertTrue([UQGuiDocument isGuiPath:@"guis/test.gui"]);
-    XCTAssertFalse([UQGuiDocument isGuiPath:@"script/doors.script"]);
-    UQGuiDocument *gui = [[UQGuiDocument alloc] initWithPath:@"guis/test.gui" inWorkspace:project.workspace error:&error];
+    XCTAssertEqual([UQSourceDocument kindOfPath:@"guis/test.gui" inWorkspace:project.workspace], UQSourceKindGui);
+    XCTAssertEqual([UQSourceDocument kindOfPath:@"script/doors.script" inWorkspace:project.workspace], UQSourceKindNone);
+    XCTAssertEqual([UQSourceDocument kindOfPath:@"models/players/x/animation.cfg" inWorkspace:project.workspace], UQSourceKindNone,
+                   @"a config Quarry reads is Quake 3's");
+    UQSourceDocument *gui = [[UQSourceDocument alloc] initWithPath:@"guis/test.gui" kind:UQSourceKindGui inWorkspace:project.workspace error:&error];
     XCTAssertNotNil(gui, @"%@", error);
     XCTAssertTrue([[gui textOfDocument] containsString:@"windowDef Desktop"]);
     UDCodeDocument *document = [[UDCodeDocument alloc] initWithCustomDocument:gui URL:[UQProject URLOfGamePath:@"guis/test.gui"]
@@ -541,7 +543,7 @@ static NSString *const UQMaterial =
 - (void)testAHostAnswersItsEditorsCommands {
     UQProject *project = [self startedProject];
     NSError *error = nil;
-    UQGuiDocument *gui = [[UQGuiDocument alloc] initWithPath:@"guis/test.gui" inWorkspace:project.workspace error:&error];
+    UQSourceDocument *gui = [[UQSourceDocument alloc] initWithPath:@"guis/test.gui" kind:UQSourceKindGui inWorkspace:project.workspace error:&error];
     UDCodeDocument *document = [[UDCodeDocument alloc] initWithCustomDocument:gui URL:[UQProject URLOfGamePath:@"guis/test.gui"]
                                                            fileSystemProvider:project languageMode:nil];
     UQExtension *extension = [[UQExtension alloc] init];

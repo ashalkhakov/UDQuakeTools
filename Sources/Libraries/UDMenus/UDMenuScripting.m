@@ -7,7 +7,6 @@
 
 #import "UDMenuScripting.h"
 #import "UDMenuPainting.h"
-#import "UDMenuCOMParse.h"
 
 #define SCROLLBAR_SIZE 16.0
 

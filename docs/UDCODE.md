@@ -36,7 +36,9 @@ What the game edits structurally is a custom document (VS Code's
 | Opened | Its document | Its editor |
 |---|---|---|
 | A material, particle, FX, articulated figure, entityDef, mapDef, PDA, sound shader, skin, table or (idTech 3) shader | `UQDeclDocument`: the decl as Core Data objects, through the decl manager and the decl store (`UDDeclIncrementalStore`); undo is its context's | the decl's editor, with its inspector panes |
-| A GUI (`.gui`) | `UQGuiDocument`: its text, which the canvas edits | the GUI editor; its windows in the left pane, its inspectors on the right |
+| A GUI (`.gui`) | `UQSourceDocument`: its text, which the canvas edits | the GUI editor; its windows in the left pane, its inspectors on the right |
+| (Quake 3) A Team Arena menu file (`.menu`) | `UQSourceDocument`: its text, which the canvas edits | the menu editor: its menus running, or one designed on a canvas; its inspectors on the right |
+| (Quake 3) A player model's `animation.cfg`, a `.skin`, an arena file (`scripts/arenas.txt`, `.arena`) | `UQSourceDocument`: its text, which the tables edit a token or a line at a time | the config's editor: its values in tables |
 | A pak (`.pk4`, `.pk3`, `.pak`) | `UQPakDocument` | Pak Manager's browser |
 | A script, a `.shader` file, or any other decl | UDCode's own text document | UDCode's editor, idScript's, the shader's or idDecl's mode |
 

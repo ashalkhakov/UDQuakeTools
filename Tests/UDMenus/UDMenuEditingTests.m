@@ -50,7 +50,7 @@ static NSString *const UDMenuEditFile =
     UDMenuTestFiles *files = [[UDMenuTestFiles alloc] init];
     files.files = @{ @"ui/menudef.h": UDMenuEditDefs };
     _display = [[UDMenuDisplay alloc] initWithFileSystem:files module:UDMenuModuleUI];
-    _text = UDMenuTextData(UDMenuEditFile);
+    _text = UDLatin1Data(UDMenuEditFile);
     [_display parseMenuText:_text name:@"ui/ud.menu"];
     XCTAssertEqual(_display.problems.count, 0u, @"%@", _display.problems);
     return [_display menuNamed:@"ud"];
@@ -63,7 +63,7 @@ static NSString *const UDMenuEditFile =
 /// @a keyword of @a window made @a value: checked, the text edited, the
 /// places moved, the window read again.
 - (BOOL)set:(NSString *)keyword value:(NSString *)value of:(UDMenuWindow *)window problem:(NSString **)problem {
-    UDMenuTextEdit *edit = [window editSettingKeyword:keyword value:value inText:_text];
+    UDTextEdit *edit = [window editSettingKeyword:keyword value:value inText:_text];
     NSData *after = [edit applyTo:_text];
     if (![window canReadEdit:edit inText:after display:_display problem:problem]) return NO;
     _text = after;
@@ -129,7 +129,7 @@ static NSString *const UDMenuEditFile =
 - (void)testAKeywordTakenOutLeavesTheDefault {
     UDMenu *menu = [self load];
     UDMenuItem *b = menu.items[1];
-    UDMenuTextEdit *edit = [b editRemovingKeyword:@"rect" inText:_text];
+    UDTextEdit *edit = [b editRemovingKeyword:@"rect" inText:_text];
     XCTAssertNotNil(edit);
     _text = [edit applyTo:_text];
     [_display followEdit:edit ofFile:@"ui/ud.menu"];
@@ -161,8 +161,8 @@ static NSString *const UDMenuEditFile =
     [a moveToKeywordRect:(UDMenuRect){ 30, 30, 100, 20 }];
     XCTAssertEqual(a->rect.x, 130.0f);
     XCTAssertEqualObjects([[a keywordNamed:@"rect"] valueInText:_text], @"10 10 100 20");
-    XCTAssertEqualObjects(UDMenuNumberText(30), @"30");
-    XCTAssertEqualObjects(UDMenuNumberText(-2.5f), @"-2.5");
+    XCTAssertEqualObjects(UDNumberText(30), @"30");
+    XCTAssertEqualObjects(UDNumberText(-2.5f), @"-2.5");
 }
 
 @end

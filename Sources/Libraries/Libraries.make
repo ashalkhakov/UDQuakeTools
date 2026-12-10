@@ -31,7 +31,7 @@ UD_SOCKET_LIBS =
 endif
 UD_SYSTEM_LIBS = -ldispatch $(UD_BLOCKS_LIBS) -lz -lgnustep-corebase
 
-UDLIBS = UDIdLib UDCommon UDArchives UDImages UDDecls UDRenderer UDMenus UDUI UDGUIEditor UDScripts UDWorkspace
+UDLIBS = UDIdLib UDCommon UDArchives UDImages UDDecls UDRenderer UDMenus UDUI UDGUIEditor UDScripts UDConfigs UDWorkspace
 UDIdLib_UDDEPS = 
 UDCommon_UDDEPS = UDIdLib
 UDArchives_UDDEPS = UDIdLib UDCommon
@@ -42,6 +42,7 @@ UDMenus_UDDEPS = UDIdLib UDCommon UDImages UDDecls UDRenderer
 UDUI_UDDEPS = UDIdLib UDCommon UDImages UDDecls UDRenderer
 UDGUIEditor_UDDEPS = UDIdLib UDCommon UDImages UDDecls UDRenderer UDUI
 UDScripts_UDDEPS = UDIdLib
+UDConfigs_UDDEPS = UDIdLib
 UDWorkspace_UDDEPS = UDIdLib UDCommon UDArchives UDImages UDDecls
 
 # A library's headers' folders (UDArchives' codecs are in Formats/).

@@ -34,10 +34,6 @@ static NSString *const UDItemKeywordOffset = @"keywordOffset";
 @interface UDMenuEditorViewController ()
 @property (nonatomic, strong, readwrite, nullable) UDMenuPlayer *player;
 @property (nonatomic, strong, readwrite) UDMenuCanvas *canvas;
-/// The text as the file has it (the source's when the tab opened).
-@property (nonatomic, copy, nullable) NSString *fileText;
-/// The text the menus were last read from, and edited to since.
-@property (nonatomic, copy, nullable) NSString *shownText;
 /// The time the status last showed (in tenths of a second).
 @property (nonatomic) int statusTenths;
 /// Whether the clock ran before Design stopped it.
@@ -51,13 +47,11 @@ static NSString *const UDItemKeywordOffset = @"keywordOffset";
     NSArray<UDEditorPane *> *_panes;
 }
 
-@synthesize showsSource = _showsSource;
+- (NSString *)viewerNibName {
+    return @"UDMenuViewerView";
+}
 
-- (void)viewDidLoad {
-    [super viewDidLoad];
-    if (self.item == nil) return;
-
-    [[NSBundle bundleForClass:[UDMenuEditorViewController class]] loadNibNamed:@"UDMenuViewerView" owner:self topLevelObjects:nil];
+- (void)viewerDidLoad {
     self.keywordRows = @[];
     self.canvas = [[UDMenuCanvas alloc] init];
     self.canvas.target = self;
@@ -69,36 +63,17 @@ static NSString *const UDItemKeywordOffset = @"keywordOffset";
     self.menuView.player = self.player;
     self.menuView.designTarget = self;
     self.menuView.designMenu = self.designMenu;
-    self.fileText = self.editorTextView.string;
-    self.shownText = self.fileText;
-    [self _run];
-
-    // The running menus over the source, which is under them all along
-    NSView *viewer = self.viewerView;
-    viewer.frame = self.view.bounds;
-    viewer.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-    [self.view addSubview:viewer];
-    [self _showViewer:YES];
-    [self _showSelection];
 }
 
-/// The viewer, or the source under it: the one not shown hidden.
-- (void)_showViewer:(BOOL)viewer {
-    for (NSView *view in self.view.subviews) {
-        view.hidden = (view == self.viewerView) != viewer;
-    }
+- (NSView *)viewerFirstResponder {
+    return self.menuView;
 }
 
-- (NSString *)currentText {
-    return self.editorTextView.string ?: @"";
-}
-
-/// The menus read from the text shown, the menu open before opened again;
+/// The menus read from @a text and run, the menu open before opened again;
 /// the pop-up, the Issues; the canvas on the open menu, what was selected
 /// selected again where it still is.
-- (void)_run {
+- (void)readText:(NSString *)text {
     NSArray<NSArray<NSNumber *> *> *selected = [self _selectedPaths];
-    NSString *text = self.shownText ?: @"";
     UDMenuPlayer *player = self.player;
     // the text always: the canvas's edits are of its characters
     [player loadText:text path:self.item.path menu:player.openMenuName];
@@ -111,14 +86,7 @@ static NSString *const UDItemKeywordOffset = @"keywordOffset";
     self.statusTenths = -1;
     [self _showStatus];
 
-    NSMutableArray<UDDiagnosticItem *> *items = [NSMutableArray array];
-    for (NSDictionary *d in player.diagnostics) {
-        [items addObject:[[UDDiagnosticItem alloc] initWithLine:[d[@"line"] integerValue] column:0
-                                                        message:d[@"message"] ?: @""
-                                                       severity:[d[@"error"] boolValue] ? UDDiagnosticSeverityError : UDDiagnosticSeverityWarning
-                                                         source:UDMenuParseSource]];
-    }
-    [self.diagnosticStore setDiagnostics:items forSource:UDMenuParseSource];
+    [self setIssues:player.diagnostics source:UDMenuParseSource];
 
     [self _designOpenMenu];
     NSMutableArray<UDMenuWindow *> *reselected = [NSMutableArray array];
@@ -127,6 +95,7 @@ static NSString *const UDItemKeywordOffset = @"keywordOffset";
         if (window) [reselected addObject:window];
     }
     [self.canvas select:reselected];
+    [self _showSelection];
 }
 
 /// The canvas on the menu open (the HUD's first, where none is opened).
@@ -233,8 +202,8 @@ static NSString *const UDItemKeywordOffset = @"keywordOffset";
     [undoManager beginUndoGrouping];
     for (UDMenuWindow *window in canvas.changedWindows) {
         UDMenuRect r = window.keywordRect;
-        NSString *value = [NSString stringWithFormat:@"%@ %@ %@ %@", UDMenuNumberText(r.x), UDMenuNumberText(r.y),
-                           UDMenuNumberText(r.w), UDMenuNumberText(r.h)];
+        NSString *value = [NSString stringWithFormat:@"%@ %@ %@ %@", UDNumberText(r.x), UDNumberText(r.y),
+                           UDNumberText(r.w), UDNumberText(r.h)];
         [self setKeyword:@"rect" value:value ofWindow:window named:name problem:NULL];
     }
     [undoManager endUndoGrouping];
@@ -252,19 +221,12 @@ static NSString *const UDItemKeywordOffset = @"keywordOffset";
     return [self _setKeyword:keyword value:value path:path named:name problem:problem];
 }
 
-/// The keyword's edit made in the text (its own undo off: this is the
-/// edit), the places recorded of the file's windows moved with it, the
-/// text the player's from now on.
-- (void)_applyEdit:(UDMenuTextEdit *)edit {
-    NSTextView *textView = self.editorTextView;
-    NSUndoManager *undoManager = self.document.undoManager;
-    [undoManager disableUndoRegistration];
-    [textView.textStorage replaceCharactersInRange:edit.range withString:edit.replacement];
-    [undoManager enableUndoRegistration];
+/// The keyword's edit made in the text, the places recorded of the file's
+/// windows moved with it, the text the player's from now on.
+- (void)_applyEdit:(UDTextEdit *)edit {
+    [self applyTextEdit:edit];
     [self.player.display followEdit:edit ofFile:self.item.path];
-    NSString *text = self.currentText;
-    self.shownText = text;
-    [self.player keepText:text];
+    [self.player keepText:self.currentText];
 }
 
 - (BOOL)_setKeyword:(NSString *)keyword value:(NSString *)value path:(NSArray<NSNumber *> *)path
@@ -272,7 +234,7 @@ static NSString *const UDItemKeywordOffset = @"keywordOffset";
     UDMenuDisplay *display = self.player.display;
     UDMenuWindow *window = [display windowAtPath:path ofFile:self.item.path];
     if (window == nil) return NO;
-    NSData *text = UDMenuTextData(self.currentText);
+    NSData *text = UDLatin1Data(self.currentText);
     UDMenuKeyword *record = [window keywordNamed:keyword];
     NSString *before = record ? [record valueInText:text] : nil;
     if ((value == nil && before == nil) || (value && before && [value isEqualToString:before])) {
@@ -280,13 +242,13 @@ static NSString *const UDItemKeywordOffset = @"keywordOffset";
     }
 
     if (value) {
-        UDMenuTextEdit *edit = [window editSettingKeyword:keyword value:value inText:text];
+        UDTextEdit *edit = [window editSettingKeyword:keyword value:value inText:text];
         NSData *after = [edit applyTo:text];
         if (![window canReadEdit:edit inText:after display:display problem:problem]) return NO;
         [self _applyEdit:edit];
         [window readEdit:edit inText:after display:display];
     } else {
-        UDMenuTextEdit *edit = [window editRemovingKeyword:keyword inText:text];
+        UDTextEdit *edit = [window editRemovingKeyword:keyword inText:text];
         if (edit == nil) return YES;
         NSData *after = [edit applyTo:text];
         [self _applyEdit:edit];
@@ -361,7 +323,7 @@ static NSString *const UDItemKeywordOffset = @"keywordOffset";
 }
 
 - (IBAction)copyItems:(id)sender {
-    NSData *text = UDMenuTextData(self.currentText);
+    NSData *text = UDLatin1Data(self.currentText);
     NSMutableArray<NSString *> *texts = [NSMutableArray array];
     for (UDMenuItem *item in [self _selectedItems]) {
         NSString *own = [item textIn:text];
@@ -410,8 +372,8 @@ static NSString *const UDItemKeywordOffset = @"keywordOffset";
     UDMenu *menu = self.canvas.menu;
     NSArray<NSNumber *> *menuPath = [display pathOfWindow:menu];
     if (menuPath == nil) return NO;
-    NSData *text = UDMenuTextData(self.currentText);
-    UDMenuTextEdit *edit = [menu editAddingItemText:itemText inText:text];
+    NSData *text = UDLatin1Data(self.currentText);
+    UDTextEdit *edit = [menu editAddingItemText:itemText inText:text];
     NSData *after = [edit applyTo:text];
     NSArray<UDMenuItem *> *items = [display itemsOfEdit:edit inText:after menu:menu];
     if (items == nil) return NO;
@@ -455,8 +417,8 @@ static NSString *const UDItemKeywordOffset = @"keywordOffset";
     UDMenuWindow *window = [display windowAtPath:path ofFile:self.item.path];
     if (![window isKindOfClass:[UDMenuItem class]]) return;
     UDMenuItem *item = (UDMenuItem *)window;
-    NSData *text = UDMenuTextData(self.currentText);
-    UDMenuTextEdit *edit = [item editRemovingInText:text];
+    NSData *text = UDLatin1Data(self.currentText);
+    UDTextEdit *edit = [item editRemovingInText:text];
     if (edit == nil) return;
     NSString *lines = [[NSString alloc] initWithData:[text subdataWithRange:edit.range] encoding:NSISOLatin1StringEncoding] ?: @"";
     NSDictionary *change = @{
@@ -496,9 +458,9 @@ static NSString *const UDItemKeywordOffset = @"keywordOffset";
     if (![window isKindOfClass:[UDMenu class]]) return;
     UDMenu *menu = (UDMenu *)window;
     NSUInteger location = [change[UDItemLocation] unsignedIntegerValue];
-    UDMenuTextEdit *edit = [[UDMenuTextEdit alloc] initWithRange:NSMakeRange(location, 0) replacement:change[UDItemText]
-                                                    keywordStart:location + [change[UDItemKeywordOffset] unsignedIntegerValue]];
-    NSData *after = [edit applyTo:UDMenuTextData(self.currentText)];
+    UDTextEdit *edit = [[UDTextEdit alloc] initWithRange:NSMakeRange(location, 0) replacement:change[UDItemText]
+                                                    tokenStart:location + [change[UDItemKeywordOffset] unsignedIntegerValue]];
+    NSData *after = [edit applyTo:UDLatin1Data(self.currentText)];
     NSArray<UDMenuItem *> *items = [display itemsOfEdit:edit inText:after menu:menu];
     if (items.count != 1) return;
     [self _applyEdit:edit];
@@ -542,7 +504,7 @@ static NSString *const UDItemKeywordOffset = @"keywordOffset";
     UDMenuRect r = some ? window.keywordRect : (UDMenuRect){ 0, 0, 0, 0 };
     float values[4] = { r.x, r.y, r.w, r.h };
     for (NSUInteger i = 0; i < fields.count; i++) {
-        fields[i].stringValue = some ? UDMenuNumberText(values[i]) : @"";
+        fields[i].stringValue = some ? UDNumberText(values[i]) : @"";
         fields[i].enabled = some && window.canMoveAndSize;
     }
     self.layoutPlaceholder.hidden = some;
@@ -586,8 +548,8 @@ static NSString *const UDItemKeywordOffset = @"keywordOffset";
     for (UDMenuWindow *window in self.canvas.selection) {
         if (!window.canMoveAndSize) continue;
         UDMenuRect r = window.keywordRect;
-        NSString *value = [NSString stringWithFormat:@"%@ %@ %@ %@", UDMenuNumberText(r.x + d[0]), UDMenuNumberText(r.y + d[1]),
-                           UDMenuNumberText(MAX(0, r.w + d[2])), UDMenuNumberText(MAX(0, r.h + d[3]))];
+        NSString *value = [NSString stringWithFormat:@"%@ %@ %@ %@", UDNumberText(r.x + d[0]), UDNumberText(r.y + d[1]),
+                           UDNumberText(MAX(0, r.w + d[2])), UDNumberText(MAX(0, r.h + d[3]))];
         [self setKeyword:@"rect" value:value ofWindow:window named:name problem:NULL];
     }
     [undoManager endUndoGrouping];
@@ -638,7 +600,7 @@ static NSString *const UDItemKeywordOffset = @"keywordOffset";
     NSString *keyword = self.keywordRows[(NSUInteger)row];
     if ([column.identifier isEqualToString:@"keyword"]) return keyword;
     UDMenuKeyword *record = [[self _shownWindow] keywordNamed:keyword];
-    return record ? [record valueInText:UDMenuTextData(self.currentText)] : @"";
+    return record ? [record valueInText:UDLatin1Data(self.currentText)] : @"";
 }
 
 - (void)tableView:(NSTableView *)tableView setObjectValue:(id)object forTableColumn:(NSTableColumn *)column row:(NSInteger)row {
@@ -663,74 +625,6 @@ static NSString *const UDItemKeywordOffset = @"keywordOffset";
 
 - (BOOL)tableView:(NSTableView *)tableView shouldEditTableColumn:(NSTableColumn *)column row:(NSInteger)row {
     return [column.identifier isEqualToString:@"value"];
-}
-
-#pragma mark - The text
-
-- (void)replaceTextUndoably:(NSString *)text {
-    if ([text isEqualToString:self.currentText]) return;
-    // a copy: the text view's string is its storage's, which the edit changes
-    NSString *before = [self.currentText copy];
-    NSTextView *textView = self.editorTextView;
-    NSUndoManager *undoManager = self.document.undoManager;
-    [undoManager disableUndoRegistration];
-    [textView.textStorage replaceCharactersInRange:NSMakeRange(0, textView.textStorage.length) withString:text];
-    [undoManager enableUndoRegistration];
-    [self forgetTextEdits];
-    [undoManager registerUndoWithTarget:self selector:@selector(_restoreSourceText:) object:before];
-    [undoManager setActionName:@"Edit Source"];
-    [self _takeText:text];
-}
-
-- (void)reloadText:(NSString *)text {
-    NSTextView *textView = self.editorTextView;
-    NSUndoManager *undoManager = self.document.undoManager;
-    [undoManager disableUndoRegistration];
-    [textView.textStorage replaceCharactersInRange:NSMakeRange(0, textView.textStorage.length) withString:text];
-    [undoManager enableUndoRegistration];
-    self.fileText = text;
-    [self _takeText:text];
-}
-
-/// @a text the menus': read and run.
-- (void)_takeText:(NSString *)text {
-    self.shownText = text;
-    [self _run];
-}
-
-/// Edit Source undone (or redone): the text before it back.
-- (void)_restoreSourceText:(NSString *)text {
-    NSString *current = self.shownText ?: @"";
-    NSTextView *textView = self.editorTextView;
-    NSUndoManager *undoManager = self.document.undoManager;
-    [undoManager disableUndoRegistration];
-    [textView.textStorage replaceCharactersInRange:NSMakeRange(0, textView.textStorage.length) withString:text];
-    [undoManager enableUndoRegistration];
-    [self _takeText:text];
-    [undoManager registerUndoWithTarget:self selector:@selector(_restoreSourceText:) object:current];
-    [undoManager setActionName:@"Edit Source"];
-}
-
-#pragma mark - Editor | Source
-
-- (void)setShowsSource:(BOOL)showsSource {
-    if (showsSource == _showsSource) return;
-    _showsSource = showsSource;
-    [self _showViewer:!showsSource];
-    if (showsSource) {
-        [self.view.window makeFirstResponder:self.editorTextView];
-    } else {
-        NSString *text = self.currentText;
-        if (![text isEqualToString:self.shownText ?: @""]) {
-            // the source as edited: one edit, the text's own edits' place
-            [self forgetTextEdits];
-            NSUndoManager *undoManager = self.document.undoManager;
-            [undoManager registerUndoWithTarget:self selector:@selector(_restoreSourceText:) object:self.shownText ?: @""];
-            [undoManager setActionName:@"Edit Source"];
-            [self _takeText:text];
-        }
-        [self.view.window makeFirstResponder:self.menuView];
-    }
 }
 
 @end

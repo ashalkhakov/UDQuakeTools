@@ -6,7 +6,7 @@
 #import "UQProject.h"
 #import "UQDeclDocument.h"
 #import "UQEditorHost.h"
-#import "UQGuiDocument.h"
+#import "UQSourceDocument.h"
 #import "UQPakDocument.h"
 #import "UDArchiveBrowserController.h"
 #import "UQCommands.h"
@@ -14,6 +14,9 @@
 #import "UDTabBadge.h"
 #import "UDGuiEditorViewController.h"
 #import "UDMenuEditorViewController.h"
+#import "UDAnimationConfigEditorViewController.h"
+#import "UDModelSkinEditorViewController.h"
+#import "UDArenaEditorViewController.h"
 #import "UDTransportController.h"
 #import "UDBaseEditorViewController.h"
 #import "UDDeclEditorViewController.h"
@@ -29,10 +32,10 @@ static BOOL UQScreenshotScene(void) {
     return open.length > 0;
 }
 
-/// The editors of a GUI document's text.
-@interface UDGuiEditorViewController (UQGuiDocumentEditor) <UQGuiDocumentEditor>
+/// The editors of a source document's text.
+@interface UDGuiEditorViewController (UQSourceDocumentEditor) <UQSourceDocumentEditor>
 @end
-@interface UDMenuEditorViewController (UQGuiDocumentEditor) <UQGuiDocumentEditor>
+@interface UDStructuredTextEditorViewController (UQSourceDocumentEditor) <UQSourceDocumentEditor>
 @end
 
 @implementation UQExtension {
@@ -200,37 +203,40 @@ static BOOL UQScreenshotScene(void) {
     if (![UQProject parseURL:url typeName:&typeName name:&name path:&path]) return nil;
     UDGameWorkspace *workspace = [self projectOfWorkbench:workbench].workspace;
     if (!workspace) return nil;
-    // a GUI: its source and canvas, Quarry's GUI editor's
+    // a GUI, a menu file, a config: its source and its editor's view
     if (path) {
-        BOOL gui = [UQGuiDocument isGuiPath:path] || [UQGuiDocument isMenuPath:path inWorkspace:workspace];
-        return gui ? [[UQGuiDocument alloc] initWithPath:path inWorkspace:workspace error:error] : nil;
+        UQSourceKind kind = [UQSourceDocument kindOfPath:path inWorkspace:workspace];
+        return kind != UQSourceKindNone ? [[UQSourceDocument alloc] initWithPath:path kind:kind inWorkspace:workspace error:error] : nil;
     }
     if (![UQDeclDocument isStructuredDeclType:typeName inWorkspace:workspace]) return nil;
     return [[UQDeclDocument alloc] initWithDeclType:typeName name:name inWorkspace:workspace error:error];
+}
+
+/// The editor of a source document of @a kind.
++ (nullable Class)editorClassOfKind:(UQSourceKind)kind {
+    switch (kind) {
+        case UQSourceKindGui: return [UDGuiEditorViewController class];
+        case UQSourceKindMenu: return [UDMenuEditorViewController class];
+        case UQSourceKindAnimationConfig: return [UDAnimationConfigEditorViewController class];
+        case UQSourceKindSkin: return [UDModelSkinEditorViewController class];
+        case UQSourceKindArenas: return [UDArenaEditorViewController class];
+        case UQSourceKindNone: return Nil;
+    }
+    return Nil;
 }
 
 - (NSViewController *)workbench:(id<UDWorkbench>)workbench editorForDocument:(UDCodeDocument *)document {
     if ([document.customDocument isKindOfClass:[UQPakDocument class]]) {
         return [[UDArchiveBrowserController alloc] initWithDocument:[(UQPakDocument *)document.customDocument archiveDocument]];
     }
-    if ([document.customDocument isKindOfClass:[UQGuiDocument class]] && [(UQGuiDocument *)document.customDocument isMenu]) {
-        UQGuiDocument *menu = (UQGuiDocument *)document.customDocument;
-        UDMenuEditorViewController *editor = [[UDMenuEditorViewController alloc] init];
-        editor.item = menu.item;
-        editor.workspace = menu.workspace;
-        editor.document = menu.textDocument;
-        menu.editor = editor;
-        UQEditorHost *host = [[UQEditorHost alloc] initWithEditor:editor document:document workbench:workbench];
-        if (UQScreenshotScene()) _lastHost = host;
-        return host;
-    }
-    if ([document.customDocument isKindOfClass:[UQGuiDocument class]]) {
-        UQGuiDocument *gui = (UQGuiDocument *)document.customDocument;
-        UDGuiEditorViewController *editor = [[UDGuiEditorViewController alloc] init];
-        editor.item = gui.item;
-        editor.workspace = gui.workspace;
-        editor.document = gui.textDocument;
-        gui.editor = editor;
+    if ([document.customDocument isKindOfClass:[UQSourceDocument class]]) {
+        UQSourceDocument *source = (UQSourceDocument *)document.customDocument;
+        UDTextEditorViewController<UQSourceDocumentEditor> *editor = [[UQExtension editorClassOfKind:source.kind] new];
+        if (editor == nil) return nil;
+        editor.item = source.item;
+        editor.workspace = source.workspace;
+        editor.document = source.textDocument;
+        source.editor = editor;
         UQEditorHost *host = [[UQEditorHost alloc] initWithEditor:editor document:document workbench:workbench];
         if (UQScreenshotScene()) _lastHost = host;
         return host;

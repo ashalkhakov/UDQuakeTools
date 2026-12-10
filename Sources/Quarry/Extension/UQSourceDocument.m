@@ -1,8 +1,8 @@
 /*---------------------------------------------------------------------------------------------
- *  UQGuiDocument.m
+ *  UQSourceDocument.m
  *--------------------------------------------------------------------------------------------*/
 
-#import "UQGuiDocument.h"
+#import "UQSourceDocument.h"
 #import "UDTextFileDocument.h"
 #import "UDFileItem.h"
 #import "UDGameWorkspace.h"
@@ -11,23 +11,30 @@ static NSURL *UQUnusedURL(void) {
     return [NSURL URLWithString:@"http://localhost/unused.txt"];
 }
 
-@implementation UQGuiDocument
+@implementation UQSourceDocument
 
-+ (BOOL)isGuiPath:(NSString *)path {
-    return [path.pathExtension caseInsensitiveCompare:@"gui"] == NSOrderedSame;
++ (UQSourceKind)kindOfPath:(NSString *)path inWorkspace:(UDGameWorkspace *)workspace {
+    NSString *extension = path.pathExtension;
+    if ([extension caseInsensitiveCompare:@"gui"] == NSOrderedSame) return UQSourceKindGui;
+    if (workspace.game != UDGameTypeQuake3) return UQSourceKindNone;
+    if ([extension caseInsensitiveCompare:@"menu"] == NSOrderedSame) return UQSourceKindMenu;
+    // CG_ParseAnimationFile's models/players/<model>/animation.cfg
+    if ([path.lastPathComponent caseInsensitiveCompare:@"animation.cfg"] == NSOrderedSame) return UQSourceKindAnimationConfig;
+    // RE_RegisterSkin's
+    if ([extension caseInsensitiveCompare:@"skin"] == NSOrderedSame) return UQSourceKindSkin;
+    // UI_LoadArenas'
+    if ([path caseInsensitiveCompare:@"scripts/arenas.txt"] == NSOrderedSame
+        || [extension caseInsensitiveCompare:@"arena"] == NSOrderedSame) return UQSourceKindArenas;
+    return UQSourceKindNone;
 }
 
-+ (BOOL)isMenuPath:(NSString *)path inWorkspace:(UDGameWorkspace *)workspace {
-    return workspace.game == UDGameTypeQuake3 && [path.pathExtension caseInsensitiveCompare:@"menu"] == NSOrderedSame;
-}
-
-- (instancetype)initWithPath:(NSString *)path inWorkspace:(UDGameWorkspace *)workspace error:(NSError **)error {
+- (instancetype)initWithPath:(NSString *)path kind:(UQSourceKind)kind inWorkspace:(UDGameWorkspace *)workspace error:(NSError **)error {
     if (!(self = [super init])) return nil;
     _workspace = workspace;
+    _kind = kind;
     _textDocument = [[UDTextFileDocument alloc] initWithPath:path inWorkspace:workspace error:error];
     if (!_textDocument || ![_textDocument readFromURL:UQUnusedURL() ofType:@"" error:error]) return nil;
     _item = [[UDFileItem alloc] initWithPath:path];
-    _isMenu = ![UQGuiDocument isGuiPath:path];
     NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
     NSUndoManager *undo = _textDocument.undoManager;
     // its edits (an undo group closing), their undo and redo, a save

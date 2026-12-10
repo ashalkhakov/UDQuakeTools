@@ -9,6 +9,7 @@
 #import "UDMenuWindow.h"
 #import "UDMenuItem.h"
 #import "UDMenu.h"
+#import "UDQShared.h"
 
 @class UDMenuDisplay;
 
@@ -54,5 +55,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)paint:(UDMenuDisplay *)dc force:(BOOL)forcePaint;
 
 @end
+
+/// String_Parse: COM_ParseExt( p, qfalse )'s token, nil where it is empty.
+NSString *_Nullable UD_String_Parse(const char *_Nullable *_Nonnull p);
 
 NS_ASSUME_NONNULL_END

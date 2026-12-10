@@ -15,7 +15,6 @@ UDMenus_OBJC_FILES = \
     UDMenuItem.m \
     UDMenu.m \
     UDMenuDisplay.m \
-    UDMenuCOMParse.m \
     UDMenuFontInfo.m \
     UDMenuRenderer.m \
     UDMenuPainting.m \
@@ -36,7 +35,6 @@ UDMenus_HEADER_FILES = \
     UDMenuItem.h \
     UDMenu.h \
     UDMenuDisplay.h \
-    UDMenuCOMParse.h \
     UDMenuFontInfo.h \
     UDMenuRendering.h \
     UDMenuRenderer.h \

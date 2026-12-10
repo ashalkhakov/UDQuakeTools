@@ -7,7 +7,7 @@ QUARRY_OBJC_FILES = \
     Extension/UQProject.m \
     Extension/UQDeclDocument.m \
     Extension/UQEditorHost.m \
-    Extension/UQGuiDocument.m \
+    Extension/UQSourceDocument.m \
     Extension/UQPakDocument.m \
     Extension/UQCommands.m \
     Extension/UQRunning.m \
@@ -30,6 +30,7 @@ QUARRY_OBJC_FILES = \
     Documents/UDTextFileDocument.m \
     Editors/UDBaseEditorViewController.m \
     Editors/UDTextEditorViewController.m \
+    Editors/UDStructuredTextEditorViewController.m \
     Editors/UDImageViewerViewController.m \
     Editors/UDTopClipView.m \
     Editors/UDReferencePicker.m \
@@ -61,6 +62,10 @@ QUARRY_OBJC_FILES = \
     MenuEditor/UDMenuView.m \
     MenuEditor/UDMenuCanvas.m \
     MenuEditor/UDMenuEditorViewController.m \
+    Configs/UDConfigEditing.m \
+    Configs/UDAnimationConfigEditorViewController.m \
+    Configs/UDModelSkinEditorViewController.m \
+    Configs/UDArenaEditorViewController.m \
     Scripts/UDScriptServer.m \
     Window/UDTabBadge.m \
     Window/UDTextPromptPanel.m \
@@ -89,6 +94,9 @@ QUARRY_RESOURCE_FILES = \
     Resources/UDParticleEditorView.xib \
     Resources/UDGuiViewerView.xib \
     Resources/UDMenuViewerView.xib \
+    Resources/UDAnimationConfigView.xib \
+    Resources/UDModelSkinView.xib \
+    Resources/UDArenaView.xib \
     Resources/UDTransportBar.xib \
     Resources/UDGuiEditorOptions.xib \
     Resources/UDReferencePicker.xib \

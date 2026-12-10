@@ -121,11 +121,8 @@ static NSArray *UDSame(id value, NSUInteger count) {
     // the text always: the canvas's edits are of its characters
     [player loadText:text path:self.item.path menu:player.openMenuName];
 
-    NSPopUpButton *popUp = self.menuPopUp;
-    [popUp removeAllItems];
-    [popUp addItemsWithTitles:player.menuNames];
-    popUp.enabled = player.openMenuName != nil;
-    if (player.openMenuName) [popUp selectItemWithTitle:player.openMenuName];
+    [self _showMenuNames];
+    [self _showAddableTypes];
     self.statusTenths = -1;
     [self _showStatus];
 
@@ -525,6 +522,197 @@ static NSArray *UDSame(id value, NSUInteger count) {
     [self _redraw];
 }
 
+#pragma mark - Menus and items added, taken out (the outline's + and -)
+
+/// The + pull-down's types: the dialect's, after "Menu" and its separator.
+- (void)_showAddableTypes {
+    NSPopUpButton *popUp = self.addWindowPopUp;
+    if (popUp == nil) return;
+    while (popUp.numberOfItems > 3) [popUp removeItemAtIndex:3];
+    UDMenuDialect *dialect = self.player.display.dialect;
+    for (int type = 0; type <= ITEM_TYPE_VALIDFILEFIELD; type++) {
+        NSString *name = [dialect nameOfItemType:type];
+        if (name == nil) continue;
+        NSString *title = [name hasPrefix:@"ITEM_TYPE_"] ? [name substringFromIndex:10] : name;
+        [popUp addItemWithTitle:[NSString stringWithFormat:@"%@ Item", title.lowercaseString.capitalizedString]];
+        popUp.lastItem.tag = type;
+    }
+}
+
+/// The menu pop-up as the file's menus are, the open one chosen.
+- (void)_showMenuNames {
+    NSPopUpButton *popUp = self.menuPopUp;
+    [popUp removeAllItems];
+    [popUp addItemsWithTitles:self.player.menuNames];
+    popUp.enabled = self.player.openMenuName != nil;
+    if (self.player.openMenuName) [popUp selectItemWithTitle:self.player.openMenuName];
+}
+
+/// @a menu opened, designed, chosen.
+- (void)_openAndChoose:(nullable UDMenu *)menu {
+    if (menu.windowName.length) [self.player openMenuNamed:menu.windowName];
+    [self _showMenuNames];
+    [self _designOpenMenu];
+    if (!self.designing) self.designing = YES;
+    [self.canvas select:menu ? @[menu] : @[]];
+    [self _showSelection];
+    [self _redraw];
+}
+
+- (IBAction)addWindow:(id)sender {
+    NSInteger tag = self.addWindowPopUp.selectedItem.tag;
+    if ([sender isKindOfClass:[NSMenuItem class]]) tag = [(NSMenuItem *)sender tag];
+    if (self.player.display == nil || self.item.path == nil) {
+        NSBeep();
+        return;
+    }
+    if (tag < 0) {
+        if (![self _addMenu]) NSBeep();
+        return;
+    }
+    if (!self.designing) self.designing = YES;
+    UDMenu *menu = self.canvas.menu;
+    if (menu == nil || ![self _addItemsText:[self _textOfNewItemOfType:(int)tag in:menu] named:@"New Item"]) NSBeep();
+}
+
+/// A new item of @a type for @a menu, its type written as the game reads
+/// it: its name where the game reads names, or where the file defines it
+/// (menudef.h, the precompiler's), else its number.
+- (NSString *)_textOfNewItemOfType:(int)type in:(UDMenu *)menu {
+    UDMenuDisplay *display = self.player.display;
+    UDMenuDialect *dialect = display.dialect;
+    NSString *name = [dialect nameOfItemType:type];
+    NSString *number = [NSString stringWithFormat:@"%d", type];
+    if (name == nil) return [menu textOfNewItemOfType:type word:number];
+    NSString *named = [menu textOfNewItemOfType:type word:name];
+    if ([dialect readsValueByNameOfKeyword:@"type"]) return named;
+    if (dialect.readsWithPrecompiler) {
+        NSData *text = UDLatin1Data(self.currentText);
+        UDTextEdit *edit = [menu editAddingItemText:named inText:text];
+        NSArray<UDMenuItem *> *items = [display itemsOfEdit:edit inText:[edit applyTo:text] menu:menu];
+        if (items.count == 1 && items[0].itemType == type) return named;
+    }
+    return [menu textOfNewItemOfType:type word:number];
+}
+
+/// A new menu after the file's last, one edit, opened and chosen; NO,
+/// nothing changed, where it does not read (or the display has its most).
+- (BOOL)_addMenu {
+    UDMenuDisplay *display = self.player.display;
+    NSString *file = self.item.path;
+    NSData *text = UDLatin1Data(self.currentText);
+    UDTextEdit *edit = [display editAddingMenuText:[display textOfNewMenu] toFile:file inText:text];
+    UDMenu *menu = [display menuOfEdit:edit inText:[edit applyTo:text] file:file];
+    if (menu == nil) return NO;
+    NSUInteger index = [display menusOfFile:file].count;
+    NSUndoManager *undoManager = self.document.undoManager;
+    [self _applyEdit:edit];
+    [display insertMenu:menu atIndex:index ofFile:file];
+    [self.player keepText:self.currentText];
+    [undoManager registerUndoWithTarget:self selector:@selector(_undoAddingMenu:)
+                                 object:@{ UDChangePath: @[@(index)], UDChangeName: @"New Menu" }];
+    [undoManager setActionName:@"New Menu"];
+    [self _openAndChoose:menu];
+    return YES;
+}
+
+- (IBAction)removeWindows:(id)sender {
+    NSOutlineView *outline = self.menusOutline;
+    NSMutableArray<UDMenu *> *menus = [NSMutableArray array];
+    NSMutableArray<UDMenuItem *> *items = [NSMutableArray array];
+    NSIndexSet *rows = outline.selectedRowIndexes;
+    for (NSUInteger row = rows.firstIndex; row != NSNotFound; row = [rows indexGreaterThanIndex:row]) {
+        id window = [outline itemAtRow:(NSInteger)row];
+        if ([window isKindOfClass:[UDMenu class]]) [menus addObject:window];
+        else if ([window isKindOfClass:[UDMenuItem class]]) [items addObject:window];
+    }
+    // an item goes with its menu
+    for (UDMenuItem *item in [items copy]) {
+        if ([menus indexOfObjectIdenticalTo:item.menu] != NSNotFound) [items removeObjectIdenticalTo:item];
+    }
+    if (menus.count == 0 && items.count == 0) {
+        NSBeep();
+        return;
+    }
+    NSString *name = menus.count == 1 && items.count == 0 ? @"Delete Menu" : @"Delete";
+    NSUndoManager *undoManager = self.document.undoManager;
+    [undoManager beginUndoGrouping];
+    if (items.count) [self _removeItems:items named:name];
+    // the last first: the places of those before it stay as recorded
+    NSArray<UDMenu *> *ofFile = [self _menus];
+    for (UDMenu *menu in ofFile.reverseObjectEnumerator) {
+        if ([menus indexOfObjectIdenticalTo:menu] == NSNotFound) continue;
+        NSArray<NSNumber *> *path = [self.player.display pathOfWindow:menu];
+        if (path) [self _removeMenuAtPath:path named:name];
+    }
+    [undoManager endUndoGrouping];
+    [undoManager setActionName:name];
+    if (menus.count) [self _openAndChoose:nil];
+}
+
+/// The menu at @a path taken out (its lines, its items), its Undo
+/// registered (its lines back); another opened where it was open.
+- (void)_removeMenuAtPath:(NSArray<NSNumber *> *)path named:(NSString *)name {
+    UDMenuDisplay *display = self.player.display;
+    UDMenuWindow *window = [display windowAtPath:path ofFile:self.item.path];
+    if (![window isKindOfClass:[UDMenu class]]) return;
+    UDMenu *menu = (UDMenu *)window;
+    NSData *text = UDLatin1Data(self.currentText);
+    UDTextEdit *edit = [menu editRemovingInText:text];
+    if (edit == nil) return;
+    NSString *lines = [[NSString alloc] initWithData:[text subdataWithRange:edit.range] encoding:NSISOLatin1StringEncoding] ?: @"";
+    NSDictionary *change = @{
+        UDItemIndex: path.firstObject,
+        UDItemLocation: @(edit.range.location),
+        UDItemText: lines,
+        UDItemKeywordOffset: @(menu.sourceRange.location - edit.range.location),
+        UDChangeName: name,
+    };
+    BOOL wasOpen = menu == self.canvas.menu;
+    [display removeMenu:menu];
+    [self _applyEdit:edit];
+    if (wasOpen) {
+        NSString *other = [self _menus].firstObject.windowName;
+        if (other.length) [self.player openMenuNamed:other];
+        [self _designOpenMenu];
+    }
+    NSMutableArray<UDMenuWindow *> *selection = [NSMutableArray array];
+    for (UDMenuWindow *chosen in self.canvas.selection) {
+        UDMenu *of = [chosen isKindOfClass:[UDMenu class]] ? (UDMenu *)chosen : [(UDMenuItem *)chosen menu];
+        if (of != menu) [selection addObject:chosen];
+    }
+    [self.canvas select:selection];
+    [self.document.undoManager registerUndoWithTarget:self selector:@selector(_undoRemovingMenu:) object:change];
+}
+
+/// A menu's adding undone (or its removal redone): taken out again.
+- (void)_undoAddingMenu:(NSDictionary *)change {
+    [self _removeMenuAtPath:change[UDChangePath] named:change[UDChangeName]];
+    [self.document.undoManager setActionName:change[UDChangeName]];
+    [self _openAndChoose:nil];
+}
+
+/// A menu's removal undone: its lines back where they were, read, the
+/// file's menu again where it was, opened and chosen.
+- (void)_undoRemovingMenu:(NSDictionary *)change {
+    UDMenuDisplay *display = self.player.display;
+    NSString *file = self.item.path;
+    NSUInteger location = [change[UDItemLocation] unsignedIntegerValue];
+    UDTextEdit *edit = [[UDTextEdit alloc] initWithRange:NSMakeRange(location, 0) replacement:change[UDItemText]
+                                                    tokenStart:location + [change[UDItemKeywordOffset] unsignedIntegerValue]];
+    UDMenu *menu = [display menuOfEdit:edit inText:[edit applyTo:UDLatin1Data(self.currentText)] file:file];
+    if (menu == nil) return;
+    NSUInteger index = [change[UDItemIndex] unsignedIntegerValue];
+    [self _applyEdit:edit];
+    [display insertMenu:menu atIndex:index ofFile:file];
+    [self.player keepText:self.currentText];
+    NSUndoManager *undoManager = self.document.undoManager;
+    [undoManager registerUndoWithTarget:self selector:@selector(_undoAddingMenu:)
+                                 object:@{ UDChangePath: @[@(index)], UDChangeName: change[UDChangeName] }];
+    [undoManager setActionName:change[UDChangeName]];
+    [self _openAndChoose:menu];
+}
+
 #pragma mark - The navigator
 
 - (NSArray<UDEditorPane *> *)navigatorPanes {
@@ -571,6 +759,7 @@ static NSArray *UDSame(id value, NSUInteger count) {
     }
     [outline selectRowIndexes:rows byExtendingSelection:NO];
     if (rows.count > 0) [outline scrollRowToVisible:(NSInteger)rows.firstIndex];
+    self.removeWindowButton.enabled = rows.count > 0;
     self.syncingOutline = NO;
 }
 

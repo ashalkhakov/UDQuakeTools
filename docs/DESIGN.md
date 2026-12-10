@@ -181,6 +181,9 @@ added beside it, by the same rules.
   precompiler, or COM_ParseExt), keeping where each keyword is; its edits
   (`UDMenuEditing`) write a keyword's tokens. A keyword's value syntax is
   `UDMenuKeyword`'s (its words, a string's quotes, a script's braces).
+  Not the engine's: a new menu's or item's text (a type's own look), where
+  it goes in the file, reading just it, and the display's menus and a
+  menu's items taken in and out as the edits are.
 - **Does (painting):** draws each game's way: its fonts (Team Arena's and
   RTCW's glyph sheets, `UDMenuFontInfo`; Jedi Academy's .fontdat,
   `UDMenuJAFont`), its text calls, its item types, Jedi Academy's
@@ -257,8 +260,12 @@ added beside it, by the same rules.
   inspector the open menu's keywords (Menu) and the first chosen item's
   (Item), a typed row each, those its dialect reads and its type uses;
   turns the user's changes (a value typed, a colour, a check box, a word
-  chosen, a drag, an item added, pasted or taken out) into the file's
-  keyword edits, one Undo each, each chosen item edited.
+  chosen, a drag, an item added, pasted or taken out, a menu or an item of
+  a type added under the outline, the chosen rows taken out) into the
+  file's edits, one Undo each, each chosen item edited. The new windows'
+  text, where they go in the file and reading them are the display's and
+  the menu's (`UDMenuEditing`); the type's word, name or number, the
+  dialect's.
 - **Collaborates with:** `UDMenuPlayer`, `UDMenuCanvas`, `UDMenuDisplay` and
   its windows (their keywords, their edits), `UDMenuDialect` (which
   keywords, which words), the inspector's views.

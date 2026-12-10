@@ -195,4 +195,58 @@ static NSString *const UDMenuEditFile =
     XCTAssertEqualObjects([UDMenuKeyword blockOfValue:@"open"], @"open");
 }
 
+- (void)testANewMenuIsAddedAfterTheLastReadAndTakenOut {
+    UDMenu *menu = [self load];
+    NSString *menuText = [_display textOfNewMenu];
+    XCTAssertTrue([menuText hasPrefix:@"menuDef {\n\tname menu2\n"], @"%@", menuText);
+    UDTextEdit *edit = [_display editAddingMenuText:menuText toFile:@"ui/ud.menu" inText:_text];
+    NSData *after = [edit applyTo:_text];
+    UDMenu *added = [_display menuOfEdit:edit inText:after file:@"ui/ud.menu"];
+    XCTAssertNotNil(added);
+    _text = after;
+    [_display followEdit:edit ofFile:@"ui/ud.menu"];
+    [_display insertMenu:added atIndex:1 ofFile:@"ui/ud.menu"];
+    XCTAssertTrue([[self textString] hasSuffix:@"    }\n  }\n  menuDef {\n  \tname menu2\n  \trect 120 90 400 300\n"
+                   @"  \tstyle 1\n  \tbackcolor 0 0 0 .8\n  \tborder 1\n  \tbordercolor .5 .5 .5 1\n"
+                   @"  \tfocuscolor 1 .75 0 1\n  \tvisible 0\n  }\n}\n"], @"%@", [self textString]);
+    XCTAssertEqualObjects([_display menuNamed:@"menu2"], added);
+    XCTAssertEqualObjects([_display pathOfWindow:added], @[@1]);
+    XCTAssertEqualObjects([added textIn:_text], menuText, @"its lines as they were added");
+
+    UDTextEdit *removing = [added editRemovingInText:_text];
+    [_display removeMenu:added];
+    _text = [removing applyTo:_text];
+    [_display followEdit:removing ofFile:@"ui/ud.menu"];
+    XCTAssertEqualObjects([self textString], UDMenuEditFile);
+    XCTAssertNil([_display menuNamed:@"menu2"]);
+    XCTAssertEqualObjects([_display menusOfFile:@"ui/ud.menu"], @[menu]);
+}
+
+- (void)testAMenuIsAddedInAFileOfNone {
+    [self load];
+    UDTextEdit *edit = [_display editAddingMenuText:@"menuDef {\n\tname m\n}" toFile:@"ui/none.menu"
+                                             inText:UDLatin1Data(@"{\n}\n")];
+    NSData *after = [edit applyTo:UDLatin1Data(@"{\n}\n")];
+    XCTAssertEqualObjects([[NSString alloc] initWithData:after encoding:NSISOLatin1StringEncoding],
+                          @"{\n\tmenuDef {\n\t\tname m\n\t}\n}\n");
+    XCTAssertNotNil([_display menuOfEdit:edit inText:after file:@"ui/none.menu"]);
+}
+
+- (void)testANewItemOfATypeReadsAsIt {
+    UDMenu *menu = [self load];
+    NSString *itemText = [menu textOfNewItemOfType:ITEM_TYPE_LISTBOX word:@"6"];
+    XCTAssertTrue([itemText hasPrefix:@"itemDef {\n\tname item3\n\ttype 6\n"], @"%@", itemText);
+    UDTextEdit *edit = [menu editAddingItemText:itemText inText:_text];
+    NSData *after = [edit applyTo:_text];
+    NSArray<UDMenuItem *> *items = [_display itemsOfEdit:edit inText:after menu:menu];
+    XCTAssertEqual(items.count, 1u);
+    XCTAssertEqual(items.firstObject.itemType, ITEM_TYPE_LISTBOX);
+    XCTAssertEqualObjects(items.firstObject.windowName, @"item3");
+    NSString *button = [menu textOfNewItemOfType:ITEM_TYPE_BUTTON word:@"ITEM_TYPE_BUTTON"];
+    edit = [menu editAddingItemText:button inText:_text];
+    items = [_display itemsOfEdit:edit inText:[edit applyTo:_text] menu:menu];
+    XCTAssertEqual(items.firstObject.itemType, ITEM_TYPE_BUTTON, @"its type's name, the file's macro");
+    XCTAssertEqualObjects(items.firstObject.itemText, @"item3");
+}
+
 @end

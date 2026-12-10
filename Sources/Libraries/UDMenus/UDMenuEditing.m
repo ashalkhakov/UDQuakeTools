@@ -140,6 +140,24 @@ static NSString *UDIndentAt(NSData *text, NSUInteger position) {
     return name;
 }
 
+- (NSString *)textIn:(NSData *)text {
+    NSRange range = self.sourceRange;
+    if (range.location == NSNotFound || NSMaxRange(range) > text.length) return nil;
+    NSString *own = [[NSString alloc] initWithData:[text subdataWithRange:range] encoding:NSISOLatin1StringEncoding] ?: @"";
+    // its lines as if its own line were not indented
+    NSString *indent = UDIndentAt(text, range.location);
+    if (indent.length == 0) return own;
+    return [own stringByReplacingOccurrencesOfString:[@"\n" stringByAppendingString:indent] withString:@"\n"];
+}
+
+- (UDTextEdit *)editRemovingInText:(NSData *)text {
+    NSRange range = self.sourceRange;
+    if (range.location == NSNotFound || NSMaxRange(range) > text.length) return nil;
+    return [[UDTextEdit alloc] initWithRange:UDLinesFrom(text, range.location, NSMaxRange(range)) replacement:@""
+                                    tokenStart:NSNotFound];
+}
+
+
 - (UDMenuKeyword *)keywordNamed:(NSString *)keyword {
     for (UDMenuKeyword *record in self.keywords.reverseObjectEnumerator) {
         if ([record.keyword caseInsensitiveCompare:keyword] == NSOrderedSame) {
@@ -332,6 +350,33 @@ static BOOL UDReadEdit(UDMenuWindow *window, UDTextEdit *edit, NSData *text, UDM
                                     tokenStart:at + 1 + UDLatin1Data(indent).length];
 }
 
+- (NSString *)textOfNewItemOfType:(int)itemType word:(NSString *)typeWord {
+    NSString *named = [self textOfNewItem];
+    NSString *itemName = [[named componentsSeparatedByString:@"\n"][1] substringFromIndex:6];
+    NSMutableString *lines = [NSMutableString stringWithFormat:@"itemDef {\n\tname %@\n\ttype %@\n", itemName, typeWord];
+    switch (itemType) {
+        case ITEM_TYPE_LISTBOX:
+            [lines appendString:@"\trect 20 20 200 150\n\tstyle 1\n\tbackcolor .1 .1 .1 1\n\tforecolor 1 1 1 1\n"
+                                @"\telementwidth 180\n\telementheight 16\n\ttextscale .25\n\tborder 1\n\tbordercolor .5 .5 .5 1\n"];
+            break;
+        case ITEM_TYPE_MODEL:
+            [lines appendString:@"\trect 20 20 120 120\n\tmodel_fovx 40\n\tmodel_fovy 40\n"];
+            break;
+        case ITEM_TYPE_OWNERDRAW:
+            [lines appendString:@"\trect 20 20 120 30\n"];
+            break;
+        case ITEM_TYPE_BUTTON:
+            [lines appendFormat:@"\trect 20 20 120 30\n\tstyle 1\n\tbackcolor .3 .3 .3 1\n\ttext \"%@\"\n"
+                                @"\tforecolor 1 1 1 1\n\ttextscale .3\n\ttextalignx 10\n\ttextaligny 22\n", itemName];
+            break;
+        default:
+            [lines appendFormat:@"\trect 20 20 160 30\n\ttext \"%@\"\n\tforecolor 1 1 1 1\n\ttextscale .3\n\ttextaligny 22\n", itemName];
+            break;
+    }
+    [lines appendString:@"\tvisible 1\n}"];
+    return lines;
+}
+
 - (NSString *)textOfNewItem {
     NSString *itemName = nil;
     for (NSUInteger n = self.items.count + 1; itemName == nil; n++) {
@@ -361,23 +406,6 @@ static BOOL UDReadEdit(UDMenuWindow *window, UDTextEdit *edit, NSData *text, UDM
 
 - (NSString *)itemText {
     return text;
-}
-
-- (NSString *)textIn:(NSData *)text {
-    NSRange range = self.sourceRange;
-    if (range.location == NSNotFound || NSMaxRange(range) > text.length) return nil;
-    NSString *own = [[NSString alloc] initWithData:[text subdataWithRange:range] encoding:NSISOLatin1StringEncoding] ?: @"";
-    // its lines as if its own line were not indented
-    NSString *indent = UDIndentAt(text, range.location);
-    if (indent.length == 0) return own;
-    return [own stringByReplacingOccurrencesOfString:[@"\n" stringByAppendingString:indent] withString:@"\n"];
-}
-
-- (UDTextEdit *)editRemovingInText:(NSData *)text {
-    NSRange range = self.sourceRange;
-    if (range.location == NSNotFound || NSMaxRange(range) > text.length) return nil;
-    return [[UDTextEdit alloc] initWithRange:UDLinesFrom(text, range.location, NSMaxRange(range)) replacement:@""
-                                    tokenStart:NSNotFound];
 }
 
 @end
@@ -539,6 +567,84 @@ static BOOL UDReadEdit(UDMenuWindow *window, UDTextEdit *edit, NSData *text, UDM
     if (self.captureItem == item) self.captureItem = nil;
     if (self.editItem == item) self.editItem = nil;
     if (self.bindItem == item) self.bindItem = nil;
+}
+
+- (NSString *)textOfNewMenu {
+    NSString *menuName = nil;
+    for (NSUInteger n = self.menus.count + 1; menuName == nil; n++) {
+        NSString *candidate = [NSString stringWithFormat:@"menu%lu", (unsigned long)n];
+        if ([self menuNamed:candidate] == nil) menuName = candidate;
+    }
+    return [NSString stringWithFormat:@"menuDef {\n\tname %@\n\trect 120 90 400 300\n\tstyle 1\n"
+            @"\tbackcolor 0 0 0 .8\n\tborder 1\n\tbordercolor .5 .5 .5 1\n\tfocuscolor 1 .75 0 1\n\tvisible 0\n}", menuName];
+}
+
+- (UDTextEdit *)editAddingMenuText:(NSString *)menuText toFile:(NSString *)file inText:(NSData *)text {
+    UDMenu *last = [self menusOfFile:file].lastObject;
+    NSString *indent = nil;
+    NSUInteger at;
+    if (last && last.sourceRange.location != NSNotFound && NSMaxRange(last.sourceRange) <= text.length) {
+        indent = UDIndentAt(text, last.sourceRange.location);
+        at = NSMaxRange(last.sourceRange);
+    } else {
+        // before the file's last brace: in its braces, a step in
+        const char *bytes = text.bytes;
+        at = text.length;
+        while (at > 0 && bytes[at - 1] != '}') at--;
+        at = at > 0 ? at - 1 : text.length;
+        while (at > 0 && (bytes[at - 1] == ' ' || bytes[at - 1] == '\t' || bytes[at - 1] == '\n' || bytes[at - 1] == '\r')) at--;
+        indent = @"\t";
+    }
+    NSString *indented = [menuText stringByReplacingOccurrencesOfString:@"\n" withString:[@"\n" stringByAppendingString:indent]];
+    NSString *lines = [NSString stringWithFormat:@"\n%@%@", indent, indented];
+    return [[UDTextEdit alloc] initWithRange:NSMakeRange(at, 0) replacement:lines
+                                    tokenStart:at + 1 + UDLatin1Data(indent).length];
+}
+
+- (UDMenu *)menuOfEdit:(UDTextEdit *)edit inText:(NSData *)text file:(NSString *)file {
+    if (edit.tokenStart == NSNotFound) return nil;
+    if ((int)self.menus.count >= self.dialect.maxMenus) return nil;
+    NSUInteger end = edit.range.location + UDLatin1Data(edit.replacement).length;
+    if (end > text.length || edit.tokenStart > end) return nil;
+    UDMenuSource *src = UDSourceOfRange(text, NSMakeRange(edit.tokenStart, end - edit.tokenStart), file, self);
+    idToken token;
+    if (![src readToken:&token] || strcasecmp(token.text, "menuDef") != 0) return nil;
+    int start = src.tokenStart;
+    UDMenu *menu = [[UDMenu alloc] initWithAssets:self.assets dialect:self.dialect];
+    menu.fileName = file;
+    if (![menu parse:src]) return nil;
+    menu.sourceRange = NSMakeRange((NSUInteger)start, (NSUInteger)(src.tokenEnd - start));
+    if ([src readToken:&token]) return nil;     // one menu, nothing after it
+    for (UDMenuProblem *problem in src.problems) {
+        if (problem.isError) return nil;
+    }
+    [menu postParse];
+    return menu;
+}
+
+- (void)insertMenu:(UDMenu *)menu atIndex:(NSUInteger)index ofFile:(NSString *)file {
+    NSArray<UDMenu *> *menus = [self menusOfFile:file];
+    NSUInteger place;
+    if (index < menus.count) {
+        place = [self.menus indexOfObjectIdenticalTo:menus[index]];
+    } else if (menus.count) {
+        place = [self.menus indexOfObjectIdenticalTo:menus.lastObject] + 1;
+    } else {
+        place = self.menus.count;
+    }
+    menu.fileName = file;
+    [self.menus insertObject:menu atIndex:MIN(place, self.menus.count)];
+}
+
+- (void)removeMenu:(UDMenu *)menu {
+    // closed as the editor takes it out: no onClose of the game's
+    menu->flags &= ~(WINDOW_VISIBLE | WINDOW_HASFOCUS);
+    for (UDMenuItem *item in menu.items) {
+        if (self.captureItem == item) self.captureItem = nil;
+        if (self.editItem == item) self.editItem = nil;
+        if (self.bindItem == item) self.bindItem = nil;
+    }
+    [self.menus removeObjectIdenticalTo:menu];
 }
 
 - (NSArray<NSNumber *> *)pathOfWindow:(UDMenuWindow *)window {

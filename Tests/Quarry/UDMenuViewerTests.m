@@ -563,6 +563,128 @@ static NSString *const UDViewerMenuFile =
                                        byItem:[outline itemAtRow:row]], @"start", @"still chosen, named anew");
 }
 
+- (NSArray<NSString *> *)menuNamesOf:(UDMenuEditorViewController *)editor {
+    NSMutableArray *names = [NSMutableArray array];
+    for (UDMenu *menu in [editor.player.display menusOfFile:@"ui/udtest.menu"]) [names addObject:menu.windowName ?: @""];
+    return names;
+}
+
+- (void)testTheOutlinesButtonsAreConnected {
+    UQTestWindow *controller = [self openFixture];
+    if (controller == nil) return;
+    UDMenuEditorViewController *editor = [self openMenuIn:controller];
+    if (editor == nil) return;
+    NSPopUpButton *add = editor.addWindowPopUp;
+    XCTAssertNotNil(add);
+    XCTAssertTrue(add.pullsDown);
+    XCTAssertTrue(sel_isEqual(add.action, @selector(addWindow:)));
+    XCTAssertEqual(add.target, editor);
+    XCTAssertEqualObjects([add itemAtIndex:1].title, @"Menu");
+    XCTAssertEqual([add itemAtIndex:1].tag, -1);
+    XCTAssertTrue([add itemAtIndex:2].isSeparatorItem);
+    NSMutableArray<NSString *> *types = [NSMutableArray array];
+    for (NSInteger i = 3; i < add.numberOfItems; i++) [types addObject:[add itemAtIndex:i].title];
+    XCTAssertTrue([types containsObject:@"Button Item"], @"%@", types);
+    XCTAssertTrue([types containsObject:@"Listbox Item"], @"%@", types);
+    XCTAssertEqual([add itemWithTitle:@"Listbox Item"].tag, ITEM_TYPE_LISTBOX);
+    XCTAssertTrue(sel_isEqual(editor.removeWindowButton.action, @selector(removeWindows:)));
+    XCTAssertEqual(editor.removeWindowButton.target, editor);
+    XCTAssertEqual(editor.removeWindowButton.superview, editor.menusOutline.enclosingScrollView.superview,
+                   @"under the outline, in its pane");
+    XCTAssertFalse([editor.removeWindowButton isEnabled], @"nothing chosen");
+}
+
+- (void)testAMenuIsAddedRemovedAndUndone {
+    UQTestWindow *controller = [self openFixture];
+    if (controller == nil) return;
+    UDMenuEditorViewController *editor = [self openMenuIn:controller];
+    if (editor == nil) return;
+    NSUndoManager *undoManager = editor.document.undoManager;
+    [editor addWindow:[editor.addWindowPopUp itemAtIndex:1]];
+    [self finishEvent];
+    XCTAssertEqualObjects([self menuNamesOf:editor], (@[@"udtest", @"udother", @"menu3"]));
+    UDMenu *added = [editor.player.display menuNamed:@"menu3"];
+    XCTAssertTrue(editor.designing);
+    XCTAssertEqual((id)editor.canvas.menu, (id)added, @"opened");
+    XCTAssertEqualObjects(editor.player.openMenuName, @"menu3");
+    XCTAssertEqualObjects(editor.menuPopUp.titleOfSelectedItem, @"menu3");
+    XCTAssertEqualObjects(editor.canvas.selection, (@[added]));
+    XCTAssertTrue([editor.currentText hasSuffix:@"\t\tonOpen { setcvar ud_other 1 }\n\t}\n\tmenuDef {\n\t\tname menu3\n"
+                   @"\t\trect 120 90 400 300\n\t\tstyle 1\n\t\tbackcolor 0 0 0 .8\n\t\tborder 1\n"
+                   @"\t\tbordercolor .5 .5 .5 1\n\t\tfocuscolor 1 .75 0 1\n\t\tvisible 0\n\t}\n}\n"], @"%@", editor.currentText);
+    XCTAssertEqualObjects(undoManager.undoActionName, @"New Menu");
+    XCTAssertEqual(editor.menusOutline.selectedRow, [editor.menusOutline rowForItem:added]);
+    XCTAssertTrue([editor.removeWindowButton isEnabled]);
+
+    // an item of a type in it: its number, where the file defines no name
+    [editor addWindow:[editor.addWindowPopUp itemWithTitle:@"Listbox Item"]];
+    [self finishEvent];
+    XCTAssertEqual(added.items.count, 1u);
+    XCTAssertEqual(added.items.firstObject.itemType, ITEM_TYPE_LISTBOX);
+    XCTAssertTrue([editor.currentText containsString:@"\t\t\tname item1\n\t\t\ttype 6\n"], @"%@", editor.currentText);
+    XCTAssertEqualObjects(editor.canvas.selection, (@[added.items.firstObject]));
+    [undoManager undo];
+    [self finishEvent];
+    XCTAssertEqual(added.items.count, 0u);
+
+    // the menu chosen in the outline, taken out: another open
+    NSOutlineView *outline = editor.menusOutline;
+    [outline selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)[outline rowForItem:added]] byExtendingSelection:NO];
+    [editor removeWindows:nil];
+    [self finishEvent];
+    XCTAssertEqualObjects([self menuNamesOf:editor], (@[@"udtest", @"udother"]));
+    XCTAssertEqualObjects(editor.currentText, UDViewerMenuFile);
+    XCTAssertEqualObjects(editor.menuPopUp.itemTitles, (@[@"udtest", @"udother"]));
+    XCTAssertNotNil(editor.canvas.menu);
+    XCTAssertEqualObjects(undoManager.undoActionName, @"Delete Menu");
+    [undoManager undo];
+    [self finishEvent];
+    XCTAssertEqualObjects([self menuNamesOf:editor], (@[@"udtest", @"udother", @"menu3"]));
+    XCTAssertEqualObjects(editor.player.openMenuName, @"menu3", @"back, opened");
+    [undoManager undo];     // its removal's undone; now its adding
+    [self finishEvent];
+    XCTAssertEqualObjects(editor.currentText, UDViewerMenuFile);
+    XCTAssertEqualObjects([self menuNamesOf:editor], (@[@"udtest", @"udother"]));
+    [undoManager redo];
+    [self finishEvent];
+    XCTAssertEqualObjects([self menuNamesOf:editor], (@[@"udtest", @"udother", @"menu3"]));
+}
+
+- (void)testAMenuTakenOutTakesItsItemsAndAnItemAloneGoesAlone {
+    UQTestWindow *controller = [self openFixture];
+    if (controller == nil) return;
+    UDMenuEditorViewController *editor = [self openMenuIn:controller];
+    if (editor == nil) return;
+    NSUndoManager *undoManager = editor.document.undoManager;
+    NSOutlineView *outline = editor.menusOutline;
+    UDMenuItem *go = [self item:@"go" of:editor];
+    [outline selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)[outline rowForItem:go]] byExtendingSelection:NO];
+    [editor removeWindows:nil];
+    [self finishEvent];
+    XCTAssertEqualObjects([self itemNamesOf:editor], (@[@"panel"]));
+    XCTAssertEqualObjects(undoManager.undoActionName, @"Delete");
+    [undoManager undo];
+    [self finishEvent];
+    XCTAssertEqualObjects(editor.currentText, UDViewerMenuFile);
+
+    // the open menu and one of its items: the menu, its items with it
+    UDMenu *udtest = [editor.player.display menuNamed:@"udtest"];
+    go = [self item:@"go" of:editor];
+    NSMutableIndexSet *rows = [NSMutableIndexSet indexSetWithIndex:(NSUInteger)[outline rowForItem:udtest]];
+    [rows addIndex:(NSUInteger)[outline rowForItem:go]];
+    [outline selectRowIndexes:rows byExtendingSelection:NO];
+    [editor removeWindows:nil];
+    [self finishEvent];
+    XCTAssertEqualObjects([self menuNamesOf:editor], (@[@"udother"]));
+    XCTAssertFalse([editor.currentText containsString:@"itemDef"], @"%@", editor.currentText);
+    XCTAssertEqualObjects(editor.player.openMenuName, @"udother", @"another opened");
+    [undoManager undo];
+    [self finishEvent];
+    XCTAssertEqualObjects(editor.currentText, UDViewerMenuFile);
+    XCTAssertEqualObjects([self menuNamesOf:editor], (@[@"udtest", @"udother"]));
+    XCTAssertEqualObjects([self itemNamesOf:editor], (@[@"panel", @"go"]));
+}
+
 #pragma mark - Items
 
 /// The editor of the fixture, designing, its own pasteboard.

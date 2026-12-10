@@ -180,6 +180,13 @@ static const NSTimeInterval UDMenuFrameInterval = 1.0 / 60.0;
 
 - (void)keepText:(NSString *)text {
     self.text = text;
+    // its menus' names as the edits left them (menus added, taken out)
+    if (self.path == nil) return;
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    for (UDMenu *menu in [self.display menusOfFile:self.path]) {
+        if (menu->name.length) [names addObject:menu->name];
+    }
+    self.menuNames = names;
 }
 
 #pragma mark - Frames

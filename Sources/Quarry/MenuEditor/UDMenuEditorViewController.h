@@ -74,6 +74,14 @@ NS_ASSUME_NONNULL_BEGIN
 /// there as one on top); the canvas's choice chooses the rows.
 @property (strong) IBOutlet NSView *menusView;
 @property (weak) IBOutlet NSOutlineView *menusOutline;
+/// Under it, + adds a menu (after the file's last, opened, designed) or
+/// an item of the type chosen (the dialect's) to the open menu, - takes
+/// the chosen rows' windows out (a menu with its items). Each one edit,
+/// one Undo.
+@property (weak) IBOutlet NSPopUpButton *addWindowPopUp;
+@property (weak) IBOutlet NSButton *removeWindowButton;
+- (IBAction)addWindow:(nullable id)sender;
+- (IBAction)removeWindows:(nullable id)sender;
 
 /// The inspector's Menu: the open menu's keywords, Item: the first chosen
 /// item's, a row each, in groups (UDInspectorViews; which shown, the

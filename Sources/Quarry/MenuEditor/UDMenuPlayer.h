@@ -40,7 +40,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// Loaded again as it was (as edited since), its time 0 again.
 - (void)restart;
 /// @a text the file's as its menus have been edited to (a keyword at a
-/// time, UDMenuEditing): not read again, but what -restart reads.
+/// time, UDMenuEditing): not read again, but what -restart reads; its
+/// menus' names as the display has them now.
 - (void)keepText:(NSString *)text;
 
 /// What loading the file said: each problem's line (1-based), message and

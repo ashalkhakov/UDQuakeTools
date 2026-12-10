@@ -69,6 +69,12 @@ NS_ASSUME_NONNULL_BEGIN
 /// Its range and its keywords' after @a edit of the text.
 - (void)followEdit:(UDTextEdit *)edit;
 
+/// Its "itemDef { … }" or "menuDef { … }" as @a text has it, its lines as
+/// if its first were not indented (what Copy takes).
+- (nullable NSString *)textIn:(NSData *)text;
+/// The edit of @a text taking its lines out.
+- (nullable UDTextEdit *)editRemovingInText:(NSData *)text;
+
 /// The rect its "rect" keyword gives: a menu's, an item's in its menu.
 @property (nonatomic, readonly) UDMenuRect keywordRect;
 /// Its rect on the screen.
@@ -88,6 +94,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// Not in the engine: a new item's "itemDef { … }" (a button's look, a
 /// rect of its own), named "item<N>", a name none of its items has.
 - (NSString *)textOfNewItem;
+/// Not in the engine: a new item of @a type (menudef.h's), its type written
+/// as @a typeWord (its name or its number), with what that type shows by
+/// (a text, a list's rows, a model's view), named as textOfNewItem's.
+- (NSString *)textOfNewItemOfType:(int)type word:(NSString *)typeWord;
 @end
 
 @interface UDMenuItem (UDMenuItemEditing)
@@ -95,11 +105,6 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) int itemType;
 @property (nonatomic, readonly, nullable) UDMenu *menu;
 @property (nonatomic, readonly, nullable) NSString *itemText;
-/// Its "itemDef { … }" as @a text has it, its lines as if its first were
-/// not indented (what Copy takes).
-- (nullable NSString *)textIn:(NSData *)text;
-/// The edit of @a text taking its lines out.
-- (nullable UDTextEdit *)editRemovingInText:(NSData *)text;
 @end
 
 @interface UDMenuDisplay (UDMenuEditing)
@@ -125,6 +130,24 @@ NS_ASSUME_NONNULL_BEGIN
 /// field edited, the bind item): before the edit taking its lines out is
 /// followed (its record in the menu's keywords is found where it is).
 - (void)removeItem:(UDMenuItem *)item;
+
+/// Not in the engine: a new menu's "menuDef { … }" (a filled panel, a
+/// rect of its own), named "menu<N>", a name none of the display's has.
+- (NSString *)textOfNewMenu;
+/// The edit of @a text (@a file's) adding @a menuText ("menuDef { … }", its
+/// lines as if its first were not indented) after the file's last menu,
+/// indented as it is (in the file's braces, where it has none).
+- (UDTextEdit *)editAddingMenuText:(NSString *)menuText toFile:(NSString *)file inText:(NSData *)text;
+/// The menu @a edit (adding menu text) wrote, read from @a text (the text
+/// after it) as Menu_New reads one (Menu_PostParse), not yet the
+/// display's; nil where it does not read (or is not one menuDef, or the
+/// display would have too many).
+- (nullable UDMenu *)menuOfEdit:(UDTextEdit *)edit inText:(NSData *)text file:(NSString *)file;
+/// @a menu made the display's, @a index among @a file's menus.
+- (void)insertMenu:(UDMenu *)menu atIndex:(NSUInteger)index ofFile:(NSString *)file;
+/// @a menu taken out of the display (closed, and what holds its items):
+/// before the edit taking its lines out is followed.
+- (void)removeMenu:(UDMenu *)menu;
 
 /// Where @a window is among its file's: its menu's index among the file's
 /// menus, then its index among the menu's items (for an item).

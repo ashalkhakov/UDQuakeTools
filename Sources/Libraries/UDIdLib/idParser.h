@@ -75,6 +75,13 @@ typedef struct indent_s {
     const char*          markerBufferStart_p;
     const char*          markerBufferEnd_p;
     const char*          markerDirective_p;
+    // Not in the engine: where in the loaded file's own buffer (not an
+    // #include's) the last token read from it starts and ends, as byte
+    // offsets; -1 before one is read. A define's expansion reads nothing
+    // from it, so a keyword's text in the file is from its first token's
+    // start to the last one's end (a Team Arena menu's, edited in place).
+    int                  baseTokenStart;
+    int                  baseTokenEnd;
 }
 
 @property (weak, nonatomic) id<idFileSystemReading>fileSystem;
@@ -177,6 +184,10 @@ typedef struct indent_s {
 -(unsigned int)fileTime;
 // returns the current line number
 -(int)lineNum;
+// Not in the engine: the last token read from the loaded file's own text
+// (not an #include's), its start and end offsets in it; -1 before one.
+-(int)baseTokenStart;
+-(int)baseTokenEnd;
 // print an error message
 - (void)error:(NSError **)error format:(NSString *)format, ...;
 // print a warning message

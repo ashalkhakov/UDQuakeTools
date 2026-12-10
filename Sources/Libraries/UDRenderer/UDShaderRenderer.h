@@ -46,6 +46,22 @@ NS_ASSUME_NONNULL_BEGIN
 /// problem).
 - (UDTriangleList *)trianglesOfShader:(UDShaderParser *)shader time:(double)time;
 
+/// RB_SetGL2D: what is drawn from now on to -end2D is 2D, into @a list,
+/// in the picture's own coordinates (x right, y down: the UI's 640 × 480
+/// when it is that size), at @a time seconds (backEnd.refdef.floatTime),
+/// on backEnd.entity2D (nothing set on it: no light, its color 0). The
+/// color white.
+- (void)begin2DInto:(UDTriangleList *)list time:(double)time;
+/// RE_SetColor: the vertex color of the pictures from now on (nil white).
+- (void)setColor2D:(nullable const float *)rgba;
+/// RE_StretchPic, as RB_StretchPic adds it to the surface: a quad of
+/// @a shader (R_FindShader's), its texture @a s1 @a t1 to @a s2 @a t2 over it.
+/// A surface is drawn when the shader changes, or it is full.
+- (void)stretchPicX:(float)x y:(float)y w:(float)w h:(float)h
+                 s1:(float)s1 t1:(float)t1 s2:(float)s2 t2:(float)t2 shader:(UDShaderParser *)shader;
+/// The last surface drawn; 2D no more.
+- (void)end2D;
+
 /// The ri.Error the last list met (TableForFunc's), the game dropping
 /// to its console on it; nil for none.
 @property (nonatomic, copy, readonly, nullable) NSString *problem;

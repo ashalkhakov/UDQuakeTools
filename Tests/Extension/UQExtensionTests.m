@@ -372,7 +372,7 @@ static NSString *const UQMaterial =
     [extension extensionDidLoad:[NSBundle bundleForClass:[UQExtension class]]];
     UQEditorHost *host = (UQEditorHost *)[extension workbench:(id)nil editorForDocument:document];
     XCTAssertTrue([host.editor isKindOfClass:[UDGuiEditorViewController class]]);
-    XCTAssertEqual(gui.editor, host.editor);
+    XCTAssertEqual((id)gui.editor, (id)host.editor);
     NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1000, 700) styleMask:NSWindowStyleMaskTitled
                                                      backing:NSBackingStoreBuffered defer:NO];
     window.releasedWhenClosed = NO;
@@ -498,6 +498,21 @@ static NSString *const UQMaterial =
     other.project.folderURL = [NSURL fileURLWithPath:_root];
     XCTAssertEqualObjects([[extension editorMenuItemsForWorkbench:(id)other] valueForKey:@"title"], @[ @"New Quarry Workspace…" ], @"a folder without one: making one");
     XCTAssertNil([extension navigatorViewControllerForWorkbench:(id)other], @"no Decls where there is no Quarry project");
+
+    // the window's game started before its folder goes: else the startup reads
+    // a folder no longer there, and the next test's game waits behind it
+    UQProject *project = nil;
+    for (NSMenuItem *item in items) {
+        if ([item.target isKindOfClass:[UQCommands class]]) project = [(UQCommands *)item.target project];
+    }
+    XCTAssertNotNil(project);
+    __block BOOL started = NO;
+    [project whenStarted:^(UDGameWorkspace *workspace) { started = YES; }];
+    NSDate *until = [NSDate dateWithTimeIntervalSinceNow:30];
+    while (!started && [until timeIntervalSinceNow] > 0) {
+        [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+    }
+    XCTAssertTrue(started);
 }
 
 - (void)testANewDeclIsMadeOpenedAndTestedAsTheEngineReadsIt {

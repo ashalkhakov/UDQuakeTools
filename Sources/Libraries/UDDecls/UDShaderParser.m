@@ -42,6 +42,9 @@
 #define MAX_IMAGE_ANIMATIONS_STORAGE UD_SHADER_MAX_ANIMATIONS
 
 #define LIGHTMAP_NONE           -1
+#define LIGHTMAP_2D             -4
+#define LIGHTMAP_BY_VERTEX      -3
+#define GLS_DEFAULT             GLS_DEPTHMASK_TRUE
 
 #define Q_stricmp( a, b )       strcasecmp( ( a ), ( b ) )
 #define Q_stricmpn( a, b, n )   strncasecmp( ( a ), ( b ), ( n ) )
@@ -675,7 +678,27 @@ static void SkipRestOfLine( idLexer *src ) {
 		isJKA = game == UDGameTypeJediAcademy;
 		maxImageAnimations = isJKA ? 32 : isRTCW ? 16 : 8;
 		_diagnostics = [NSMutableArray array];
-		[self findShader:text name:name];
+		[self findShader:text name:name lightmapIndex:LIGHTMAP_NONE];
+	}
+	return self;
+}
+
+- (instancetype)initWithText:(NSString *)text name:(NSString *)name lightmapIndex:(int)lightmapIndex
+                 mipRawImage:(BOOL)mipRawImage game:(UDGameType)game fileSystem:(id<idFileSystemReading>)fileSystem {
+	self = [super init];
+	if (self) {
+		_game = game;
+		_fileSystem = fileSystem;
+		isRTCW = game == UDGameTypeRTCW;
+		isJKA = game == UDGameTypeJediAcademy;
+		maxImageAnimations = isJKA ? 32 : isRTCW ? 16 : 8;
+		_diagnostics = [NSMutableArray array];
+		if (text) {
+			[self findShader:text name:name lightmapIndex:lightmapIndex];
+		} else {
+			_body = @[];
+			[self findImageShader:name lightmapIndex:lightmapIndex mipRawImage:mipRawImage];
+		}
 	}
 	return self;
 }
@@ -4190,7 +4213,7 @@ What it does with a shader the text defines: InitShader, ParseShader (a
 failed one is its default), FinishShader.
 ===============
 */
-- (void)findShader:(NSString *)text name:(NSString *)name {
+- (void)findShader:(NSString *)text name:(NSString *)name lightmapIndex:(int)lightmapIndex {
 	NSData *textData = [text dataUsingEncoding:NSUTF8StringEncoding] ?: [NSData data];
 	NSMutableData *buffer = [textData mutableCopy];
 	[buffer appendBytes:"" length:1];
@@ -4205,7 +4228,7 @@ failed one is its default), FinishShader.
 	// R_FindShader's name: COM_StripExtension'd
 	char strippedName[MAX_QPATH];
 	COM_StripExtension( name.UTF8String ?: "", strippedName, sizeof( strippedName ) );
-	[self initShader:strippedName lightmapIndex:LIGHTMAP_NONE];
+	[self initShader:strippedName lightmapIndex:lightmapIndex];
 	if ( isJKA ) {
 		// ClearGlobalShader's
 		shader.contentFlags = JKA_CONTENTS_SOLID | JKA_CONTENTS_OPAQUE;
@@ -4247,6 +4270,93 @@ failed one is its default), FinishShader.
 	// the text it went through
 	self.body = [self.recorder bodyGivingUp:gaveUp];
 	self.recorder = nil;
+}
+
+/*
+===============
+R_FindShader
+
+What it does with a name no shader text defines: the image of that name,
+shaded as lightmapIndex says; the default shader when there is none.
+===============
+*/
+- (void)findImageShader:(NSString *)name lightmapIndex:(int)lightmapIndex mipRawImage:(BOOL)mipRawImage {
+	char strippedName[MAX_QPATH];
+	image_t image;
+
+	if ( name.length == 0 ) {
+		// tr.defaultShader
+		[self initShader:"<default>" lightmapIndex:LIGHTMAP_NONE];
+		shader.defaultShader = YES;
+		[self finishShader];
+		return;
+	}
+
+	COM_StripExtension( name.UTF8String ?: "", strippedName, sizeof( strippedName ) );
+	[self initShader:strippedName lightmapIndex:lightmapIndex];
+
+	// FIXME: set these "need" values appropriately
+	shader.needsNormal = YES;
+	shader.needsST1 = YES;
+	shader.needsST2 = YES;
+	shader.needsColor = YES;
+
+	//
+	// if not defined in the in-memory shader descriptions,
+	// look for a single supported image file
+	//
+	{
+		imgFlags_t flags;
+
+		flags = IMGFLAG_NONE;
+
+		if (mipRawImage)
+		{
+			flags |= IMGFLAG_MIPMAP | IMGFLAG_PICMIP;
+		}
+		else
+		{
+			flags |= IMGFLAG_CLAMPTOEDGE;
+		}
+
+		if ( ![self findImageFile:name.UTF8String type:IMGTYPE_COLORALPHA flags:flags image:&image] ) {
+			// ri.Printf( PRINT_DEVELOPER, "Couldn't find image file for shader %s\n", name );
+			shader.defaultShader = YES;
+			[self finishShader];
+			return;
+		}
+	}
+
+	//
+	// create the default shading commands
+	//
+	if ( shader.lightmapIndex == LIGHTMAP_NONE ) {
+		// dynamic colors at vertexes
+		stages[0].bundle[0].image[0] = image;
+		stages[0].active = YES;
+		stages[0].rgbGen = CGEN_LIGHTING_DIFFUSE;
+		stages[0].stateBits = GLS_DEFAULT;
+	} else if ( shader.lightmapIndex == LIGHTMAP_BY_VERTEX ) {
+		// explicit colors at vertexes
+		stages[0].bundle[0].image[0] = image;
+		stages[0].active = YES;
+		stages[0].rgbGen = CGEN_EXACT_VERTEX;
+		stages[0].alphaGen = AGEN_SKIP;
+		stages[0].stateBits = GLS_DEFAULT;
+	} else {
+		// LIGHTMAP_2D: GUI elements (a map's lightmaps are not here)
+		stages[0].bundle[0].image[0] = image;
+		stages[0].active = YES;
+		stages[0].rgbGen = CGEN_VERTEX;
+		stages[0].alphaGen = AGEN_VERTEX;
+		stages[0].stateBits = GLS_DEPTHTEST_DISABLE |
+			  GLS_SRCBLEND_SRC_ALPHA |
+			  GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA;
+	}
+	// the stage made, as a parse would have
+	numParsedStages = 1;
+
+	[self finishShader];
 }
 
 #pragma mark - What the game knows

@@ -402,6 +402,10 @@ static define_t *defineFromString(const char *string) {
         // if there's a token to read from the script
         if ([self->scriptstack readToken:token error:error]) {
             token->linesCrossed += changedScript;
+            if (![self->scriptstack next]) {
+                self->baseTokenStart = (int)(token->whiteSpaceEnd_p - [self->scriptstack buffer]);
+                self->baseTokenEnd = [self->scriptstack fileOffset];
+            }
 
             // set the marker based on the start of the token read in
             if (!self->marker_p ) {
@@ -2680,6 +2684,7 @@ int PC_OperatorPriority(int op) {
         [self error:error format:@"loadFile: another source already loaded"];
         return NO;
     }
+    self->baseTokenStart = self->baseTokenEnd = -1;
     script = [[idLexer alloc] initWithFileName:filename flags:0 isOSPath:OSPath fileSystem:self.fileSystem error:error];
     if (!script.isLoaded) {
         script = nil; //delete script;
@@ -2715,6 +2720,7 @@ int PC_OperatorPriority(int op) {
         [self error:error format:@"loadMemory: another source already loaded"];
         return NO;
     }
+    self->baseTokenStart = self->baseTokenEnd = -1;
     script = [[idLexer alloc] initWithBuffer:ptr length:length name:name flags:0 fileSystem:self.fileSystem error:error];
     if (![script isLoaded]) {
         script = nil; // delete script;
@@ -2967,6 +2973,14 @@ int PC_OperatorPriority(int op) {
 
 -(int)lineNum {
     return self->scriptstack ? [self->scriptstack lineNum] : 0;
+}
+
+-(int)baseTokenStart {
+    return self->baseTokenStart;
+}
+
+-(int)baseTokenEnd {
+    return self->baseTokenEnd;
 }
 
 @end

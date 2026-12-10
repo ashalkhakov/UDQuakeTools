@@ -57,6 +57,9 @@ QUARRY_OBJC_FILES = \
     GUIEditor/UDGuiView.m \
     GUIEditor/UDGuiGLView.m \
     GUIEditor/UDGuiEditorViewController.m \
+    MenuEditor/UDMenuPlayer.m \
+    MenuEditor/UDMenuView.m \
+    MenuEditor/UDMenuEditorViewController.m \
     Scripts/UDScriptServer.m \
     Window/UDTabBadge.m \
     Window/UDTextPromptPanel.m \
@@ -84,6 +87,7 @@ QUARRY_RESOURCE_FILES = \
     Resources/UDSoundEditorView.xib \
     Resources/UDParticleEditorView.xib \
     Resources/UDGuiViewerView.xib \
+    Resources/UDMenuViewerView.xib \
     Resources/UDTransportBar.xib \
     Resources/UDGuiEditorOptions.xib \
     Resources/UDReferencePicker.xib \

@@ -312,15 +312,13 @@ static NSString *baseFolder;
                 do {
                     self->script_p++;
                     if (!*self->script_p) {
-                        [self error:error format:@"unexpected EOF while expecting comment"];
-                        return NO;
+                        return NO;      // the text ends in a line comment, as many do: the engine's end, silent
                     }
                 }
                 while (*self->script_p != '\n');
                 self->line++;
                 self->script_p++;
                 if (!*self->script_p) {
-                    [self error:error format:@"unexpected EOF while expecting whitespace"];
                     return NO;
                 }
                 continue;

@@ -71,6 +71,20 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
+               BlueprintIdentifier = "E2C189E61D13A405EC887AED"
+               BuildableName = "UDMenusTests.xctest"
+               BlueprintName = "UDMenusTests"
+               ReferencedContainer = "container:PakManager.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
                BlueprintIdentifier = "4FA2AAFB77A3E638810068E9"
                BuildableName = "UDGUIEditorTests.xctest"
                BlueprintName = "UDGUIEditorTests"
@@ -165,6 +179,16 @@
                BlueprintIdentifier = "7DAB76BF545AE159A95EA6F4"
                BuildableName = "UDUITests.xctest"
                BlueprintName = "UDUITests"
+               ReferencedContainer = "container:PakManager.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "E2C189E61D13A405EC887AED"
+               BuildableName = "UDMenusTests.xctest"
+               BlueprintName = "UDMenusTests"
                ReferencedContainer = "container:PakManager.xcodeproj">
             </BuildableReference>
          </TestableReference>

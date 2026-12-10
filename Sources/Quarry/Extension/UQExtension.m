@@ -13,6 +13,7 @@
 #import "UQRunning.h"
 #import "UDTabBadge.h"
 #import "UDGuiEditorViewController.h"
+#import "UDMenuEditorViewController.h"
 #import "UDTransportController.h"
 #import "UDBaseEditorViewController.h"
 #import "UDDeclEditorViewController.h"
@@ -27,6 +28,12 @@ static BOOL UQScreenshotScene(void) {
     NSString *open = NSProcessInfo.processInfo.environment[@"UQ_OPEN"];
     return open.length > 0;
 }
+
+/// The editors of a GUI document's text.
+@interface UDGuiEditorViewController (UQGuiDocumentEditor) <UQGuiDocumentEditor>
+@end
+@interface UDMenuEditorViewController (UQGuiDocumentEditor) <UQGuiDocumentEditor>
+@end
 
 @implementation UQExtension {
     NSBundle *_bundle;
@@ -195,7 +202,8 @@ static BOOL UQScreenshotScene(void) {
     if (!workspace) return nil;
     // a GUI: its source and canvas, Quarry's GUI editor's
     if (path) {
-        return [UQGuiDocument isGuiPath:path] ? [[UQGuiDocument alloc] initWithPath:path inWorkspace:workspace error:error] : nil;
+        BOOL gui = [UQGuiDocument isGuiPath:path] || [UQGuiDocument isMenuPath:path inWorkspace:workspace];
+        return gui ? [[UQGuiDocument alloc] initWithPath:path inWorkspace:workspace error:error] : nil;
     }
     if (![UQDeclDocument isStructuredDeclType:typeName inWorkspace:workspace]) return nil;
     return [[UQDeclDocument alloc] initWithDeclType:typeName name:name inWorkspace:workspace error:error];
@@ -204,6 +212,17 @@ static BOOL UQScreenshotScene(void) {
 - (NSViewController *)workbench:(id<UDWorkbench>)workbench editorForDocument:(UDCodeDocument *)document {
     if ([document.customDocument isKindOfClass:[UQPakDocument class]]) {
         return [[UDArchiveBrowserController alloc] initWithDocument:[(UQPakDocument *)document.customDocument archiveDocument]];
+    }
+    if ([document.customDocument isKindOfClass:[UQGuiDocument class]] && [(UQGuiDocument *)document.customDocument isMenu]) {
+        UQGuiDocument *menu = (UQGuiDocument *)document.customDocument;
+        UDMenuEditorViewController *editor = [[UDMenuEditorViewController alloc] init];
+        editor.item = menu.item;
+        editor.workspace = menu.workspace;
+        editor.document = menu.textDocument;
+        menu.editor = editor;
+        UQEditorHost *host = [[UQEditorHost alloc] initWithEditor:editor document:document workbench:workbench];
+        if (UQScreenshotScene()) _lastHost = host;
+        return host;
     }
     if ([document.customDocument isKindOfClass:[UQGuiDocument class]]) {
         UQGuiDocument *gui = (UQGuiDocument *)document.customDocument;

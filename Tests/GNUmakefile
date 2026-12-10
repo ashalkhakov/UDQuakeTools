@@ -2,7 +2,7 @@
 # LSPServerKit's; Quarry's are Tests/Quarry's, run on their own.
 include $(GNUSTEP_MAKEFILES)/common.make
 
-SUBPROJECTS = UDCommon UDArchives UDDecls UDUI UDGUIEditor UDScripts UDWorkspace LSPServerKit
+SUBPROJECTS = UDCommon UDArchives UDDecls UDMenus UDUI UDGUIEditor UDScripts UDWorkspace LSPServerKit
 
 include $(GNUSTEP_MAKEFILES)/aggregate.make
 

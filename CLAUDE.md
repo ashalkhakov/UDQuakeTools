@@ -21,7 +21,8 @@ A release ships each platform's `.udcx` and UDCode with it in
 The libraries are `Sources/Libraries/<library>`, each its own (a GNUstep
 library, an Xcode framework), bottom up: `UDIdLib`, `UDCommon` (the engine's
 framework), `UDArchives` (with the codecs, `Formats/`), `UDImages`,
-`UDDecls`, `UDRenderer`, `UDUI`, `UDGUIEditor`, `UDScripts`, `UDWorkspace`.
+`UDDecls`, `UDRenderer`, `UDMenus` (Team Arena's menus), `UDUI`, `UDGUIEditor`,
+`UDScripts`, `UDWorkspace`.
 `Sources/Libraries/Libraries.make` says what each depends on, and a library
 sees only its own headers and its dependencies' (Xcode: its target's header
 search paths): nothing refers upward. Where a lower layer needs something of
@@ -35,7 +36,7 @@ Xcode project (a framework target, embedded in the bundle).
 documents; `UQEditorHost`, which puts a Quarry editor in a UDCode tab;
 `UQCommands`, the Editor menu; `UQRunning`); Quarry's own parts are in
 folders: `Model`, `Documents`, `Window`, `Editors`, `Editors/Decls`,
-`Preview`, `GUIEditor`, `Scripts`, `Compat`. A new file goes in its part's
+`Preview`, `GUIEditor`, `MenuEditor`, `Scripts`, `Compat`. A new file goes in its part's
 folder, in `Sources/Quarry/files.make` (the GNUmakefiles' lists) and in
 the `UDQuakeTools` and `QuarryTests` targets' phases, which list the same
 files. Imports name the header alone; its GNUmakefiles take its folders from

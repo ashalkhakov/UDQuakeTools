@@ -29,8 +29,10 @@
 #define GRID                8
 #define SQUARE_HALF         64.0f
 #define VIEW_DISTANCE       80.0f
-#define MAX_VERTEXES        ( GRID * GRID * 4 )
-#define MAX_INDEXES         ( GRID * GRID * 6 )
+// SHADER_MAX_VERTEXES, SHADER_MAX_INDEXES: the square's fit, and a 2D
+// batch's (RB_CHECKOVERFLOW ends it there)
+#define MAX_VERTEXES        1000
+#define MAX_INDEXES         ( 6 * MAX_VERTEXES )
 
 typedef float vec3_t[3];
 typedef unsigned char byte;
@@ -222,6 +224,15 @@ typedef struct {
     double floatTime;
     __unsafe_unretained UDShaderParser *shader;
     BOOL failed;
+    // 2D (backEnd.projection2D): the list drawn into, the surface's
+    // shader (tess.shader), backEnd.color2D
+    UDTriangleList *list2D;
+    UDShaderParser *shader2D;
+    byte color2D[4];
+    // the 3D view and entity, kept while 2D's are drawn
+    unsigned char saved3DEntityColor[4];
+    vec3_t saved3DViewOrigin;
+    vec3_t saved3DViewAxis[3];
 }
 @property (nonatomic, strong, nullable) idFileSystem *fileSystem;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, id> *images;     // UDImage, or NSNull for none
@@ -1672,6 +1683,19 @@ static int UDAlphaTestOf( UDShaderStateBits stateBits ) {
 /// A vertex projected into the picture: its depth before the view, its
 /// place, its s t and color over the depth.
 - (BOOL)project:(int)index into:(UDScreenVert *)out {
+    if ( list2D ) {
+        // qglOrtho( 0, width, height, 0, 0, 1 ): the vertex where it is
+        out->x = tess.xyz[index][0];
+        out->y = tess.xyz[index][1];
+        out->invW = 1;
+        out->s = tess.texcoords[index][0];
+        out->t = tess.texcoords[index][1];
+        out->r = tess.colors[index][0] / 255.0f;
+        out->g = tess.colors[index][1] / 255.0f;
+        out->b = tess.colors[index][2] / 255.0f;
+        out->a = tess.colors[index][3] / 255.0f;
+        return YES;
+    }
     vec3_t d;
     VectorSubtract( tess.xyz[index], viewOrigin, d );
     float depth = DotProduct( d, viewAxis[0] );
@@ -1726,7 +1750,14 @@ static int UDAlphaTestOf( UDShaderStateBits stateBits ) {
     }
     [self setupEntityLighting];
     [self beginSurface];
+    [self endSurfaceInto:list];
+    shader = nil;
+    if ( failed ) return [[UDTriangleList alloc] init];
+    return list;
+}
 
+/// RB_EndSurface: the surface drawn with its shader into @a list.
+- (void)endSurfaceInto:(UDTriangleList *)list {
     if ( shader.defaulted ) {
         // tr.defaultShader (CreateInternalShaders): *default, identity
         // lighting, no blend, no deforms
@@ -1737,8 +1768,7 @@ static int UDAlphaTestOf( UDShaderStateBits stateBits ) {
             tess.texcoords[i][1] = tess.texCoords[i][0][1];
         }
         [self drawElementsWithImage:image clamps:NO stateBits:UDShaderGLSDepthMaskTrue into:list];
-        shader = nil;
-        return list;
+        return;
     }
 
     // RB_StageIteratorGeneric
@@ -1763,9 +1793,136 @@ static int UDAlphaTestOf( UDShaderStateBits stateBits ) {
         [self drawElementsWithImage:image clamps:( pStage.imageFlags & UDShaderImageFlagClampToEdge ) != 0
                           stateBits:pStage.stateBits into:list];
     }
-    shader = nil;
-    if ( failed ) return [[UDTriangleList alloc] init];
-    return list;
+}
+
+#pragma mark - 2D (RB_SetGL2D, RB_StretchPic)
+
+- (void)begin2DInto:(UDTriangleList *)list time:(double)time {
+    list2D = list;
+    shader2D = nil;
+    failed = NO;
+    self.problem = nil;
+    tess.numVertexes = 0;
+    tess.numIndexes = 0;
+    memset( color2D, 255, sizeof( color2D ) );
+    // set time for 2D shaders
+    floatTime = time;
+    // backEnd.entity2D: nothing set on it; backEnd.or the identity
+    memset( &ent, 0, sizeof( ent ) );
+    memcpy( saved3DEntityColor, _entityColor, 4 );
+    memcpy( saved3DViewOrigin, viewOrigin, sizeof( viewOrigin ) );
+    memcpy( saved3DViewAxis, viewAxis, sizeof( viewAxis ) );
+    memset( _entityColor, 0, 4 );
+    memset( viewOrigin, 0, sizeof( viewOrigin ) );
+    memset( viewAxis, 0, sizeof( viewAxis ) );
+    viewAxis[0][0] = viewAxis[1][1] = viewAxis[2][2] = 1;
+}
+
+- (void)setColor2D:(const float *)rgba {
+    static const float white[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
+    if ( !rgba ) {
+        rgba = white;
+    }
+    // RB_SetColor
+    color2D[0] = (byte)( rgba[0] * 255 );
+    color2D[1] = (byte)( rgba[1] * 255 );
+    color2D[2] = (byte)( rgba[2] * 255 );
+    color2D[3] = (byte)( rgba[3] * 255 );
+}
+
+/// RB_EndSurface of the 2D surface, if it has any.
+- (void)end2DSurface {
+    if ( tess.numIndexes && shader2D && !failed ) {
+        shader = shader2D;
+        [self endSurfaceInto:list2D];
+        shader = nil;
+    }
+    tess.numVertexes = 0;
+    tess.numIndexes = 0;
+}
+
+/// RB_BeginSurface( shader, 0 ) in 2D.
+- (void)begin2DSurface:(UDShaderParser *)aShader {
+    shader2D = aShader;
+    tess.numVertexes = 0;
+    tess.numIndexes = 0;
+    tess.shaderTime = floatTime;
+    if ( aShader.clampTime && tess.shaderTime >= aShader.clampTime ) {
+        tess.shaderTime = aShader.clampTime;
+    }
+}
+
+- (void)stretchPicX:(float)x y:(float)y w:(float)w h:(float)h
+                 s1:(float)s1 t1:(float)t1 s2:(float)s2 t2:(float)t2 shader:(UDShaderParser *)aShader {
+    if ( !list2D || !aShader ) return;
+    int numVerts, numIndexes;
+
+    if ( aShader != shader2D ) {
+        if ( tess.numIndexes ) {
+            [self end2DSurface];
+        }
+        [self begin2DSurface:aShader];
+    }
+
+    // RB_CHECKOVERFLOW( 4, 6 )
+    if ( tess.numVertexes + 4 >= MAX_VERTEXES || tess.numIndexes + 6 >= MAX_INDEXES ) {
+        [self end2DSurface];
+        [self begin2DSurface:aShader];
+    }
+    numVerts = tess.numVertexes;
+    numIndexes = tess.numIndexes;
+
+    tess.numVertexes += 4;
+    tess.numIndexes += 6;
+
+    tess.indexes[ numIndexes ] = numVerts + 3;
+    tess.indexes[ numIndexes + 1 ] = numVerts + 0;
+    tess.indexes[ numIndexes + 2 ] = numVerts + 2;
+    tess.indexes[ numIndexes + 3 ] = numVerts + 2;
+    tess.indexes[ numIndexes + 4 ] = numVerts + 0;
+    tess.indexes[ numIndexes + 5 ] = numVerts + 1;
+
+    for ( int i = 0; i < 4; i++ ) {
+        memcpy( tess.vertexColors[ numVerts + i ], color2D, 4 );
+        memset( tess.normal[ numVerts + i ], 0, sizeof( tess.normal[0] ) );
+    }
+
+    tess.xyz[ numVerts ][0] = x;
+    tess.xyz[ numVerts ][1] = y;
+    tess.xyz[ numVerts ][2] = 0;
+
+    tess.texCoords[ numVerts ][0][0] = s1;
+    tess.texCoords[ numVerts ][0][1] = t1;
+
+    tess.xyz[ numVerts + 1 ][0] = x + w;
+    tess.xyz[ numVerts + 1 ][1] = y;
+    tess.xyz[ numVerts + 1 ][2] = 0;
+
+    tess.texCoords[ numVerts + 1 ][0][0] = s2;
+    tess.texCoords[ numVerts + 1 ][0][1] = t1;
+
+    tess.xyz[ numVerts + 2 ][0] = x + w;
+    tess.xyz[ numVerts + 2 ][1] = y + h;
+    tess.xyz[ numVerts + 2 ][2] = 0;
+
+    tess.texCoords[ numVerts + 2 ][0][0] = s2;
+    tess.texCoords[ numVerts + 2 ][0][1] = t2;
+
+    tess.xyz[ numVerts + 3 ][0] = x;
+    tess.xyz[ numVerts + 3 ][1] = y + h;
+    tess.xyz[ numVerts + 3 ][2] = 0;
+
+    tess.texCoords[ numVerts + 3 ][0][0] = s1;
+    tess.texCoords[ numVerts + 3 ][0][1] = t2;
+}
+
+- (void)end2D {
+    [self end2DSurface];
+    shader2D = nil;
+    list2D = nil;
+    memcpy( _entityColor, saved3DEntityColor, 4 );
+    memcpy( viewOrigin, saved3DViewOrigin, sizeof( viewOrigin ) );
+    memcpy( viewAxis, saved3DViewAxis, sizeof( viewAxis ) );
 }
 
 - (NSArray<NSString *> *)notesOnShader:(UDShaderParser *)aShader {

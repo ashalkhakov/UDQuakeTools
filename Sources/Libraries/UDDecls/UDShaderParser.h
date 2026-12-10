@@ -209,6 +209,13 @@ typedef struct {
 @property (nonatomic, readonly) NSInteger textIndex;
 @end
 
+/// tr_local.h's lightmapIndex values that are not a map's lightmaps.
+enum {
+    UDShaderLightmapNone = -1,      // LIGHTMAP_NONE: a model's skin, lit
+    UDShaderLightmap2D = -4,        // LIGHTMAP_2D: drawn in 2D
+    UDShaderLightmapByVertex = -3   // LIGHTMAP_BY_VERTEX: vertex colors
+};
+
 @interface UDShaderParser : NSObject
 
 /// R_FindShader's parse of the shader @a text (with or without its name
@@ -219,6 +226,18 @@ typedef struct {
 /// file is there.
 - (instancetype)initWithText:(NSString *)text
                         name:(NSString *)name
+                        game:(UDGameType)game
+                  fileSystem:(nullable id<idFileSystemReading>)fileSystem;
+
+/// R_FindShader( @a name, @a lightmapIndex, @a mipRawImage ): @a text,
+/// the shader the shader files define of that name, parsed as above; or,
+/// for nil (none defines it), the shader it makes of the image of that
+/// name: its default shader when there is none. RE_RegisterShaderNoMip's is
+/// UDShaderLightmap2D without mipmaps (a menu's pictures, a font's glyphs).
+- (instancetype)initWithText:(nullable NSString *)text
+                        name:(NSString *)name
+               lightmapIndex:(int)lightmapIndex
+                 mipRawImage:(BOOL)mipRawImage
                         game:(UDGameType)game
                   fileSystem:(nullable id<idFileSystemReading>)fileSystem;
 

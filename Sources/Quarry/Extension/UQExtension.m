@@ -25,6 +25,7 @@ typedef struct TSLanguage TSLanguage;
 const TSLanguage *tree_sitter_idscript(void);
 const TSLanguage *tree_sitter_iddecl(void);
 const TSLanguage *tree_sitter_idshader(void);
+const TSLanguage *tree_sitter_wolfscript(void);
 
 /// The README's screenshots asked for ($UQ_OPEN): editors are remembered for it.
 static BOOL UQScreenshotScene(void) {
@@ -59,16 +60,20 @@ static BOOL UQScreenshotScene(void) {
     if ([identifier isEqualToString:@"idscript"]) return tree_sitter_idscript;
     if ([identifier isEqualToString:@"iddecl"]) return tree_sitter_iddecl;
     if ([identifier isEqualToString:@"idshader"]) return tree_sitter_idshader;
+    if ([identifier isEqualToString:@"wolfscript"]) return tree_sitter_wolfscript;
     return NULL;
 }
 
 /// udscript-lsp, beside the bundle's binary ($UD_SCRIPT_LSP, a test's): it
-/// reads the game from the project's .qworkspace (initialize's rootUri).
+/// reads the game from the project's .qworkspace (initialize's rootUri);
+/// "--language rtcw" serves RTCW's .ai and .script.
 - (NSArray<NSString *> *)languageServerCommandForIdentifier:(NSString *)identifier {
-    if (![identifier isEqualToString:@"idscript"]) return nil;
+    BOOL wolf = [identifier isEqualToString:@"wolfscript"];
+    if (!wolf && ![identifier isEqualToString:@"idscript"]) return nil;
     NSString *tool = NSProcessInfo.processInfo.environment[@"UD_SCRIPT_LSP"]
         ?: [_bundle pathForAuxiliaryExecutable:@"udscript-lsp"];
-    return tool ? @[ tool ] : nil;
+    if (!tool) return nil;
+    return wolf ? @[ tool, @"--language", @"rtcw" ] : @[ tool ];
 }
 
 /// A Quarry project's: its game run, its scripts debugged (UQRunning.h).

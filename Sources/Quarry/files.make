@@ -76,7 +76,8 @@ QUARRY_OBJC_FILES = \
 QUARRY_C_FILES = \
     ../../tree-sitter-idscript/src/parser.c \
     ../../tree-sitter-iddecl/src/parser.c \
-    ../../tree-sitter-idshader/src/parser.c
+    ../../tree-sitter-idshader/src/parser.c \
+    ../../tree-sitter-wolfscript/src/parser.c
 
 QUARRY_RESOURCE_FILES = \
     Quarry.png \
@@ -113,4 +114,6 @@ QUARRY_RESOURCE_FILES = \
     ../../UDCodeExtension/Resources/LanguageInfo.plist \
     ../../UDCodeExtension/Resources/highlights-idscript.scm \
     ../../UDCodeExtension/Resources/highlights-iddecl.scm \
-    ../../UDCodeExtension/Resources/highlights-idshader.scm
+    ../../UDCodeExtension/Resources/highlights-idshader.scm \
+    ../../UDCodeExtension/Resources/highlights-wolfscript.scm \
+    ../../UDCodeExtension/Resources/outline-wolfscript.scm

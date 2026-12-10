@@ -1,0 +1,52 @@
+//
+//  UDGameLanguageServer.h
+//  udscript-lsp
+//
+//  What udscript-lsp's servers share: a game's file system (the one it was
+//  given, or the project's whose folder "initialize" names) and its files'
+//  text, open documents' over the file system's. A file is named by its
+//  path in the file system, as UDCode's UDQuakeTools extension names a game
+//  file ("quarry:/file/script/lamp.script"). A subclass is told when a
+//  file's text changed: opened, edited, closed, or changed on disk
+//  (workspace/didChangeWatchedFiles).
+//
+
+#import <Foundation/Foundation.h>
+#import "UDLanguageServer.h"
+
+@class idFileSystem;
+
+NS_ASSUME_NONNULL_BEGIN
+
+@interface UDGameLanguageServer : UDLanguageServer
+
+/// A server over @a fileSystem's files, or over the open documents alone.
+- (instancetype)initWithName:(NSString *)name fileSystem:(nullable idFileSystem *)fileSystem;
+
+/// Without a file system: the one of the project whose folder "initialize"
+/// names (its rootUri), asked of this as it comes; nil, the open documents'
+/// alone.
+@property (nonatomic, copy, nullable) idFileSystem *_Nullable (^fileSystemOfFolder)(NSString *folder);
+/// The file system, once "initialize" has found it; nil, none.
+@property (nonatomic, readonly, nullable) idFileSystem *fileSystem;
+
++ (NSString *)URIForPath:(NSString *)path;
+/// The path a quarry:/file/ URI names, or nil.
++ (nullable NSString *)pathForURI:(NSString *)uri;
+
+/// A file as it is now: as open, or in the file system; nil, neither.
+- (nullable NSString *)textOfPath:(NSString *)path;
+/// @a directory's files with @a extension (".script"), in the file system.
+- (NSArray<NSString *> *)pathsInDirectory:(NSString *)directory extension:(NSString *)extension;
+
+#pragma mark For subclasses
+
+/// Whether this server reads @a path; workspace/didChangeWatchedFiles's
+/// other paths are let be. All, unless a subclass says.
+- (BOOL)readsPath:(NSString *)path;
+/// @a path's text changed: opened, edited, closed, or on disk.
+- (void)pathDidChange:(NSString *)path;
+
+@end
+
+NS_ASSUME_NONNULL_END

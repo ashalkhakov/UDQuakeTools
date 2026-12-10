@@ -251,6 +251,44 @@ static NSString *const UQMaterial =
     XCTAssertNil([project contentsOfURL:[UQProject URLOfGamePath:@"script/none.script"] error:&error]);
 }
 
+/// RTCW's maps' .ai and .script are in its mode, whose server is
+/// udscript-lsp's RTCW one; its other .script is none of a mode's.
+- (void)testRTCWsMapScriptsAreInTheirOwnMode {
+    [self write:@"player\n{\n}\n" to:@"game/main/maps/tower.ai"];
+    [self write:@"lift\n{\n}\n" to:@"game/main/maps/tower.script"];
+    [self write:@"STARTANIMS\nENDANIMS\n" to:@"game/main/animations/human/wolfanim.script"];
+    NSDictionary *settings = @{
+        @"game": @"rtcw", @"fs_basepath": [_root stringByAppendingPathComponent:@"game"],
+        @"fs_savepath": [_root stringByAppendingPathComponent:@"save"], @"fs_homepath": [_root stringByAppendingPathComponent:@"save"],
+        @"fs_cdpath": @"", @"fs_game": @"", @"fs_caseSensitiveOS": @YES,
+    };
+    [[NSJSONSerialization dataWithJSONObject:settings options:0 error:NULL]
+        writeToFile:[_project stringByAppendingPathComponent:@"mod.qworkspace"] atomically:YES];
+    UQProject *project = [self startedProject];
+    XCTAssertEqualObjects([project languageModeOfURL:[UQProject URLOfGamePath:@"maps/tower.ai"]], @"wolfscript");
+    XCTAssertEqualObjects([project languageModeOfURL:[UQProject URLOfGamePath:@"maps/tower.script"]], @"wolfscript");
+    XCTAssertEqualObjects([project languageModeOfURL:[UQProject URLOfGamePath:@"animations/human/wolfanim.script"]], @"plaintext");
+
+    UQExtension *extension = [[UQExtension alloc] init];
+    [extension extensionDidLoad:[NSBundle bundleForClass:[UQExtension class]]];
+    XCTAssertNotEqual([extension languageFuncForIdentifier:@"wolfscript"], NULL);
+    NSArray<NSString *> *idScript = [extension languageServerCommandForIdentifier:@"idscript"];
+    NSArray<NSString *> *rtcw = @[ @"--language", @"rtcw" ];
+    NSArray<NSString *> *expected = idScript ? [idScript arrayByAddingObjectsFromArray:rtcw] : nil;
+    XCTAssertEqualObjects([extension languageServerCommandForIdentifier:@"wolfscript"], expected, @"udscript-lsp, serving RTCW");
+    NSDictionary *info = [NSDictionary dictionaryWithContentsOfFile:
+        [[NSBundle bundleForClass:[UQExtension class]] pathForResource:@"LanguageInfo" ofType:@"plist"]];
+    NSDictionary *mode = nil;
+    for (NSDictionary *each in info[@"languageModes"]) {
+        if ([each[@"identifier"] isEqualToString:@"wolfscript"]) mode = each;
+    }
+    XCTAssertEqualObjects(mode[@"fileExtensions"], @[ @"ai" ], @"a .script is idScript's, unless the project says");
+    for (NSString *key in @[ @"highlightsQueryFile", @"outlineQueryFile" ]) {
+        XCTAssertNotNil([[NSBundle bundleForClass:[UQExtension class]] pathForResource:[mode[key] stringByDeletingPathExtension] ofType:@"scm"],
+                        @"%@ is in the bundle", mode[key]);
+    }
+}
+
 - (void)testTheExtensionGivesAWindowItsProjectNavigatorAndProvider {
     UQExtension *extension = [[UQExtension alloc] init];
     [extension extensionDidLoad:[NSBundle bundleForClass:[UQExtension class]]];

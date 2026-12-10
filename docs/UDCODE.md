@@ -41,6 +41,7 @@ What the game edits structurally is a custom document (VS Code's
 | (Quake 3) A player model's `animation.cfg`, a `.skin`, an arena file (`scripts/arenas.txt`, `.arena`) | `UQSourceDocument`: its text, which the tables edit a token or a line at a time | the config's editor: its values in tables |
 | A pak (`.pk4`, `.pk3`, `.pak`) | `UQPakDocument` | Pak Manager's browser |
 | A script, a `.shader` file, or any other decl | UDCode's own text document | UDCode's editor, idScript's, the shader's or idDecl's mode |
+| (RTCW) A map's `.ai` or `.script` | UDCode's own text document | UDCode's editor, the RTCW Script mode (`wolfscript`) |
 
 `UQEditorHost` puts a Quarry editor in a UDCode tab: its navigator panes in
 a split on the left, its inspector panes in UDCode's inspector, its issues
@@ -61,6 +62,16 @@ hover and Jump to Definition too. **Run** starts the game (`UQBuildSystem`);
 debugging starts it under `udscript-dap` (`UQScriptDebugger`), with the
 breakpoints set in loose scripts and in paks alike. See
 [Debugging scripts](debugging.md).
+
+A file's mode is the project's to say (`UQProject`'s `-languageModeOfURL:`,
+`UDFileSystemProvider`'s): in an RTCW project a map's `.ai` and `.script` are
+in the RTCW Script mode and its other `.script` (`animations/*.script`) plain
+text; elsewhere a `.script` is idScript's. A loose `file:` document goes by
+its extension (a `.script` is idScript's, an `.ai` RTCW's). The RTCW mode's
+server is `udscript-lsp --language rtcw` (`UDWolfScriptLanguageServer`): what
+the game's parser stops at as diagnostics, completion, hover, and `trigger`'s
+definitions; its outline (`outline-wolfscript.scm`) is the blocks and their
+events.
 
 ## What the bundle carries
 

@@ -128,6 +128,15 @@ sits in UDCode, [UDCode](docs/UDCODE.md).
   as the game reads it, with what the game prints in Issues. Each edit
   rewrites only its tokens, is undone as one, and Editor | Source shows the
   text.
+- **Return to Castle Wolfenstein's scripts.** A map's `.ai` (its AI
+  characters') and `.script` (its entities') are read as the game reads
+  them, single player's and multiplayer's (`mp_*`) alike, and what the game
+  stops at is in Issues as you type. They are highlighted, their outline
+  lists the blocks and their events, completion offers the events a block
+  takes, the actions an event takes and, after `trigger`, the map's blocks
+  and their trigger events, hover gives an event's or action's syntax, and
+  Jump to Definition goes from `trigger <name> <event>` to that block's
+  event, in the map's `.ai` or `.script`.
 - **A script editor and debugger.** `.script` files get highlighting, parse
   errors as you type, completion of events and functions with their
   arguments, help on hover, and Jump to Definition across the mod. Run starts
@@ -168,12 +177,12 @@ The plan, editor by editor: [ROADMAP.md](ROADMAP.md).
 
 | Path | What |
 |---|---|
-| `Sources/Libraries/` | The libraries, bottom up: `UDIdLib` (idLib, ported), `UDCommon` (the engine's file system and decl manager, ported), `UDArchives`, `UDImages`, `UDDecls`, `UDRenderer`, `UDMenus` (Team Arena's menus, ported), `UDConfigs` (Quake 3's animation.cfg, skins and arenas, read as the game reads them), `UDUI` (the GUI code, ported), `UDGUIEditor`, `UDScripts`, `UDWorkspace` |
+| `Sources/Libraries/` | The libraries, bottom up: `UDIdLib` (idLib, ported), `UDCommon` (the engine's file system and decl manager, ported), `UDArchives`, `UDImages`, `UDDecls`, `UDRenderer`, `UDMenus` (Team Arena's menus, ported), `UDConfigs` (Quake 3's animation.cfg, skins and arenas, read as the game reads them), `UDWolfScripts` (RTCW's AI and entity scripts, read as the game reads them), `UDUI` (the GUI code, ported), `UDGUIEditor`, `UDScripts`, `UDWorkspace` |
 | `Sources/Quarry/` | The extension, `UDQuakeTools.bundle`: `Extension` (what UDCode calls: the project, the custom documents, the editors' host, the Editor menu, running and debugging), and Quarry's parts in folders: `Model`, `Documents`, `Window`, `Editors`, `Preview`, `GUIEditor`, `MenuEditor` (Team Arena's menus), `Configs` (Quake 3's configs), `Scripts` |
 | `Sources/PakManager/` | Pak Manager's archive browser, the extension's editor of a pak |
 | `Sources/LSPServerKit/`, `Sources/Tools/` | The language-server framework; `udpaktool`, `udscript-lsp`, `udscript-dap` |
 | `UDCodeExtension/` | The extension's manifest (`package.json`), its modes and highlights |
-| `tree-sitter-iddecl/`, `tree-sitter-idscript/`, `tree-sitter-idshader/` | The grammars the extension's modes highlight with (decls, scripts, idTech 3 shaders) |
+| `tree-sitter-iddecl/`, `tree-sitter-idscript/`, `tree-sitter-idshader/`, `tree-sitter-wolfscript/` | The grammars the extension's modes highlight with (decls, scripts, idTech 3 shaders, RTCW's scripts) |
 | `Tests/` | Each library's unit tests; `Tests/Extension` the extension's; `Tests/Quarry` drives the editors through the extension, in a window standing in for UDCode's |
 | `docs/` | Building, UDCode, debugging scripts |
 | `.github/release/udcode.conf` | How the extension is packaged, and UDCode with it |

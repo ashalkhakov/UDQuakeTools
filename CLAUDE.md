@@ -22,7 +22,7 @@ The libraries are `Sources/Libraries/<library>`, each its own (a GNUstep
 library, an Xcode framework), bottom up: `UDIdLib`, `UDCommon` (the engine's
 framework), `UDArchives` (with the codecs, `Formats/`), `UDImages`,
 `UDDecls`, `UDRenderer`, `UDMenus` (Team Arena's menus), `UDConfigs`
-(Quake 3's configs), `UDUI`, `UDGUIEditor`,
+(Quake 3's configs), `UDWolfScripts` (RTCW's scripts), `UDUI`, `UDGUIEditor`,
 `UDScripts`, `UDWorkspace`.
 `Sources/Libraries/Libraries.make` says what each depends on, and a library
 sees only its own headers and its dependencies' (Xcode: its target's header

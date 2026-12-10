@@ -2,19 +2,21 @@
  * udscript-lsp — the language server for a mod's scripts.
  *
  * Usage:
- *   udscript-lsp [--settings <json>]
+ *   udscript-lsp [--language rtcw] [--settings <json>]
  *
+ * --language rtcw serves Return to Castle Wolfenstein's .ai and .script
+ * (UDWolfScriptLanguageServer); without it, idScript (UDScriptLanguageServer).
  * --settings is a workspace's settings, as its file holds them (fs_basepath,
  * fs_game, ...): the scripts are that workspace's file system's. Without it,
  * the workspace of the .qworkspace in the folder "initialize" names (UDCode's
  * project's), or, with none, only the open documents'. Messages come on stdin and responses go to
  * stdout, as LSP's base protocol frames them; what goes wrong goes to stderr.
- * See UDScriptLanguageServer.
  */
 
 #import <Foundation/Foundation.h>
 
 #import "UDScriptLanguageServer.h"
+#import "UDWolfScriptLanguageServer.h"
 #import "UDGameWorkspace.h"
 #import "UDStandardStreams.h"
 
@@ -22,8 +24,12 @@ int main(int argc, const char *argv[]) {
     @autoreleasepool {
         UDStandardStreamsForMessages();
         UDGameWorkspace *workspace = nil;
+        BOOL wolf = NO;
         for (int i = 1; i < argc; i++) {
-            if (strcmp(argv[i], "--settings") == 0 && i + 1 < argc) {
+            if (strcmp(argv[i], "--language") == 0 && i + 1 < argc && strcmp(argv[i + 1], "rtcw") == 0) {
+                wolf = YES;
+                i++;
+            } else if (strcmp(argv[i], "--settings") == 0 && i + 1 < argc) {
                 NSData *json = [@(argv[++i]) dataUsingEncoding:NSUTF8StringEncoding];
                 NSDictionary *settings = [NSJSONSerialization JSONObjectWithData:json options:0 error:NULL];
                 if (![settings isKindOfClass:[NSDictionary class]]) {
@@ -32,7 +38,7 @@ int main(int argc, const char *argv[]) {
                 }
                 workspace = [[UDGameWorkspace alloc] initWithDictionary:settings rootDirectory:settings[@"fs_basepath"] ?: @""];
             } else {
-                fprintf(stderr, "Usage: udscript-lsp [--settings <json>]\n");
+                fprintf(stderr, "Usage: udscript-lsp [--language rtcw] [--settings <json>]\n");
                 return 2;
             }
         }
@@ -42,7 +48,9 @@ int main(int argc, const char *argv[]) {
             workspace = nil;
         }
 
-        UDScriptLanguageServer *server = [[UDScriptLanguageServer alloc] initWithFileSystem:workspace.fileSystem];
+        UDGameLanguageServer *server = wolf
+            ? [[UDWolfScriptLanguageServer alloc] initWithFileSystem:workspace.fileSystem]
+            : [[UDScriptLanguageServer alloc] initWithFileSystem:workspace.fileSystem];
         __block UDGameWorkspace *projects = nil;
         server.fileSystemOfFolder = ^idFileSystem *(NSString *folder) {
             NSArray *names = [[[NSFileManager defaultManager] contentsOfDirectoryAtPath:folder error:NULL]

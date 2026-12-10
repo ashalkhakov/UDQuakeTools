@@ -3,6 +3,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 #import "UQProject.h"
+#import "UDWolfScriptLanguage.h"
 #import "UDGameWorkspace.h"
 #import "UDWorkspaceManager.h"
 #import "UDPathTree.h"
@@ -281,6 +282,11 @@ static NSString *UQEditorText(NSString *text) {
     NSString *typeName, *path;
     [UQProject parseURL:url typeName:&typeName name:NULL path:&path];
     NSString *extension = path.pathExtension.lowercaseString;
+    // RTCW's maps' .ai and .script are its own (UDWolfScripts), its other
+    // .script (animations/*.script) none of a mode's; elsewhere .script is idScript
+    if (path && _workspace.game == UDGameTypeRTCW && ([extension isEqualToString:@"ai"] || [extension isEqualToString:@"script"])) {
+        return [UDWolfScriptLanguage languageOfPath:path] ? @"wolfscript" : @"plaintext";
+    }
     if ([extension isEqualToString:@"script"]) return @"idscript";
     if (path) return [[UDLanguageModeRegistry sharedRegistry] modeForFileURL:[NSURL fileURLWithPath:path]].identifier;
     if (!typeName) return @"iddecl";

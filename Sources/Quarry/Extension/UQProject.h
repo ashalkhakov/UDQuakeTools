@@ -18,6 +18,7 @@
 
 #import <AppKit/AppKit.h>
 #import <UDCodeKit/UDCodeKit.h>
+#import "UDGame.h"
 
 @class UDGameWorkspace, UDWorkspaceItem;
 
@@ -67,6 +68,12 @@ extern NSNotificationName const UQProjectDidStartNotification;
 /// other nil); NO when it is no quarry: URL of either.
 + (BOOL)parseURL:(NSURL *)url typeName:(NSString *_Nullable *_Nullable)typeName name:(NSString *_Nullable *_Nullable)name
             path:(NSString *_Nullable *_Nullable)path;
+
+/// The game files of @a game the tree lists, beside its decls: each a
+/// folder, an extension and, if only one name of them, that name (a Doom 3
+/// game's scripts and GUIs; Quake 3's menus and configs; RTCW's map
+/// scripts; Jedi Academy's effects).
++ (NSArray<NSArray<NSString *> *> *)listedFilesOfGame:(UDGameType)game;
 
 @end
 

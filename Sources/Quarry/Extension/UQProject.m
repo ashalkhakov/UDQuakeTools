@@ -305,6 +305,22 @@ static NSString *UQEditorText(NSString *text) {
 // MARK: - The tree (UDTreeDataProvider)
 // ---------------------------------------------------------------------------
 
++ (NSArray<NSArray<NSString *> *> *)listedFilesOfGame:(UDGameType)game {
+    switch (game) {
+        case UDGameTypeQuake3:
+            // Team Arena's menus, a player model's animation.cfg and skins, the arenas
+            return @[ @[ @"ui", @".menu" ], @[ @"models/players", @".cfg", @"animation.cfg" ], @[ @"models/players", @".skin" ],
+                      @[ @"scripts", @".arena" ], @[ @"scripts", @".txt", @"arenas.txt" ] ];
+        case UDGameTypeRTCW:
+            // a map's AI characters' and entities' scripts
+            return @[ @[ @"maps", @".ai" ], @[ @"maps", @".script" ] ];
+        case UDGameTypeJediAcademy:
+            return @[ @[ @"effects", @".efx" ] ];
+        default:
+            return @[ @[ @"script", @".script" ], @[ @"guis", @".gui" ] ];
+    }
+}
+
 - (void)_readTree {
     [_tree deleteAllItems];
     idDeclManager *decls = _workspace.declManager;
@@ -323,10 +339,12 @@ static NSString *UQEditorText(NSString *text) {
             [_tree addDeclToTree:path type:type declName:decl.name];
         }
     }
-    for (NSArray *kind in @[ @[ @"script", @".script" ], @[ @"guis", @".gui" ] ]) {
+    for (NSArray *kind in [UQProject listedFilesOfGame:_workspace.game]) {
         idFileList *files = [_workspace.fileSystem listFilesTree:kind[0] extension:kind[1] sorted:YES inGameDir:nil error:nil];
         for (int i = 0; i < [files numFiles]; i++) {
-            [_tree addFileToTree:[[files fileByIndex:i] stringByReplacingOccurrencesOfString:@"\\" withString:@"/"]];
+            NSString *path = [[files fileByIndex:i] stringByReplacingOccurrencesOfString:@"\\" withString:@"/"];
+            if (kind.count > 2 && [path.lastPathComponent caseInsensitiveCompare:kind[2]] != NSOrderedSame) continue;
+            [_tree addFileToTree:path];
         }
         [_workspace.fileSystem freeFileList:files];
     }

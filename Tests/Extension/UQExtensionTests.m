@@ -315,6 +315,47 @@ static NSString *const UQMaterial =
     }
 }
 
+/// The project's settings rewritten for @a game, its paks pk3s.
+- (void)makeTheProjectA:(NSString *)game {
+    NSString *path = [_project stringByAppendingPathComponent:@"mod.qworkspace"];
+    NSMutableDictionary *settings = [[NSJSONSerialization JSONObjectWithData:[NSData dataWithContentsOfFile:path] options:NSJSONReadingMutableContainers error:NULL] mutableCopy];
+    settings[@"game"] = game;
+    settings[@"pakFileExtension"] = @"pk3";
+    [[NSJSONSerialization dataWithJSONObject:settings options:0 error:NULL] writeToFile:path atomically:YES];
+}
+
+- (void)testTheTreeListsEachGamesOwnFiles {
+    [self write:@"Particle\n{\n}\n" to:@"game/base/effects/env/campfire.efx"];
+    [self write:@"menuDef\n{\n}\n" to:@"game/base/ui/main.menu"];
+    [self makeTheProjectA:@"jka"];
+    UQProject *project = [self startedProject];
+    NSArray *top = [self labelsUnder:nil of:project];
+    XCTAssertTrue([top containsObject:@"effects"], @"%@", top);
+    XCTAssertFalse([top containsObject:@"ui"], @"a Quake 3 kind: %@", top);
+    XCTAssertFalse([top containsObject:@"script"], @"a Doom 3 kind: %@", top);
+    id env = [self child:@"env" under:[self child:@"effects" under:nil of:project] of:project];
+    UDTreeItem *campfire = [project treeView:(id)nil itemForElement:[self child:@"campfire.efx" under:env of:project]];
+    XCTAssertEqualObjects(campfire.resourceURL, [UQProject URLOfGamePath:@"effects/env/campfire.efx"]);
+}
+
+- (void)testAQuake3TreeListsMenusPlayerConfigsAndArenas {
+    [self write:@"menuDef\n{\n}\n" to:@"game/base/ui/main.menu"];
+    [self write:@"sex m\n" to:@"game/base/models/players/hero/animation.cfg"];
+    [self write:@"seta x 1\n" to:@"game/base/models/players/hero/other.cfg"];
+    [self write:@"head,models/players/hero/head.tga\n" to:@"game/base/models/players/hero/head_default.skin"];
+    [self write:@"{\nmap \"q3dm1\"\n}\n" to:@"game/base/scripts/arenas.txt"];
+    [self write:@"notes\n" to:@"game/base/scripts/readme.txt"];
+    [self makeTheProjectA:@"quake3"];
+    UQProject *project = [self startedProject];
+    NSArray *top = [self labelsUnder:nil of:project];
+    for (NSString *expected in @[ @"ui", @"models", @"scripts" ]) {
+        XCTAssertTrue([top containsObject:expected], @"%@ in %@", expected, top);
+    }
+    id hero = [self child:@"hero" under:[self child:@"players" under:[self child:@"models" under:nil of:project] of:project] of:project];
+    XCTAssertEqualObjects([self labelsUnder:hero of:project], (@[ @"animation.cfg", @"head_default.skin" ]), @"only a model's animation.cfg");
+    XCTAssertEqualObjects([self labelsUnder:[self child:@"scripts" under:nil of:project] of:project], @[ @"arenas.txt" ]);
+}
+
 - (void)testTheExtensionGivesAWindowItsProjectNavigatorAndProvider {
     UQExtension *extension = [[UQExtension alloc] init];
     [extension extensionDidLoad:[NSBundle bundleForClass:[UQExtension class]]];

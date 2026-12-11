@@ -306,11 +306,13 @@ static NSString *UDArchivePathIn(NSString *directory, NSString *name) {
     // walked as the file system names it (/var is /private/var), so that
     // each file's path starts with the folder's
     // (realpath: NSURL's resolving gives /private/var back as /var)
+#ifndef _WIN32
     char resolved[PATH_MAX];
     if (realpath(directoryURL.path.fileSystemRepresentation, resolved)) {
         directoryURL = [NSURL fileURLWithPath:[[NSFileManager defaultManager] stringWithFileSystemRepresentation:resolved length:strlen(resolved)]
                                   isDirectory:YES];
     }
+#endif
     if (count) {
         *count = 0;
     }

@@ -92,6 +92,14 @@ static float triangleTable[FUNCTABLE_SIZE];
 static float sawToothTable[FUNCTABLE_SIZE];
 static float inverseSawToothTable[FUNCTABLE_SIZE];
 
+/// The noise table's numbers, 0 … UDNoiseMax: the linear congruential
+/// sequence ISO C gives as rand's example.
+enum { UDNoiseMax = 32767 };
+static unsigned int UDNoiseNext(unsigned int *seed) {
+    *seed = *seed * 1103515245u + 12345u;
+    return (*seed / 65536u) % 32768u;
+}
+
 static float s_noise_table[NOISE_SIZE];
 static int s_noise_perm[NOISE_SIZE];
 
@@ -125,12 +133,14 @@ static void UDInitTables( void ) {
             }
         }
 
-        // the C library's reentrant sequence from Jedi Academy's seed (all games)
+        // a sequence of our own from Jedi Academy's seed (all games): the
+        // same on every system, as the C library's rand_r is not (and
+        // Windows has none)
         unsigned int seed = JKA_NOISE_SEED;
         for ( int i = 0; i < NOISE_SIZE; i++ )
         {
-            s_noise_table[i] = ( float ) ( ( ( rand_r( &seed ) / ( float ) RAND_MAX ) * 2.0 - 1.0 ) );
-            s_noise_perm[i] = ( unsigned char ) ( rand_r( &seed ) / ( float ) RAND_MAX * 255 );
+            s_noise_table[i] = ( float ) ( ( ( UDNoiseNext( &seed ) / ( float ) UDNoiseMax ) * 2.0 - 1.0 ) );
+            s_noise_perm[i] = ( unsigned char ) ( UDNoiseNext( &seed ) / ( float ) UDNoiseMax * 255 );
         }
     });
 }

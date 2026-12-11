@@ -53,8 +53,19 @@ static NSMapTable<UDGameWorkspace *, LSPClient *> *UDClients(void) {
 }
 
 + (NSString *)pathForURL:(NSURL *)url {
-    if (![url.scheme.lowercaseString isEqualToString:@"quarry"] || ![url.path hasPrefix:@"/file/"]) return nil;
-    NSString *path = [url.path substringFromIndex:@"/file/".length];
+    NSString *uri = url.absoluteString;
+    // read from the string: GNUstep's NSURL has no path for a scheme of
+    // its own on Windows
+    NSString *rest = nil;
+    for (NSString *prefix in @[ @"quarry:/file/", @"quarry:///file/" ]) {
+        if ([uri rangeOfString:prefix options:NSCaseInsensitiveSearch | NSAnchoredSearch].location != NSNotFound) {
+            rest = [uri substringFromIndex:prefix.length];
+            break;
+        }
+    }
+    NSRange end = [rest rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"?#"]];
+    if (rest != nil && end.location != NSNotFound) rest = [rest substringToIndex:end.location];
+    NSString *path = [rest stringByRemovingPercentEncoding];
     return path.length > 0 ? path : nil;
 }
 

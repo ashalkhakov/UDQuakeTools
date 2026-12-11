@@ -182,6 +182,22 @@ static NSURL *UQURLOfPath(NSString *path) {
     return [NSURL URLWithString:[NSString stringWithFormat:@"%@:%@", UQScheme, escaped]];
 }
 
+/// A quarry URL's path, unescaped, read from its string: GNUstep's NSURL
+/// has no path for a scheme of its own on Windows.
+static NSString *UQPathOfURL(NSURL *url) {
+    NSString *string = url.absoluteString;
+    NSString *prefix = [UQScheme stringByAppendingString:@":"];
+    if ([string rangeOfString:prefix options:NSCaseInsensitiveSearch | NSAnchoredSearch].location == NSNotFound) return nil;
+    NSString *rest = [string substringFromIndex:prefix.length];
+    if ([rest hasPrefix:@"//"]) {
+        NSRange slash = [rest rangeOfString:@"/" options:0 range:NSMakeRange(2, rest.length - 2)];
+        rest = slash.location == NSNotFound ? @"" : [rest substringFromIndex:slash.location];
+    }
+    NSRange end = [rest rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"?#"]];
+    if (end.location != NSNotFound) rest = [rest substringToIndex:end.location];
+    return [rest stringByRemovingPercentEncoding];
+}
+
 + (NSURL *)URLOfDeclType:(NSString *)typeName name:(NSString *)name {
     return UQURLOfPath([NSString stringWithFormat:@"/%@/%@", typeName, name]);
 }
@@ -194,8 +210,7 @@ static NSURL *UQURLOfPath(NSString *path) {
     if (typeName) *typeName = nil;
     if (name) *name = nil;
     if (path) *path = nil;
-    if (![url.scheme.lowercaseString isEqualToString:UQScheme]) return NO;
-    NSString *full = url.path;
+    NSString *full = UQPathOfURL(url);
     if (![full hasPrefix:@"/"]) return NO;
     NSRange slash = [full rangeOfString:@"/" options:0 range:NSMakeRange(1, full.length - 1)];
     if (slash.location == NSNotFound || NSMaxRange(slash) >= full.length) return NO;
@@ -283,7 +298,7 @@ static NSString *UQEditorText(NSString *text) {
     NSMutableData *text = [NSMutableData data];
     [decl text:text];
     NSString *string = [[NSString alloc] initWithData:text encoding:NSUTF8StringEncoding] ?: @"";
-    NSString *key = [url.path lowercaseString];
+    NSString *key = [UQPathOfURL(url) lowercaseString] ?: @"";
     if ([string rangeOfString:@"\r\n"].location != NSNotFound) [_crlfPaths addObject:key];
     else [_crlfPaths removeObject:key];
     return [UQEditorText(string) dataUsingEncoding:NSUTF8StringEncoding];
@@ -326,7 +341,7 @@ static NSString *UQEditorText(NSString *text) {
     }
     idDeclBase *decl = [self _declOfType:typeName name:name error:error];
     if (!decl) return NO;
-    if ([_crlfPaths containsObject:[url.path lowercaseString]]) {
+    if ([_crlfPaths containsObject:[UQPathOfURL(url) lowercaseString] ?: @""]) {
         NSString *text = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] ?: @"";
         data = [[text stringByReplacingOccurrencesOfString:@"\n" withString:@"\r\n"] dataUsingEncoding:NSUTF8StringEncoding];
     }

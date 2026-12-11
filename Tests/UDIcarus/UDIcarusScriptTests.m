@@ -120,12 +120,15 @@ static NSString *const UDGuardScript =
         XCTAssertEqualObjects([UDIcarusScript compileText:UDText(source)].data, data, @"%@ → %@", number, source);
     }
     XCTAssertEqual(UDIcarusFloatOfDigits("1500.5"), 1500.5f);
-    // HandleFloat sums a digit at a time: the decimal of a float is not
-    // always the one that reads back to it
-    srand48(7);
+    // the compiler sums a number a digit at a time: the decimal of a float
+    // is not always the one that reads back to it (the floats from a
+    // sequence of our own: Windows has no drand48)
+    uint32_t seed = 7;
     NSUInteger differ = 0;
     for (int i = 0; i < 20000; i++) {
-        float value = (float)((drand48() - 0.5) * (i % 2 ? 80000.0 : 4.0));
+        seed = seed * 1664525u + 1013904223u;
+        double unit = (seed >> 8) / 16777216.0;
+        float value = (float)((unit - 0.5) * (i % 2 ? 80000.0 : 4.0));
         UDIcarusBlock *block = [[UDIcarusBlock alloc] initWithID:UDIcarusID_WAIT];
         [block writeID:UDIcarusTK_FLOAT float:value];
         NSData *data = [UDIcarusBlockStream dataOfBlocks:@[block]];

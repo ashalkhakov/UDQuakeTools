@@ -2,8 +2,6 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-#include <limits.h>
-#include <stdlib.h>
 #import "UDArchiveEditor.h"
 #import "UDStagedFileSource.h"
 #import "UDArchive.h"
@@ -303,40 +301,26 @@ static NSString *UDArchivePathIn(NSString *directory, NSString *name) {
 - (BOOL)addDirectoryAtURL:(NSURL *)directoryURL inDirectory:(NSString *)directory
                     count:(NSUInteger *)count error:(NSError **)error {
     NSString *rootPath = UDArchivePathIn(directory, directoryURL.lastPathComponent);
-    // walked as the file system names it (/var is /private/var), so that
-    // each file's path starts with the folder's
-    // (realpath: NSURL's resolving gives /private/var back as /var)
-#ifndef _WIN32
-    char resolved[PATH_MAX];
-    if (realpath(directoryURL.path.fileSystemRepresentation, resolved)) {
-        directoryURL = [NSURL fileURLWithPath:[[NSFileManager defaultManager] stringWithFileSystemRepresentation:resolved length:strlen(resolved)]
-                                  isDirectory:YES];
-    }
-#endif
     if (count) {
         *count = 0;
     }
-    NSDirectoryEnumerator *enumerator =
-        [[NSFileManager defaultManager] enumeratorAtURL:directoryURL
-                             includingPropertiesForKeys:@[NSURLIsDirectoryKey]
-                                                options:NSDirectoryEnumerationSkipsHiddenFiles
-                                           errorHandler:^BOOL(NSURL *url, NSError *enumerationError) {
-                                               NSLog(@"Warning: failed to enumerate '%@': %@", url.path, enumerationError);
-                                               return YES;
-                                           }];
-    for (NSURL *childURL in enumerator) {
-        NSNumber *isDirValue = nil;
-        [childURL getResourceValue:&isDirValue forKey:NSURLIsDirectoryKey error:NULL];
-        if (isDirValue.boolValue) {
+    // the enumerator names each file relative to the folder, whatever the
+    // folder's path is spelt as (/var or /private/var, C:\ or C:/)
+    NSString *folder = directoryURL.path;
+    NSDirectoryEnumerator *enumerator = [[NSFileManager defaultManager] enumeratorAtPath:folder];
+    NSString *relative = nil;
+    while ((relative = [enumerator nextObject]) != nil) {
+        BOOL isDirectory = [[enumerator.fileAttributes fileType] isEqualToString:NSFileTypeDirectory];
+        if ([relative.lastPathComponent hasPrefix:@"."]) {
+            if (isDirectory) {
+                [enumerator skipDescendants];
+            }
             continue;
         }
-        NSString *relative = [childURL.path substringFromIndex:directoryURL.path.length];
-        if ([relative hasPrefix:@"/"]) {
-            relative = [relative substringFromIndex:1];
-        }
-        if (relative.length == 0) {
+        if (isDirectory) {
             continue;
         }
+        NSURL *childURL = [NSURL fileURLWithPath:[folder stringByAppendingPathComponent:relative] isDirectory:NO];
         NSString *archivePath = [[rootPath stringByAppendingFormat:@"/%@", relative] stringByReplacingOccurrencesOfString:@"\\" withString:@"/"];
         UDStagedFileSource *source = [[UDStagedFileSource alloc] initWithFileURL:childURL];
         if (![self addSource:source atPath:archivePath error:error]) {

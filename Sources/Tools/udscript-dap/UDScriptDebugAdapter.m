@@ -206,7 +206,8 @@ static const int64_t UDGameAnswerTimeout = 2 * NSEC_PER_SEC;
 - (NSString *)gamePathOf:(NSString *)path {
     // UDCode's name of a game file (its UDQuakeTools extension's): quarry:/file/<path>
     if ([path hasPrefix:@"quarry:/file/"]) {
-        NSString *relative = [[NSURL URLWithString:path].path substringFromIndex:@"/file/".length];
+        // from the string: GNUstep's NSURL has no path for a scheme of its own on Windows
+        NSString *relative = [[path substringFromIndex:@"quarry:/file/".length] stringByRemovingPercentEncoding] ?: @"";
         for (NSString *loaded in _loadedScripts) {
             if ([loaded caseInsensitiveCompare:relative] == NSOrderedSame) return loaded;
         }

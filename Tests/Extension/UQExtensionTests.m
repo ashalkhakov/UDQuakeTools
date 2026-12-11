@@ -315,6 +315,39 @@ static NSString *const UQMaterial =
     }
 }
 
+/// Jedi Academy's ext_data and siege files are in their mode (in a Jedi
+/// Academy project), whose server is udscript-lsp's ext_data one.
+- (void)testExtDataFilesAreInTheirOwnMode {
+    UQExtension *extension = [[UQExtension alloc] init];
+    [extension extensionDidLoad:[NSBundle bundleForClass:[UQExtension class]]];
+    [self write:@"ud_guard\n{\n}\n" to:@"game/base/ext_data/npcs/ud.npc"];
+    [self makeTheProjectA:@"jka"];
+    UQProject *project = [self startedProject];
+    for (NSString *path in @[ @"ext_data/npcs/ud.npc", @"ext_data/sabers/ud.sab", @"ext_data/vehicles/ud.veh",
+                              @"ext_data/vehicles/weapons/ud.vwp", @"ext_data/weapons.dat", @"ext_data/items.dat",
+                              @"ext_data/Siege/Classes/ud.scl", @"ext_data/Siege/Teams/ud.team", @"maps/mp/ud.siege" ]) {
+        XCTAssertEqualObjects([project languageModeOfURL:[UQProject URLOfGamePath:path]], @"extdata", @"%@", path);
+    }
+    XCTAssertNotEqualObjects([project languageModeOfURL:[UQProject URLOfGamePath:@"ext_data/dms.dat"]], @"extdata",
+                             @"a .dat the games do not read so");
+
+    XCTAssertNotEqual([extension languageFuncForIdentifier:@"extdata"], NULL);
+    NSArray<NSString *> *idScript = [extension languageServerCommandForIdentifier:@"idscript"];
+    NSArray<NSString *> *expected = idScript ? [idScript arrayByAddingObjectsFromArray:@[ @"--language", @"extdata" ]] : nil;
+    XCTAssertEqualObjects([extension languageServerCommandForIdentifier:@"extdata"], expected, @"udscript-lsp, serving ext_data");
+    NSDictionary *info = [NSDictionary dictionaryWithContentsOfFile:
+        [[NSBundle bundleForClass:[UQExtension class]] pathForResource:@"LanguageInfo" ofType:@"plist"]];
+    NSDictionary *mode = nil;
+    for (NSDictionary *each in info[@"languageModes"]) {
+        if ([each[@"identifier"] isEqualToString:@"extdata"]) mode = each;
+    }
+    XCTAssertTrue([mode[@"fileExtensions"] containsObject:@"npc"], @"%@", mode);
+    for (NSString *key in @[ @"highlightsQueryFile", @"outlineQueryFile" ]) {
+        XCTAssertNotNil([[NSBundle bundleForClass:[UQExtension class]] pathForResource:[mode[key] stringByDeletingPathExtension] ofType:@"scm"],
+                        @"%@ is in the bundle", mode[key]);
+    }
+}
+
 /// The project's settings rewritten for @a game, its paks pk3s.
 - (void)makeTheProjectA:(NSString *)game {
     NSString *path = [_project stringByAppendingPathComponent:@"mod.qworkspace"];
@@ -329,6 +362,11 @@ static NSString *const UQMaterial =
     [self write:@"menuDef\n{\n}\n" to:@"game/base/ui/main.menu"];
     [self write:@"menuDef\n{\n}\n" to:@"game/base/ui/jamp/main.menu"];
     [self write:@"{\nmap ud_test\n}\n" to:@"game/base/scripts/ud_test.arena"];
+    [self write:@"ud_guard\n{\n}\n" to:@"game/base/ext_data/npcs/ud.npc"];
+    [self write:@"{\n}\n" to:@"game/base/ext_data/weapons.dat"];
+    [self write:@"{\n}\n" to:@"game/base/ext_data/dms.dat"];
+    [self write:@"ClassInfo\n{\n}\n" to:@"game/base/ext_data/Siege/Classes/ud.scl"];
+    [self write:@"Teams\n{\n}\n" to:@"game/base/maps/ud.siege"];
     [self makeTheProjectA:@"jka"];
     UQProject *project = [self startedProject];
     NSArray *top = [self labelsUnder:nil of:project];
@@ -344,6 +382,15 @@ static NSString *const UQMaterial =
     id env = [self child:@"env" under:[self child:@"effects" under:nil of:project] of:project];
     UDTreeItem *campfire = [project treeView:(id)nil itemForElement:[self child:@"campfire.efx" under:env of:project]];
     XCTAssertEqualObjects(campfire.resourceURL, [UQProject URLOfGamePath:@"effects/env/campfire.efx"]);
+    // ext_data's files the games read, and the siege maps
+    XCTAssertTrue([top containsObject:@"ext_data"], @"%@", top);
+    XCTAssertTrue([top containsObject:@"maps"], @"%@", top);
+    id extData = [self child:@"ext_data" under:nil of:project];
+    NSArray *inExtData = [self labelsUnder:extData of:project];
+    for (NSString *expected in @[ @"npcs", @"Siege", @"weapons.dat" ]) {
+        XCTAssertTrue([inExtData containsObject:expected], @"%@ in %@", expected, inExtData);
+    }
+    XCTAssertFalse([inExtData containsObject:@"dms.dat"], @"%@", inExtData);
 }
 
 - (void)testAQuake3TreeListsMenusPlayerConfigsAndArenas {

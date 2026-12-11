@@ -17,7 +17,10 @@ UDExtData_OBJC_FILES = \
     UDExtSabers.m \
     UDExtNPCs.m \
     UDExtDat.m \
-    UDSiegeFile.m
+    UDSiegeFile.m \
+    UDExtSource.m \
+    UDExtFileEditing.m \
+    UDExtBlockIndex.m
 
 UDExtData_INCLUDE_DIRS = $(call ud_own_includes,UDExtData)
 
@@ -25,7 +28,9 @@ UDExtData_HEADER_FILES_DIR = .
 UDExtData_HEADER_FILES = \
     UDExtReader.h \
     UDExtFile.h \
-    UDSiegeFile.h
+    UDSiegeFile.h \
+    UDExtSource.h \
+    UDExtBlockIndex.h
 
 ADDITIONAL_LIB_DIRS += $(call ud_own_lib_dirs,UDExtData)
 UDExtData_LIBRARIES_DEPEND_UPON += $(call ud_own_libs,UDExtData)

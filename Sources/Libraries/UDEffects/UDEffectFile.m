@@ -32,44 +32,18 @@
     return dialect.isMultiplayer ? _multiplayer : _singlePlayer;
 }
 
-static NSString *UDProblemKey(UDConfigProblem *problem) {
-    return [NSString stringWithFormat:@"%lu %@", (unsigned long)problem.location, problem.message];
-}
-
-/// The two games' problems, one where both have it: at one place, single
-/// player's own first, then multiplayer's, then both's.
+/// The two games' problems (UDConfigProblem's merge), and where the text
+/// ends in an open group.
 - (void)mergeProblems {
-    NSMutableSet<NSString *> *multiplayers = [NSMutableSet set];
-    for (UDConfigProblem *problem in _multiplayer.problems) [multiplayers addObject:UDProblemKey(problem)];
-    NSMutableSet<NSString *> *singles = [NSMutableSet set];
-    for (UDConfigProblem *problem in _singlePlayer.problems) [singles addObject:UDProblemKey(problem)];
-
-    NSMutableArray<UDConfigProblem *> *singleOnly = [NSMutableArray array], *multiOnly = [NSMutableArray array];
-    NSMutableArray<UDConfigProblem *> *both = [NSMutableArray array];
-    for (UDConfigProblem *problem in _singlePlayer.problems) {
-        if ([multiplayers containsObject:UDProblemKey(problem)]) {
-            [both addObject:problem];
-        } else {
-            [singleOnly addObject:[[UDConfigProblem alloc] initWithMessage:[@"Single player: " stringByAppendingString:problem.message]
-                                                                  location:problem.location error:problem.isError]];
-        }
-    }
-    for (UDConfigProblem *problem in _multiplayer.problems) {
-        if ([singles containsObject:UDProblemKey(problem)]) continue;
-        [multiOnly addObject:[[UDConfigProblem alloc] initWithMessage:[@"Multiplayer: " stringByAppendingString:problem.message]
-                                                             location:problem.location error:problem.isError]];
-    }
+    NSMutableArray<UDConfigProblem *> *problems =
+        [[UDConfigProblem problemsOfSinglePlayer:_singlePlayer.problems multiplayer:_multiplayer.problems] mutableCopy];
     if (!_complete) {
         UDGPGroup *open = [self openGroupIn:_topLevel];
         NSUInteger at = open.name ? open.name.range.location : _text.length;
-        [both addObject:[[UDConfigProblem alloc] initWithMessage:
+        [problems addObject:[[UDConfigProblem alloc] initWithMessage:
             @"This is never closed: the game reads what comes before it, and nothing from here on." location:at error:NO]];
+        [UDConfigProblem sortStably:problems];
     }
-    NSMutableArray<UDConfigProblem *> *problems = [NSMutableArray array];
-    [problems addObjectsFromArray:singleOnly];
-    [problems addObjectsFromArray:multiOnly];
-    [problems addObjectsFromArray:both];
-    UDSortProblemsStably(problems);
     _problems = problems;
 }
 

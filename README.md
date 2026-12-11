@@ -158,6 +158,20 @@ sits in UDCode, [UDCode](docs/UDCODE.md).
   In the text the effects have their own mode, with an outline of the
   primitives, completion, hover, and Jump to Definition from `playfx`,
   `emitfx`, `impactfx` and `deathfx` to the effects they name.
+- **Jedi Academy's ext_data and siege files.** NPCs, sabers, vehicles and
+  vehicle weapons, single player's `weapons.dat` and `items.dat`, and the
+  siege classes, teams and maps are listed in the project and have their
+  own mode. Each file is read as each game that reads it reads it, and what
+  either game prints is in Issues as you type, along with what they print
+  for a vehicle weapon or a team's class that no file has. Completion
+  offers the keys a block takes and the names a value can be (the games'
+  tables, and the sabers, NPCs, vehicle weapons, siege classes and teams,
+  and effects there are). Hover gives a key's values and what it does, and
+  Jump to Definition goes from a name to its block or effect. The editor
+  shows a file's blocks (a siege file's groups) and the chosen one's keys
+  in a table, a value's parts a column each, with what the key does and
+  the names its value may be to pick from; keys and blocks are added and
+  taken out, each edit writing its tokens alone, one Undo.
 - **A script editor and debugger.** `.script` files get highlighting, parse
   errors as you type, completion of events and functions with their
   arguments, help on hover, and Jump to Definition across the mod. Run starts
@@ -198,12 +212,12 @@ The plan, editor by editor: [ROADMAP.md](ROADMAP.md).
 
 | Path | What |
 |---|---|
-| `Sources/Libraries/` | The libraries, bottom up: `UDIdLib` (idLib, ported), `UDCommon` (the engine's file system and decl manager, ported), `UDArchives`, `UDImages`, `UDDecls`, `UDRenderer`, `UDMenus` (Team Arena's, RTCW's and Jedi Academy's menus, ported), `UDConfigs` (Quake 3's animation.cfg, skins and arenas, read as the game reads them), `UDWolfScripts` (RTCW's AI and entity scripts, read as the game reads them), `UDEffects` (Jedi Academy's effect files, read and played as the game reads and plays them), `UDUI` (the GUI code, ported), `UDGUIEditor`, `UDScripts`, `UDWorkspace` |
-| `Sources/Quarry/` | The extension, `UDQuakeTools.bundle`: `Extension` (what UDCode calls: the project, the custom documents, the editors' host, the Editor menu, running and debugging), and Quarry's parts in folders: `Model`, `Documents`, `Window`, `Editors`, `Preview`, `GUIEditor`, `MenuEditor` (the games' menus), `EffectEditor` (Jedi Academy's effects), `Configs` (Quake 3's configs), `Scripts` |
+| `Sources/Libraries/` | The libraries, bottom up: `UDIdLib` (idLib, ported), `UDCommon` (the engine's file system and decl manager, ported), `UDArchives`, `UDImages`, `UDDecls`, `UDRenderer`, `UDMenus` (Team Arena's, RTCW's and Jedi Academy's menus, ported), `UDConfigs` (Quake 3's animation.cfg, skins and arenas, read as the game reads them), `UDWolfScripts` (RTCW's AI and entity scripts, read as the game reads them), `UDEffects` (Jedi Academy's effect files, read and played as the game reads and plays them), `UDExtData` (Jedi Academy's ext_data and siege files, read as the games read them), `UDUI` (the GUI code, ported), `UDGUIEditor`, `UDScripts`, `UDWorkspace` |
+| `Sources/Quarry/` | The extension, `UDQuakeTools.bundle`: `Extension` (what UDCode calls: the project, the custom documents, the editors' host, the Editor menu, running and debugging), and Quarry's parts in folders: `Model`, `Documents`, `Window`, `Editors`, `Preview`, `GUIEditor`, `MenuEditor` (the games' menus), `EffectEditor` (Jedi Academy's effects), `ExtDataEditor` (its ext_data and siege files), `Configs` (Quake 3's configs), `Scripts` |
 | `Sources/PakManager/` | Pak Manager's archive browser, the extension's editor of a pak |
 | `Sources/LSPServerKit/`, `Sources/Tools/` | The language-server framework; `udpaktool`, `udscript-lsp`, `udscript-dap` |
 | `UDCodeExtension/` | The extension's manifest (`package.json`), its modes and highlights |
-| `tree-sitter-iddecl/`, `tree-sitter-idscript/`, `tree-sitter-idshader/`, `tree-sitter-wolfscript/`, `tree-sitter-efx/` | The grammars the extension's modes highlight with (decls, scripts, idTech 3 shaders, RTCW's scripts, Jedi Academy's effects) |
+| `tree-sitter-iddecl/`, `tree-sitter-idscript/`, `tree-sitter-idshader/`, `tree-sitter-wolfscript/`, `tree-sitter-efx/`, `tree-sitter-extdata/` | The grammars the extension's modes highlight with (decls, scripts, idTech 3 shaders, RTCW's scripts, Jedi Academy's effects, its ext_data and siege files) |
 | `Tests/` | Each library's unit tests; `Tests/Extension` the extension's; `Tests/Quarry` drives the editors through the extension, in a window standing in for UDCode's |
 | `docs/` | Building, UDCode, debugging scripts |
 | `.github/release/udcode.conf` | How the extension is packaged, and UDCode with it |

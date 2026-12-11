@@ -30,6 +30,72 @@
     return self.valueKinds.count ? (UDExtValueKind)self.valueKinds.firstObject.integerValue : UDExtValueIgnored;
 }
 
+- (NSString *)syntax {
+    NSMutableArray<NSString *> *values = [NSMutableArray array];
+    for (NSNumber *kind in self.valueKinds) [values addObject:[UDExtKey syntaxOfValueKind:(UDExtValueKind)kind.integerValue]];
+    return [values componentsJoinedByString:@" "];
+}
+
+- (NSUInteger)partCount {
+    if (self.valueKind == UDExtValueTriple) return 3;
+    if (self.valueKind == UDExtValueRGBA) return 4;
+    return MAX(self.valueKinds.count, 1u);
+}
+
+- (UDExtValueKind)valueKindOfPart:(NSUInteger)part {
+    UDExtValueKind kind = self.valueKind;
+    if (kind == UDExtValueTriple) return UDExtValueFloat;
+    if (kind == UDExtValueRGBA) return part == 0 ? UDExtValueRGBA : UDExtValueInt;
+    NSArray<NSNumber *> *kinds = self.valueKinds;
+    if (kinds.count == 0) return UDExtValueString;
+    return (UDExtValueKind)(part < kinds.count ? kinds[part] : kinds.lastObject).integerValue;
+}
+
++ (NSString *)syntaxOfValueKind:(UDExtValueKind)kind {
+    switch (kind) {
+        case UDExtValueInt: return @"<integer>";
+        case UDExtValueFloat: return @"<number>";
+        case UDExtValueBool: return @"<0 or 1>";
+        case UDExtValueString: return @"<text>";
+        case UDExtValueVector: return @"\"<x y z>\"";
+        case UDExtValueVehicleType: return @"<VH_ type>";
+        case UDExtValueAnim: return @"<BOTH_ animation>";
+        case UDExtValueVehicleWeapon: return @"<vehicle weapon>";
+        case UDExtValueModel: return @"<model>";
+        case UDExtValueEffect: return @"<effect>";
+        case UDExtValueShader: return @"<shader>";
+        case UDExtValueSound: return @"<sound>";
+        case UDExtValueNPC: return @"<NPC>";
+        case UDExtValueVehicleModel: return @"<player model>";
+        case UDExtValueSkins: return @"<skin|skin…>";
+        case UDExtValueBone: return @"<bone>";
+        case UDExtValueSaberType: return @"<SABER_ type>";
+        case UDExtValueSaberColor: return @"<colour>";
+        case UDExtValueSaberStyle: return @"<style>";
+        case UDExtValueSaberMove: return @"<LS_ move>";
+        case UDExtValueForcePower: return @"<FP_ power>";
+        case UDExtValueSkin: return @"<skin file>";
+        case UDExtValueSaber: return @"<saber>";
+        case UDExtValuePlayerModel: return @"<player model>";
+        case UDExtValueSurfaces: return @"<surface,surface…>";
+        case UDExtValueRGBA: return @"<r g b a, or random>";
+        case UDExtValueTeam: return @"<team>";
+        case UDExtValueClass: return @"<CLASS_ class>";
+        case UDExtValueRank: return @"<rank>";
+        case UDExtValueWeapon: return @"<WP_ weapon>";
+        case UDExtValueMoveType: return @"<move type>";
+        case UDExtValueSoundSet: return @"<sound set>";
+        case UDExtValueName: return @"<name>";
+        case UDExtValueTriple: return @"<x> <y> <z>";
+        case UDExtValueNameList: return @"<name|name…>";
+        case UDExtValueForcePowerLevels: return @"<FP_power,level|…>";
+        case UDExtValueSiegeClass: return @"<siege class>";
+        case UDExtValueSiegeTeam: return @"<siege team>";
+        case UDExtValueIgnored: return @"<anything>";
+    }
+    return @"<value>";
+}
+
 - (NSString *)description {
     return [NSString stringWithFormat:@"%@ %@", self.name, self.valueKinds];
 }
@@ -69,6 +135,18 @@
 
 - (NSString *)description {
     return [NSString stringWithFormat:@"%@ %@", self.name, self.entries];
+}
+
+- (void)followEdit:(UDTextEdit *)edit {
+    [self.nameToken followEdit:edit];
+    if (self.openToken != self.nameToken) [self.openToken followEdit:edit];
+    [self.closeToken followEdit:edit];
+    for (UDExtEntry *entry in self.entries) {
+        [entry.keyToken followEdit:edit];
+        for (UDConfigToken *token in entry.valueTokens) [token followEdit:edit];
+    }
+    for (UDConfigProblem *problem in self.problems) [problem followEdit:edit];
+    self.range = [edit rangeAfter:self.range];
 }
 
 @end
@@ -147,9 +225,8 @@
         [self _readDat];
         return;
     }
-    UDExtReader *walk = [[UDExtReader alloc] initWithText:self.text parseName:@""];
-    UDExtReader *reader = [[UDExtReader alloc] initWithText:self.text parseName:@""];
-    reader.singlePlayer = walk.singlePlayer = self.game == UDExtGameSinglePlayer;
+    UDExtReader *walk = [self _readerOf:self.text];
+    UDExtReader *reader = [self _readerOf:self.text];
     NSMutableArray<UDExtBlock *> *blocks = [NSMutableArray array];
     const char *p = walk.start;
     while ( p )
@@ -159,25 +236,40 @@
         {
             break;
         }
-        UDConfigToken *nameToken = walk.lastToken;
-        UDExtBlockBuilder *builder = [[UDExtBlockBuilder alloc] initWithNameToken:nameToken reader:reader];
-        const char *after = reader.start + NSMaxRange(nameToken.range);
-        [reader beginParseSession:@""];
-        [reader setLine:UDConfigLineAt(self.text, nameToken.range.location)];
-        builder.valid = [self _readBlock:builder from:after];
-        if ( self.game == UDExtGameSinglePlayer )
-        {
-            UDX_SkipBracedSectionSP( walk, &p );
-        }
-        else
-        {
-            UDX_SkipBracedSection( walk, &p, 0 );
-        }
-        NSUInteger end = p ? [walk locationOf:p] : self.text.length;
-        UDExtBlock *block = [builder blockEndingAt:end];
-        [blocks addObject:block];
+        [blocks addObject:[self _blockNamedBy:walk.lastToken reader:reader walk:walk p:&p]];
     }
     [self _setBlocks:blocks problems:reader.problems];
+}
+
+- (void)_setText:(NSData *)text {
+    _text = [text copy];
+}
+
+- (UDExtReader *)_readerOf:(NSData *)text {
+    UDExtReader *reader = [[UDExtReader alloc] initWithText:text parseName:@""];
+    reader.singlePlayer = self.game == UDExtGameSinglePlayer;
+    return reader;
+}
+
+/// The block @a nameToken names, read by @a reader as if it were wanted;
+/// @a walk's *p (after the name) past its braced section.
+- (UDExtBlock *)_blockNamedBy:(UDConfigToken *)nameToken reader:(UDExtReader *)reader walk:(UDExtReader *)walk
+                            p:(const char **)p {
+    UDExtBlockBuilder *builder = [[UDExtBlockBuilder alloc] initWithNameToken:nameToken reader:reader];
+    const char *after = reader.start + NSMaxRange(nameToken.range);
+    [reader beginParseSession:@""];
+    [reader setLine:UDConfigLineAt(self.text, nameToken.range.location)];
+    builder.valid = [self _readBlock:builder from:after];
+    if ( self.game == UDExtGameSinglePlayer )
+    {
+        UDX_SkipBracedSectionSP( walk, p );
+    }
+    else
+    {
+        UDX_SkipBracedSection( walk, p, 0 );
+    }
+    NSUInteger end = *p ? [walk locationOf:*p] : self.text.length;
+    return [builder blockEndingAt:end];
 }
 
 - (void)_setBlocks:(NSArray<UDExtBlock *> *)blocks problems:(NSArray<UDConfigProblem *> *)problems {
@@ -209,6 +301,7 @@
     if (self) {
         _nameToken = nameToken;
         _reader = reader;
+        _problemMark = reader.problems.count;
         _entries = [NSMutableArray array];
     }
     return self;
@@ -247,6 +340,8 @@
     NSUInteger stop = self.closeToken ? NSMaxRange(self.closeToken.range) : MAX(end, NSMaxRange(self.nameToken.range));
     block.range = NSMakeRange(start, stop - start);
     block.isValid = self.valid;
+    NSArray<UDConfigProblem *> *problems = self.reader.problems;
+    block.problems = [problems subarrayWithRange:NSMakeRange(self.problemMark, problems.count - self.problemMark)];
     return block;
 }
 

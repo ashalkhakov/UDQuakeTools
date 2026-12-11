@@ -13,6 +13,7 @@ include $(UDLIBS_DIR)/Libraries.make
 UDExtDataTests_OBJC_FILES = \
     UDExtFileTests.m \
     UDSiegeFileTests.m \
+    UDExtSourceTests.m \
     UDExtDataRetailTests.m
 
 UDExtDataTests_INCLUDE_DIRS = \

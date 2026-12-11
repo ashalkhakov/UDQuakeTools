@@ -69,6 +69,7 @@ QUARRY_OBJC_FILES = \
     EffectEditor/UDEffectTimelineView.m \
     EffectEditor/UDEffectStageView.m \
     EffectEditor/UDEffectEditorViewController.m \
+    ExtDataEditor/UDExtDataEditorViewController.m \
     Configs/UDConfigEditing.m \
     Configs/UDAnimationConfigEditorViewController.m \
     Configs/UDModelSkinEditorViewController.m \
@@ -85,7 +86,8 @@ QUARRY_C_FILES = \
     ../../tree-sitter-iddecl/src/parser.c \
     ../../tree-sitter-idshader/src/parser.c \
     ../../tree-sitter-wolfscript/src/parser.c \
-    ../../tree-sitter-efx/src/parser.c
+    ../../tree-sitter-efx/src/parser.c \
+    ../../tree-sitter-extdata/src/parser.c
 
 QUARRY_RESOURCE_FILES = \
     Quarry.png \
@@ -107,6 +109,7 @@ QUARRY_RESOURCE_FILES = \
     Resources/UDAnimationConfigView.xib \
     Resources/UDModelSkinView.xib \
     Resources/UDArenaView.xib \
+    Resources/UDExtDataView.xib \
     Resources/UDTransportBar.xib \
     Resources/UDGuiEditorOptions.xib \
     Resources/UDReferencePicker.xib \
@@ -127,4 +130,6 @@ QUARRY_RESOURCE_FILES = \
     ../../UDCodeExtension/Resources/highlights-wolfscript.scm \
     ../../UDCodeExtension/Resources/outline-wolfscript.scm \
     ../../UDCodeExtension/Resources/highlights-efx.scm \
-    ../../UDCodeExtension/Resources/outline-efx.scm
+    ../../UDCodeExtension/Resources/outline-efx.scm \
+    ../../UDCodeExtension/Resources/highlights-extdata.scm \
+    ../../UDCodeExtension/Resources/outline-extdata.scm

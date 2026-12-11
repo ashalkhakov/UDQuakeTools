@@ -17,6 +17,7 @@
 #import "UDAnimationConfigEditorViewController.h"
 #import "UDModelSkinEditorViewController.h"
 #import "UDArenaEditorViewController.h"
+#import "UDExtDataEditorViewController.h"
 #import "UDEffectEditorViewController.h"
 #import "UDTransportController.h"
 #import "UDBaseEditorViewController.h"
@@ -28,6 +29,7 @@ const TSLanguage *tree_sitter_iddecl(void);
 const TSLanguage *tree_sitter_idshader(void);
 const TSLanguage *tree_sitter_wolfscript(void);
 const TSLanguage *tree_sitter_efx(void);
+const TSLanguage *tree_sitter_extdata(void);
 
 /// The README's screenshots asked for ($UQ_OPEN): editors are remembered for it.
 static BOOL UQScreenshotScene(void) {
@@ -64,17 +66,19 @@ static BOOL UQScreenshotScene(void) {
     if ([identifier isEqualToString:@"idshader"]) return tree_sitter_idshader;
     if ([identifier isEqualToString:@"wolfscript"]) return tree_sitter_wolfscript;
     if ([identifier isEqualToString:@"efx"]) return tree_sitter_efx;
+    if ([identifier isEqualToString:@"extdata"]) return tree_sitter_extdata;
     return NULL;
 }
 
 /// udscript-lsp, beside the bundle's binary ($UD_SCRIPT_LSP, a test's): it
 /// reads the game from the project's .qworkspace (initialize's rootUri);
 /// "--language rtcw" serves RTCW's .ai and .script, "--language efx" Jedi
-/// Academy's effect files.
+/// Academy's effect files, "--language extdata" its ext_data and siege files.
 - (NSArray<NSString *> *)languageServerCommandForIdentifier:(NSString *)identifier {
     NSString *language = nil;
     if ([identifier isEqualToString:@"wolfscript"]) language = @"rtcw";
     else if ([identifier isEqualToString:@"efx"]) language = @"efx";
+    else if ([identifier isEqualToString:@"extdata"]) language = @"extdata";
     else if (![identifier isEqualToString:@"idscript"]) return nil;
     NSString *tool = NSProcessInfo.processInfo.environment[@"UD_SCRIPT_LSP"]
         ?: [_bundle pathForAuxiliaryExecutable:@"udscript-lsp"];
@@ -232,6 +236,7 @@ static BOOL UQScreenshotScene(void) {
         case UQSourceKindSkin: return [UDModelSkinEditorViewController class];
         case UQSourceKindArenas: return [UDArenaEditorViewController class];
         case UQSourceKindEffect: return [UDEffectEditorViewController class];
+        case UQSourceKindExtData: return [UDExtDataEditorViewController class];
         case UQSourceKindNone: return Nil;
     }
     return Nil;

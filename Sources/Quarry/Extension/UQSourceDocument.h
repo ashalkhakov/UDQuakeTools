@@ -42,6 +42,7 @@ typedef NS_ENUM(NSInteger, UQSourceKind) {
     UQSourceKindSkin,
     UQSourceKindArenas,
     UQSourceKindEffect,
+    UQSourceKindExtData,
 };
 
 @interface UQSourceDocument : NSObject <UDCustomDocument>

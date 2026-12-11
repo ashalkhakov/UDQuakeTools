@@ -97,6 +97,16 @@ typedef NS_ENUM(NSInteger, UDExtValueKind) {
 @property (nonatomic, readonly) UDExtGame games;
 /// The names its value is one of (VehicleTable's, animTable's), nil for any.
 @property (nonatomic, readonly, nullable) NSArray<NSString *> *names;
+/// Its values as they are written: "<number>", "<x y z>", "<saber>" …
+@property (nonatomic, readonly, copy) NSString *syntax;
+/// How many tokens its value is written in: three for a triple, four for
+/// an RGBA, else one a value kind.
+@property (nonatomic, readonly) NSUInteger partCount;
+/// What its token at @a part is (a triple's and an RGBA's numbers: a
+/// float, an RGBA's first: an RGBA).
+- (UDExtValueKind)valueKindOfPart:(NSUInteger)part;
+/// What a value of @a kind is, as it is written ("<number>", "<saber>" …).
++ (NSString *)syntaxOfValueKind:(UDExtValueKind)kind;
 @end
 
 /// A key as a block has it: its token, its values' (as many as were read),
@@ -126,6 +136,8 @@ typedef NS_ENUM(NSInteger, UDExtValueKind) {
 @property (nonatomic, readonly) NSRange range;
 /// Whether its kind's reader takes it (ParseParms' qtrue, its index).
 @property (nonatomic, readonly) BOOL isValid;
+/// What the game printed reading it.
+@property (nonatomic, readonly) NSArray<UDConfigProblem *> *problems;
 /// Its last entry of @a key (case ignored), nil for none.
 - (nullable UDExtEntry *)entryNamed:(NSString *)key;
 @end

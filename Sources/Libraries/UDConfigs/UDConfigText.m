@@ -46,6 +46,53 @@
     _location = [edit rangeAfter:NSMakeRange(_location, 0)].location;
 }
 
+static NSString *UDProblemKey(UDConfigProblem *problem) {
+    return [NSString stringWithFormat:@"%lu %@", (unsigned long)problem.location, problem.message];
+}
+
++ (NSArray<UDConfigProblem *> *)problemsOfSinglePlayer:(NSArray<UDConfigProblem *> *)singlePlayer
+                                           multiplayer:(NSArray<UDConfigProblem *> *)multiplayer {
+    NSMutableSet<NSString *> *multiplayers = [NSMutableSet set];
+    for (UDConfigProblem *problem in multiplayer) [multiplayers addObject:UDProblemKey(problem)];
+    NSMutableSet<NSString *> *singles = [NSMutableSet set];
+    for (UDConfigProblem *problem in singlePlayer) [singles addObject:UDProblemKey(problem)];
+
+    NSMutableArray<UDConfigProblem *> *singleOnly = [NSMutableArray array], *multiOnly = [NSMutableArray array];
+    NSMutableArray<UDConfigProblem *> *both = [NSMutableArray array];
+    for (UDConfigProblem *problem in singlePlayer) {
+        if ([multiplayers containsObject:UDProblemKey(problem)]) {
+            [both addObject:problem];
+        } else {
+            [singleOnly addObject:[[UDConfigProblem alloc] initWithMessage:[@"Single player: " stringByAppendingString:problem.message]
+                                                                  location:problem.location error:problem.isError]];
+        }
+    }
+    for (UDConfigProblem *problem in multiplayer) {
+        if ([singles containsObject:UDProblemKey(problem)]) continue;
+        [multiOnly addObject:[[UDConfigProblem alloc] initWithMessage:[@"Multiplayer: " stringByAppendingString:problem.message]
+                                                             location:problem.location error:problem.isError]];
+    }
+    NSMutableArray<UDConfigProblem *> *problems = [NSMutableArray array];
+    [problems addObjectsFromArray:singleOnly];
+    [problems addObjectsFromArray:multiOnly];
+    [problems addObjectsFromArray:both];
+    [self sortStably:problems];
+    return problems;
+}
+
++ (void)sortStably:(NSMutableArray<UDConfigProblem *> *)problems {
+    // an insertion sort: they are few, and mostly in order already
+    for (NSUInteger i = 1; i < problems.count; i++) {
+        UDConfigProblem *problem = problems[i];
+        NSUInteger j = i;
+        while (j > 0 && problems[j - 1].location > problem.location) j--;
+        if (j != i) {
+            [problems removeObjectAtIndex:i];
+            [problems insertObject:problem atIndex:j];
+        }
+    }
+}
+
 - (NSString *)description {
     return [NSString stringWithFormat:@"@%lu: %@%@", (unsigned long)self.location, self.error ? @"error: " : @"", self.message];
 }

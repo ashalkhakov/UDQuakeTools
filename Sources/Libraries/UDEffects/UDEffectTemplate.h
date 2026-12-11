@@ -93,7 +93,4 @@ typedef struct {
 
 @end
 
-/// @a problems by their places, those at one place in the order they came.
-void UDSortProblemsStably(NSMutableArray<UDConfigProblem *> *problems);
-
 NS_ASSUME_NONNULL_END

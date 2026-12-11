@@ -4,6 +4,7 @@
 
 #import "UQProject.h"
 #import "UDWolfScriptLanguage.h"
+#import "UDExtSource.h"
 #import "UDGameWorkspace.h"
 #import "UDWorkspaceManager.h"
 #import "UDPathTree.h"
@@ -288,8 +289,9 @@ static NSString *UQEditorText(NSString *text) {
         return [UDWolfScriptLanguage languageOfPath:path] ? @"wolfscript" : @"plaintext";
     }
     if ([extension isEqualToString:@"script"]) return @"idscript";
-    // Jedi Academy's effects (UDEffects)
+    // Jedi Academy's effects (UDEffects), its ext_data and siege files (UDExtData)
     if ([extension isEqualToString:@"efx"]) return @"efx";
+    if (path && _workspace.game == UDGameTypeJediAcademy && [UDExtSource isSourcePath:path]) return @"extdata";
     if (path) return [[UDLanguageModeRegistry sharedRegistry] modeForFileURL:[NSURL fileURLWithPath:path]].identifier;
     if (!typeName) return @"iddecl";
     return [UDBaseEditorViewController languageForDeclType:[_workspace.declManager declTypeFromName:typeName]];
@@ -316,8 +318,15 @@ static NSString *UQEditorText(NSString *text) {
             // characters' and entities' scripts
             return @[ @[ @"ui", @".menu" ], @[ @"ui_mp", @".menu" ], @[ @"maps", @".ai" ], @[ @"maps", @".script" ] ];
         case UDGameTypeJediAcademy:
-            // the menus (multiplayer's in ui/jamp), the effects
-            return @[ @[ @"ui", @".menu" ], @[ @"effects", @".efx" ] ];
+            // the menus (multiplayer's in ui/jamp), the effects, ext_data's
+            // NPCs, sabers, vehicles and their weapons, single player's
+            // weapons and items, and the siege classes, teams and maps
+            return @[ @[ @"ui", @".menu" ], @[ @"effects", @".efx" ],
+                      @[ @"ext_data/npcs", @".npc" ], @[ @"ext_data/sabers", @".sab" ],
+                      @[ @"ext_data/vehicles", @".veh" ], @[ @"ext_data/vehicles/weapons", @".vwp" ],
+                      @[ @"ext_data", @".dat", @"weapons.dat" ], @[ @"ext_data", @".dat", @"items.dat" ],
+                      @[ @"ext_data/Siege/Classes", @".scl" ], @[ @"ext_data/Siege/Teams", @".team" ],
+                      @[ @"maps", @".siege" ] ];
         default:
             return @[ @[ @"script", @".script" ], @[ @"guis", @".gui" ] ];
     }

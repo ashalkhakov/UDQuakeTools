@@ -18,7 +18,7 @@ added beside it, by the same rules.
 
 | Role | Here |
 |---|---|
-| **Information holder** knows facts and answers questions about them | a file as the game reads it (`UDEffectFile`, `UDWolfScript`, `UDAnimationConfig`, `UDSkin`, `UDInfoFile`, `UDExtFile`, `UDSiegeFile`, a menu's `UDMenuWindow`s), its parts (`UDGPGroup`, `UDGPValue`, `UDConfigToken`, `UDExtBlock`, `UDExtEntry`, `UDExtKey`, `UDSiegeGroup`, `UDSiegePair`, `UDEffectTemplate`, `UDPrimitiveTemplate`), the decls' managed objects (`UDDecl*`), `UDArchive`, `UDGame`, a language's words (`UDEffectDialect`, `UDWolfScriptLanguage`, `UDMenuDialect`, `UDMenuScriptCommand`, `UDMenuCvar`), a menu script's statements (`UDMenuScript`) |
+| **Information holder** knows facts and answers questions about them | a file as the game reads it (`UDEffectFile`, `UDWolfScript`, `UDAnimationConfig`, `UDSkin`, `UDInfoFile`, `UDExtFile`, `UDSiegeFile`, `UDExtSource`, a menu's `UDMenuWindow`s), its parts (`UDGPGroup`, `UDGPValue`, `UDConfigToken`, `UDExtBlock`, `UDExtEntry`, `UDExtKey`, `UDSiegeGroup`, `UDSiegePair`, `UDExtPlace`, `UDEffectTemplate`, `UDPrimitiveTemplate`), the decls' managed objects (`UDDecl*`), `UDArchive`, `UDGame`, a language's words (`UDEffectDialect`, `UDWolfScriptLanguage`, `UDMenuDialect`, `UDMenuScriptCommand`, `UDMenuCvar`), a menu script's statements (`UDMenuScript`) |
 | **Structurer** keeps objects and the links between them | `idFileSystem` (the search paths and paks), `idDeclManager` (the decls by type and name), `UDGameWorkspace` (a game's settings and engine), `UDMenuDisplay` (the menus loaded), `UDArchiveEditor` (a pak's working copy), `UQProject` (a window's project and its URLs), `UDPathTree` |
 | **Service provider** does one kind of work on request | the ported parsers (`idLexer`, `idParser`, `UDShaderParser`, `UDMaterialParser`, `UDMenuSource`, `UDGPGroup`'s reading, `UDExtReader`), the renderers (`UDShaderRenderer`, `UDSoftwareRenderer`, `UDGuiGLView`), `UDEffectSystem`, `UDDeclTextChecker`, `UDScriptIndex`, `UDZipWriter` |
 | **Coordinator** runs a process by asking others, deciding little | the players (`UDGuiPlayer`, `UDMenuPlayer`, `UDEffectPreview`, `UDShaderPreview`, `UDParticlePreview`), `UQExtension`, `UQCommands`, `UQBuildSystem`, the language servers (`UDGameLanguageServer` and its subclasses) |
@@ -241,6 +241,30 @@ added beside it, by the same rules.
 - **Decides:** a file's kind by its path, a group's role (ClassInfo,
   Classes, Teams, the teams Teams names, their ObjectiveN).
 
+### Ext_data and siege source (`UDExtSource`, `UDExtPlace`)
+- **Knows:** a file of either kind as each game that reads it reads it (an
+  `UDExtFile` each, or the `UDSiegeFile`), their problems as one list
+  (`UDConfigProblem`'s merge: one where both games print it, else marked
+  with its game), its blocks' names, and what is at a place in it
+  (`UDExtPlace`: a block's name, a key and the keys the block takes, a
+  value and what it is).
+- **Decides:** where the blocks a value names are (an NPC's, a saber's, a
+  vehicle weapon's, a siege class's or team's folder); what the games print
+  for a vehicle weapon or a team's class no other file has.
+- **Does:** makes an edit of a section's row (a value's part, a key, a
+  key added or taken out) or of a block (added, taken out, put back) in
+  its text, re-reading only the block edited in each game (the others
+  follow it) or, a siege file, the file.
+- **Collaborates with:** `UDExtFile`, `UDSiegeFile`, and an `UDExtBlocks`
+  (an `UDExtBlockIndex`) for the other files' blocks.
+
+### Block index (`UDExtBlockIndex`, `UDExtNamedBlock`)
+- **Knows:** the blocks a value can name (NPCs, sabers, vehicle weapons,
+  siege classes and teams) in the files an `UDExtFiles` (the language
+  server, the editor) lists, in the order the games load them; read once
+  until told to forget.
+- **Collaborates with:** `UDExtSource` (which says where each kind is).
+
 ### RTCW script (`UDWolfScript`, `UDWolfScriptLanguage`)
 - **Knows:** a map script's blocks, events and actions as the AI cast's or
   the entities' parser reads them, where it stops; the events and actions
@@ -249,8 +273,9 @@ added beside it, by the same rules.
 ### Project (`UQProject`)
 - **Knows:** its folder's `.qworkspace`, its workspace, the decls' tree, the
   `quarry:` URLs of decls and game files.
-- **Decides:** a file's language mode (an `.efx` in a Jedi Academy project,
-  a map's `.ai` in an RTCW one).
+- **Decides:** a file's language mode (an `.efx`, an ext_data or siege
+  file in a Jedi Academy project, a map's `.ai` in an RTCW one), and which
+  of a game's files the tree lists.
 - **Collaborates with:** `UDGameWorkspace`, UDCode's project system.
 
 ### Extension (`UQExtension`)
@@ -261,7 +286,7 @@ added beside it, by the same rules.
 
 ### Source document (`UQSourceDocument`)
 - **Knows:** a game file's text as UDCode holds it, and its kind (a GUI, a
-  menu, a config, an effect).
+  menu, a config, an effect, an ext_data or siege file).
 - **Decides:** which kind a path is in a game (`+kindOfPath:inWorkspace:`).
 
 ### Editor host (`UQEditorHost`)
@@ -273,8 +298,8 @@ added beside it, by the same rules.
 - **Does:** makes a view's `UDTextEdit` in the text, the text's own undo off;
   reads the text again when the source was typed in; shows problems as Issues.
 - **Subclasses (controllers):** the menu editor, the config editors, the
-  effect editor: each asks its file's object for the edit, registers its
-  Undo by place, and shows the object again.
+  effect editor, the ext_data editor: each asks its file's object for the
+  edit, registers its Undo by place, and shows the object again.
 
 ### Effect editor (`UDEffectEditorViewController`)
 - **Does:** shows the effect file's primitives (a table and a timeline),
@@ -288,6 +313,17 @@ added beside it, by the same rules.
 - **Collaborates with:** `UDEffectFile`, `UDEffectDialect`, `UDEffectPreview`,
   `UDEffectTimelineView`, `UDEffectStageView`, the inspector's views,
   `UDReferencePicker`, `UDTransportController`.
+
+### Ext_data editor (`UDExtDataEditorViewController`)
+- **Does:** shows the file's blocks (a siege file's groups), the chosen
+  one's rows (a key, its value a token a column), the chosen key's syntax
+  and what it does, and the names its value may be (the games' tables, the
+  index's blocks, the effects there are); turns a value or key typed, a
+  name picked, a key added from the ones the block takes, a key or block
+  taken out or added into the source's edits, one Undo each (the text
+  replaced put back), a number checked as its key reads it first.
+- **Collaborates with:** `UDExtSource`, `UDExtBlockIndex` (its
+  `UDExtFiles` is the workspace's file system, this file as it is now).
 
 ### Menu editor (`UDMenuEditorViewController`)
 - **Does:** runs a menu file's menus (`UDMenuPlayer`), or designs the open
@@ -343,7 +379,7 @@ added beside it, by the same rules.
 - **Does:** turn the mouse into selections, moves and sizes of a GUI's
   windows or a menu's items, and tell their editor which rects to write.
 
-### Language servers (`UDGameLanguageServer`, `UDScriptLanguageServer`, `UDWolfScriptLanguageServer`, `UDEffectLanguageServer`)
+### Language servers (`UDGameLanguageServer`, `UDScriptLanguageServer`, `UDWolfScriptLanguageServer`, `UDEffectLanguageServer`, `UDExtDataLanguageServer`)
 - **Does:** answer a client over LSP by asking the readers: diagnostics
   from their problems, completion and hover from the languages' words,
   definitions from the files' names; the base class turns places into

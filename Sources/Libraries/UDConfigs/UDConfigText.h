@@ -34,6 +34,13 @@ NS_ASSUME_NONNULL_BEGIN
 /// The line it is on in @a text (1 for the first).
 - (int)lineIn:(NSData *)text;
 - (void)followEdit:(UDTextEdit *)edit;
+/// Jedi Academy's two games' problems of one text, one where both have it:
+/// at one place, single player's own first ("Single player: …"), then
+/// multiplayer's ("Multiplayer: …"), then both's, in the text's order.
++ (NSArray<UDConfigProblem *> *)problemsOfSinglePlayer:(NSArray<UDConfigProblem *> *)singlePlayer
+                                           multiplayer:(NSArray<UDConfigProblem *> *)multiplayer;
+/// @a problems in the text's order, those at one place as they were.
++ (void)sortStably:(NSMutableArray<UDConfigProblem *> *)problems;
 @end
 
 /// @a text's bytes and a 0 after them: the engine's buffer.

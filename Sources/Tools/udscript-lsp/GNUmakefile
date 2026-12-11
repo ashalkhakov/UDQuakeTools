@@ -9,7 +9,7 @@ include $(GNUSTEP_MAKEFILES)/common.make
 UDLIBS_DIR = ../../Libraries
 include $(UDLIBS_DIR)/Libraries.make
 
-udscript-lsp_OBJC_FILES = main.m UDGameLanguageServer.m UDScriptLanguageServer.m UDWolfScriptLanguageServer.m UDEffectLanguageServer.m
+udscript-lsp_OBJC_FILES = main.m UDGameLanguageServer.m UDScriptLanguageServer.m UDWolfScriptLanguageServer.m UDEffectLanguageServer.m UDExtDataLanguageServer.m
 
 udscript-lsp_INCLUDE_DIRS = $(UDLIBS_INCLUDE_DIRS) -I../../LSPServerKit
 

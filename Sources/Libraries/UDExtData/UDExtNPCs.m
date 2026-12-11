@@ -69,11 +69,14 @@ NSArray<UDExtKey *> *UDExtNPCKeys(void) {
         UDExtValueKind kindSP = row->handPorted ? UDHandPortedKind(row->name) : row->kindSP;
         UDExtValueKind kindMP = row->handPorted ? UDHandPortedKind(row->name) : row->kindMP;
         if (family && row->readSP == UDExtNPCReadAbsent) kindSP = family->color ? UDExtValueSaberColor : UDExtValueFloat;
-        if (games == UDExtGameBoth && kindSP != kindMP) {
-            [keys addObject:UDExtMakeKey(@(row->name), @[@(kindSP)], @"", UDExtGameSinglePlayer,
-                                         UDExtNamesOfValueKind(kindSP, UDExtGameSinglePlayer))];
-            [keys addObject:UDExtMakeKey(@(row->name), @[@(kindMP)], @"", UDExtGameMultiplayer,
-                                         UDExtNamesOfValueKind(kindMP, UDExtGameMultiplayer))];
+        // a key each game reads as a different thing (or looks up in its own
+        // table: playerTeam's TEAM_ and NPCTEAM_ names) is each game's own
+        NSArray<NSString *> *namesSP = UDExtNamesOfValueKind(kindSP, UDExtGameSinglePlayer);
+        NSArray<NSString *> *namesMP = UDExtNamesOfValueKind(kindMP, UDExtGameMultiplayer);
+        BOOL sameNames = namesSP == namesMP || [namesSP isEqualToArray:namesMP];
+        if (games == UDExtGameBoth && (kindSP != kindMP || !sameNames)) {
+            [keys addObject:UDExtMakeKey(@(row->name), @[@(kindSP)], @"", UDExtGameSinglePlayer, namesSP)];
+            [keys addObject:UDExtMakeKey(@(row->name), @[@(kindMP)], @"", UDExtGameMultiplayer, namesMP)];
             continue;
         }
         UDExtValueKind kind = games & UDExtGameMultiplayer ? kindMP : kindSP;

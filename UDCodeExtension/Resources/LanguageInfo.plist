@@ -486,6 +486,95 @@
 				</array>
 			</array>
 		</dict>
+		<dict>
+			<key>autoCloseBefore</key>
+			<string>;:.,=}])`"' 
+	</string>
+			<key>autoClosingPairs</key>
+			<array>
+				<dict>
+					<key>close</key>
+					<string>}</string>
+					<key>open</key>
+					<string>{</string>
+				</dict>
+				<dict>
+					<key>close</key>
+					<string>"</string>
+					<key>notIn</key>
+					<array>
+						<string>string</string>
+					</array>
+					<key>open</key>
+					<string>"</string>
+				</dict>
+				<dict>
+					<key>close</key>
+					<string> */</string>
+					<key>notIn</key>
+					<array>
+						<string>string</string>
+					</array>
+					<key>open</key>
+					<string>/*</string>
+				</dict>
+			</array>
+			<key>brackets</key>
+			<array>
+				<array>
+					<string>{</string>
+					<string>}</string>
+				</array>
+			</array>
+			<key>comments</key>
+			<dict>
+				<key>blockComment</key>
+				<array>
+					<string>/*</string>
+					<string>*/</string>
+				</array>
+				<key>lineComment</key>
+				<string>//</string>
+			</dict>
+			<key>displayName</key>
+			<string>Jedi Academy Data</string>
+			<key>fileExtensions</key>
+			<array>
+				<string>npc</string>
+				<string>sab</string>
+				<string>veh</string>
+				<string>vwp</string>
+				<string>scl</string>
+				<string>team</string>
+				<string>siege</string>
+			</array>
+			<key>highlightsQueryFile</key>
+			<string>highlights-extdata.scm</string>
+			<key>identifier</key>
+			<string>extdata</string>
+			<key>languageServerSchemes</key>
+			<array>
+				<string>file</string>
+				<string>quarry</string>
+			</array>
+			<key>lspLanguageID</key>
+			<string>extdata</string>
+			<key>outlineQueryFile</key>
+			<string>outline-extdata.scm</string>
+			<key>reportsParseErrors</key>
+			<true/>
+			<key>surroundingPairs</key>
+			<array>
+				<array>
+					<string>{</string>
+					<string>}</string>
+				</array>
+				<array>
+					<string>"</string>
+					<string>"</string>
+				</array>
+			</array>
+		</dict>
 	</array>
 </dict>
 </plist>

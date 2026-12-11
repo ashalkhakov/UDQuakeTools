@@ -191,6 +191,14 @@ static BOOL UDNamesTheBlock(const char *key) {
 	}
 }
 
+- (UDExtBlock *)_datBlockOpenedBy:(UDConfigToken *)open reader:(UDExtReader *)reader holdBuf:(const char **)holdBuf {
+	UDExtBlockBuilder *block = [[UDExtBlockBuilder alloc] initWithNameToken:open reader:reader];
+	block.openToken = open;
+	block.valid = [self _readDatBlock:block holdBuf:holdBuf];
+	NSUInteger end = *holdBuf ? [reader locationOf:*holdBuf] : self.text.length;
+	return [block blockEndingAt:end];
+}
+
 /// WP_ParseParms, IT_ParseParms: the blocks, each '{' at the top; what is
 /// not one is passed over.
 - (void)_readDat {
@@ -208,12 +216,7 @@ static BOOL UDNamesTheBlock(const char *key) {
 
 		if ( UDX_Same( token, "{" ) )
 		{
-			UDConfigToken *open = reader.lastToken;
-			UDExtBlockBuilder *block = [[UDExtBlockBuilder alloc] initWithNameToken:open reader:reader];
-			[block noteBrace:mark];
-			block.valid = [self _readDatBlock:block holdBuf:&holdBuf];
-			NSUInteger end = holdBuf ? [reader locationOf:holdBuf] : self.text.length;
-			[blocks addObject:[block blockEndingAt:end]];
+			[blocks addObject:[self _datBlockOpenedBy:[reader tokensSince:mark].firstObject reader:reader holdBuf:&holdBuf]];
 		}
 	}
 	[self _setBlocks:blocks problems:reader.problems];

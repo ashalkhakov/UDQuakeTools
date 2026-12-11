@@ -2,11 +2,12 @@
  * udscript-lsp — the language server for a mod's scripts.
  *
  * Usage:
- *   udscript-lsp [--language rtcw|efx] [--settings <json>]
+ *   udscript-lsp [--language rtcw|efx|extdata] [--settings <json>]
  *
  * --language rtcw serves Return to Castle Wolfenstein's .ai and .script
  * (UDWolfScriptLanguageServer), --language efx Jedi Academy's effect files
- * (UDEffectLanguageServer); without it, idScript (UDScriptLanguageServer).
+ * (UDEffectLanguageServer), --language extdata its ext_data and siege files
+ * (UDExtDataLanguageServer); without it, idScript (UDScriptLanguageServer).
  * --settings is a workspace's settings, as its file holds them (fs_basepath,
  * fs_game, ...): the scripts are that workspace's file system's. Without it,
  * the workspace of the .qworkspace in the folder "initialize" names (UDCode's
@@ -19,6 +20,7 @@
 #import "UDScriptLanguageServer.h"
 #import "UDWolfScriptLanguageServer.h"
 #import "UDEffectLanguageServer.h"
+#import "UDExtDataLanguageServer.h"
 #import "UDGameWorkspace.h"
 #import "UDStandardStreams.h"
 
@@ -29,7 +31,8 @@ int main(int argc, const char *argv[]) {
         const char *language = NULL;
         for (int i = 1; i < argc; i++) {
             if (strcmp(argv[i], "--language") == 0 && i + 1 < argc
-                && (strcmp(argv[i + 1], "rtcw") == 0 || strcmp(argv[i + 1], "efx") == 0)) {
+                && (strcmp(argv[i + 1], "rtcw") == 0 || strcmp(argv[i + 1], "efx") == 0
+                    || strcmp(argv[i + 1], "extdata") == 0)) {
                 language = argv[++i];
             } else if (strcmp(argv[i], "--settings") == 0 && i + 1 < argc) {
                 NSData *json = [@(argv[++i]) dataUsingEncoding:NSUTF8StringEncoding];
@@ -40,7 +43,7 @@ int main(int argc, const char *argv[]) {
                 }
                 workspace = [[UDGameWorkspace alloc] initWithDictionary:settings rootDirectory:settings[@"fs_basepath"] ?: @""];
             } else {
-                fprintf(stderr, "Usage: udscript-lsp [--language rtcw|efx] [--settings <json>]\n");
+                fprintf(stderr, "Usage: udscript-lsp [--language rtcw|efx|extdata] [--settings <json>]\n");
                 return 2;
             }
         }
@@ -55,6 +58,8 @@ int main(int argc, const char *argv[]) {
             server = [[UDWolfScriptLanguageServer alloc] initWithFileSystem:workspace.fileSystem];
         } else if (language && strcmp(language, "efx") == 0) {
             server = [[UDEffectLanguageServer alloc] initWithFileSystem:workspace.fileSystem];
+        } else if (language && strcmp(language, "extdata") == 0) {
+            server = [[UDExtDataLanguageServer alloc] initWithFileSystem:workspace.fileSystem];
         } else {
             server = [[UDScriptLanguageServer alloc] initWithFileSystem:workspace.fileSystem];
         }

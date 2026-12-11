@@ -40,7 +40,7 @@ Xcode project (a framework target, embedded in the bundle).
 documents; `UQEditorHost`, which puts a Quarry editor in a UDCode tab;
 `UQCommands`, the Editor menu; `UQRunning`); Quarry's own parts are in
 folders: `Model`, `Documents`, `Window`, `Editors`, `Editors/Decls`,
-`Preview`, `GUIEditor`, `MenuEditor`, `EffectEditor`, `Configs`, `Scripts`, `Compat`. A new file goes in its part's
+`Preview`, `GUIEditor`, `MenuEditor`, `EffectEditor`, `ExtDataEditor`, `Configs`, `Scripts`, `Compat`. A new file goes in its part's
 folder, in `Sources/Quarry/files.make` (the GNUmakefiles' lists) and in
 the `UDQuakeTools` and `QuarryTests` targets' phases, which list the same
 files. Imports name the header alone; its GNUmakefiles take its folders from

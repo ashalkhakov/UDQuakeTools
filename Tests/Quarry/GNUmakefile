@@ -40,6 +40,7 @@ QuarryTests_OBJC_FILES = \
     UDMenuViewerTests.m \
     UDConfigEditorTests.m \
     UDEffectEditorTests.m \
+    UDExtDataEditorTests.m \
     $(addprefix $(QUARRY_DIR)/,$(QUARRY_OBJC_FILES))
 QuarryTests_C_FILES = $(addprefix $(QUARRY_DIR)/,$(QUARRY_C_FILES))
 

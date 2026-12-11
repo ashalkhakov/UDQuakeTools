@@ -12,19 +12,6 @@
 
 #define FX_MAX_EFFECT_COMPONENTS 24
 
-void UDSortProblemsStably(NSMutableArray<UDConfigProblem *> *problems) {
-    // an insertion sort: they are few, and mostly in order already
-    for (NSUInteger i = 1; i < problems.count; i++) {
-        UDConfigProblem *problem = problems[i];
-        NSUInteger j = i;
-        while (j > 0 && problems[j - 1].location > problem.location) j--;
-        if (j != i) {
-            [problems removeObjectAtIndex:i];
-            [problems insertObject:problem atIndex:j];
-        }
-    }
-}
-
 static UDFxRange UDRange(float min, float max) {
     return (UDFxRange){ min, max };
 }
@@ -153,7 +140,7 @@ static const char *UDC(NSString *text) {
         NSArray *own = [_groupProblems objectForKey:group];
         if (own) [problems addObjectsFromArray:own];
     }
-    UDSortProblemsStably(problems);
+    [UDConfigProblem sortStably:problems];
     return problems;
 }
 

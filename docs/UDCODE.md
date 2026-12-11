@@ -40,6 +40,7 @@ What the game edits structurally is a custom document (VS Code's
 | (Quake 3) A Team Arena menu file (`.menu`) | `UQSourceDocument`: its text, which the canvas edits | the menu editor: its menus running, or one designed on a canvas; its inspectors on the right |
 | (Quake 3) A player model's `animation.cfg`, a `.skin`, an arena file (`scripts/arenas.txt`, `.arena`) | `UQSourceDocument`: its text, which the tables edit a token or a line at a time | the config's editor: its values in tables |
 | (Jedi Academy) An effect file (`.efx`) | `UQSourceDocument`: its text, which the inspector and the primitives' list edit a token or a group at a time | the effect editor: the effect playing on a floor, its primitives on a timeline; its keys and flags in the inspector |
+| (Jedi Academy) An ext_data file (`.npc`, `.sab`, `.veh`, `.vwp`, `weapons.dat`, `items.dat`) or a siege file (`.scl`, `.team`, `.siege`) | `UQSourceDocument`: its text, which the tables edit a token or a line at a time | the ext_data editor: its blocks, the chosen one's keys and values in a table, the names a value may be to pick from |
 | A pak (`.pk4`, `.pk3`, `.pak`) | `UQPakDocument` | Pak Manager's browser |
 | A script, a `.shader` file, or any other decl | UDCode's own text document | UDCode's editor, idScript's, the shader's or idDecl's mode |
 | (RTCW) A map's `.ai` or `.script` | UDCode's own text document | UDCode's editor, the RTCW Script mode (`wolfscript`) |
@@ -81,6 +82,19 @@ multiplayer print reading it as diagnostics, completion of the keys, value
 groups, flags and effects a place takes, hover, and the definitions of the
 effects `playfx`, `emitfx`, `impactfx` and `deathfx` name; its outline
 (`outline-efx.scm`) is the primitives and their value groups.
+
+In a Jedi Academy project its ext_data files (NPCs, sabers, vehicles,
+vehicle weapons, single player's `weapons.dat` and `items.dat`) and siege
+files (classes, teams, maps' `.siege`) are in the Jedi Academy Data mode
+(`extdata`, highlighted by `tree-sitter-extdata`); its server is
+`udscript-lsp --language extdata` (`UDExtDataLanguageServer`): what each
+game that reads a file prints reading it as diagnostics, with what they
+print looking for a vehicle's weapons and a team's classes in the other
+files; completion of the keys a block takes and the names a value can be;
+hover; and the definitions of the sabers, NPCs, vehicle weapons, siege
+classes and teams, and effects a value names. Its outline
+(`outline-extdata.scm`) is the blocks (weapons.dat's and items.dat's by
+their first key's value) and the groups in them.
 
 ## What the bundle carries
 

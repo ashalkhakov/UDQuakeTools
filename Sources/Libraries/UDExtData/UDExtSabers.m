@@ -27,15 +27,18 @@ NSArray<UDExtKey *> *UDExtSaberKeys(void) {
         // differently (onInWater: a flag, or the line skipped), one each
         UDExtGame games = (row->readSP != UDExtSaberReadNone ? UDExtGameSinglePlayer : 0)
                         | (row->readMP != UDExtSaberReadNone ? UDExtGameMultiplayer : 0);
-        if (games == UDExtGameBoth && row->kindSP != row->kindMP) {
-            [keys addObject:UDExtMakeKey(@(row->name), @[@(row->kindSP)], @"", UDExtGameSinglePlayer,
-                                         UDExtNamesOfValueKind(row->kindSP, UDExtGameSinglePlayer))];
-            [keys addObject:UDExtMakeKey(@(row->name), @[@(row->kindMP)], @"", UDExtGameMultiplayer,
-                                         UDExtNamesOfValueKind(row->kindMP, UDExtGameMultiplayer))];
+        // (or looks up in its own table: a force power's FP_ names)
+        NSArray<NSString *> *namesSP = UDExtNamesOfValueKind(row->kindSP, UDExtGameSinglePlayer);
+        NSArray<NSString *> *namesMP = UDExtNamesOfValueKind(row->kindMP, UDExtGameMultiplayer);
+        BOOL sameNames = namesSP == namesMP || [namesSP isEqualToArray:namesMP];
+        if (games == UDExtGameBoth && (row->kindSP != row->kindMP || !sameNames)) {
+            [keys addObject:UDExtMakeKey(@(row->name), @[@(row->kindSP)], @"", UDExtGameSinglePlayer, namesSP)];
+            [keys addObject:UDExtMakeKey(@(row->name), @[@(row->kindMP)], @"", UDExtGameMultiplayer, namesMP)];
             continue;
         }
         UDExtValueKind kind = games & UDExtGameMultiplayer ? row->kindMP : row->kindSP;
-        [keys addObject:UDExtMakeKey(@(row->name), @[@(kind)], @"", games, UDExtNamesOfValueKind(kind, UDExtGameMultiplayer))];
+        UDExtGame namesOf = games & UDExtGameMultiplayer ? UDExtGameMultiplayer : UDExtGameSinglePlayer;
+        [keys addObject:UDExtMakeKey(@(row->name), @[@(kind)], @"", games, UDExtNamesOfValueKind(kind, namesOf))];
     }
     return keys;
 }

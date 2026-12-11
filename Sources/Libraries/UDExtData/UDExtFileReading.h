@@ -18,6 +18,15 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readwrite) NSArray<UDExtEntry *> *entries;
 @property (nonatomic, readwrite) NSRange range;
 @property (nonatomic, readwrite) BOOL isValid;
+@property (nonatomic, readwrite) NSArray<UDConfigProblem *> *problems;
+/// Moved (its tokens, its range, its problems) as @a edit moves what
+/// follows it.
+- (void)followEdit:(UDTextEdit *)edit;
+@end
+
+@interface UDExtEntry ()
+- (instancetype)initWithKeyToken:(UDConfigToken *)keyToken valueTokens:(NSArray<UDConfigToken *> *)valueTokens
+                             key:(nullable UDExtKey *)key;
 @end
 
 /// A block as its reader reads it.
@@ -34,6 +43,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, nullable) UDConfigToken *closeToken;
 /// What its ParseParms returned.
 @property (nonatomic) BOOL valid;
+/// The reader's problems when it was begun: those after it are its.
+@property (nonatomic, readonly) NSUInteger problemMark;
 /// The tokens read so far: an entry's first is its key.
 @property (nonatomic, readonly) NSUInteger mark;
 /// The token read since @a mark, where it is a brace: the block's.
@@ -52,6 +63,25 @@ NS_ASSUME_NONNULL_BEGIN
 /// weapons.dat's or items.dat's blocks, the file's.
 - (void)_readDat;
 - (void)_setBlocks:(NSArray<UDExtBlock *> *)blocks problems:(NSArray<UDConfigProblem *> *)problems;
+/// weapons.dat's or items.dat's block whose '{' is @a open, read by
+/// @a reader from @a holdBuf (after the '{'), which it leaves where the
+/// reading stopped.
+- (UDExtBlock *)_datBlockOpenedBy:(UDConfigToken *)open reader:(UDExtReader *)reader holdBuf:(const char *_Nullable *_Nonnull)holdBuf;
+@end
+
+/// Not the engine's: the file kept as a fresh read of its text as it is
+/// edited, a block at a time (UDExtSource's edits). Each block is read as
+/// if it were the one wanted, so an edit in one leaves the others as they
+/// were read: they are moved, and it is read again.
+@interface UDExtFile (UDExtEditing)
+/// @a text the text after @a edit: the blocks moved, the one at @a index
+/// (NSNotFound for none) read again.
+- (void)followEdit:(UDTextEdit *)edit text:(NSData *)text rereading:(NSUInteger)index;
+/// @a text the text after @a edit, which wrote a block at @a location (its
+/// name's, or its '{'): the blocks moved, it read as the block at @a index.
+- (void)followEdit:(UDTextEdit *)edit text:(NSData *)text insertingBlockAt:(NSUInteger)location index:(NSUInteger)index;
+/// @a text the text after @a edit, which took the block at @a index out.
+- (void)followEdit:(UDTextEdit *)edit text:(NSData *)text removingBlock:(NSUInteger)index;
 @end
 
 /// The keys of @a kind, all games'.

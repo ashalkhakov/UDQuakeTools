@@ -1,5 +1,5 @@
 {
- "about": "Return to Castle Wolfenstein's script actions' params, read from iortcw's action functions (ai_cast_script_actions.c, SP and MP g_script_actions.c): each param's kind, its words, and what the game says (G_Error: fatal) when it is missing or names nothing. Read by Scripts/gen-wolf-script-tables.py.",
+ "about": "Return to Castle Wolfenstein's script actions' params, read from iortcw's action functions (ai_cast_script_actions.c, SP and MP g_script_actions.c): each param's kind, its words, and what the game says (G_Error: fatal) when it is missing or names nothing. Written by Scripts/wolf-script-actions/curate.py, read by Scripts/gen-wolf-script-tables.py.",
  "ai": [
   {
    "action": "gotomarker",

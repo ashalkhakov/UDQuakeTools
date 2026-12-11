@@ -319,10 +319,11 @@ added beside it, by the same rules.
   one's rows (a key, its value a token a column), the chosen key's syntax
   and what it does, and the names its value may be (the games' tables, the
   index's blocks, the effects there are); turns a value or key typed, a
-  name picked, a key added from the ones the block takes, a key or block
+  name picked, a key added from the ones the block takes (found in a
+  `UDReferencePicker` by part of its name), a key or block
   taken out or added into the source's edits, one Undo each (the text
   replaced put back), a number checked as its key reads it first.
-- **Collaborates with:** `UDExtSource`, `UDExtBlockIndex` (its
+- **Collaborates with:** `UDExtSource`, `UDReferencePicker`, `UDExtBlockIndex` (its
   `UDExtFiles` is the workspace's file system, this file as it is now).
 
 ### Menu editor (`UDMenuEditorViewController`)

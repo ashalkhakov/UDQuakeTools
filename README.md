@@ -170,8 +170,8 @@ sits in UDCode, [UDCode](docs/UDCODE.md).
   Jump to Definition goes from a name to its block or effect. The editor
   shows a file's blocks (a siege file's groups) and the chosen one's keys
   in a table, a value's parts a column each, with what the key does and
-  the names its value may be to pick from; keys and blocks are added and
-  taken out, each edit writing its tokens alone, one Undo.
+  the names its value may be to pick from; keys (found by typing part of
+  their names) and blocks are added and taken out, each edit writing its tokens alone, one Undo.
 - **A script editor and debugger.** `.script` files get highlighting, parse
   errors as you type, completion of events and functions with their
   arguments, help on hover, and Jump to Definition across the mod. Run starts

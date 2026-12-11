@@ -5,6 +5,7 @@
 
 #import "UDExtDataEditorViewController.h"
 #import "UDExtBlockIndex.h"
+#import "UDReferencePicker.h"
 #import "UDConfigEditing.h"
 #import "UDWorkspaceItem.h"
 #import "UDGameWorkspace.h"
@@ -32,6 +33,7 @@ static NSUInteger UDColumnPart(NSTableColumn *column) {
 @property (nonatomic, readwrite, nullable) UDExtSource *source;
 @property (nonatomic, readwrite) NSUInteger namesPart;
 @property (nonatomic, readwrite) NSArray<NSString *> *shownNames;
+@property (nonatomic, readwrite, nullable) UDReferencePicker *keyPicker;
 @end
 
 @implementation UDExtDataEditorViewController {
@@ -147,18 +149,10 @@ static NSUInteger UDColumnPart(NSTableColumn *column) {
     if (problem) NSBeep();
 }
 
-/// The chosen section's rows, and Add Key's keys: those it may have.
+/// The chosen section's rows; Add Key… where it takes keys.
 - (void)_showSection {
     [self.rowsTable reloadData];
-    NSPopUpButton *button = self.addKeyButton;
-    while (button.numberOfItems > 1) [button removeItemAtIndex:1];
-    for (UDExtKey *key in [self _shownSection].keys) {
-        NSMenuItem *item = (NSMenuItem *)[button.menu addItemWithTitle:key.name action:@selector(addKey:) keyEquivalent:@""];
-        item.target = self;
-        item.representedObject = key;
-        item.toolTip = key.summary;
-    }
-    button.enabled = [self _shownSection] != nil;
+    self.addKeyButton.enabled = [self _shownSection].keys.count > 0;
     [self _showChosenRow];
 }
 
@@ -380,25 +374,59 @@ static BOOL UDValueFits(NSString *value, UDExtValueKind kind, NSString **problem
 }
 
 - (IBAction)addKey:(id)sender {
-    NSInteger section = self.shownSection;
-    NSMenuItem *item = [sender isKindOfClass:[NSPopUpButton class]] ? [(NSPopUpButton *)sender selectedItem]
-                     : [sender isKindOfClass:[NSMenuItem class]] ? sender : nil;
-    UDExtKey *key = [item.representedObject isKindOfClass:[UDExtKey class]] ? item.representedObject : nil;
-    if (section < 0 || key == nil) {
+    UDExtSection *section = [self _shownSection];
+    NSWindow *window = self.view.window;
+    if (section.keys.count == 0 || window == nil) {
         NSBeep();
         return;
     }
-    NSString *problem = nil;
-    NSData *before = self.currentTextData;
-    UDTextEdit *edit = [self.source addRow:key.name values:[self _defaultValuesOf:key] toSection:(NSUInteger)section problem:&problem];
-    if (edit == nil) {
-        [self _showProblem:problem];
-        return;
+    // the keys, each once, with their syntax and what they do; those the
+    // block has said so
+    NSMutableSet<NSString *> *present = [NSMutableSet set];
+    for (UDExtEntry *row in section.rows) [present addObject:row.keyToken.text.lowercaseString];
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    NSMutableArray<NSString *> *details = [NSMutableArray array];
+    NSSortDescriptor *byName = [NSSortDescriptor sortDescriptorWithKey:@"name" ascending:YES selector:@selector(caseInsensitiveCompare:)];
+    for (UDExtKey *key in [section.keys sortedArrayUsingDescriptors:@[ byName ]]) {
+        if ([names containsObject:key.name]) continue;
+        [names addObject:key.name];
+        NSString *detail = key.summary.length ? [NSString stringWithFormat:@"%@: %@", key.syntax, key.summary] : key.syntax;
+        if ([present containsObject:key.name.lowercaseString]) detail = [@"(set) " stringByAppendingString:detail];
+        [details addObject:detail];
     }
+    NSString *title = [NSString stringWithFormat:@"A key of %@", section.name.length ? section.name : @"the block"];
+    self.keyPicker = [[UDReferencePicker alloc] initWithTitle:title names:names details:details current:nil];
+    [self.keyPicker beginSheetForWindow:window target:self action:@selector(_keyPicked:)];
+}
+
+- (void)_keyPicked:(UDReferencePicker *)picker {
+    NSString *name = picker.chosenName;
+    self.keyPicker = nil;
+    NSString *problem = nil;
+    if (name.length && ![self addKeyNamed:name problem:&problem]) [self _showProblem:problem];
+}
+
+- (BOOL)addKeyNamed:(NSString *)name problem:(NSString **)problem {
+    NSInteger section = self.shownSection;
+    UDExtKey *key = nil;
+    for (UDExtKey *candidate in [self _shownSection].keys) {
+        if ([candidate.name caseInsensitiveCompare:name] == NSOrderedSame) {
+            key = candidate;
+            break;
+        }
+    }
+    if (section < 0 || key == nil) {
+        if (problem) *problem = [NSString stringWithFormat:@"The games do not read %@ here.", name];
+        return NO;
+    }
+    NSData *before = self.currentTextData;
+    UDTextEdit *edit = [self.source addRow:key.name values:[self _defaultValuesOf:key] toSection:(NSUInteger)section problem:problem];
+    if (edit == nil) return NO;
     [self _made:edit before:before section:(NSUInteger)section named:@"Add Key"];
     NSInteger row = self.rowsTable.numberOfRows - 1;
     [self _chooseRow:row];
     if (self.rowsTable.window) [self.rowsTable editColumn:[self.rowsTable columnWithIdentifier:@"0"] row:row withEvent:nil select:YES];
+    return YES;
 }
 
 - (IBAction)removeKey:(id)sender {

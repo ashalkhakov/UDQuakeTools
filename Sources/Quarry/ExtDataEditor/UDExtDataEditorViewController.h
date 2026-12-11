@@ -13,6 +13,8 @@
 #import "UDStructuredTextEditorViewController.h"
 #import "UDExtSource.h"
 
+@class UDReferencePicker;
+
 NS_ASSUME_NONNULL_BEGIN
 
 /// The tab's issues' source: what the games printed reading the file.
@@ -23,8 +25,8 @@ extern NSString *const UDExtDataSource;
 @property (weak) IBOutlet NSTableView *sectionsTable;
 @property (weak) IBOutlet NSTableView *rowsTable;
 @property (weak) IBOutlet NSTableView *namesTable;
-/// Add Key's pull-down: the keys the chosen block may have.
-@property (weak) IBOutlet NSPopUpButton *addKeyButton;
+/// Add Key…: the keys the chosen block takes, in a picker.
+@property (weak) IBOutlet NSButton *addKeyButton;
 @property (weak) IBOutlet NSSearchField *namesFilter;
 /// The chosen key's syntax and what it does.
 @property (weak) IBOutlet NSTextField *documentationField;
@@ -38,12 +40,18 @@ extern NSString *const UDExtDataSource;
 @property (nonatomic, readonly) NSUInteger namesPart;
 /// The names shown, as the filter leaves them.
 @property (nonatomic, readonly) NSArray<NSString *> *shownNames;
+/// Add Key's picker, while it is up.
+@property (nonatomic, readonly, nullable) UDReferencePicker *keyPicker;
 
 /// The shown section's row's value at @a part made @a value (a number
 /// checked as its kind reads it), one Undo; NO, and why in @a problem,
 /// where it cannot be.
 - (BOOL)setValue:(NSString *)value part:(NSUInteger)part ofRow:(NSUInteger)row
          problem:(NSString *_Nullable *_Nullable)problem;
+/// The key @a name added to the shown section, with a value of its kind
+/// (its value being typed), one Undo; NO, and why in @a problem, where it
+/// cannot be.
+- (BOOL)addKeyNamed:(NSString *)name problem:(NSString *_Nullable *_Nullable)problem;
 /// The shown section's row's key made @a key, one Undo.
 - (BOOL)setKey:(NSString *)key ofRow:(NSUInteger)row problem:(NSString *_Nullable *_Nullable)problem;
 
@@ -51,8 +59,9 @@ extern NSString *const UDExtDataSource;
 - (IBAction)addBlock:(nullable id)sender;
 /// The chosen block taken out.
 - (IBAction)removeBlock:(nullable id)sender;
-/// The key @a sender (Add Key's item) names added to the chosen block,
-/// with a value of its kind, its value being typed.
+/// The keys the chosen block takes offered in a picker, filtered as part of
+/// a name is typed (each with its syntax and what it does); the one chosen
+/// added (addKeyNamed:).
 - (IBAction)addKey:(nullable id)sender;
 /// The chosen key's line taken out.
 - (IBAction)removeKey:(nullable id)sender;

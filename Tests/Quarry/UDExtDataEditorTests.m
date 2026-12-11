@@ -13,6 +13,7 @@
 #import "UQProject.h"
 #import "UDBaseDocument.h"
 #import "UDExtDataEditorViewController.h"
+#import "UDReferencePicker.h"
 #import <objc/runtime.h>
 
 static NSString *const UDTestNPCs =
@@ -108,14 +109,6 @@ static NSString *const UDTeamPath = @"ext_data/Siege/Teams/ud_rebels.team";
     [self finishEvent];
 }
 
-/// Add Key's item of the key @a name.
-- (nullable NSMenuItem *)addKeyItem:(NSString *)name of:(UDExtDataEditorViewController *)editor {
-    for (NSMenuItem *item in editor.addKeyButton.itemArray) {
-        if ([item.title isEqualToString:name]) return item;
-    }
-    return nil;
-}
-
 - (void)testAnNPCFileOpensInItsTables {
     UDExtDataEditorViewController *editor = [self open:UDNPCPath];
     if (editor == nil) return;
@@ -139,7 +132,7 @@ static NSString *const UDTeamPath = @"ext_data/Siege/Teams/ud_rebels.team";
     XCTAssertEqual(rows.numberOfRows, 3);
     XCTAssertEqualObjects([editor tableView:rows objectValueForTableColumn:[self column:@"key" of:rows] row:2], @"health");
     XCTAssertEqualObjects([editor tableView:rows objectValueForTableColumn:[self column:@"0" of:rows] row:2], @"50");
-    XCTAssertNotNil([self addKeyItem:@"rank" of:editor], @"Add Key has the keys an NPC may have");
+    XCTAssertTrue(editor.addKeyButton.isEnabled);
 
     // the saber's names: the blocks the project's .sab files have
     [self choose:1 of:rows];
@@ -192,7 +185,20 @@ static NSString *const UDTeamPath = @"ext_data/Siege/Teams/ud_rebels.team";
     [self finishEvent];
 
     // a key added and taken out
-    [editor addKey:[self addKeyItem:@"rank" of:editor]];
+    // found in the picker by part of its name
+    [self pick:0 action:@selector(addKey:) under:editor.view sheetOver:editor.view.window
+          with:^(UDReferencePicker *picker) {
+              XCTAssertGreaterThan(picker.shownNames.count, 50u, @"the keys an NPC takes");
+              XCTAssertTrue([picker.shownNames containsObject:@"health"], @"one it has, too");
+              picker.filterField.stringValue = @"RAN";
+              [picker filterChanged:picker.filterField];
+              XCTAssertTrue([picker.shownNames containsObject:@"rank"], @"%@", picker.shownNames);
+              for (NSString *name in picker.shownNames) {
+                  XCTAssertTrue([name.lowercaseString containsString:@"ran"], @"%@", name);
+              }
+              [self choose:@"rank" in:picker];
+          } picker:^UDReferencePicker *{ return editor.keyPicker; }];
+    XCTAssertNil(editor.keyPicker, @"let go once chosen");
     after = editor.currentText;
     XCTAssertEqual(rows.numberOfRows, 4);
     XCTAssertEqual(rows.selectedRow, 3, @"the new key chosen");
@@ -247,6 +253,11 @@ static NSString *const UDTeamPath = @"ext_data/Siege/Teams/ud_rebels.team";
     XCTAssertEqualObjects(editor.currentText, after);
     XCTAssertEqual(editor.source.problems.count, 0u, @"the class there is");
     [self assertUndoOf:@"Value of class2" in:editor before:text after:after];
+
+    // a key no group of its kind takes
+    NSString *problem = nil;
+    XCTAssertFalse([editor addKeyNamed:@"ud_nothing" problem:&problem]);
+    XCTAssertNotNil(problem);
 
     // the groups are the game's to ask for
     [editor removeBlock:nil];

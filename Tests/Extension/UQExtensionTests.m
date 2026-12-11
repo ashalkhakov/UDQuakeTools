@@ -348,6 +348,89 @@ static NSString *const UQMaterial =
     }
 }
 
+/// Jedi Academy's ICARUS scripts: a source under scripts/ and a compiled
+/// .IBI are in the icarus mode, whose server is udscript-lsp's; saving a
+/// source writes its .IBI beside it, an .IBI opens as its source and is
+/// saved only where that compiles; Compile Script's issues are IBIze's.
+- (void)testICARUSScriptsAreInTheirOwnModeAndCompiled {
+    UQExtension *extension = [[UQExtension alloc] init];
+    [extension extensionDidLoad:[NSBundle bundleForClass:[UQExtension class]]];
+    [self write:@"wait ( 1000 );\n" to:@"game/base/scripts/ud/first.txt"];
+    [self makeTheProjectA:@"jka"];
+    UQProject *project = [self startedProject];
+    for (NSString *path in @[ @"scripts/ud/first.txt", @"scripts/ud/first.IBI", @"Scripts/UD/Other.ibi" ]) {
+        XCTAssertEqualObjects([project languageModeOfURL:[UQProject URLOfGamePath:path]], @"icarus", @"%@", path);
+    }
+    XCTAssertNotEqualObjects([project languageModeOfURL:[UQProject URLOfGamePath:@"ui/ud.txt"]], @"icarus", @"not under scripts/");
+    XCTAssertNotEqual([extension languageFuncForIdentifier:@"icarus"], NULL);
+    NSArray<NSString *> *idScript = [extension languageServerCommandForIdentifier:@"idscript"];
+    NSArray<NSString *> *expected = idScript ? [idScript arrayByAddingObjectsFromArray:@[ @"--language", @"icarus" ]] : nil;
+    XCTAssertEqualObjects([extension languageServerCommandForIdentifier:@"icarus"], expected, @"udscript-lsp, serving ICARUS");
+    NSDictionary *info = [NSDictionary dictionaryWithContentsOfFile:
+        [[NSBundle bundleForClass:[UQExtension class]] pathForResource:@"LanguageInfo" ofType:@"plist"]];
+    NSDictionary *mode = nil;
+    for (NSDictionary *each in info[@"languageModes"]) {
+        if ([each[@"identifier"] isEqualToString:@"icarus"]) mode = each;
+    }
+    XCTAssertEqualObjects(mode[@"lspLanguageID"], @"icarus", @"%@", mode);
+    for (NSString *key in @[ @"highlightsQueryFile", @"outlineQueryFile" ]) {
+        XCTAssertNotNil([[NSBundle bundleForClass:[UQExtension class]] pathForResource:[mode[key] stringByDeletingPathExtension] ofType:@"scm"],
+                        @"%@ is in the bundle", mode[key]);
+    }
+
+    // a source saved: into the savepath, its .IBI beside it
+    NSError *error = nil;
+    NSString *source = @"wait ( 1000 );\nprint ( \"hello\" );\n";
+    XCTAssertTrue([project writeContents:[source dataUsingEncoding:NSUTF8StringEncoding]
+                                   toURL:[UQProject URLOfGamePath:@"scripts/ud/first.txt"] error:&error], @"%@", error);
+    XCTAssertEqualObjects([self contentsOf:@"save/base/scripts/ud/first.txt"], source);
+    NSData *compiled = [NSData dataWithContentsOfFile:[_root stringByAppendingPathComponent:@"save/base/scripts/ud/first.IBI"]];
+    XCTAssertGreaterThan(compiled.length, 8u, @"IBIze's header and blocks");
+    XCTAssertEqual(memcmp(compiled.bytes, "IBI", 4), 0);
+    [project reloadTree];
+    id ud = [self child:@"ud" under:[self child:@"scripts" under:nil of:project] of:project];
+    NSArray *inUd = [self labelsUnder:ud of:project];
+    XCTAssertTrue([inUd containsObject:@"first.txt"], @"%@", inUd);
+    XCTAssertTrue([inUd containsObject:@"first.IBI"], @"%@", inUd);
+
+    // the .IBI opened: the source made of its blocks
+    NSURL *ibi = [UQProject URLOfGamePath:@"scripts/ud/first.IBI"];
+    NSString *opened = [[NSString alloc] initWithData:[project contentsOfURL:ibi error:&error] encoding:NSUTF8StringEncoding];
+    XCTAssertTrue([opened containsString:@"wait"] && [opened containsString:@"\"hello\""], @"%@ %@", opened, error);
+    // saved where it compiles, and refused where it doesn't
+    XCTAssertTrue([project writeContents:[@"wait ( 500 );\n" dataUsingEncoding:NSUTF8StringEncoding] toURL:ibi error:&error], @"%@", error);
+    NSData *recompiled = [NSData dataWithContentsOfFile:[_root stringByAppendingPathComponent:@"save/base/scripts/ud/first.IBI"]];
+    XCTAssertNotEqualObjects(recompiled, compiled);
+    error = nil;
+    XCTAssertFalse([project writeContents:[@"wait ( 500 \n" dataUsingEncoding:NSUTF8StringEncoding] toURL:ibi error:&error]);
+    XCTAssertTrue([error.localizedDescription containsString:@"doesn't compile"], @"%@", error);
+    XCTAssertEqualObjects([NSData dataWithContentsOfFile:[_root stringByAppendingPathComponent:@"save/base/scripts/ud/first.IBI"]], recompiled,
+                          @"left as it was");
+
+    // Compile Script: IBIze's problems as the document's issues
+    UQCommands *commands = [[UQCommands alloc] initWithProject:project extension:nil];
+    NSURL *url = [UQProject URLOfGamePath:@"scripts/ud/first.txt"];
+    UDCodeDocument *broken = [[UDCodeDocument alloc] initWithText:@"wait ( 500 \n" URL:url fileSystemProvider:project languageMode:nil];
+    NSArray<UDDiagnosticItem *> *problems = [commands compileScriptDocument:broken error:&error];
+    XCTAssertGreaterThan(problems.count, 0u, @"%@", error);
+    XCTAssertEqual(problems.firstObject.severity, UDDiagnosticSeverityError);
+    UDCodeDocument *good = [[UDCodeDocument alloc] initWithText:@"wait ( 500 );\n" URL:url fileSystemProvider:project languageMode:nil];
+    XCTAssertEqual([commands compileScriptDocument:good error:&error].count, 0u, @"%@", error);
+    // a compiled script's tab: its issues, and where it compiles the document saved
+    NSString *ibiPath = [_root stringByAppendingPathComponent:@"save/base/scripts/ud/first.IBI"];
+    NSData *before = [NSData dataWithContentsOfFile:ibiPath];
+    UDCodeDocument *brokenIBI = [[UDCodeDocument alloc] initWithText:@"wait ( 500 \n" URL:ibi fileSystemProvider:project languageMode:nil];
+    XCTAssertGreaterThan([commands compileScriptDocument:brokenIBI error:&error].count, 0u, @"%@", error);
+    XCTAssertEqualObjects([NSData dataWithContentsOfFile:ibiPath], before, @"not written");
+    UDCodeDocument *goodIBI = [[UDCodeDocument alloc] initWithText:@"wait ( 500 );\n" URL:ibi fileSystemProvider:project languageMode:nil];
+    UDPosition end = [goodIBI.textModel getPositionAt:(NSInteger)@"wait ( 500 );\n".length];
+    [goodIBI.textModel applyEdits:@[ [[UDTextModelEdit alloc] initWithRange:PTRangeMake(1, 1, end.line, end.column) text:@"wait ( 750 );\n"] ]];
+    XCTAssertTrue(goodIBI.isModified);
+    XCTAssertEqual([commands compileScriptDocument:goodIBI error:&error].count, 0u, @"%@", error);
+    XCTAssertNotEqualObjects([NSData dataWithContentsOfFile:ibiPath], before, @"written");
+    XCTAssertFalse(goodIBI.isModified, @"saved");
+}
+
 /// The project's settings rewritten for @a game, its paks pk3s.
 - (void)makeTheProjectA:(NSString *)game {
     NSString *path = [_project stringByAppendingPathComponent:@"mod.qworkspace"];
@@ -642,7 +725,7 @@ static NSString *const UQMaterial =
     NSArray<NSMenuItem *> *items = [extension editorMenuItemsForWorkbench:(id)workbench];
     NSArray *titles = [[items filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"isSeparatorItem == NO"]] valueForKey:@"title"];
     for (NSString *title in @[ @"Find in Decls…", @"New Declaration…", @"New PDA…", @"New Skin…", @"Test Declaration",
-                               @"Workspace Settings…", @"Zoom In", @"Show Grid" ]) {
+                               @"Compile Script", @"Workspace Settings…", @"Zoom In", @"Show Grid" ]) {
         XCTAssertTrue([titles containsObject:title], @"%@ in %@", title, titles);
     }
     for (NSMenuItem *item in items) {

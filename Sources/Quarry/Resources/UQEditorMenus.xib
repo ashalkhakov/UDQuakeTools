@@ -46,6 +46,12 @@
                         <action selector="testDecl:" target="-2" id="UQM-test-a"/>
                     </connections>
                 </menuItem>
+                <menuItem title="Compile Script" id="UQM-compile">
+                    <modifierMask key="keyEquivalentModifierMask"/>
+                    <connections>
+                        <action selector="compileScript:" target="-2" id="UQM-compile-a"/>
+                    </connections>
+                </menuItem>
                 <menuItem isSeparatorItem="YES" id="UQM-sep2"/>
                 <menuItem title="Workspace Settings…" id="UQM-settings">
                     <modifierMask key="keyEquivalentModifierMask"/>

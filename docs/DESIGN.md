@@ -265,6 +265,27 @@ added beside it, by the same rules.
   until told to forget.
 - **Collaborates with:** `UDExtSource` (which says where each kind is).
 
+### ICARUS script (`UDIcarusScript`, `UDIcarusCompilation`, `UDIcarusBlock`; IBIze's Tokenizer and Interpreter, ported)
+- **Knows:** a source's blocks as IBIze compiles them, the `.IBI` they
+  write (byte for byte the shipped IBIze's), the problems it prints and
+  where; the source a compiled script's blocks make (`UDIcarusSource`,
+  each float written as the shortest decimal IBIze reads back to it).
+- **Decides:** whether a path is a source (`scripts/…/*.txt`) or a
+  compiled script (`.IBI`), and the one's path of the other.
+- **Collaborates with:** `UDIcarusTokenizer`, `UDConfigProblem`.
+
+### ICARUS language (`UDIcarusLanguage`, `UDIcarusCommand`, `UDIcarusSetKey`)
+- **Knows:** the commands and what each takes, the `set` keys (their
+  kinds, tables, defaults, games, from OpenJK's tables by
+  Scripts/gen-icarus-tables.py), the words an argument may be, where the
+  game looks for a script by name.
+
+### ICARUS text (`UDIcarusText`, `UDIcarusCall`, `UDIcarusArgument`, `UDIcarusPlace`)
+- **Knows:** a source's tokens and calls, its compilation, its problems
+  (IBIze's, and those `UDIcarusLanguage` adds: an unknown `set` key, a
+  value outside its table), and what is at a place in it.
+- **Collaborates with:** `UDIcarusScript`, `UDIcarusLanguage`.
+
 ### RTCW script (`UDWolfScript`, `UDWolfScriptLanguage`)
 - **Knows:** a map script's blocks, events and actions as the AI cast's or
   the entities' parser reads them, where it stops; the events and actions
@@ -274,8 +295,11 @@ added beside it, by the same rules.
 - **Knows:** its folder's `.qworkspace`, its workspace, the decls' tree, the
   `quarry:` URLs of decls and game files.
 - **Decides:** a file's language mode (an `.efx`, an ext_data or siege
-  file in a Jedi Academy project, a map's `.ai` in an RTCW one), and which
-  of a game's files the tree lists.
+  file or an ICARUS script in a Jedi Academy project, a map's `.ai` in an
+  RTCW one), and which of a game's files the tree lists.
+- **Does:** reads and writes game files through the file system: an
+  `.IBI` read as its decompiled source and written only where it
+  compiles; a script's source written with its `.IBI` beside it.
 - **Collaborates with:** `UDGameWorkspace`, UDCode's project system.
 
 ### Extension (`UQExtension`)
@@ -380,7 +404,7 @@ added beside it, by the same rules.
 - **Does:** turn the mouse into selections, moves and sizes of a GUI's
   windows or a menu's items, and tell their editor which rects to write.
 
-### Language servers (`UDGameLanguageServer`, `UDScriptLanguageServer`, `UDWolfScriptLanguageServer`, `UDEffectLanguageServer`, `UDExtDataLanguageServer`)
+### Language servers (`UDGameLanguageServer`, `UDScriptLanguageServer`, `UDWolfScriptLanguageServer`, `UDEffectLanguageServer`, `UDExtDataLanguageServer`, `UDIcarusLanguageServer`)
 - **Does:** answer a client over LSP by asking the readers: diagnostics
   from their problems, completion and hover from the languages' words,
   definitions from the files' names; the base class turns places into

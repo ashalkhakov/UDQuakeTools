@@ -5,6 +5,7 @@
 #import "UQProject.h"
 #import "UDWolfScriptLanguage.h"
 #import "UDExtSource.h"
+#import "UDIcarusScript.h"
 #import "UDGameWorkspace.h"
 #import "UDWorkspaceManager.h"
 #import "UDPathTree.h"
@@ -216,6 +217,29 @@ static NSString *UQEditorText(NSString *text) {
     return decl;
 }
 
+/// Whether @a path is a Jedi Academy ICARUS script's source (scripts/…/*.txt).
+- (BOOL)_isScriptSource:(NSString *)path {
+    return _workspace.game == UDGameTypeJediAcademy && [UDIcarusScript isSourcePath:path];
+}
+
+/// Whether @a path is a Jedi Academy compiled ICARUS script (*.IBI).
+- (BOOL)_isCompiledScript:(NSString *)path {
+    return _workspace.game == UDGameTypeJediAcademy && [UDIcarusScript isCompiledPath:path];
+}
+
+- (UDIcarusCompilation *)compileScriptText:(NSString *)text atPath:(NSString *)path error:(NSError **)error {
+    NSData *source = [text dataUsingEncoding:NSISOLatin1StringEncoding allowLossyConversion:YES];
+    UDIcarusCompilation *compilation = [UDIcarusScript compileText:source];
+    if (compilation.data) {
+        NSString *compiled = [UDIcarusScript compiledPathOfSource:path];
+        if ([_workspace.fileSystem writeFile:compiled buffer:compilation.data.bytes size:(int)compilation.data.length
+                                    basePath:nil error:error] < 0) {
+            return nil;
+        }
+    }
+    return compilation;
+}
+
 - (NSData *)contentsOfURL:(NSURL *)url error:(NSError **)error {
     NSString *typeName, *name, *path;
     if (![UQProject parseURL:url typeName:&typeName name:&name path:&path]) {
@@ -233,6 +257,18 @@ static NSString *UQEditorText(NSString *text) {
         if (length < 0 || failure) {
             if (error) *error = failure ?: UQError([NSString stringWithFormat:@"There is no %@ in the game.", path]);
             return nil;
+        }
+        // a compiled ICARUS script: the source UDIcarus makes of it
+        if ([self _isCompiledScript:path]) {
+            NSData *compiled = [NSData dataWithBytes:buffer length:(NSUInteger)length];
+            if (buffer) [_workspace.fileSystem freeFile:buffer error:nil];
+            NSString *problem = nil;
+            NSString *source = [UDIcarusScript sourceOfData:compiled problem:&problem];
+            if (!source) {
+                if (error) *error = UQError([NSString stringWithFormat:@"%@ can't be opened. %@", path.lastPathComponent, problem]);
+                return nil;
+            }
+            return [source dataUsingEncoding:NSUTF8StringEncoding];
         }
         NSString *text = length ? [[NSString alloc] initWithBytes:buffer length:(NSUInteger)length encoding:NSUTF8StringEncoding] : @"";
         if (buffer) [_workspace.fileSystem freeFile:buffer error:nil];
@@ -258,6 +294,20 @@ static NSString *UQEditorText(NSString *text) {
         if (error) *error = _startupError ?: UQError([NSString stringWithFormat:@"%@ can't be saved.", url.absoluteString]);
         return NO;
     }
+    if (path && [self _isCompiledScript:path]) {
+        // a compiled script is saved as IBIze compiles its source, or not at all
+        NSString *text = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] ?: @"";
+        NSData *source = [text dataUsingEncoding:NSISOLatin1StringEncoding allowLossyConversion:YES];
+        UDIcarusCompilation *compilation = [UDIcarusScript compileText:source];
+        if (!compilation.data) {
+            UDConfigProblem *problem = compilation.problems.firstObject;
+            if (error) *error = UQError([NSString stringWithFormat:@"%@ doesn't compile: line %d: %@", path.lastPathComponent,
+                                         problem ? [problem lineIn:source] : 0, problem.message ?: @"IBIze stops"]);
+            return NO;
+        }
+        return [_workspace.fileSystem writeFile:path buffer:compilation.data.bytes size:(int)compilation.data.length
+                                       basePath:nil error:error] >= 0;
+    }
     if (path) {
         // into the savepath, the mod's folder (the paks are never written), with its own line ending
         if ([_crlfPaths containsObject:path.lowercaseString]) {
@@ -265,6 +315,12 @@ static NSString *UQEditorText(NSString *text) {
             data = [[text stringByReplacingOccurrencesOfString:@"\n" withString:@"\r\n"] dataUsingEncoding:NSUTF8StringEncoding];
         }
         if ([_workspace.fileSystem writeFile:path buffer:data.bytes size:(int)data.length basePath:nil error:error] < 0) return NO;
+        // a script's source: its .IBI beside it, where it compiles (its
+        // problems are the language server's)
+        if ([self _isScriptSource:path]) {
+            NSString *text = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] ?: @"";
+            if (![self compileScriptText:text atPath:path error:error]) return NO;
+        }
         return YES;
     }
     idDeclBase *decl = [self _declOfType:typeName name:name error:error];
@@ -289,9 +345,11 @@ static NSString *UQEditorText(NSString *text) {
         return [UDWolfScriptLanguage languageOfPath:path] ? @"wolfscript" : @"plaintext";
     }
     if ([extension isEqualToString:@"script"]) return @"idscript";
-    // Jedi Academy's effects (UDEffects), its ext_data and siege files (UDExtData)
+    // Jedi Academy's effects (UDEffects), its ext_data and siege files
+    // (UDExtData), its ICARUS scripts (UDIcarus)
     if ([extension isEqualToString:@"efx"]) return @"efx";
     if (path && _workspace.game == UDGameTypeJediAcademy && [UDExtSource isSourcePath:path]) return @"extdata";
+    if (path && ([self _isScriptSource:path] || [self _isCompiledScript:path])) return @"icarus";
     if (path) return [[UDLanguageModeRegistry sharedRegistry] modeForFileURL:[NSURL fileURLWithPath:path]].identifier;
     if (!typeName) return @"iddecl";
     return [UDBaseEditorViewController languageForDeclType:[_workspace.declManager declTypeFromName:typeName]];
@@ -320,13 +378,14 @@ static NSString *UQEditorText(NSString *text) {
         case UDGameTypeJediAcademy:
             // the menus (multiplayer's in ui/jamp), the effects, ext_data's
             // NPCs, sabers, vehicles and their weapons, single player's
-            // weapons and items, and the siege classes, teams and maps
+            // weapons and items, the siege classes, teams and maps, and the
+            // ICARUS scripts (their sources, and those compiled alone)
             return @[ @[ @"ui", @".menu" ], @[ @"effects", @".efx" ],
                       @[ @"ext_data/npcs", @".npc" ], @[ @"ext_data/sabers", @".sab" ],
                       @[ @"ext_data/vehicles", @".veh" ], @[ @"ext_data/vehicles/weapons", @".vwp" ],
                       @[ @"ext_data", @".dat", @"weapons.dat" ], @[ @"ext_data", @".dat", @"items.dat" ],
                       @[ @"ext_data/Siege/Classes", @".scl" ], @[ @"ext_data/Siege/Teams", @".team" ],
-                      @[ @"maps", @".siege" ] ];
+                      @[ @"maps", @".siege" ], @[ @"scripts", @".txt" ], @[ @"scripts", @".ibi" ] ];
         default:
             return @[ @[ @"script", @".script" ], @[ @"guis", @".gui" ] ];
     }

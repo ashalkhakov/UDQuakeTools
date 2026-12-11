@@ -24,7 +24,8 @@ framework), `UDArchives` (with the codecs, `Formats/`), `UDImages`,
 `UDDecls`, `UDRenderer`, `UDMenus` (Team Arena's, RTCW's and Jedi Academy's
 menus), `UDConfigs`
 (Quake 3's configs), `UDWolfScripts` (RTCW's scripts), `UDEffects` (Jedi
-Academy's effects), `UDExtData` (Jedi Academy's ext_data and siege files),
+Academy's effects), `UDExtData` (Jedi Academy's ext_data and siege files), `UDIcarus` (its
+ICARUS scripts, IBIze ported),
 `UDUI`, `UDGUIEditor`,
 `UDScripts`, `UDWorkspace`.
 `Sources/Libraries/Libraries.make` says what each depends on, and a library

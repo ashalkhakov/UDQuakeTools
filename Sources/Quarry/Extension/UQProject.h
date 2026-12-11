@@ -22,6 +22,8 @@
 
 @class UDGameWorkspace, UDWorkspaceItem;
 
+@class UDIcarusCompilation;
+
 NS_ASSUME_NONNULL_BEGIN
 
 /// Posted on the main queue when the project's game has started (or failed
@@ -69,10 +71,17 @@ extern NSNotificationName const UQProjectDidStartNotification;
 + (BOOL)parseURL:(NSURL *)url typeName:(NSString *_Nullable *_Nullable)typeName name:(NSString *_Nullable *_Nullable)name
             path:(NSString *_Nullable *_Nullable)path;
 
+/// @a text, a Jedi Academy script's source at @a path (scripts/…/*.txt),
+/// compiled as IBIze compiles it, and its .IBI written beside it where it
+/// compiles; what IBIze made of it (its problems where it did not), or nil
+/// and why where the .IBI could not be written.
+- (nullable UDIcarusCompilation *)compileScriptText:(NSString *)text atPath:(NSString *)path
+                                             error:(NSError *_Nullable *_Nullable)error;
+
 /// The game files of @a game the tree lists, beside its decls: each a
 /// folder, an extension and, if only one name of them, that name (a Doom 3
 /// game's scripts and GUIs; Quake 3's menus and configs; RTCW's map
-/// scripts; Jedi Academy's effects).
+/// scripts; Jedi Academy's effects, ext_data and ICARUS scripts).
 + (NSArray<NSArray<NSString *> *> *)listedFilesOfGame:(UDGameType)game;
 
 @end

@@ -12,9 +12,11 @@
 #import "idDeclManager.h"
 #import "UQFindViewController.h"
 #import "UDWorkspaceSettingsWindowController.h"
+#import "UDIcarusScript.h"
 #import <objc/runtime.h>
 
 static UDDiagnosticSource const UQDiagnosticSourceDeclTest = @"test";
+static UDDiagnosticSource const UQDiagnosticSourceCompile = @"compile";
 
 @implementation UQCommands {
     NSArray<NSMenuItem *> *_menuItems;
@@ -206,7 +208,67 @@ static UDDiagnosticSource const UQDiagnosticSourceDeclTest = @"test";
 - (void)_testedDocumentDidChange:(NSNotification *)note {
     UDCodeDocument *document = note.object;
     [document.diagnosticStore clearSource:UQDiagnosticSourceDeclTest];
+    [document.diagnosticStore clearSource:UQDiagnosticSourceCompile];
     [[NSNotificationCenter defaultCenter] removeObserver:self name:UDCodeDocumentTextDidChangeNotification object:document];
+}
+
+// ---------------------------------------------------------------------------
+// MARK: - Compile Script (IBIze's)
+// ---------------------------------------------------------------------------
+
+/// The front document, when it is a Jedi Academy script's source or a
+/// compiled script: its path in the game through *path.
+- (nullable UDCodeDocument *)_scriptDocument:(NSString **)path {
+    UDCodeDocument *document = _project.workbench.selectedDocument;
+    NSString *gamePath = nil;
+    if (![UQProject parseURL:document.URL typeName:NULL name:NULL path:&gamePath] || !gamePath) return nil;
+    if (self._workspace.game != UDGameTypeJediAcademy || !([UDIcarusScript isSourcePath:gamePath] || [UDIcarusScript isCompiledPath:gamePath])) return nil;
+    if (path) *path = gamePath;
+    return document;
+}
+
+- (NSArray<UDDiagnosticItem *> *)compileScriptDocument:(UDCodeDocument *)document error:(NSError **)error {
+    NSString *path = nil;
+    [UQProject parseURL:document.URL typeName:NULL name:NULL path:&path];
+    NSString *text = [document.textModel getValue] ?: @"";
+    NSData *source = [text dataUsingEncoding:NSISOLatin1StringEncoding allowLossyConversion:YES];
+    UDIcarusCompilation *compilation = nil;
+    if ([UDIcarusScript isCompiledPath:path]) {
+        // a compiled script's text: the document saved where it compiles,
+        // which writes its .IBI (the project's) and leaves it unmodified
+        compilation = [UDIcarusScript compileText:source];
+        if (compilation.data && ![document saveToURL:document.URL error:error]) return nil;
+    } else {
+        compilation = [_project compileScriptText:text atPath:path error:error];
+        if (!compilation) return nil;
+    }
+    NSMutableArray<UDDiagnosticItem *> *items = [NSMutableArray array];
+    for (UDConfigProblem *problem in compilation.problems) {
+        [items addObject:[[UDDiagnosticItem alloc] initWithLine:[problem lineIn:source] column:0 message:problem.message
+                                                       severity:problem.isError ? UDDiagnosticSeverityError : UDDiagnosticSeverityWarning
+                                                         source:UQDiagnosticSourceCompile]];
+    }
+    return items;
+}
+
+- (IBAction)compileScript:(id)sender {
+    UDCodeDocument *document = [self _scriptDocument:NULL];
+    if (!document) {
+        NSBeep();
+        return;
+    }
+    NSError *error = nil;
+    NSArray<UDDiagnosticItem *> *problems = [self compileScriptDocument:document error:&error];
+    if (!problems) {
+        [self _present:error];
+        return;
+    }
+    [document.diagnosticStore setDiagnostics:problems forSource:UQDiagnosticSourceCompile];
+    if (problems.count == 0) [_project reloadTree];
+    // until its next edit, which takes what IBIze said away
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    [center removeObserver:self name:UDCodeDocumentTextDidChangeNotification object:document];
+    [center addObserver:self selector:@selector(_testedDocumentDidChange:) name:UDCodeDocumentTextDidChangeNotification object:document];
 }
 
 - (void)dealloc {
@@ -293,6 +355,7 @@ static UDDiagnosticSource const UQDiagnosticSourceDeclTest = @"test";
     SEL action = item.action;
     if (sel_isEqual(action, @selector(newWorkspace:))) return _folder != nil;
     if (sel_isEqual(action, @selector(testDecl:))) return [self _declDocument:NULL name:NULL] != nil;
+    if (sel_isEqual(action, @selector(compileScript:))) return [self _scriptDocument:NULL] != nil;
     return self._workspace != nil;
 }
 

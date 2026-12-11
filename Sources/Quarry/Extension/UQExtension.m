@@ -30,6 +30,7 @@ const TSLanguage *tree_sitter_idshader(void);
 const TSLanguage *tree_sitter_wolfscript(void);
 const TSLanguage *tree_sitter_efx(void);
 const TSLanguage *tree_sitter_extdata(void);
+const TSLanguage *tree_sitter_icarus(void);
 
 /// The README's screenshots asked for ($UQ_OPEN): editors are remembered for it.
 static BOOL UQScreenshotScene(void) {
@@ -67,18 +68,21 @@ static BOOL UQScreenshotScene(void) {
     if ([identifier isEqualToString:@"wolfscript"]) return tree_sitter_wolfscript;
     if ([identifier isEqualToString:@"efx"]) return tree_sitter_efx;
     if ([identifier isEqualToString:@"extdata"]) return tree_sitter_extdata;
+    if ([identifier isEqualToString:@"icarus"]) return tree_sitter_icarus;
     return NULL;
 }
 
 /// udscript-lsp, beside the bundle's binary ($UD_SCRIPT_LSP, a test's): it
 /// reads the game from the project's .qworkspace (initialize's rootUri);
 /// "--language rtcw" serves RTCW's .ai and .script, "--language efx" Jedi
-/// Academy's effect files, "--language extdata" its ext_data and siege files.
+/// Academy's effect files, "--language extdata" its ext_data and siege files,
+/// "--language icarus" its ICARUS scripts.
 - (NSArray<NSString *> *)languageServerCommandForIdentifier:(NSString *)identifier {
     NSString *language = nil;
     if ([identifier isEqualToString:@"wolfscript"]) language = @"rtcw";
     else if ([identifier isEqualToString:@"efx"]) language = @"efx";
     else if ([identifier isEqualToString:@"extdata"]) language = @"extdata";
+    else if ([identifier isEqualToString:@"icarus"]) language = @"icarus";
     else if (![identifier isEqualToString:@"idscript"]) return nil;
     NSString *tool = NSProcessInfo.processInfo.environment[@"UD_SCRIPT_LSP"]
         ?: [_bundle pathForAuxiliaryExecutable:@"udscript-lsp"];

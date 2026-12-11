@@ -16,6 +16,7 @@ LSPServerKitTests_OBJC_FILES = \
     UDWolfScriptLanguageServerTests.m \
     UDEffectLanguageServerTests.m \
     UDExtDataLanguageServerTests.m \
+    UDIcarusLanguageServerTests.m \
     UDDAPConnectionTests.m \
     UDScriptDebugAdapterTests.m \
     ../../Sources/Tools/udscript-lsp/UDGameLanguageServer.m \
@@ -23,6 +24,7 @@ LSPServerKitTests_OBJC_FILES = \
     ../../Sources/Tools/udscript-lsp/UDWolfScriptLanguageServer.m \
     ../../Sources/Tools/udscript-lsp/UDEffectLanguageServer.m \
     ../../Sources/Tools/udscript-lsp/UDExtDataLanguageServer.m \
+    ../../Sources/Tools/udscript-lsp/UDIcarusLanguageServer.m \
     ../../Sources/Tools/udscript-dap/UDScriptDebugAdapter.m \
     ../../Sources/Tools/udscript-dap/UDScriptExpression.m \
     ../../Sources/Tools/udscript-dap/$(UD_SYSTEM_DIR)/UDKillTask.m \

@@ -7,6 +7,8 @@
  *  Declaration…, New PDA…, New Skin… (a decl made through the
  *  game's decl store, opened in its tab), and Test Declaration (the front
  *  decl's text checked as the engine reads it, its problems the document's
+ *  issues), Compile Script (the front Jedi Academy script compiled as IBIze
+ *  compiles it, its .IBI written beside it, what IBIze says the document's
  *  issues). The GUI editor's own items (zoom, the grid, the status bar)
  *  have no target: they go to the front tab's editor. In a folder that is
  *  no Quarry project, New Quarry Workspace… alone: Quarry's settings, a
@@ -48,10 +50,19 @@ NS_ASSUME_NONNULL_BEGIN
 /// problems, which -testDecl: makes the document's issues.
 - (NSArray<UDDiagnosticItem *> *)problemsOfDeclDocument:(UDCodeDocument *)document;
 
+/// @a document's text (a Jedi Academy script's source, or a compiled
+/// script's as it was decompiled) compiled, its .IBI written where it
+/// compiles (a compiled script's document saved): what IBIze said, which
+/// -compileScript: makes the document's issues; nil and why where the .IBI
+/// could not be written.
+- (nullable NSArray<UDDiagnosticItem *> *)compileScriptDocument:(UDCodeDocument *)document
+                                                         error:(NSError *_Nullable *_Nullable)error;
+
 - (IBAction)newDecl:(nullable id)sender;
 - (IBAction)newPDA:(nullable id)sender;
 - (IBAction)newSkin:(nullable id)sender;
 - (IBAction)testDecl:(nullable id)sender;
+- (IBAction)compileScript:(nullable id)sender;
 /// The project's .qworkspace edited in Quarry's settings window: on OK
 /// written, the game started again with it.
 - (IBAction)showWorkspaceSettings:(nullable id)sender;

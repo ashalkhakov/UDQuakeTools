@@ -87,7 +87,8 @@ QUARRY_C_FILES = \
     ../../tree-sitter-idshader/src/parser.c \
     ../../tree-sitter-wolfscript/src/parser.c \
     ../../tree-sitter-efx/src/parser.c \
-    ../../tree-sitter-extdata/src/parser.c
+    ../../tree-sitter-extdata/src/parser.c \
+    ../../tree-sitter-icarus/src/parser.c
 
 QUARRY_RESOURCE_FILES = \
     Quarry.png \
@@ -132,4 +133,6 @@ QUARRY_RESOURCE_FILES = \
     ../../UDCodeExtension/Resources/highlights-efx.scm \
     ../../UDCodeExtension/Resources/outline-efx.scm \
     ../../UDCodeExtension/Resources/highlights-extdata.scm \
-    ../../UDCodeExtension/Resources/outline-extdata.scm
+    ../../UDCodeExtension/Resources/outline-extdata.scm \
+    ../../UDCodeExtension/Resources/highlights-icarus.scm \
+    ../../UDCodeExtension/Resources/outline-icarus.scm

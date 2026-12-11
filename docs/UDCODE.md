@@ -52,7 +52,7 @@ in the tab's Issues. **View > Open as Text** shows a custom document's text
 of the document.
 
 The Editor menu has the workspace's commands (New Declaration…, New PDA…,
-New Skin…, Test Declaration, Find in Decls…, Workspace Settings…) and the
+New Skin…, Test Declaration, Compile Script, Find in Decls…, Workspace Settings…) and the
 front editor's (the GUI editor's grid and zoom).
 
 ## Scripts: the language server and the debugger
@@ -95,6 +95,21 @@ hover; and the definitions of the sabers, NPCs, vehicle weapons, siege
 classes and teams, and effects a value names. Its outline
 (`outline-extdata.scm`) is the blocks (weapons.dat's and items.dat's by
 their first key's value) and the groups in them.
+
+In a Jedi Academy project its ICARUS scripts, the sources under `scripts/`
+(`.txt`) and the compiled `.IBI` files, are in the ICARUS mode (`icarus`,
+highlighted by `tree-sitter-icarus`); its server is `udscript-lsp
+--language icarus` (`UDIcarusLanguageServer`): IBIze's errors as
+diagnostics, and warnings for a `set` key the game doesn't have or a value
+outside the key's table; completion of the commands, the words an argument
+takes, `set`'s keys and values, the tasks, signals, variables, scripts,
+sounds and files there are; hover; and the definitions of the scripts,
+tasks, variables and signals a call names. Its outline
+(`outline-icarus.scm`) is the `affect` and `task` blocks. Saving a source
+writes its `.IBI` beside it, compiled as IBIze compiles it (Compile Script
+does it on demand, IBIze's problems in Issues); an `.IBI` opens as the
+source decompiled from its blocks and is saved only where that compiles
+(Compile Script saves it where it does, IBIze's problems in Issues).
 
 ## What the bundle carries
 

@@ -24,11 +24,6 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, nullable) NSString *declName;
 @property (nonatomic, copy, nullable) NSString *fileName;
 
-/// The file a decl of @a typeName named @a name goes in by default.
-+ (NSString *)defaultFileNameForTypeName:(NSString *)typeName
-                                    name:(NSString *)name
-                             declManager:(idDeclManager *)declManager;
-
 - (IBAction)create:(id)sender;
 - (IBAction)cancel:(id)sender;
 

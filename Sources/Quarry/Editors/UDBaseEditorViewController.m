@@ -1,4 +1,5 @@
 #import "UDBaseEditorViewController.h"
+#import "UDTabBadge.h"
 #import "UDBaseDocument.h"
 #import "UDFileItem.h"
 #import "UDDeclItem.h"
@@ -14,6 +15,7 @@
 #import "UDFXEditorViewController.h"
 #import "UDAFEditorViewController.h"
 #import "UDMaterialEditorViewController.h"
+#import "UDShaderEditorViewController.h"
 #ifdef GNUSTEP
 #import "UniformTypeIdentifiersGNUstep/UniformTypeIdentifiers.h"
 #else
@@ -21,6 +23,26 @@
 #endif
 
 @implementation UDBaseEditorViewController
+
++ (Class)editorClassForDeclType:(int)type {
+    switch ((declType_t)type) {
+    case DECL_PDA: return [UDPDAEditorViewController class];
+    case DECL_TABLE: return [UDTableEditorViewController class];
+    case DECL_SKIN: return [UDSkinEditorViewController class];
+    case DECL_ENTITYDEF: case DECL_MAPDEF: return [UDEntityDefEditorViewController class];
+    case DECL_SOUND: return [UDSoundEditorViewController class];
+    case DECL_PARTICLE: return [UDParticleEditorViewController class];
+    case DECL_FX: return [UDFXEditorViewController class];
+    case DECL_AF: return [UDAFEditorViewController class];
+    case DECL_MATERIAL: return [UDMaterialEditorViewController class];
+    case DECL_SHADER: return [UDShaderEditorViewController class];
+    default: return Nil;
+    }
+}
+
++ (NSString *)languageForDeclType:(int)type {
+    return (declType_t)type == DECL_SHADER ? @"idshader" : @"iddecl";
+}
 
 - (void)showInspectorPaneTitled:(NSString *)title {
     id<UDEditorHosting> controller = self.host ?: (id<UDEditorHosting>)self.view.window.windowController;
@@ -86,15 +108,7 @@
         UDDeclItem *declItem = (UDDeclItem *)item;
         
         // The structured editors; the rest, as text.
-        Class editorClass = declItem.type == DECL_PDA ? [UDPDAEditorViewController class]
-                          : declItem.type == DECL_TABLE ? [UDTableEditorViewController class]
-                          : declItem.type == DECL_SKIN ? [UDSkinEditorViewController class]
-                          : declItem.type == DECL_ENTITYDEF || declItem.type == DECL_MAPDEF ? [UDEntityDefEditorViewController class]
-                          : declItem.type == DECL_SOUND ? [UDSoundEditorViewController class]
-                          : declItem.type == DECL_PARTICLE ? [UDParticleEditorViewController class]
-                          : declItem.type == DECL_FX ? [UDFXEditorViewController class]
-                          : declItem.type == DECL_AF ? [UDAFEditorViewController class]
-                          : declItem.type == DECL_MATERIAL ? [UDMaterialEditorViewController class] : Nil;
+        Class editorClass = [self editorClassForDeclType:declItem.type];
         if (editorClass != Nil) {
             UDBaseEditorViewController *vc = [[editorClass alloc] init];
             vc.item = item;
@@ -141,6 +155,10 @@
     pane->_blue = blue;
     pane->_view = view;
     return pane;
+}
+
+- (NSImage *)badge {
+    return [NSImage ud_badgeWithLetters:_letters red:_red green:_green blue:_blue];
 }
 
 @end

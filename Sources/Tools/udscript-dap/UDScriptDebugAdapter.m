@@ -192,7 +192,7 @@ static const int64_t UDGameAnswerTimeout = 2 * NSEC_PER_SEC;
 /// path is relative to (UDGameWorkspace's gameFolders, as Quarry's editors name
 /// scripts), and its file system, where a script in a pak is read from.
 - (void)_useSettings:(NSDictionary *)settings {
-    UDGameWorkspace *workspace = [[UDGameWorkspace alloc] initWithDictionary:settings rootDirectory:settings[@"fs_basepath"] ?: @""];
+    UDGameWorkspace *workspace = [UDGameWorkspace workspaceWithSettings:settings inFolder:nil];
     _roots = workspace.gameFolders;
     if (settings[@"fs_basepath"] == nil) return;
     NSError *error = nil;
@@ -206,7 +206,8 @@ static const int64_t UDGameAnswerTimeout = 2 * NSEC_PER_SEC;
 - (NSString *)gamePathOf:(NSString *)path {
     // UDCode's name of a game file (its UDQuakeTools extension's): quarry:/file/<path>
     if ([path hasPrefix:@"quarry:/file/"]) {
-        NSString *relative = [[NSURL URLWithString:path].path substringFromIndex:@"/file/".length];
+        // from the string: GNUstep's NSURL has no path for a scheme of its own on Windows
+        NSString *relative = [[path substringFromIndex:@"quarry:/file/".length] stringByRemovingPercentEncoding] ?: @"";
         for (NSString *loaded in _loadedScripts) {
             if ([loaded caseInsensitiveCompare:relative] == NSOrderedSame) return loaded;
         }
@@ -463,7 +464,7 @@ static const int64_t UDGameAnswerTimeout = 2 * NSEC_PER_SEC;
 /// @a request answered when @a task has exited, looked at every tenth of a
 /// second; after @a tries, killed.
 - (void)_respond:(UDDAPRequest *)request whenGone:(NSTask *)task tries:(int)tries {
-    if ([task isRunning] && tries == 0) UDKillTask(task);
+    if ([task isRunning] && tries == 0) [task ud_kill];
     if (![task isRunning] || tries == 0) {
         [request respondWithBody:nil];
         return;

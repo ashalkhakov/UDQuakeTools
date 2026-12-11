@@ -1,0 +1,72 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * UDMenu.h — the games' menuDef_t, with Menu_Parse and its keywords'
+ * functions (ioq3's code/ui/ui_shared.c; what iortcw's and Jedi Academy's
+ * add, and where theirs differ, UDMenuDialect's): a menu file's
+ * "menudef { … }".
+ */
+
+#import "UDMenuWindow.h"
+#import "UDMenuItem.h"
+
+@class UDMenuAssets;
+
+NS_ASSUME_NONNULL_BEGIN
+
+@interface UDMenu : UDMenuWindow {
+@public
+    NSString *_Nullable font;           // font
+    int fullScreen;                     // covers entire screen
+    int fontIndex;
+    int cursorItem;                     // which item as the cursor
+    int fadeCycle;
+    float fadeClamp;
+    float fadeAmount;
+    NSString *_Nullable onOpen;         // run when the menu is first opened
+    NSString *_Nullable onClose;        // run when the menu is closed
+    NSString *_Nullable onESC;          // run when the menu is closed
+    NSString *_Nullable soundName;      // background loop sound for menu
+    float focusColor[4];                // focus color for items
+    float disableColor[4];              // focus color for items
+    // RTCW's
+    NSString *_Nullable onKey[UD_MAX_MENU_KEYS];    // execs commands when a key is pressed
+    NSString *_Nullable onROQDone;      // callback for roqs played from menus (single player's)
+    // Jedi Academy's
+    NSString *_Nullable onAccept;       // run when Enter is pressed in it
+    int descX;                          // where items' descriptions are drawn
+    int descY;
+    float descColor[4];                 // their colour
+    int descAlignment;                  // their alignment on descX
+    float descScale;                    // their scale, 0 meaning 1
+    int descTextStyle;                  // their style (single player's)
+    float appearanceIncrement;          // milliseconds between appearance slots
+    int appearanceTime;                 // when the next slot comes up
+    int appearanceCnt;                  // the slots come up so far
+}
+
+/// Menu_Init: the display's fades (DC->Assets'), no item at the cursor;
+/// read and run as @a dialect's.
+- (instancetype)initWithAssets:(UDMenuAssets *)assets dialect:(UDMenuDialect *)dialect;
+/// Team Arena's.
+- (instancetype)initWithAssets:(UDMenuAssets *)assets;
+
+@property (nonatomic, readonly) UDMenuDialect *dialect;
+/// Whether its dialect is one of @a dialects.
+- (BOOL)is:(UDMenuDialects)dialects;
+
+/// The display's assets, whose font the first menu's "font" registers.
+@property (nonatomic, readonly) UDMenuAssets *assets;
+
+/// items[] (itemCount of them): at most its dialect's MAX_MENUITEMS.
+@property (nonatomic, readonly) NSMutableArray<UDMenuItem *> *items;
+
+/// Menu_Parse: "{ keyword value … }" from @a src.
+- (BOOL)parse:(UDMenuSource *)src;
+/// Menu_PostParse: a full screen menu is 640×480 at 0, 0; its items placed.
+- (void)postParse;
+/// Menu_UpdatePosition: its items placed in it.
+- (void)updatePosition;
+
+@end
+
+NS_ASSUME_NONNULL_END

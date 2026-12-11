@@ -3,23 +3,12 @@
  *--------------------------------------------------------------------------------------------*/
 
 #import "UQRunning.h"
+#import "UDGameWorkspace.h"
 
 @implementation UQBuildSystem
 
-+ (NSDictionary *)workspaceSettingsInFolder:(NSString *)folder {
-    NSArray *names = [[[NSFileManager defaultManager] contentsOfDirectoryAtPath:folder error:NULL]
-                         sortedArrayUsingSelector:@selector(compare:)];
-    for (NSString *name in names) {
-        if (![name.pathExtension isEqualToString:@"qworkspace"]) continue;
-        NSData *data = [NSData dataWithContentsOfFile:[folder stringByAppendingPathComponent:name]];
-        id settings = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL] : nil;
-        return [settings isKindOfClass:[NSDictionary class]] ? settings : nil;
-    }
-    return nil;
-}
-
 + (BOOL)buildsProject:(UDProject *)project {
-    return [self workspaceSettingsInFolder:project.folderURL.path] != nil;
+    return [UDGameWorkspace settingsInFolder:project.folderURL.path error:NULL] != nil;
 }
 
 + (NSString *)name {
@@ -29,7 +18,7 @@
 /// The game the workspace names, run from the project's folder (where the
 /// debugger finds the .qworkspace), under the scripts' debugger; nothing built.
 - (NSDictionary *)inferredSettings {
-    NSDictionary *settings = [UQBuildSystem workspaceSettingsInFolder:self.project.folderURL.path];
+    NSDictionary *settings = [UDGameWorkspace settingsInFolder:self.project.folderURL.path error:NULL];
     NSString *game = [settings[@"gameExecutable"] isKindOfClass:[NSString class]] ? settings[@"gameExecutable"] : nil;
     NSMutableDictionary *inferred = [@{ @"debugger": [UQScriptDebugger name] } mutableCopy];
     if (game.length) {
@@ -78,10 +67,11 @@
                                   directory:(NSString *)directory
                                 environment:(NSDictionary<NSString *, NSString *> *)environment {
     NSMutableDictionary *launch = [NSMutableDictionary dictionary];
-    NSDictionary *settings = [UQBuildSystem workspaceSettingsInFolder:directory];
-    NSDictionary *tools = [settings[@"tools"] isKindOfClass:[NSDictionary class]] ? settings[@"tools"] : nil;
-    if ([tools[@"Debugger"] isKindOfClass:[NSDictionary class]]) [launch addEntriesFromDictionary:tools[@"Debugger"]];
-    if (settings) launch[@"settings"] = settings;
+    UDGameWorkspace *workspace = [UDGameWorkspace workspaceInFolder:directory error:NULL];
+    NSDictionary *debugger = [workspace settingsForTool:@"Debugger"];
+    if ([debugger isKindOfClass:[NSDictionary class]]) [launch addEntriesFromDictionary:debugger];
+    // with the folder a mod's profile file is relative to
+    if (workspace) launch[@"settings"] = workspace.dictionaryRepresentationForTools;
     launch[@"program"] = program;
     launch[@"args"] = arguments ?: @[];
     return launch;

@@ -3,6 +3,8 @@
 #import "UDFileItem.h"
 #import "UDDeclItem.h"
 
+NS_ASSUME_NONNULL_BEGIN
+
 @interface UDPathTree : NSObject
 
 @property (strong) UDWorkspaceProject *root;
@@ -12,30 +14,15 @@
 - (void)addDeclToTree:(NSString *)path type:(declType_t)type declName:(NSString *)declName;
 - (NSArray<UDWorkspaceItem *> *)topLevelNodes;   // the children of root
 
-@end
-
-@interface UDDeclTreeWalker : NSObject
-
-/**
- * Walks every node in the tree (depth-first).
- * fullPath is the path built from the root (using "/").
- * Set *stop = YES to abort early.
- */
-+ (void)walkTree:(UDPathTree *)tree
-      usingBlock:(void (^)(UDWorkspaceItem *node, BOOL *stop))block;
-
-/**
- * Walks only the leaf nodes.
- */
-+ (void)walkLeavesInTree:(UDPathTree *)tree
-              usingBlock:(void (^)(UDWorkspaceItem *node, BOOL *stop))block;
-
-/**
- * Builds a new filtered tree containing only the nodes that pass the test.
- * Returns the number of matching leaves.
- */
-+ (NSInteger)filterTree:(UDPathTree *)sourceTree
-               intoTree:(UDPathTree *)resultTree
-              withBlock:(BOOL (^)(UDWorkspaceItem *node))test;
+/// Its decls and files, depth-first.
+- (NSArray<UDWorkspaceItem *> *)leaves;
+/// Its decls and files whose text has @a query (any case): Quarry's Find.
+- (NSArray<UDWorkspaceItem *> *)leavesContainingText:(NSString *)query inWorkspace:(UDGameWorkspace *)workspace;
+/// A tree of its decls and files whose names match @a filter, Quarry's
+/// (idStr_Filter's wildcards; without any, a name holding it); nil for an
+/// empty filter: all of it.
+- (nullable UDPathTree *)treeFilteredBy:(NSString *)filter;
 
 @end
+
+NS_ASSUME_NONNULL_END

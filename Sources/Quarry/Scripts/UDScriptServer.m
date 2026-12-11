@@ -21,7 +21,8 @@ static NSMapTable<UDGameWorkspace *, LSPClient *> *UDClients(void) {
     if (tool == nil) return nil;
     // the program as the system has it (on Windows udscript-lsp.exe)
     tool = UDExecutableAtPath(tool) ?: tool;
-    NSData *settings = [NSJSONSerialization dataWithJSONObject:workspace.dictionaryRepresentation options:0 error:NULL];
+    // its settings, with the folder a mod's profile file is relative to
+    NSData *settings = [NSJSONSerialization dataWithJSONObject:workspace.dictionaryRepresentationForTools options:0 error:NULL];
     if (settings == nil) return nil;
     client = [[LSPClient alloc] initWithPath:tool
                                    arguments:@[ @"--settings", [[NSString alloc] initWithData:settings encoding:NSUTF8StringEncoding] ]
@@ -52,8 +53,19 @@ static NSMapTable<UDGameWorkspace *, LSPClient *> *UDClients(void) {
 }
 
 + (NSString *)pathForURL:(NSURL *)url {
-    if (![url.scheme.lowercaseString isEqualToString:@"quarry"] || ![url.path hasPrefix:@"/file/"]) return nil;
-    NSString *path = [url.path substringFromIndex:@"/file/".length];
+    NSString *uri = url.absoluteString;
+    // read from the string: GNUstep's NSURL has no path for a scheme of
+    // its own on Windows
+    NSString *rest = nil;
+    for (NSString *prefix in @[ @"quarry:/file/", @"quarry:///file/" ]) {
+        if ([uri rangeOfString:prefix options:NSCaseInsensitiveSearch | NSAnchoredSearch].location != NSNotFound) {
+            rest = [uri substringFromIndex:prefix.length];
+            break;
+        }
+    }
+    NSRange end = [rest rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"?#"]];
+    if (rest != nil && end.location != NSNotFound) rest = [rest substringToIndex:end.location];
+    NSString *path = [rest stringByRemovingPercentEncoding];
     return path.length > 0 ? path : nil;
 }
 

@@ -133,17 +133,7 @@ static NSPasteboardType const UDGuiStatementPathType = @"org.udquaketools.gui-st
         [keys addObject:[wrapper.scriptDict keyAtIndex:i]];
     }
     self.eventKeys = keys;
-    NSMutableArray<NSArray<NSString *> *> *rows = [NSMutableArray array];
-    for (int i = 0; i < [wrapper.variableDict numKeyVals]; i++) {
-        // "definefloat\t\"name\"": its kind, its name
-        NSString *key = [wrapper.variableDict keyAtIndex:i];
-        NSRange tab = [key rangeOfCharacterFromSet:[NSCharacterSet whitespaceCharacterSet]];
-        NSString *kind = tab.location == NSNotFound ? key : [key substringToIndex:tab.location];
-        NSString *name = tab.location == NSNotFound ? @"" :
-            [[key substringFromIndex:NSMaxRange(tab)] stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"\" \t"]];
-        [rows addObject:@[kind, name, [wrapper.variableDict valueAtIndex:i]]];
-    }
-    self.variableRows = rows;
+    self.variableRows = [wrapper variableRows] ?: @[];
     self.filling = YES;
     [self.eventsTable reloadData];
     NSUInteger row = self.eventKey != nil ? [keys indexOfObject:self.eventKey] : NSNotFound;
@@ -170,35 +160,16 @@ static NSPasteboardType const UDGuiStatementPathType = @"org.udquaketools.gui-st
 - (BOOL)validateMenuItem:(NSMenuItem *)item {
     if (sel_isEqual(item.action, @selector(addEvent:))) {
         NSString *event = item.representedObject;
-        if ([rvGEScript parameterOfKey:[rvGEScript keyOfEvent:event parameter:@"x"]] != nil) return YES;
-        return [[self _wrapper].scriptDict getString:event defaultString:nil] == nil;
+        if ([rvGEScript parameterNameOfEvent:event] != nil) return YES;
+        return ![[self _wrapper] hasScriptForKey:event];
     }
     if (sel_isEqual(item.action, @selector(addStatement:))) {
         if ([item.representedObject isEqual:@"else"]) {
             id selected = self.selectedStatement;
-            return [selected isKindOfClass:[rvGEScriptStatement class]] && [selected isIf] && [selected elseStatements] == nil;
+            return [selected isKindOfClass:[rvGEScriptStatement class]] && [(rvGEScriptStatement *)selected canAddElse];
         }
     }
     return YES;
-}
-
-/// The scripts' dict with @a key's script @a text (nil: taken off), in its
-/// place; or, @a newKey given, renamed there.
-- (idDict *)_scriptsWith:(NSString *)key text:(NSString *)text renamedTo:(NSString *)newKey {
-    idDict *from = [self _wrapper].scriptDict;
-    idDict *to = [[idDict alloc] init];
-    BOOL found = NO;
-    for (int i = 0; i < [from numKeyVals]; i++) {
-        NSString *k = [from keyAtIndex:i];
-        if ([k isEqualToString:key]) {
-            found = YES;
-            if (text != nil) [to set:newKey ?: k value:text];
-        } else {
-            [to set:k value:[from valueAtIndex:i]];
-        }
-    }
-    if (!found && text != nil) [to set:newKey ?: key value:text];
-    return to;
 }
 
 - (BOOL)_applyScripts:(idDict *)scripts variables:(idDict *)variables named:(NSString *)name {
@@ -212,37 +183,15 @@ static NSPasteboardType const UDGuiStatementPathType = @"org.udquaketools.gui-st
     return YES;
 }
 
-/// The event's key not taken: a time 1 s after the last, a name not used.
-- (NSString *)_newKeyFor:(NSString *)event {
-    idDict *scripts = [self _wrapper].scriptDict;
-    if ([event isEqualToString:@"onTime"]) {
-        int last = -1000;
-        for (int i = 0; i < [scripts numKeyVals]; i++) {
-            NSString *key = [scripts keyAtIndex:i];
-            if ([[rvGEScript eventOfKey:key] caseInsensitiveCompare:@"onTime"] == NSOrderedSame) {
-                last = MAX(last, [rvGEScript parameterOfKey:key].intValue);
-            }
-        }
-        return [rvGEScript keyOfEvent:event parameter:[NSString stringWithFormat:@"%d", last + 1000]];
-    }
-    if ([event isEqualToString:@"onNamedEvent"]) {
-        for (int n = 1; ; n++) {
-            NSString *key = [rvGEScript keyOfEvent:event parameter:[NSString stringWithFormat:@"event%d", n]];
-            if ([scripts getString:key defaultString:nil] == nil) return key;
-        }
-    }
-    return event;
-}
-
 - (IBAction)addEvent:(id)sender {
     NSString *event = [sender representedObject];
     if (event == nil || self.window == nil) return;
-    NSString *key = [self _newKeyFor:event];
-    if ([[self _wrapper].scriptDict getString:key defaultString:nil] != nil) {
+    NSString *key = [[self _wrapper] newKeyOfEvent:event];
+    if ([[self _wrapper] hasScriptForKey:key]) {
         NSBeep();
         return;
     }
-    idDict *scripts = [self _scriptsWith:key text:@"{\n}" renamedTo:nil];
+    idDict *scripts = [[self _wrapper] scriptsWith:key text:@"{\n}" renamedTo:nil];
     if ([self _applyScripts:scripts variables:[[self _wrapper].variableDict copy] named:@"Add Event"]) {
         [self _show:self.window event:key];
     }
@@ -254,7 +203,7 @@ static NSPasteboardType const UDGuiStatementPathType = @"org.udquaketools.gui-st
         NSBeep();
         return;
     }
-    idDict *scripts = [self _scriptsWith:self.eventKeys[(NSUInteger)row] text:nil renamedTo:nil];
+    idDict *scripts = [[self _wrapper] scriptsWith:self.eventKeys[(NSUInteger)row] text:nil renamedTo:nil];
     [self _applyScripts:scripts variables:[[self _wrapper].variableDict copy] named:@"Delete Event"];
 }
 
@@ -281,26 +230,14 @@ static NSPasteboardType const UDGuiStatementPathType = @"org.udquaketools.gui-st
 
 - (IBAction)addOrRemoveVariable:(id)sender {
     NSInteger segment = [sender respondsToSelector:@selector(selectedSegment)] ? [sender selectedSegment] : 0;
-    idDict *variables = [[self _wrapper].variableDict copy];
     if (segment == 0) {
-        for (int n = 1; ; n++) {
-            NSString *key = [NSString stringWithFormat:@"definefloat\t\"variable%d\"", n];
-            if ([variables getString:key defaultString:nil] == nil) {
-                [variables set:key value:@"0"];
-                break;
-            }
-        }
-        [self _applyScripts:[[self _wrapper].scriptDict copy] variables:variables named:@"Add Variable"];
+        [self _applyScripts:[[self _wrapper].scriptDict copy] variables:[[self _wrapper] variablesWithNewVariable] named:@"Add Variable"];
         return;
     }
-    NSInteger row = self.variablesTable.selectedRow;
-    if (row < 0 || row >= [variables numKeyVals]) {
+    idDict *kept = [[self _wrapper] variablesWithoutIndex:self.variablesTable.selectedRow];
+    if (kept == nil) {
         NSBeep();
         return;
-    }
-    idDict *kept = [[idDict alloc] init];
-    for (int i = 0; i < [variables numKeyVals]; i++) {
-        if (i != row) [kept set:[variables keyAtIndex:i] value:[variables valueAtIndex:i]];
     }
     [self _applyScripts:[[self _wrapper].scriptDict copy] variables:kept named:@"Delete Variable"];
 }
@@ -346,12 +283,11 @@ static NSPasteboardType const UDGuiStatementPathType = @"org.udquaketools.gui-st
     NSString *event = [rvGEScript eventOfKey:self.eventKey];
     NSString *parameter = [rvGEScript parameterOfKey:self.eventKey];
     [self.eventPopUp selectItemWithTitle:event];
-    BOOL timed = [event caseInsensitiveCompare:@"onTime"] == NSOrderedSame;
-    BOOL named = [event caseInsensitiveCompare:@"onNamedEvent"] == NSOrderedSame;
-    self.eventParameterLabel.stringValue = timed ? @"Time:" : named ? @"Name:" : @"";
+    NSString *parameterName = [rvGEScript parameterNameOfEvent:event];
+    self.eventParameterLabel.stringValue = parameterName != nil ? [parameterName stringByAppendingString:@":"] : @"";
     self.eventParameterField.stringValue = parameter ?: @"";
-    self.eventParameterField.hidden = !(timed || named);
-    self.eventParameterLabel.hidden = !(timed || named);
+    self.eventParameterField.hidden = parameterName == nil;
+    self.eventParameterLabel.hidden = parameterName == nil;
     self.eventHelp.stringValue = [rvGEScript helpOfEvent:event];
 
     NSMenu *menu = self.addStatementButton.menu;
@@ -382,7 +318,7 @@ static NSPasteboardType const UDGuiStatementPathType = @"org.udquaketools.gui-st
     NSString *text = [rvGEScript textFromStatements:self.statements];
     NSString *was = self.statementsText;
     self.statementsText = text;
-    idDict *scripts = [self _scriptsWith:self.eventKey text:text renamedTo:nil];
+    idDict *scripts = [[self _wrapper] scriptsWith:self.eventKey text:text renamedTo:nil];
     if (![self _applyScripts:scripts variables:[[self _wrapper].variableDict copy] named:name]) {
         // as it was
         self.statementsText = was;
@@ -396,22 +332,16 @@ static NSPasteboardType const UDGuiStatementPathType = @"org.udquaketools.gui-st
 /// The event or its parameter changed: the script renamed, in its place.
 - (IBAction)changeEvent:(id)sender {
     if (self.filling || self.eventKey == nil) return;
-    NSString *event = self.eventPopUp.titleOfSelectedItem;
-    BOOL timed = [event caseInsensitiveCompare:@"onTime"] == NSOrderedSame;
-    BOOL named = [event caseInsensitiveCompare:@"onNamedEvent"] == NSOrderedSame;
-    NSString *parameter = [self.eventParameterField.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
-    if (timed && parameter.intValue <= 0 && ![parameter isEqualToString:@"0"]) parameter = @"0";
-    if (named && parameter.length == 0) parameter = @"event1";
-    NSString *key = [rvGEScript keyOfEvent:event parameter:(timed || named) ? parameter : nil];
+    NSString *key = [rvGEScript keyOfEvent:self.eventPopUp.titleOfSelectedItem enteredParameter:self.eventParameterField.stringValue];
     if ([key isEqualToString:self.eventKey]) return;
-    if ([[self _wrapper].scriptDict getString:key defaultString:nil] != nil) {
+    if ([[self _wrapper] hasScriptForKey:key]) {
         self.message.stringValue = [NSString stringWithFormat:@"The window has %@ already", key];
         NSBeep();
         [self _fillEvent:YES];
         return;
     }
     NSString *text = [[self _wrapper].scriptDict getString:self.eventKey defaultString:@"{\n}"];
-    idDict *scripts = [self _scriptsWith:self.eventKey text:text renamedTo:key];
+    idDict *scripts = [[self _wrapper] scriptsWith:self.eventKey text:text renamedTo:key];
     if ([self _applyScripts:scripts variables:[[self _wrapper].variableDict copy] named:@"Event Change"]) {
         [self _show:self.window event:key];
     }
@@ -529,11 +459,10 @@ static NSPasteboardType const UDGuiStatementPathType = @"org.udquaketools.gui-st
     id added;
     if ([command isEqualToString:@"else"]) {
         rvGEScriptStatement *test = self.selectedStatement;
-        if (![test isKindOfClass:[rvGEScriptStatement class]] || !test.isIf || test.elseStatements != nil) {
+        if (![test isKindOfClass:[rvGEScriptStatement class]] || ![test addElse]) {
             NSBeep();
             return;
         }
-        test.elseStatements = [NSMutableArray array];
         added = [self _elseRowOf:test];
     } else {
         NSMutableArray *list = nil;
@@ -627,14 +556,7 @@ static NSPasteboardType const UDGuiStatementPathType = @"org.udquaketools.gui-st
     if (![statement isKindOfClass:[rvGEScriptStatement class]] || (parent != nil && [self _item:parent isIn:statement])) return NO;
     NSMutableArray *from = [self _listOf:[self.statementsOutline parentForItem:statement]];
     NSMutableArray *to = [self _listOf:parent];
-    if (from == nil || to == nil) return NO;
-    NSUInteger at = [from indexOfObjectIdenticalTo:statement];
-    if (at == NSNotFound) return NO;
-    NSUInteger into = (NSUInteger)MIN(MAX(index, 0), (NSInteger)to.count);
-    if (from == to && (into == at || into == at + 1)) return NO;
-    [from removeObjectAtIndex:at];
-    if (from == to && into > at) into--;
-    [to insertObject:statement atIndex:into];
+    if (from == nil || to == nil || ![rvGEScriptStatement moveStatement:statement from:from to:to index:index]) return NO;
     if ([self _applyStatements:@"Move Statement"]) {
         [self _select:statement];
         return YES;
@@ -659,12 +581,8 @@ static NSPasteboardType const UDGuiStatementPathType = @"org.udquaketools.gui-st
     self.conditionField.toolTip = @"An expression: of window variables (Window::name), the GUI's state (\"gui::name\"), time, numbers.";
 
     NSArray<NSString *> *names = statement && !isIf ? [rvGEScript parameterNamesOf:statement.command] : @[];
-    NSArray<NSString *> *values = [self _shownArgumentsOf:statement names:names];
-    NSUInteger shown = statement && !isIf ? MIN(MAX(names.count, values.count), labels.count) : 0;
-    // set "cmd" takes more: one row more, for the next
-    if (statement && [statement.command isEqualToString:@"set"] && [values.firstObject caseInsensitiveCompare:@"cmd"] == NSOrderedSame) {
-        shown = MIN(values.count + 1, labels.count);
-    }
+    NSArray<NSString *> *values = statement ? [statement shownArguments] : @[];
+    NSUInteger shown = MIN([statement shownArgumentCount], labels.count);
     for (NSUInteger i = 0; i < labels.count; i++) {
         BOOL on = i < shown;
         labels[i].hidden = !on;
@@ -673,21 +591,11 @@ static NSPasteboardType const UDGuiStatementPathType = @"org.udquaketools.gui-st
         if (!on) continue;
         labels[i].stringValue = [NSString stringWithFormat:@"%@:", i < names.count ? names[i] : [NSString stringWithFormat:@"Value %lu", (unsigned long)i]];
         fields[i].stringValue = i < values.count ? values[i] : @"";
-        _picks[i].hidden = [self _pickerKindOf:statement.command parameter:(NSInteger)i] == nil;
+        _picks[i].hidden = [rvGEScript namesKindOf:statement.command parameter:(NSInteger)i] == nil;
         NSString *help = [rvGEScript helpOf:statement.command parameter:(NSInteger)i];
         fields[i].toolTip = help;
         labels[i].toolTip = help;
     }
-}
-
-/// The parameters by the rows they show in: resetTime's one is its time
-/// (the Time row, the Window one empty).
-- (NSArray<NSString *> *)_shownArgumentsOf:(rvGEScriptStatement *)statement names:(NSArray<NSString *> *)names {
-    if (statement == nil) return @[];
-    if ([statement.command isEqualToString:@"resetTime"] && statement.arguments.count == 1) {
-        return @[@"", statement.arguments[0]];
-    }
-    return statement.arguments;
 }
 
 /// A field or the condition edited: the statement as the rows have it.
@@ -696,25 +604,14 @@ static NSPasteboardType const UDGuiStatementPathType = @"org.udquaketools.gui-st
     rvGEScriptStatement *statement = [self.selectedStatement isKindOfClass:[rvGEScriptStatement class]] ? self.selectedStatement : nil;
     if (statement == nil) return;
     if (statement.isIf) {
-        NSString *condition = [self.conditionField.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
-        if ([condition isEqualToString:statement.condition]) return;
-        statement.condition = condition.length > 0 ? condition : @"1";
+        if (![statement setEditedCondition:self.conditionField.stringValue]) return;
     } else {
         NSMutableArray<NSString *> *arguments = [NSMutableArray array];
         for (NSTextField *field in [self _fields]) {
             if (field.isHidden) break;
             [arguments addObject:field.stringValue];
         }
-        // the empty ones it may go without, from the end
-        NSInteger least = [rvGEScript minimumParametersOf:statement.command];
-        while ((NSInteger)arguments.count > least && arguments.lastObject.length == 0) {
-            [arguments removeLastObject];
-        }
-        if ([statement.command isEqualToString:@"resetTime"] && arguments.count == 2 && arguments[0].length == 0) {
-            [arguments removeObjectAtIndex:0];
-        }
-        if ([arguments isEqualToArray:statement.arguments]) return;
-        statement.arguments = arguments;
+        if (![statement setShownArguments:arguments]) return;
     }
     if ([self _applyStatements:@"Statement Change"]) {
         [self _select:statement];
@@ -747,50 +644,25 @@ static NSPasteboardType const UDGuiStatementPathType = @"org.udquaketools.gui-st
 /// or its value; the variables in their order.
 - (void)tableView:(NSTableView *)tableView setObjectValue:(id)object forTableColumn:(NSTableColumn *)column row:(NSInteger)row {
     if (tableView != self.variablesTable || row < 0 || row >= (NSInteger)self.variableRows.count) return;
-    NSMutableArray<NSString *> *edited = [self.variableRows[(NSUInteger)row] mutableCopy];
-    NSString *text = [[object description] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
     NSUInteger at = [column.identifier isEqualToString:@"kind"] ? 0 : [column.identifier isEqualToString:@"name"] ? 1 : 2;
-    if (at == 0 && ![@[@"definefloat", @"definevec4", @"float"] containsObject:text]) {
-        self.message.stringValue = @"A variable is definefloat, definevec4 or float";
-        NSBeep();
+    NSString *why = nil;
+    idDict *variables = [[self _wrapper] variablesWithPart:at ofIndex:row text:[object description] message:&why];
+    if (variables == nil) {
+        if (why != nil) {
+            self.message.stringValue = why;
+            NSBeep();
+        }
         return;
-    }
-    if (text.length == 0 || [text isEqualToString:edited[at]]) return;
-    edited[at] = text;
-    idDict *variables = [[idDict alloc] init];
-    for (NSUInteger i = 0; i < self.variableRows.count; i++) {
-        NSArray<NSString *> *v = i == (NSUInteger)row ? edited : self.variableRows[i];
-        [variables set:[NSString stringWithFormat:@"%@\t\"%@\"", v[0], v[1]] value:v[2]];
     }
     [self _applyScripts:[[self _wrapper].scriptDict copy] variables:variables named:@"Variable Change"];
 }
 
 #pragma mark - Pickers
 
-/// What a command's parameter names, for its picker: "window", "variable",
-/// "sound", or nil (a value, a time).
-- (NSString *)_pickerKindOf:(NSString *)command parameter:(NSInteger)index {
-    if (index != 0) return nil;
-    if ([command isEqualToString:@"setFocus"] || [command isEqualToString:@"resetTime"]) return @"window";
-    if ([command isEqualToString:@"set"] || [command isEqualToString:@"transition"]) return @"variable";
-    if ([command isEqualToString:@"localSound"]) return @"sound";
-    return nil;
-}
-
-/// The GUI's windows, from the desktop down.
-- (void)_windowsUnder:(idWindow *)window into:(NSMutableArray<idWindow *> *)windows {
-    if (window == nil) return;
-    [windows addObject:window];
-    rvGEWindowWrapper *wrapper = [rvGEWindowWrapper wrapperOf:window];
-    for (int i = 0; i < [wrapper childCount]; i++) {
-        [self _windowsUnder:[wrapper childAtIndex:i] into:windows];
-    }
-}
-
 - (IBAction)pickParameter:(id)sender {
     rvGEScriptStatement *statement = [self.selectedStatement isKindOfClass:[rvGEScriptStatement class]] ? self.selectedStatement : nil;
     NSInteger row = [sender tag] - 1;
-    NSString *kind = statement ? [self _pickerKindOf:statement.command parameter:row] : nil;
+    NSString *kind = statement ? [rvGEScript namesKindOf:statement.command parameter:row] : nil;
     NSWindow *window = self.statementsOutline.window;
     if (kind == nil || window == nil || window.attachedSheet != nil) {
         NSBeep();
@@ -799,8 +671,7 @@ static NSPasteboardType const UDGuiStatementPathType = @"org.udquaketools.gui-st
     UDReferenceField *field = [UDReferenceField fieldTitled:@"" key:@"" controller:self kind:UDReferenceNames];
     NSMutableArray<NSString *> *names = [NSMutableArray array];
     NSMutableArray<NSString *> *details = [NSMutableArray array];
-    NSMutableArray<idWindow *> *windows = [NSMutableArray array];
-    [self _windowsUnder:[self.design.interface getDesktop] into:windows];
+    NSArray<idWindow *> *windows = [[rvGEWindowWrapper wrapperOf:[self.design.interface getDesktop]] windowsFromHere] ?: @[];
     if ([kind isEqualToString:@"sound"]) {
         field.title = @"A sound shader";
         field.kind = UDReferenceDecls;
@@ -838,20 +709,13 @@ static NSPasteboardType const UDGuiStatementPathType = @"org.udquaketools.gui-st
 /// that scripts set (or transitions move), and each window's own.
 - (void)_variablesOf:(NSArray<idWindow *> *)windows transition:(BOOL)transition
                names:(NSMutableArray<NSString *> *)names details:(NSMutableArray<NSString *> *)details {
-    NSArray<NSString *> *common = transition
-        ? @[@"rect", @"backcolor", @"forecolor", @"matcolor", @"bordercolor"]
-        : @[@"visible", @"text", @"rect", @"backcolor", @"forecolor", @"matcolor", @"bordercolor", @"background", @"textscale", @"noevents"];
+    NSArray<NSString *> *common = [rvGEScript windowVariablesSet:transition];
     for (idWindow *w in windows) {
         for (NSString *var in common) {
             [names addObject:[NSString stringWithFormat:@"%@::%@", [w getName], var]];
             [details addObject:@"window"];
         }
-        idDict *variables = [rvGEWindowWrapper wrapperOf:w].variableDict;
-        for (int i = 0; i < [variables numKeyVals]; i++) {
-            NSString *key = [variables keyAtIndex:i];
-            NSRange quote = [key rangeOfString:@"\""];
-            NSString *name = quote.location == NSNotFound ? key :
-                [[key substringFromIndex:quote.location] stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"\""]];
+        for (NSString *name in [[rvGEWindowWrapper wrapperOf:w] variableNames]) {
             [names addObject:[NSString stringWithFormat:@"%@::%@", [w getName], name]];
             [details addObject:@"variable"];
         }
@@ -882,8 +746,7 @@ static NSPasteboardType const UDGuiStatementPathType = @"org.udquaketools.gui-st
 /// What a GUI's expression may name: the windows' variables (quoted, as the
 /// scripts name them), and the operators.
 - (NSArray<UDExpressionCategory *> *)_expressionCategories {
-    NSMutableArray<idWindow *> *windows = [NSMutableArray array];
-    [self _windowsUnder:[self.design.interface getDesktop] into:windows];
+    NSArray<idWindow *> *windows = [[rvGEWindowWrapper wrapperOf:[self.design.interface getDesktop]] windowsFromHere] ?: @[];
     NSMutableArray<NSString *> *names = [NSMutableArray array];
     NSMutableArray<NSString *> *details = [NSMutableArray array];
     [self _variablesOf:windows transition:NO names:names details:details];

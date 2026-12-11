@@ -16,7 +16,8 @@
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_NO_HDR
 #define STBI_NO_LINEAR
-#define STBI_ONLY_JPEG // at least for now, only use it for JPEG
+#define STBI_ONLY_JPEG // JPEG, and idTech 3's PNG (UDIdTech3Images.m)
+#define STBI_ONLY_PNG
 #define STBI_NO_STDIO  // images are passed as buffers
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wunused-function"
@@ -430,7 +431,7 @@ typedef struct _TargaHeader {
 LoadTGA
 =============
 */
-static void LoadTGA( idFileSystem *fileSystem, NSString *name, byte **pic, int *width, int *height, unsigned int *timestamp, NSString **problem ) {
+static void LoadTGA( idFileSystem *fileSystem, NSString *name, byte **pic, int *width, int *height, unsigned int *timestamp, BOOL flipsTopDown, NSString **problem ) {
     int        columns, rows, numPixels, fileSize, numBytes;
     byte    *pixbuf;
     int        row, column;
@@ -655,7 +656,7 @@ static void LoadTGA( idFileSystem *fileSystem, NSString *name, byte **pic, int *
         }
     }
 
-    if ( (targa_header.attributes & (1<<5)) ) {            // image flp bit
+    if ( flipsTopDown && (targa_header.attributes & (1<<5)) ) {            // image flp bit
         R_VerticalFlip( *pic, *width, *height );
     }
 
@@ -750,7 +751,7 @@ static void R_LoadImage( idFileSystem *fileSystem, NSString *cname, byte **pic, 
     NSString *ext = name.pathExtension;
 
     if ( [ext isEqualToString:@"tga"] ) {
-        LoadTGA( fileSystem, name, pic, width, height, timestamp, problem );            // try tga first
+        LoadTGA( fileSystem, name, pic, width, height, timestamp, YES, problem );            // try tga first
         if ( ( pic && *pic == 0 ) || ( timestamp && *timestamp == FILE_NOT_FOUND_TIMESTAMP ) ) {
             name = [name.stringByDeletingPathExtension stringByAppendingString:@".jpg"];
             LoadJPG( fileSystem, name, pic, width, height, timestamp, problem );
@@ -799,6 +800,24 @@ static void R_LoadImage( idFileSystem *fileSystem, NSString *cname, byte **pic, 
             *height = MIN( scaled_height, MAX_DIMENSION );
         }
     }
+}
+
+#pragma mark - For idTech 3's R_LoadImage (UDIdTech3Images.m)
+
+void UDImageLoadTGA( idFileSystem *fileSystem, NSString *name, byte **pic, int *width, int *height, BOOL flipsTopDown, NSString **problem ) {
+    LoadTGA( fileSystem, name, pic, width, height, NULL, flipsTopDown, problem );
+}
+
+void UDImageLoadJPG( idFileSystem *fileSystem, NSString *name, byte **pic, int *width, int *height, NSString **problem ) {
+    LoadJPG( fileSystem, name, pic, width, height, NULL, problem );
+}
+
+void UDImageLoadBMP( idFileSystem *fileSystem, NSString *name, byte **pic, int *width, int *height, NSString **problem ) {
+    LoadBMP( fileSystem, name, pic, width, height, NULL, problem );
+}
+
+byte *UDImageResample( const byte *in, int inwidth, int inheight, int outwidth, int outheight ) {
+    return R_ResampleTexture( in, inwidth, inheight, outwidth, outheight );
 }
 
 #pragma mark - Image_program.cpp

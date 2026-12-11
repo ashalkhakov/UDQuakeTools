@@ -71,6 +71,90 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
+               BlueprintIdentifier = "E2C189E61D13A405EC887AED"
+               BuildableName = "UDMenusTests.xctest"
+               BlueprintName = "UDMenusTests"
+               ReferencedContainer = "container:PakManager.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "39A672CB5917009B504F0436"
+               BuildableName = "UDConfigsTests.xctest"
+               BlueprintName = "UDConfigsTests"
+               ReferencedContainer = "container:PakManager.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "97B3D381864A508805D096C0"
+               BuildableName = "UDWolfScriptsTests.xctest"
+               BlueprintName = "UDWolfScriptsTests"
+               ReferencedContainer = "container:PakManager.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "C02CED9288D905A1FCC7698D"
+               BuildableName = "UDEffectsTests.xctest"
+               BlueprintName = "UDEffectsTests"
+               ReferencedContainer = "container:PakManager.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "88C6B1E4F28ED0258E85C542"
+               BuildableName = "UDExtDataTests.xctest"
+               BlueprintName = "UDExtDataTests"
+               ReferencedContainer = "container:PakManager.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "BDED96D3FC61739DA0E192A1"
+               BuildableName = "UDIcarusTests.xctest"
+               BlueprintName = "UDIcarusTests"
+               ReferencedContainer = "container:PakManager.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
                BlueprintIdentifier = "4FA2AAFB77A3E638810068E9"
                BuildableName = "UDGUIEditorTests.xctest"
                BlueprintName = "UDGUIEditorTests"
@@ -165,6 +249,66 @@
                BlueprintIdentifier = "7DAB76BF545AE159A95EA6F4"
                BuildableName = "UDUITests.xctest"
                BlueprintName = "UDUITests"
+               ReferencedContainer = "container:PakManager.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "E2C189E61D13A405EC887AED"
+               BuildableName = "UDMenusTests.xctest"
+               BlueprintName = "UDMenusTests"
+               ReferencedContainer = "container:PakManager.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "39A672CB5917009B504F0436"
+               BuildableName = "UDConfigsTests.xctest"
+               BlueprintName = "UDConfigsTests"
+               ReferencedContainer = "container:PakManager.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "97B3D381864A508805D096C0"
+               BuildableName = "UDWolfScriptsTests.xctest"
+               BlueprintName = "UDWolfScriptsTests"
+               ReferencedContainer = "container:PakManager.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "C02CED9288D905A1FCC7698D"
+               BuildableName = "UDEffectsTests.xctest"
+               BlueprintName = "UDEffectsTests"
+               ReferencedContainer = "container:PakManager.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "88C6B1E4F28ED0258E85C542"
+               BuildableName = "UDExtDataTests.xctest"
+               BlueprintName = "UDExtDataTests"
+               ReferencedContainer = "container:PakManager.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "BDED96D3FC61739DA0E192A1"
+               BuildableName = "UDIcarusTests.xctest"
+               BlueprintName = "UDIcarusTests"
                ReferencedContainer = "container:PakManager.xcodeproj">
             </BuildableReference>
          </TestableReference>

@@ -123,6 +123,67 @@ static BOOL rvGETokenIs(const idToken *token, const char *text) {
     return line;
 }
 
+- (NSArray<NSString *> *)shownArguments {
+    if ([self.command isEqualToString:@"resetTime"] && self.arguments.count == 1) {
+        return @[@"", self.arguments[0]];
+    }
+    return [self.arguments copy];
+}
+
+- (NSUInteger)shownArgumentCount {
+    if (self.isIf) return 0;
+    NSArray<NSString *> *shown = [self shownArguments];
+    // set "cmd" takes more: one row more, for the next
+    if ([self.command isEqualToString:@"set"] && [shown.firstObject caseInsensitiveCompare:@"cmd"] == NSOrderedSame) {
+        return shown.count + 1;
+    }
+    return MAX([rvGEScript parameterNamesOf:self.command].count, shown.count);
+}
+
+- (BOOL)setShownArguments:(NSArray<NSString *> *)shown {
+    NSMutableArray<NSString *> *arguments = [shown mutableCopy];
+    // the empty ones it may go without, from the end
+    NSInteger least = [rvGEScript minimumParametersOf:self.command];
+    while ((NSInteger)arguments.count > least && arguments.lastObject.length == 0) {
+        [arguments removeLastObject];
+    }
+    if ([self.command isEqualToString:@"resetTime"] && arguments.count == 2 && arguments[0].length == 0) {
+        [arguments removeObjectAtIndex:0];
+    }
+    if ([arguments isEqualToArray:self.arguments]) return NO;
+    self.arguments = arguments;
+    return YES;
+}
+
+- (BOOL)setEditedCondition:(NSString *)condition {
+    NSString *trimmed = [condition stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+    if ([trimmed isEqualToString:self.condition]) return NO;
+    self.condition = trimmed.length > 0 ? trimmed : @"1";
+    return YES;
+}
+
+- (BOOL)canAddElse {
+    return self.isIf && self.elseStatements == nil;
+}
+
+- (BOOL)addElse {
+    if (![self canAddElse]) return NO;
+    self.elseStatements = [NSMutableArray array];
+    return YES;
+}
+
++ (BOOL)moveStatement:(rvGEScriptStatement *)statement from:(NSMutableArray<rvGEScriptStatement *> *)from
+                   to:(NSMutableArray<rvGEScriptStatement *> *)to index:(NSInteger)index {
+    NSUInteger at = [from indexOfObjectIdenticalTo:statement];
+    if (at == NSNotFound) return NO;
+    NSUInteger into = (NSUInteger)MIN(MAX(index, 0), (NSInteger)to.count);
+    if (from == to && (into == at || into == at + 1)) return NO;
+    [from removeObjectAtIndex:at];
+    if (from == to && into > at) into--;
+    [to insertObject:statement atIndex:into];
+    return YES;
+}
+
 @end
 
 @implementation rvGEScript
@@ -419,6 +480,54 @@ static NSString *rvGEQuoted(NSString *text) {
 + (NSString *)parameterOfKey:(NSString *)key {
     NSRange space = [key rangeOfString:@" "];
     return space.location == NSNotFound ? nil : [key substringFromIndex:NSMaxRange(space)];
+}
+
++ (NSString *)parameterNameOfEvent:(NSString *)event {
+    if ([event caseInsensitiveCompare:@"onTime"] == NSOrderedSame) return @"Time";
+    if ([event caseInsensitiveCompare:@"onNamedEvent"] == NSOrderedSame) return @"Name";
+    return nil;
+}
+
++ (NSString *)keyOfEvent:(NSString *)event enteredParameter:(NSString *)parameter {
+    NSString *kind = [self parameterNameOfEvent:event];
+    if (kind == nil) return [self keyOfEvent:event parameter:nil];
+    NSString *entered = [parameter ?: @"" stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+    if ([kind isEqualToString:@"Time"] && entered.intValue <= 0 && ![entered isEqualToString:@"0"]) entered = @"0";
+    if ([kind isEqualToString:@"Name"] && entered.length == 0) entered = @"event1";
+    return [self keyOfEvent:event parameter:entered];
+}
+
++ (NSString *)namesKindOf:(NSString *)command parameter:(NSInteger)index {
+    if (index != 0) return nil;
+    if ([command isEqualToString:@"setFocus"] || [command isEqualToString:@"resetTime"]) return @"window";
+    if ([command isEqualToString:@"set"] || [command isEqualToString:@"transition"]) return @"variable";
+    if ([command isEqualToString:@"localSound"]) return @"sound";
+    return nil;
+}
+
++ (NSArray<NSString *> *)windowVariablesSet:(BOOL)transition {
+    return transition
+        ? @[@"rect", @"backcolor", @"forecolor", @"matcolor", @"bordercolor"]
+        : @[@"visible", @"text", @"rect", @"backcolor", @"forecolor", @"matcolor", @"bordercolor", @"background", @"textscale", @"noevents"];
+}
+
++ (NSArray<NSString *> *)variableKinds {
+    return @[@"definefloat", @"definevec4", @"float"];
+}
+
++ (NSString *)keyOfVariableKind:(NSString *)kind name:(NSString *)name {
+    return [NSString stringWithFormat:@"%@\t\"%@\"", kind, name];
+}
+
++ (NSString *)kindOfVariableKey:(NSString *)key {
+    NSRange tab = [key rangeOfCharacterFromSet:[NSCharacterSet whitespaceCharacterSet]];
+    return tab.location == NSNotFound ? key : [key substringToIndex:tab.location];
+}
+
++ (NSString *)nameOfVariableKey:(NSString *)key {
+    NSRange tab = [key rangeOfCharacterFromSet:[NSCharacterSet whitespaceCharacterSet]];
+    return tab.location == NSNotFound ? @"" :
+        [[key substringFromIndex:NSMaxRange(tab)] stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"\" \t"]];
 }
 
 @end

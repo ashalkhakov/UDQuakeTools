@@ -1,5 +1,6 @@
 #import "UDPathTree.h"
 #import "UDFolder.h"
+#import "idStr.h"
 
 @implementation UDPathTree
 
@@ -83,76 +84,40 @@
     return self.root.children;
 }
 
-@end
+- (NSArray<UDWorkspaceItem *> *)leaves {
+    NSMutableArray *leaves = [NSMutableArray array];
+    for (UDWorkspaceItem *top in self.topLevelNodes) [self _addLeavesOf:top to:leaves];
+    return leaves;
+}
 
-@implementation UDDeclTreeWalker
+- (void)_addLeavesOf:(UDWorkspaceItem *)node to:(NSMutableArray *)leaves {
+    if (node.kind == UDWorkspaceItemKindDecl || node.kind == UDWorkspaceItemKindFile) [leaves addObject:node];
+    for (UDWorkspaceItem *child in node.children) [self _addLeavesOf:child to:leaves];
+}
 
-+ (void)walkTree:(UDPathTree *)tree
-      usingBlock:(void (^)(UDWorkspaceItem *node, BOOL *stop))block
-{
-    if (!tree || !block) return;
-    
-    BOOL stop = NO;
-    for (UDWorkspaceItem *top in tree.topLevelNodes) {
-        [self walkNode:top block:block stop:&stop];
-        if (stop) break;
+- (NSArray<UDWorkspaceItem *> *)leavesContainingText:(NSString *)query inWorkspace:(UDGameWorkspace *)workspace {
+    NSMutableArray *found = [NSMutableArray array];
+    for (UDWorkspaceItem *node in self.leaves) {
+        if ([node matchesTextSearch:query inWorkspace:workspace]) [found addObject:node];
     }
+    return found;
 }
 
-+ (void)walkLeavesInTree:(UDPathTree *)tree
-              usingBlock:(void (^)(UDWorkspaceItem *node, BOOL *stop))block
-{
-    [self walkTree:tree usingBlock:^(UDWorkspaceItem *node, BOOL *stop) {
-        if (node.kind == UDWorkspaceItemKindDecl || node.kind == UDWorkspaceItemKindFile) {
-            block(node, stop);
+- (UDPathTree *)treeFilteredBy:(NSString *)filter {
+    if (!filter.length) return nil;
+    NSString *pattern = [filter containsString:@"*"] || [filter containsString:@"?"] ? filter
+                                                                                       : [NSString stringWithFormat:@"*%@*", filter];
+    UDPathTree *shown = [[UDPathTree alloc] init];
+    for (UDWorkspaceItem *node in self.leaves) {
+        if (!idStr_Filter(pattern.UTF8String, node.name.UTF8String, NO)) continue;
+        if (node.kind == UDWorkspaceItemKindDecl) {
+            UDDeclItem *decl = (UDDeclItem *)node;
+            [shown addDeclToTree:decl.path type:decl.type declName:decl.declName];
+        } else {
+            [shown addFileToTree:node.path];
         }
-    }];
-}
-
-+ (NSInteger)filterTree:(UDPathTree *)sourceTree
-               intoTree:(UDPathTree *)resultTree
-              withBlock:(BOOL (^)(UDWorkspaceItem *node))test
-{
-    [resultTree deleteAllItems];
-    __block NSInteger count = 0;
-    
-    [self walkLeavesInTree:sourceTree usingBlock:^(UDWorkspaceItem *node, BOOL *stop) {
-        if (test(node)) {
-            switch (node.kind) {
-                case UDWorkspaceItemKindDecl: {
-                    UDDeclItem *declItem = (UDDeclItem *)node;
-                    [resultTree addDeclToTree:declItem.path type:declItem.type declName:declItem.declName];
-                    count++;
-                    break;
-                }
-                case UDWorkspaceItemKindFile:
-                    [resultTree addFileToTree:((UDFileItem *)node).path];
-                    count++;
-                    break;
-                default:
-                    break; // should never happen
-            }
-        }
-    }];
-    
-    return count;
-}
-
-#pragma mark - Private recursive method
-
-+ (void)walkNode:(UDWorkspaceItem *)node
-           block:(void (^)(UDWorkspaceItem *node, BOOL *stop))block
-            stop:(BOOL *)stop
-{
-    if (*stop || !node) return;
-    
-    block(node, stop);
-    if (*stop) return;
-    
-    for (UDWorkspaceItem *child in node.children) {
-        [self walkNode:child block:block stop:stop];
-        if (*stop) return;
     }
+    return shown;
 }
 
 @end

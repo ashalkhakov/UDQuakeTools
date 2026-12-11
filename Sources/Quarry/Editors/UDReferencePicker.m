@@ -5,8 +5,10 @@
 
 #import "UDReferencePicker.h"
 #import "UDGameWorkspace.h"
+#import "UDGameProfile.h"
 #import "idDeclManager.h"
 #import "idFileSystem.h"
+#import "UDEffectDialect.h"
 #import <objc/runtime.h>
 
 @interface UDReferencePicker () <NSTextFieldDelegate>
@@ -37,12 +39,15 @@
 
 #pragma mark - The candidates
 
-/// The files under the folders things are kept in, of @a extensions:
-/// the file system's one pass, not ListFilesTree's folder by folder.
-+ (void)_files:(NSArray<NSString *> *)folders extensions:(NSString *)extensions stripped:(BOOL)stripped
+/// The files of @a kind, where its game keeps them (its profile's
+/// "assets"): the file system's one pass, not ListFilesTree's folder by
+/// folder.
++ (void)_files:(NSString *)kind stripped:(BOOL)stripped
           what:(NSString *)what into:(NSMutableArray<NSString *> *)names details:(NSMutableArray<NSString *> *)details
-          seen:(NSMutableSet<NSString *> *)seen fileSystem:(idFileSystem *)fileSystem {
-    for (NSString *path in [fileSystem filesUnder:folders extensions:[extensions componentsSeparatedByString:@"|"]]) {
+          seen:(NSMutableSet<NSString *> *)seen workspace:(UDGameWorkspace *)workspace {
+    UDGameProfile *profile = workspace.profile;
+    for (NSString *path in [workspace.fileSystem filesUnder:[profile assetFoldersOfKind:kind]
+                                                 extensions:[profile assetExtensionsOfKind:kind]]) {
         NSString *name = stripped ? path.stringByDeletingPathExtension : path;
         if ([seen containsObject:name.lowercaseString]) continue;
         [seen addObject:name.lowercaseString];
@@ -57,16 +62,17 @@
     NSMutableSet<NSString *> *seen = [NSMutableSet set];
     idDeclManager *declManager = workspace.declManager;
     idFileSystem *fileSystem = workspace.fileSystem;
-    NSArray<NSString *> *imageFolders = @[@"textures", @"models", @"gfx", @"guis", @"lights", @"particles", @"env", @"fonts"];
-    NSString *images = @".tga|.dds|.jpg|.png";
+    UDGameProfile *profile = workspace.profile;
     switch (field.kind) {
         case UDReferenceNames:
             [names addObjectsFromArray:field.names ?: @[]];
             for (NSUInteger i = 0; i < names.count; i++) [details addObject:i < field.details.count ? field.details[i] : @""];
             return names;
         case UDReferenceMaterials:
+        case UDReferenceShaders:
         case UDReferenceDecls: {
-            declType_t type = field.kind == UDReferenceMaterials ? DECL_MATERIAL : (declType_t)field.declType;
+            declType_t type = field.kind == UDReferenceMaterials ? DECL_MATERIAL
+                            : field.kind == UDReferenceShaders ? DECL_SHADER : (declType_t)field.declType;
             for (idDeclBase *decl in [declManager declsOfType:type forceParse:NO]) {
                 NSString *name = decl.name;
                 if (name.length == 0 || [seen containsObject:name.lowercaseString]) continue;
@@ -74,14 +80,14 @@
                 [names addObject:name];
                 [details addObject:decl.fileName.lastPathComponent ?: @""];
             }
-            if (field.kind == UDReferenceMaterials) {
+            if (field.kind == UDReferenceMaterials || field.kind == UDReferenceShaders) {
                 // an image is made a material of (idMaterial's default)
-                [self _files:imageFolders extensions:images stripped:YES what:@"image" into:names details:details seen:seen fileSystem:fileSystem];
+                [self _files:@"image" stripped:YES what:@"image" into:names details:details seen:seen workspace:workspace];
             }
             break;
         }
         case UDReferenceImages:
-            [self _files:imageFolders extensions:images stripped:NO what:@"image" into:names details:details seen:seen fileSystem:fileSystem];
+            [self _files:@"image" stripped:NO what:@"image" into:names details:details seen:seen workspace:workspace];
             break;
         case UDReferenceEntityModels:
             for (idDeclBase *decl in [declManager declsOfType:DECL_MODELDEF forceParse:NO]) {
@@ -93,18 +99,28 @@
             }
             // fall through: the model files
         case UDReferenceModels:
-            [self _files:@[@"models"] extensions:@".lwo|.ase|.ma|.flt|.md5mesh|.md3" stripped:NO what:@"model"
-                    into:names details:details seen:seen fileSystem:fileSystem];
+            [self _files:@"model" stripped:NO what:@"model" into:names details:details seen:seen workspace:workspace];
             break;
         case UDReferenceVideos:
-            [self _files:@[@"video"] extensions:@".roq" stripped:NO what:@"video" into:names details:details seen:seen fileSystem:fileSystem];
+            [self _files:@"video" stripped:NO what:@"video" into:names details:details seen:seen workspace:workspace];
             break;
         case UDReferenceSounds:
-            [self _files:@[@"sound"] extensions:@".wav|.ogg" stripped:NO what:@"sound" into:names details:details seen:seen fileSystem:fileSystem];
+            [self _files:@"sound" stripped:NO what:@"sound" into:names details:details seen:seen workspace:workspace];
+            break;
+        case UDReferenceEffects:
+            // RegisterEffect's name: the file under effects/, its extension off
+            for (NSString *path in [fileSystem filesUnder:@[[UDEffectDialect effectsFolder]]
+                                               extensions:@[[UDEffectDialect effectFileExtension]]]) {
+                NSString *name = [UDEffectDialect effectNameOfPath:path];
+                if (name == nil || [seen containsObject:name.lowercaseString]) continue;
+                [seen addObject:name.lowercaseString];
+                [names addObject:name];
+                [details addObject:@"effect"];
+            }
             break;
         case UDReferenceCubeMaps:
             // R_LoadCubeImages' first side: _px for a cube map, _forward for a camera's
-            for (NSString *path in [fileSystem filesUnder:imageFolders extensions:[images componentsSeparatedByString:@"|"]]) {
+            for (NSString *path in [fileSystem filesUnder:[profile assetFoldersOfKind:@"image"] extensions:[profile assetExtensionsOfKind:@"image"]]) {
                 NSString *stem = path.stringByDeletingPathExtension;
                 for (NSArray<NSString *> *side in @[@[@"_px", @"cube map"], @[@"_forward", @"camera cube map"]]) {
                     if (![stem.lowercaseString hasSuffix:side[0]]) continue;
@@ -117,17 +133,20 @@
             }
             break;
         case UDReferencePrograms:
-            // R_FindARBProgram's names: under glprogs/
-            for (NSString *path in [fileSystem filesUnder:@[@"glprogs"] extensions:@[@".vfp", @".vp", @".fp"]]) {
-                NSString *name = [path substringFromIndex:@"glprogs/".length];
+            // R_FindARBProgram's names: the path under its folder
+            for (NSString *folder in [profile assetFoldersOfKind:@"program"]) {
+            for (NSString *path in [fileSystem filesUnder:@[folder] extensions:[profile assetExtensionsOfKind:@"program"]]) {
+                if (path.length <= folder.length + 1) continue;
+                NSString *name = [path substringFromIndex:folder.length + 1];
                 if ([seen containsObject:name.lowercaseString]) continue;
                 [seen addObject:name.lowercaseString];
                 [names addObject:name];
                 [details addObject:@"program"];
             }
+            }
             break;
         case UDReferenceGuis:
-            [self _files:@[@"guis"] extensions:@".gui" stripped:NO what:@"GUI" into:names details:details seen:seen fileSystem:fileSystem];
+            [self _files:@"gui" stripped:NO what:@"GUI" into:names details:details seen:seen workspace:workspace];
             break;
     }
     // sorted by name, their details with them

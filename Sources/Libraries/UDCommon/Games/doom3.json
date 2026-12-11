@@ -1,0 +1,48 @@
+{
+    "name": "Doom 3",
+    "engine": "doom3",
+    "fileSystem": { "gamedir": "base", "pakFileExtension": "pk4" },
+    "detect": { "gamedirs": [ "d3xp" ] },
+    "declTypes": [
+        { "type": "table", "format": "doom3" },
+        { "type": "material", "format": "doom3" },
+        { "type": "skin", "format": "doom3" },
+        { "type": "sound", "format": "doom3" },
+        { "type": "entityDef", "format": "doom3" },
+        { "type": "mapDef", "format": "doom3" },
+        { "type": "fx", "format": "doom3" },
+        { "type": "particle", "format": "doom3" },
+        { "type": "articulatedFigure", "format": "doom3" },
+        { "type": "pda", "format": "doom3" },
+        { "type": "email", "format": "doom3" },
+        { "type": "video", "format": "doom3" },
+        { "type": "audio", "format": "doom3" },
+        { "type": "model", "format": "doom3" },
+        { "type": "export", "format": "doom3" }
+    ],
+    "declFolders": [
+        { "folder": "materials", "extension": ".mtr", "type": "material" },
+        { "folder": "skins", "extension": ".skin", "type": "skin" },
+        { "folder": "sound", "extension": ".sndshd", "type": "sound" },
+        { "folder": "def", "extension": ".def", "type": "entityDef" },
+        { "folder": "fx", "extension": ".fx", "type": "fx" },
+        { "folder": "particles", "extension": ".prt", "type": "particle" },
+        { "folder": "af", "extension": ".af", "type": "articulatedFigure" },
+        { "folder": "newpdas", "extension": ".pda", "type": "pda" }
+    ],
+    "files": [
+        { "folder": "script", "extension": ".script", "format": "doom3.script" },
+        { "folder": "guis", "extension": ".gui", "format": "doom3.gui" },
+        { "extension": ".script", "format": "doom3.script", "list": false },
+        { "extension": ".gui", "format": "doom3.gui", "list": false }
+    ],
+    "assets": {
+        "image": { "folders": [ "textures", "models", "gfx", "guis", "lights", "particles", "env", "fonts" ],
+                   "extensions": [ ".tga", ".dds", ".jpg", ".png" ] },
+        "model": { "folders": [ "models" ], "extensions": [ ".lwo", ".ase", ".ma", ".flt", ".md5mesh", ".md3", ".glm" ] },
+        "sound": { "folders": [ "sound" ], "extensions": [ ".wav", ".ogg", ".mp3" ] },
+        "video": { "folders": [ "video" ], "extensions": [ ".roq" ] },
+        "gui": { "folders": [ "guis" ], "extensions": [ ".gui" ] },
+        "program": { "folders": [ "glprogs" ], "extensions": [ ".vfp", ".vp", ".fp" ] }
+    }
+}

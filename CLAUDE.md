@@ -21,7 +21,13 @@ A release ships each platform's `.udcx` and UDCode with it in
 The libraries are `Sources/Libraries/<library>`, each its own (a GNUstep
 library, an Xcode framework), bottom up: `UDIdLib`, `UDCommon` (the engine's
 framework), `UDArchives` (with the codecs, `Formats/`), `UDImages`,
-`UDDecls`, `UDRenderer`, `UDUI`, `UDGUIEditor`, `UDScripts`, `UDWorkspace`.
+`UDDecls`, `UDRenderer`, `UDMenus` (Team Arena's, RTCW's and Jedi Academy's
+menus), `UDConfigs`
+(Quake 3's configs), `UDWolfScripts` (RTCW's scripts), `UDEffects` (Jedi
+Academy's effects), `UDExtData` (Jedi Academy's ext_data and siege files), `UDIcarus` (its
+ICARUS scripts, IBIze ported),
+`UDUI`, `UDGUIEditor`,
+`UDScripts`, `UDWorkspace`.
 `Sources/Libraries/Libraries.make` says what each depends on, and a library
 sees only its own headers and its dependencies' (Xcode: its target's header
 search paths): nothing refers upward. Where a lower layer needs something of
@@ -30,12 +36,22 @@ a higher one, it declares a protocol the higher one adopts (`idFileAccess.h`,
 library goes in `Libraries.make`, `Sources/Libraries/GNUmakefile` and the
 Xcode project (a framework target, embedded in the bundle).
 
+What a game is made of is data, not code: a game profile
+(`UDGameProfile`, docs/PROFILES.md) names its engine, its decl types and
+folders, and which of its files are in which format. The built-in games'
+are `Sources/Libraries/UDCommon/Games/*.json`, compiled in by
+`Scripts/gen-game-profiles.py` (rerun it after editing one); a mod writes
+its own. Code supplies the formats, each by name (`idDeclManager`'s decl
+formats, Quarry's `UQFileFormat`): ask the workspace's profile or a file's
+format, never `workspace.game`, for which decls, editor or mode a file gets
+(`game` is the engine: file system, renderer, images).
+
 `Sources/Quarry` is the extension. `Extension/` is what UDCode calls
 (`UQExtension`, the principal class; `UQProject`; the `UQ*Document` custom
 documents; `UQEditorHost`, which puts a Quarry editor in a UDCode tab;
 `UQCommands`, the Editor menu; `UQRunning`); Quarry's own parts are in
 folders: `Model`, `Documents`, `Window`, `Editors`, `Editors/Decls`,
-`Preview`, `GUIEditor`, `Scripts`, `Compat`. A new file goes in its part's
+`Preview`, `GUIEditor`, `MenuEditor`, `EffectEditor`, `ExtDataEditor`, `Configs`, `Scripts`, `Compat`. A new file goes in its part's
 folder, in `Sources/Quarry/files.make` (the GNUmakefiles' lists) and in
 the `UDQuakeTools` and `QuarryTests` targets' phases, which list the same
 files. Imports name the header alone; its GNUmakefiles take its folders from

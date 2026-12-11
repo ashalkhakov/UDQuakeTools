@@ -40,6 +40,14 @@ NS_ASSUME_NONNULL_BEGIN
  */
 + (instancetype)editorViewControllerForWorkspaceItem:(UDWorkspaceItem *)item inWorkspace:(UDGameWorkspace *)workspace;
 
+/// The structured editor of a decl of @a type (a declType_t), Nil for a
+/// type edited as text.
++ (nullable Class)editorClassForDeclType:(int)type;
+
+/// The language mode a decl of @a type (a declType_t) has as text: an
+/// idTech 3 shader's own grammar, the decl grammar for the rest.
++ (NSString *)languageForDeclType:(int)type;
+
 /// The inspector's pane of @a title shown, when this editor's are the
 /// window's (a click on a stage shows the Stage pane): its host's, when it
 /// has one, else its window controller's.
@@ -74,6 +82,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, readonly) NSString *letters;
 @property (nonatomic, readonly) CGFloat red, green, blue;
 @property (nonatomic, strong, readonly) NSView *view;
+/// Its tab's icon: its letters on a badge of its colour.
+@property (nonatomic, readonly) NSImage *badge;
 @end
 
 /// An editor with tabs in the right pane while it is the selected one.

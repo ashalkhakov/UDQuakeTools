@@ -102,6 +102,39 @@ typedef NS_ENUM(int, rvGEWindowType) {
 
 @end
 
+/// (not the engine's) The window's scripts and variables, as an edit of
+/// them makes them anew (for rvGEWorkspace's setScripts:variables:…): the
+/// script and variable keys are rvGEScript's.
+@interface rvGEWindowWrapper (rvGEScripts)
+
+/// Whether the window has a script for @a key.
+- (BOOL)hasScriptForKey:(NSString *)key;
+/// The scripts with @a key's script @a text (nil: taken off), in its place
+/// (or last, when it has none); or, @a newKey given, renamed there.
+- (idDict *)scriptsWith:(NSString *)key text:(nullable NSString *)text renamedTo:(nullable NSString *)newKey;
+/// A key for @a event the window has no script for: a time 1 s after its
+/// last (0 the first), a name not used (eventN); the event itself else.
+- (NSString *)newKeyOfEvent:(NSString *)event;
+
+/// Its variables as rows: kind, name, value each.
+- (NSArray<NSArray<NSString *> *> *)variableRows;
+/// Its variables' names (the key itself where it has no name).
+- (NSArray<NSString *> *)variableNames;
+/// The variables with a new one (definefloat "variableN", 0) last.
+- (idDict *)variablesWithNewVariable;
+/// The variables without the one at @a index; nil when there is none there.
+- (nullable idDict *)variablesWithoutIndex:(NSInteger)index;
+/// The variables with the one at @a index's kind, name or value
+/// (@a part 0, 1, 2) @a text; nil, and why in @a message, when the kind is
+/// not one, or the text is empty or as it was.
+- (nullable idDict *)variablesWithPart:(NSUInteger)part ofIndex:(NSInteger)index text:(NSString *)text
+                               message:(NSString *_Nullable *_Nullable)message;
+
+/// The window and those under it, from it down.
+- (NSArray<idWindow *> *)windowsFromHere;
+
+@end
+
 /// IsExpression (tools/guied/guied.cpp): whether @a s is an expression
 /// rather than numbers, commas and signs.
 BOOL rvGE_IsExpression(NSString *s);

@@ -27,8 +27,9 @@
 #import "UDSoftwareRenderer.h"
 #import "UDFXModel.h"
 #import "UDARBProgram.h"
+#import "UDDeclReferences.h"
 
-@interface UDDeclIncrementalStoreTests : XCTestCase
+@interface UDDeclIncrementalStoreTests : XCTestCase <UDDeclWorld>
 @property (nonatomic, strong) NSString *rootDir;
 @property (nonatomic, strong) NSString *fullGameDirPath;
 @property (nonatomic, strong) UDGameWorkspace *workspace;
@@ -847,6 +848,13 @@ static NSString *const UDMaterialFixture =
     [figure ud_newConstraintNamed:@"hold"];
     XCTAssertEqualObjects(figure.constraints.lastObject.body1, @"lid", @"SetDefault: the first body");
     XCTAssertEqualObjects(figure.constraints.lastObject.type, @"universalJoint");
+
+    // a new one's name: the first of its stem's numbers none has
+    [figure ud_newBodyNamed:@"BODY1"];
+    [figure ud_newBody];
+    XCTAssertEqualObjects(figure.bodies.lastObject.name, @"body2", @"case ignored");
+    [figure ud_newConstraint];
+    XCTAssertEqualObjects(figure.constraints.lastObject.name, @"constraint1");
 }
 
 #pragma mark - Materials
@@ -1285,6 +1293,135 @@ static UDVec4 UDTestTexture(void *context, int unit, BOOL cube, UDVec4 coord) {
     XCTAssertEqual(center[0], 128, @"_white × the diffuse color: the light's 0.25 × r_lightScale 2");
     XCTAssertEqual(center[1], 0);
     XCTAssertEqual(center[2], 255);
+}
+
+#pragma mark - What a decl answers (its references, its rules)
+
+// The test is the world its decls' references are looked up in: the
+// workspace's decls and files, and no modelDef meshes.
+- (idDeclManager *)declManager { return self.workspace.declManager; }
+- (idFileSystem *)fileSystem { return self.workspace.fileSystem; }
+- (NSArray<NSString *> *)jointNamesOfModelDef:(NSString *)name { return nil; }
+- (NSString *)meshOfModelDef:(NSString *)name { return nil; }
+
+/// A decl of @a className new in the context (not saved).
+- (id)insertDeclOfClass:(Class)declClass {
+    for (NSEntityDescription *entity in self.context.persistentStoreCoordinator.managedObjectModel.entities) {
+        if ([entity.managedObjectClassName isEqualToString:NSStringFromClass(declClass)]) {
+            return [NSEntityDescription insertNewObjectForEntityForName:entity.name inManagedObjectContext:self.context];
+        }
+    }
+    XCTFail(@"no entity of %@", declClass);
+    return nil;
+}
+
+- (void)testADeclAnswersWhatItNamesThatTheGameHasNot {
+    UDDeclPDA *dangling = [self declWithTypeName:@"pda" name:@"test/dangling"];
+    NSArray<UDDeclReferenceProblem *> *problems = [dangling ud_referenceProblemsIn:self];
+    XCTAssertEqual(problems.count, 1U, @"%@", [problems valueForKey:@"message"]);
+    XCTAssertTrue([problems.firstObject.message containsString:@"test/no_such_email"], @"%@", problems.firstObject.message);
+    XCTAssertTrue(problems.firstObject.isError);
+    XCTAssertNotNil(problems.firstObject.object, @"the child it is of");
+
+    UDDeclSound *door = [self declWithTypeName:@"sound" name:@"test_door"];
+    NSArray<NSString *> *messages = [[door ud_referenceProblemsIn:self] valueForKey:@"message"];
+    XCTAssertTrue([messages containsObject:@"Couldn't load sound 'sound/test/door2.ogg' using default"], @"%@", messages);
+
+    XCTAssertEqual([[self declWithTypeName:@"entityDef" name:@"test_small_crate"] ud_referenceProblemsIn:self].count, 0U,
+                   @"what it inherits is there");
+    XCTAssertEqual([[self declWithTypeName:@"email" name:@"test/email_sparse"] ud_referenceProblemsIn:self].count, 0U,
+                   @"a decl that names nothing");
+
+    XCTAssertTrue([UDDeclMaterial ud_existsNamed:@"_default" in:self], @"the engine's own");
+    XCTAssertTrue([UDDeclMaterial ud_existsNamed:@"textures/test/wall" in:self]);
+    XCTAssertFalse([UDDeclMaterial ud_existsNamed:@"textures/test/nowhere" in:self]);
+}
+
+- (void)testATablesValuesAreAddedAndTakenOutByIt {
+    UDDeclTable *table = [self insertDeclOfClass:[UDDeclTable class]];
+    table.values = @[[UDTableValue valueWithNumber:0.5f]];
+    XCTAssertFalse([table ud_canRemoveValueAtIndex:0], @"the last one left stays");
+    XCTAssertFalse([table ud_removeValueAtIndex:0]);
+    XCTAssertEqual([table ud_addValueAtIndex:1], 1U);
+    XCTAssertEqualObjects([table.values valueForKey:@"number"], (@[@0.5, @0.5]), @"a copy of the one before");
+    XCTAssertEqual([table ud_addValueAtIndex:9], NSNotFound);
+    XCTAssertTrue([table ud_removeValueAtIndex:0]);
+    XCTAssertEqual(table.values.count, 1U);
+    [self.context deleteObject:table];
+}
+
+- (void)testAnFXsActionsAreAddedMovedAndNamedByIt {
+    UDDeclFX *fx = [self insertDeclOfClass:[UDDeclFX class]];
+    XCTAssertEqual([fx ud_addNewActionAtIndex:0], 0U);
+    XCTAssertEqual([fx ud_addNewActionAtIndex:1], 1U);
+    XCTAssertEqual([fx ud_addNewActionAtIndex:2], 2U);
+    XCTAssertEqual([fx ud_addNewActionAtIndex:fx.actions.count + 1], NSNotFound);
+    NSMutableArray<UDFXAction *> *actions = [NSMutableArray array];
+    NSArray<NSString *> *kinds = @[@"light", @"model", @"uselight"];
+    for (NSUInteger i = 0; i < 3; i++) {
+        UDFXAction *action = [[UDFXAction alloc] init];
+        action.kind = kinds[i];
+        action.name = [NSString stringWithFormat:@"a%lu", (unsigned long)i];
+        [actions addObject:action];
+    }
+    fx.actions = actions;
+    UDFXAction *last = fx.actions[2];
+    NSMutableArray<NSString *> *kindsOut = [NSMutableArray array];
+    XCTAssertEqualObjects([fx ud_namesOfActionsBefore:last kinds:@[@"light"] kindsOut:kindsOut], @[@"a0"]);
+    XCTAssertEqualObjects(kindsOut, @[@"light"]);
+    XCTAssertEqualObjects([fx ud_namesOfActionsBefore:fx.actions[0] kinds:nil kindsOut:nil], (@[@"a1", @"a2"]), @"all but it");
+
+    declType_t type = DECL_MAX_TYPES;
+    NSString *used = nil;
+    XCTAssertEqual([last ud_dataNamesDeclType:&type usedKind:&used], UDFXActionDataEarlierAction);
+    XCTAssertEqualObjects(used, @"light");
+    XCTAssertEqual([fx.actions[0] ud_dataNamesDeclType:NULL usedKind:NULL], UDFXActionDataMaterial);
+
+    XCTAssertEqual([fx ud_moveActionAtIndex:2 toRow:0], 0U);
+    XCTAssertEqualObjects([fx.actions valueForKey:@"name"], (@[@"a2", @"a0", @"a1"]));
+    XCTAssertEqual([fx ud_moveActionAtIndex:0 toRow:1], NSNotFound, @"where it is");
+    XCTAssertTrue([fx ud_removeActionAtIndex:0]);
+    XCTAssertFalse([fx ud_removeActionAtIndex:5]);
+    [self.context deleteObject:fx];
+}
+
+- (void)testASpawnArgsTypeIsTheEditorsOrItsNamesOrItsValues {
+    UDSpawnArgNames names = UDSpawnArgNamesDecl;
+    int declType = -1;
+    XCTAssertEqual([UDDeclEntityDef ud_typeOfKey:@"_color" value:@"1 0 0" editorType:nil names:NULL declType:NULL], UDSpawnArgColor);
+    XCTAssertEqual([UDDeclEntityDef ud_typeOfKey:@"snd_open" value:@"door_open" editorType:nil names:&names declType:&declType],
+                   UDSpawnArgReference);
+    XCTAssertEqual(declType, (int)DECL_SOUND);
+    XCTAssertEqual([UDDeclEntityDef ud_typeOfKey:@"origin" value:@"1 2 3" editorType:nil names:NULL declType:NULL], UDSpawnArgVector);
+    XCTAssertEqual([UDDeclEntityDef ud_typeOfKey:@"health" value:@"50" editorType:nil names:NULL declType:NULL], UDSpawnArgNumber);
+    XCTAssertEqual([UDDeclEntityDef ud_typeOfKey:@"count" value:@"5" editorType:@"int" names:NULL declType:NULL], UDSpawnArgInteger,
+                   @"the editor_* key's type first");
+
+    XCTAssertTrue([UDDeclEntityDef ud_isNumber:@" 2.5 " integer:NO]);
+    XCTAssertFalse([UDDeclEntityDef ud_isNumber:@"2.5" integer:YES]);
+    XCTAssertEqualObjects([UDDeclEntityDef ud_numbersOfValue:@"1  2 3" count:3], (@[@"1", @"2", @"3"]));
+    XCTAssertNil([UDDeclEntityDef ud_numbersOfValue:@"1 2" count:3]);
+    XCTAssertEqualObjects([UDDeclEntityDef ud_colorValueOfRed:1 green:0.5 blue:0.25], @"1 0.5 0.25");
+}
+
+- (void)testAMaterialsStagesAndExpressionsAreItsOwn {
+    UDDeclMaterial *wall = [self declWithTypeName:@"material" name:@"textures/test/wall"];
+    NSUInteger before = wall.stages.count;
+    XCTAssertEqual([wall ud_addStage], before);
+    XCTAssertEqual(wall.stages.count, before + 1);
+    XCTAssertEqual([wall ud_addLightingStage:UDMaterialLightingDiffuse], before + 1);
+    XCTAssertEqual(wall.stages.count, before + 2);
+    XCTAssertEqual([wall ud_moveStageAtIndex:before + 1 toRow:0], 0U, @"a drop above the first");
+    XCTAssertEqual([wall ud_moveStageAtIndex:0 toRow:0], NSNotFound, @"where it is");
+
+    XCTAssertEqualObjects([UDDeclMaterial ud_expressionKeywordOfKey:@"condition"], @"if");
+    XCTAssertNil([UDDeclMaterial ud_expressionKeywordOfKey:@"map"]);
+    XCTAssertEqual([UDDeclMaterial ud_expressionKeys].count, 15U);
+    XCTAssertEqualObjects([UDDeclMaterial ud_expressionKeys].lastObject, @"condition");
+    XCTAssertEqualObjects([UDDeclMaterial ud_expressionKeywordOfKey:@"centerScale"], @"centerScale");
+    XCTAssertNil([UDDeclMaterial ud_problemWithExpression:@"time * 2" ofKey:@"condition" declManager:self.workspace.declManager]);
+    XCTAssertNotNil([UDDeclMaterial ud_problemWithExpression:@"time *" ofKey:@"condition" declManager:self.workspace.declManager]);
+    [self.context rollback];
 }
 
 @end

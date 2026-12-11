@@ -3,6 +3,7 @@
 #import "UDExpressionEditor.h"
 #import <CoreData/CoreData.h>
 #import <UDCodeKit/UDDiagnosticStore.h>
+#import "UDDeclReferences.h"
 
 @class UDDeclDocument, UDDeclBase;
 
@@ -15,7 +16,7 @@ NS_ASSUME_NONNULL_BEGIN
  * an object controller (from the subclass's XIB) whose content is the decl;
  * and a diagnostic store the Issues tab lists.
  */
-@interface UDDeclEditorViewController : UDBaseEditorViewController <UDSourceRepresenting, UDExpressionChecking>
+@interface UDDeclEditorViewController : UDBaseEditorViewController <UDSourceRepresenting, UDExpressionChecking, UDDeclWorld>
 
 /** The backing NSDocument (undo, save, dirty). Made as the view loads. */
 @property (nonatomic, strong, nullable) UDDeclDocument *document;
@@ -51,10 +52,14 @@ NS_ASSUME_NONNULL_BEGIN
 /// controller keeps a selection past the end otherwise.)
 - (void)selectRowAfterRemovingRow:(NSUInteger)row inController:(NSArrayController *)controller;
 
-/// A material the engine finds: a decl, one of its own ("_default"), or an
-/// image of that name, which it makes a material of. (A skin's, a particle
-/// stage's.)
-- (BOOL)materialExists:(NSString *)name;
+/// The decl's references checked (-[UDDeclBase ud_referenceProblemsIn:],
+/// in the workspace: this controller is its UDDeclWorld), each problem an
+/// issue near its text whose target (-targetForDiagnostic:) is the problem
+/// (its list, row or object, for -revealDiagnostic:).
+- (void)checkReferences;
+/// @a problems (the decl's, or what else its editor checks) as the
+/// references' issues, the same way.
+- (void)showReferenceProblems:(NSArray<UDDeclReferenceProblem *> *)problems;
 
 /// The picker of the field whose "…" has tag @a tag (subclasses say);
 /// nil for none.

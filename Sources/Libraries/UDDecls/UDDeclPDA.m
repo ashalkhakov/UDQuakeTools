@@ -144,6 +144,30 @@
     return [out dataUsingEncoding:NSUTF8StringEncoding];
 }
 
++ (NSString *)ud_newIdent {
+    return [NSString stringWithFormat:@"%d-%02X", 1000 + (rand() % 8999), (rand() % 255)];
+}
+
+- (UDDeclBase *)ud_newChildOfTypeName:(NSString *)typeName inContext:(NSManagedObjectContext *)context
+                          declManager:(idDeclManager *)declManager {
+    NSString *entityName = [UDDeclBase ud_entityNameForDeclTypeName:typeName
+                                                            inModel:context.persistentStoreCoordinator.managedObjectModel];
+    if (entityName == nil) return nil;
+    // Search for an unused name.
+    declType_t type = [declManager declTypeFromName:typeName];
+    NSString *base = [NSString stringWithFormat:@"%@_%@_", self.name, typeName];
+    NSString *name = [declManager newName:type base:base];
+    UDDeclBase *child = [NSEntityDescription insertNewObjectForEntityForName:entityName inManagedObjectContext:context];
+    child.name = name;
+    child.sourceFile = [(UDDeclPDA *)[context objectWithID:self.objectID] sourceFile];
+    return child;
+}
+
+- (void)ud_removeChildren:(NSArray<UDDeclBase *> *)children fromRelationship:(NSString *)key {
+    NSMutableSet *set = [self mutableSetValueForKey:key];
+    for (UDDeclBase *child in children) [set removeObject:child];
+}
+
 @end
 
 @implementation UDDeclEmail

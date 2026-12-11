@@ -24,6 +24,23 @@
                                  @"shakeDistance", @"shakeImpulse"]];
 }
 
+- (UDFXActionData)ud_dataNamesDeclType:(declType_t *)declType usedKind:(NSString **)usedKind {
+    NSString *kind = self.kind ?: @"";
+    if (declType) *declType = DECL_MAX_TYPES;
+    if (usedKind) *usedKind = nil;
+    if ([@[@"light", @"decal", @"attachlight"] containsObject:kind]) return UDFXActionDataMaterial;
+    if ([kind isEqualToString:@"model"]) return UDFXActionDataModel;
+    if ([@[@"uselight", @"usemodel"] containsObject:kind]) {
+        if (usedKind) *usedKind = [kind isEqualToString:@"uselight"] ? @"light" : @"model";
+        return UDFXActionDataEarlierAction;
+    }
+    declType_t type = [kind isEqualToString:@"particle"] ? DECL_PARTICLE
+                    : [kind isEqualToString:@"sound"] ? DECL_SOUND
+                    : [@[@"attachentity", @"launch", @"shockwave"] containsObject:kind] ? DECL_ENTITYDEF : DECL_MAX_TYPES;
+    if (type == DECL_MAX_TYPES) return UDFXActionDataNothing;
+    if (declType) *declType = type;
+    return UDFXActionDataDecl;
+}
 @end
 
 /// The numbers of a "x, y, z" (ParseFloat and ExpectTokenString( "," ) in
@@ -293,6 +310,51 @@ static NSString *UDFXCommaList(NSString *spaced) {
     }
     [out appendString:@"}"];
     return [out dataUsingEncoding:NSUTF8StringEncoding];
+}
+
+- (NSUInteger)ud_addNewActionAtIndex:(NSUInteger)index {
+    NSMutableArray<UDFXAction *> *actions = [self.actions mutableCopy] ?: [NSMutableArray array];
+    if (index > actions.count) return NSNotFound;
+    // idDeclFX::DefaultDefinition's action.
+    NSData *text = [[UDDeclFX ud_defaultDefinition] dataUsingEncoding:NSUTF8StringEncoding];
+    NSDictionary *values = [UDDeclFX ud_parseValuesFromText:text name:@"" fileName:nil lineNum:1 fileSystem:nil error:NULL];
+    UDFXAction *action = [values[@"actions"] firstObject] ?: [[UDFXAction alloc] init];
+    [actions insertObject:action atIndex:index];
+    self.actions = actions;
+    return index;
+}
+
+- (BOOL)ud_removeActionAtIndex:(NSUInteger)index {
+    NSMutableArray<UDFXAction *> *actions = [self.actions mutableCopy];
+    if (index >= actions.count) return NO;
+    [actions removeObjectAtIndex:index];
+    self.actions = actions;
+    return YES;
+}
+
+- (NSUInteger)ud_moveActionAtIndex:(NSUInteger)index toRow:(NSUInteger)row {
+    NSMutableArray<UDFXAction *> *actions = [self.actions mutableCopy];
+    if (index >= actions.count || row > actions.count) return NSNotFound;
+    NSUInteger to = row > index ? row - 1 : row;
+    if (to == index) return NSNotFound;
+    UDFXAction *action = actions[index];
+    [actions removeObjectAtIndex:index];
+    [actions insertObject:action atIndex:to];
+    self.actions = actions;
+    return to;
+}
+
+- (NSArray<NSString *> *)ud_namesOfActionsBefore:(UDFXAction *)action kinds:(NSArray<NSString *> *)kinds
+                                        kindsOut:(NSMutableArray<NSString *> *)kindsOut {
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    for (UDFXAction *other in self.actions) {
+        if (other == action && kinds != nil) break;
+        if (other == action || other.name.length == 0) continue;
+        if (kinds != nil && ![kinds containsObject:other.kind ?: @""]) continue;
+        [names addObject:other.name];
+        [kindsOut addObject:other.kind ?: @""];
+    }
+    return names;
 }
 
 @end

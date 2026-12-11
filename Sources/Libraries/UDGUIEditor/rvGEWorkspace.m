@@ -1527,4 +1527,43 @@ Builds the list of windows under the point for the select menu
     return menu;
 }
 
+#pragma mark - Passed through (not the engine's)
+
+- (NSSet<idWindow *> *)passedWindowsLocked:(id<NSFastEnumeration>)locked run:(NSMapTable<idWindow *, idWindow *> *)run {
+    NSMutableSet<idWindow *> *passed = [NSMutableSet set];
+    for (idWindow *window in locked) {
+        [passed addObject:window];
+    }
+    idWindow *desktop = [self.interface getDesktop];
+    for (idWindow *window in run) {
+        idWindow *ran = [run objectForKey:window];
+        idWinVar *visible = [ran getWinVarByName:@"visible"];
+        idWinVar *rect = [ran getWinVarByName:@"rect"];
+        BOOL shown = ![visible isKindOfClass:[idWinBool class]] || [(idWinBool *)visible data];
+        if ([rect isKindOfClass:[idWinRectangle class]]) {
+            idRectangle r = [(idWinRectangle *)rect data];
+            shown = shown && r.w != 0 && r.h != 0;
+        }
+        if (!shown && window != desktop) {
+            [passed addObject:window];
+        }
+    }
+    return passed;
+}
+
+- (NSSet<idWindow *> *)layerWindowsAmong:(id<NSFastEnumeration>)windows {
+    NSMutableSet<idWindow *> *layers = [NSMutableSet set];
+    idWindow *desktop = [self.interface getDesktop];
+    idRectangle whole = [rvGEWindowWrapper wrapperOf:desktop].screenRect;
+    for (idWindow *window in windows) {
+        rvGEWindowWrapper *wrapper = [rvGEWindowWrapper wrapperOf:window];
+        if (window == desktop || wrapper == nil || [wrapper childCount] > 0) continue;
+        idRectangle r = wrapper.screenRect;
+        if (r.x <= whole.x && r.y <= whole.y && r.x + r.w >= whole.x + whole.w && r.y + r.h >= whole.y + whole.h) {
+            [layers addObject:window];
+        }
+    }
+    return layers;
+}
+
 @end

@@ -384,7 +384,7 @@ static float UDEdge( const UDScreenVert *a, const UDScreenVert *b, float x, floa
 static void UDRasterTriangle( const UDTriangleCommand *command, float *pixels, int width, int height, int bandMinY, int bandMaxY ) {
     const UDScreenVert *v0 = &command->v[0], *v1 = &command->v[1], *v2 = &command->v[2];
     const float *constant = command->constant;
-    const int repeat = command->repeat, drawStateBits = command->drawStateBits;
+    const int repeat = command->repeat, drawStateBits = command->drawStateBits, alphaTest = command->alphaTest;
     float area = UDEdge( v0, v1, v2->x, v2->y );
     if ( fabsf( area ) < 1e-6f ) return;
     int minX = (int)floorf( MIN( v0->x, MIN( v1->x, v2->x ) ) ), maxX = (int)ceilf( MAX( v0->x, MAX( v1->x, v2->x ) ) );
@@ -427,6 +427,15 @@ static void UDRasterTriangle( const UDTriangleCommand *command, float *pixels, i
                 src[k] = texel[k] * color[k] * constant[k];
                 src[k] = src[k] < 0 ? 0 : src[k] > 1 ? 1 : src[k];
             }
+            // GL_ALPHA_TEST, on the fragment's alpha after the texture environment
+            if ( alphaTest != UDAlphaTestNone ) {
+                const float alpha = src[3];
+                const BOOL passes = alphaTest == UDAlphaTestGreater0 ? alpha > 0.0f
+                                  : alphaTest == UDAlphaTestLess128 ? alpha < 0.5f
+                                  : alphaTest == UDAlphaTestGreaterEqual128 ? alpha >= 0.5f
+                                  : alpha >= 0.75f;
+                if ( !passes ) continue;
+            }
             float *dst = pixels + ( y * width + x ) * 4;
             float result[4];
             if ( replaces ) {
@@ -466,6 +475,7 @@ static void UDRasterTriangle( const UDTriangleCommand *command, float *pixels, i
     command.repeat = repeat;
     memcpy( command.constant, constant, sizeof( command.constant ) );
     command.drawStateBits = drawStateBits;
+    command.alphaTest = UDAlphaTestNone;
     if ( self.recording != nil ) {
         [self.recording addTriangle:&command image:image];
         return;

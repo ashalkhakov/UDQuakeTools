@@ -3,6 +3,7 @@
 #import "UDDeclManagedObjects.h"
 #import "UDDeclTextChecker.h"
 #import "UDImageProgram.h"
+#import "UDImageAppKit.h"
 #import "UDMaterialParser.h"
 #import "UDGameWorkspace.h"
 #import "UDParticlePreview.h"
@@ -10,7 +11,6 @@
 #import <objc/runtime.h>
 
 static UDDiagnosticSource const UDMaterialParseSource = @"parse";
-static UDDiagnosticSource const UDMaterialImagesSource = @"references";
 /// A stage dragged in the list: its row.
 static NSPasteboardType const UDMaterialStageRowType = @"org.udquaketools.material-stage-row";
 
@@ -111,12 +111,8 @@ static NSPasteboardType const UDMaterialStageRowType = @"org.udquaketools.materi
 - (IBAction)addOrRemoveStage:(id)sender {
     NSInteger segment = [sender respondsToSelector:@selector(selectedSegment)] ? [sender selectedSegment] : 0;
     NSUInteger selected = [self selectedStage];
-    NSUInteger count = self.material.stages.count;
     if (segment == 0) {
-        // StageView::OnAddStage: a stage named "Stage <count + 1>", last.
-        [self.material ud_insertStageText:[NSString stringWithFormat:@"{\n\t\tname\t\"Stage %lu\"\n\t}", (unsigned long)count + 1]
-                                  atIndex:count];
-        [self.stagesController setSelectionIndex:count];
+        [self.stagesController setSelectionIndex:[self.material ud_addStage]];
     } else if (selected != NSNotFound) {
         [self moveSelectionOffRow:selected inController:self.stagesController];
         [self.material ud_removeStageAtIndex:selected];
@@ -139,20 +135,15 @@ static NSPasteboardType const UDMaterialStageRowType = @"org.udquaketools.materi
 }
 
 - (IBAction)addLightingStage:(id)sender {
-    // StageView's OnAddBumpmapStage, OnAddDiffuseStage, OnAddSpecualarStage
-    // add the shortcut with no map, which the parse then reads past; here
-    // with the image the engine gives one it has to make (AddImplicitStages'
-    // _flat and _white; _black, globalImages' no-specular one).
+    // the item's tag: its UDMaterialLightingStage
     NSInteger tag = [sender respondsToSelector:@selector(selectedItem)] ? [[sender selectedItem] tag]
                   : [sender respondsToSelector:@selector(tag)] ? [sender tag] : 0;
-    NSString *text = tag == 1 ? @"bumpmap\t_flat" : tag == 2 ? @"diffusemap\t_white" : tag == 3 ? @"specularmap\t_black" : nil;
-    if (text == nil) {
+    NSUInteger added = [self.material ud_addLightingStage:(UDMaterialLightingStage)tag];
+    if (added == NSNotFound) {
         NSBeep();
         return;
     }
-    NSUInteger count = self.material.stages.count;
-    [self.material ud_insertStageText:text atIndex:count];
-    [self.stagesController setSelectionIndex:count];
+    [self.stagesController setSelectionIndex:added];
 }
 
 - (IBAction)copy:(id)sender {
@@ -241,13 +232,8 @@ static NSPasteboardType const UDMaterialStageRowType = @"org.udquaketools.materi
 /// The stage at @a index to before row @a row (as a drop above it puts it),
 /// a place at a time, as MoveStage moves it; it is the selection after.
 - (BOOL)moveStageAtIndex:(NSUInteger)index toRow:(NSUInteger)row {
-    NSUInteger count = self.material.stages.count;
-    if (index >= count || row > count) return NO;
-    NSUInteger to = row > index ? row - 1 : row;
-    if (to == index) return NO;
-    for (NSUInteger at = index; at != to; at = to > at ? at + 1 : at - 1) {
-        [self.material ud_exchangeStageAtIndex:at withStageAtIndex:to > at ? at + 1 : at - 1];
-    }
+    NSUInteger to = [self.material ud_moveStageAtIndex:index toRow:row];
+    if (to == NSNotFound) return NO;
     [self.stagesController setSelectionIndex:to];
     return YES;
 }
@@ -271,20 +257,13 @@ static NSPasteboardType const UDMaterialStageRowType = @"org.udquaketools.materi
 
 #pragma mark - Expressions
 
-/// A stage's registers' keywords (ParseStage's), by their fields' tags.
-static NSArray<NSArray<NSString *> *> *UDMaterialExpressionKeys(void) {
-    return @[@[@"scroll", @"scroll"], @[@"translate", @"translate"], @[@"scale", @"scale"], @[@"centerScale", @"centerScale"],
-             @[@"shear", @"shear"], @[@"rotate", @"rotate"], @[@"color", @"color"], @[@"red", @"red"], @[@"green", @"green"],
-             @[@"blue", @"blue"], @[@"alpha", @"alpha"], @[@"rgb", @"rgb"], @[@"rgba", @"rgba"], @[@"alphaTest", @"alphaTest"],
-             @[@"condition", @"if"]];
-}
-
+/// A stage's expression keys, by their fields' tags (the n-th the material's n-th).
 - (UDReferenceField *)expressionFieldForTag:(NSInteger)tag {
-    NSArray<NSArray<NSString *> *> *keys = UDMaterialExpressionKeys();
+    NSArray<NSString *> *keys = [UDDeclMaterial ud_expressionKeys];
     if (tag < 1 || tag > (NSInteger)keys.count) return nil;
-    NSArray<NSString *> *key = keys[(NSUInteger)tag - 1];
-    return [UDReferenceField fieldTitled:[NSString stringWithFormat:@"The stage's %@", key[1]] key:key[0]
-                              controller:self.stagesController kind:UDReferenceNames];
+    NSString *key = keys[(NSUInteger)tag - 1];
+    return [UDReferenceField fieldTitled:[NSString stringWithFormat:@"The stage's %@", [UDDeclMaterial ud_expressionKeywordOfKey:key]]
+                                     key:key controller:self.stagesController kind:UDReferenceNames];
 }
 
 /// What idMaterial::ParseTerm reads: its registers, the tables (looked up
@@ -325,15 +304,7 @@ static NSArray<NSArray<NSString *> *> *UDMaterialExpressionKeys(void) {
 /// The text as idMaterial::Parse reads it: in a stage of its own, its
 /// keyword before it; the parse's first warning.
 - (NSString *)problemWithExpression:(NSString *)text for:(UDReferenceField *)field {
-    NSString *keyword = nil;
-    for (NSArray<NSString *> *key in UDMaterialExpressionKeys()) {
-        if ([key[0] isEqualToString:field.key]) keyword = key[1];
-    }
-    if (keyword == nil || [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]].length == 0) return nil;
-    NSString *material = [NSString stringWithFormat:@"{\n\t{\n\t\tblend add\n\t\tmap _white\n\t\t%@ %@\n\t}\n}\n", keyword, text];
-    UDMaterialParser *parser = [[UDMaterialParser alloc] initWithText:material name:@"_expression" declManager:self.workspace.declManager];
-    UDDeclTextProblem *problem = parser.problems.firstObject;
-    return problem != nil ? problem.message : nil;
+    return [UDDeclMaterial ud_problemWithExpression:text ofKey:field.key declManager:self.workspace.declManager];
 }
 
 #pragma mark - What the engine says
@@ -347,7 +318,6 @@ static NSArray<NSArray<NSString *> *> *UDMaterialExpressionKeys(void) {
     self.parser = [[UDMaterialParser alloc] initWithText:text name:material.name declManager:self.workspace.declManager];
     self.materialPreview.materialText = text;
 
-    [self removeDiagnosticTargets];
     NSMutableArray<UDDiagnosticItem *> *parsed = [NSMutableArray array];
     for (UDDeclTextProblem *problem in self.parser.problems) {
         [parsed addObject:[[UDDiagnosticItem alloc] initWithLine:problem.line column:0 message:problem.message
@@ -356,25 +326,14 @@ static NSArray<NSArray<NSString *> *> *UDMaterialExpressionKeys(void) {
     }
     [self.diagnosticStore setDiagnostics:parsed forSource:UDMaterialParseSource];
 
-    // idImage::ActuallyLoadImage's "Couldn't load image", for each stage's.
-    NSMutableArray<UDDiagnosticItem *> *images = [NSMutableArray array];
-    for (UDMaterialStageInfo *stage in self.parser.stages) {
-        if (stage.imageName.length == 0 || stage.textIndex < 0 || stage.cubeMap != UDCubeFiles2D) continue;
-        if ([UDImageProgram imageExistsNamed:stage.imageName fileSystem:self.workspace.fileSystem]) continue;
-        UDDiagnosticItem *item = [[UDDiagnosticItem alloc] initWithLine:[self lineOfDeclTextContaining:stage.imageName] column:0
-            message:[NSString stringWithFormat:@"Couldn't load image: %@", [UDImageProgram imageNameFromName:stage.imageName]]
-            severity:UDDiagnosticSeverityWarning source:UDMaterialImagesSource];
-        [images addObject:item];
-        [self setTarget:@(stage.textIndex) forDiagnostic:item];
-    }
-    [self.diagnosticStore setDiagnostics:images forSource:UDMaterialImagesSource];
+    [self showReferenceProblems:[self.parser ud_imageProblemsIn:self]];
 }
 
 - (void)revealDiagnostic:(UDDiagnosticItem *)diagnostic {
-    NSNumber *row = [self targetForDiagnostic:diagnostic];
-    if (row == nil || row.unsignedIntegerValue >= self.material.stages.count) return;
-    [self.stagesController setSelectionIndex:row.unsignedIntegerValue];
-    [self.stagesTable scrollRowToVisible:row.integerValue];
+    UDDeclReferenceProblem *problem = [self targetForDiagnostic:diagnostic];
+    if (problem == nil || problem.row >= self.material.stages.count) return;
+    [self.stagesController setSelectionIndex:problem.row];
+    [self.stagesTable scrollRowToVisible:(NSInteger)problem.row];
     [self.view.window makeFirstResponder:self.stagesTable];
     [self showSelectionInspector:nil];
 }
@@ -389,17 +348,6 @@ static NSArray<NSArray<NSString *> *> *UDMaterialExpressionKeys(void) {
         if (stage.textIndex == (NSInteger)selected) return stage;
     }
     return nil;
-}
-
-static NSImage *UDImageFromPixels(UDImage *image) {
-    NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:image.width pixelsHigh:image.height
-                                                                 bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO
-                                                                colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:image.width * 4
-                                                                  bitsPerPixel:32];
-    memcpy(rep.bitmapData, image.pixels.bytes, (size_t)(image.width * image.height * 4));
-    NSImage *result = [[NSImage alloc] initWithSize:NSMakeSize(image.width, image.height)];
-    [result addRepresentation:rep];
-    return result;
 }
 
 - (void)showPreview {
@@ -419,7 +367,7 @@ static NSImage *UDImageFromPixels(UDImage *image) {
         NSString *problem = nil;
         UDImage *pixels = [UDImageProgram imageNamed:stage.imageName fileSystem:self.workspace.fileSystem problem:&problem];
         if (pixels != nil) {
-            image = UDImageFromPixels(pixels);
+            image = [pixels ud_appKitImage];
             label = [NSString stringWithFormat:@"%@ (%d × %d)", stage.imageName, pixels.width, pixels.height];
         } else {
             label = problem ?: stage.imageName;

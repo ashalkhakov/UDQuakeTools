@@ -402,6 +402,10 @@ static define_t *defineFromString(const char *string) {
         // if there's a token to read from the script
         if ([self->scriptstack readToken:token error:error]) {
             token->linesCrossed += changedScript;
+            if (![self->scriptstack next]) {
+                self->baseTokenStart = (int)(token->whiteSpaceEnd_p - [self->scriptstack buffer]);
+                self->baseTokenEnd = [self->scriptstack fileOffset];
+            }
 
             // set the marker based on the start of the token read in
             if (!self->marker_p ) {
@@ -432,6 +436,12 @@ static define_t *defineFromString(const char *string) {
     }
     // copy the already available token
     idToken_AssignFromToken(token, self->tokens);
+    // (not the engine's) a string's look-ahead read again: where it was
+    if (self->tokens == self->lookaheadToken) {
+        self->baseTokenStart = self->lookaheadStart;
+        self->baseTokenEnd = self->lookaheadEnd;
+        self->lookaheadToken = NULL;
+    }
     // remove the token from the source
     t = self->tokens;
     self->tokens = self->tokens->next;
@@ -2153,14 +2163,27 @@ int PC_OperatorPriority(int op) {
         // recursively concatenate strings that are behind each other still resolving defines
         if (token->type == TT_STRING && !([self->scriptstack flags] & LEXFL_NOSTRINGCONCAT)) {
             idToken newtoken;
+            // (not the engine's) where the string is in the base file, kept
+            // over the look-ahead: from its start to the end of the last
+            // string joined to it
+            int baseStart = self->baseTokenStart, baseEnd = self->baseTokenEnd;
 
             idToken_Init(&newtoken);
             if ([self readToken:&newtoken error:error]) {
                 if (newtoken.type == TT_STRING) {
                     idToken_AppendToken(token, &newtoken);
+                    self->baseTokenStart = baseStart;
                 } else {
                     [self unreadSourceToken:&newtoken];
+                    self->lookaheadToken = self->tokens;
+                    self->lookaheadStart = self->baseTokenStart;
+                    self->lookaheadEnd = self->baseTokenEnd;
+                    self->baseTokenStart = baseStart;
+                    self->baseTokenEnd = baseEnd;
                 }
+            } else {
+                self->baseTokenStart = baseStart;
+                self->baseTokenEnd = baseEnd;
             }
         }
         //
@@ -2680,6 +2703,8 @@ int PC_OperatorPriority(int op) {
         [self error:error format:@"loadFile: another source already loaded"];
         return NO;
     }
+    self->baseTokenStart = self->baseTokenEnd = -1;
+    self->lookaheadToken = NULL;
     script = [[idLexer alloc] initWithFileName:filename flags:0 isOSPath:OSPath fileSystem:self.fileSystem error:error];
     if (!script.isLoaded) {
         script = nil; //delete script;
@@ -2715,6 +2740,8 @@ int PC_OperatorPriority(int op) {
         [self error:error format:@"loadMemory: another source already loaded"];
         return NO;
     }
+    self->baseTokenStart = self->baseTokenEnd = -1;
+    self->lookaheadToken = NULL;
     script = [[idLexer alloc] initWithBuffer:ptr length:length name:name flags:0 fileSystem:self.fileSystem error:error];
     if (![script isLoaded]) {
         script = nil; // delete script;
@@ -2967,6 +2994,14 @@ int PC_OperatorPriority(int op) {
 
 -(int)lineNum {
     return self->scriptstack ? [self->scriptstack lineNum] : 0;
+}
+
+-(int)baseTokenStart {
+    return self->baseTokenStart;
+}
+
+-(int)baseTokenEnd {
+    return self->baseTokenEnd;
 }
 
 @end

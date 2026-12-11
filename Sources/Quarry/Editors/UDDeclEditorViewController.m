@@ -6,6 +6,7 @@
 #import "UDGameWorkspace.h"
 #import "idDeclManager.h"
 #import "idFileSystem.h"
+#import "UDMD5Mesh.h"
 #import <UDCodeKit/UDCodeKit.h>
 #import <objc/runtime.h>
 #import "UDReferencePicker.h"
@@ -197,7 +198,7 @@ static NSString *UDDiagnosticKey(UDDiagnosticItem *diagnostic) {
 
 - (void)_showSourceText:(NSString *)text {
     UDCodeDocument *code = [[UDCodeDocument alloc] initWithText:@"" fileURL:nil
-        languageMode:[[UDLanguageModeRegistry sharedRegistry] modeForIdentifier:@"iddecl"]];
+        languageMode:[[UDLanguageModeRegistry sharedRegistry] modeForIdentifier:[UDBaseEditorViewController languageForDeclType:self.document.declType]]];
     self.sourceSession = [[UDEditorSession alloc] initWithDocument:code];
     self.sourceEditor = [[UDCodeEditorViewController alloc] initWithTextStorage:self.sourceSession.textStorage];
     [self.sourceEditor configureForLanguageMode:code.languageMode];
@@ -308,16 +309,46 @@ static NSString *UDDiagnosticKey(UDDiagnosticItem *diagnostic) {
     [controller setSelectionIndex:MIN(index, count - 1)];
 }
 
-- (BOOL)materialExists:(NSString *)name {
-    if ([name hasPrefix:@"_"]) return YES;
-    idDeclManager *declManager = self.workspace.declManager;
-    if ([declManager findDeclWithoutParsing:DECL_MATERIAL name:name makeDefault:NO] != nil) return YES;
-    idFileSystem *fileSystem = self.workspace.fileSystem;
-    NSString *base = name.pathExtension.length > 0 ? name.stringByDeletingPathExtension : name;
-    for (NSString *extension in @[@"tga", @"png", @"jpg", @"dds"]) {
-        if ([fileSystem readFile:[base stringByAppendingPathExtension:extension] buffer:NULL timestamp:NULL error:NULL] >= 0) return YES;
+#pragma mark - References
+
+- (idDeclManager *)declManager {
+    return self.workspace.declManager;
+}
+
+- (idFileSystem *)fileSystem {
+    return self.workspace.fileSystem;
+}
+
+- (NSArray<NSString *> *)jointNamesOfModelDef:(NSString *)name {
+    UDGameWorkspace *workspace = self.workspace;
+    return [UDMD5Mesh jointNamesOfModelDef:name declManager:workspace.declManager fileSystem:workspace.fileSystem];
+}
+
+- (NSString *)meshOfModelDef:(NSString *)name {
+    return [UDMD5Mesh meshOfModelDef:name declManager:self.workspace.declManager];
+}
+
+/// The issues' source of what a decl references.
+static UDDiagnosticSource const UDReferencesSource = @"references";
+
+- (void)checkReferences {
+    UDDeclBase *decl = self.declObject;
+    if (decl == nil || self.diagnosticStore == nil) return;
+    [self showReferenceProblems:[decl ud_referenceProblemsIn:self]];
+}
+
+- (void)showReferenceProblems:(NSArray<UDDeclReferenceProblem *> *)problems {
+    if (self.diagnosticStore == nil) return;
+    [self removeDiagnosticTargets];
+    NSMutableArray<UDDiagnosticItem *> *items = [NSMutableArray array];
+    for (UDDeclReferenceProblem *problem in problems) {
+        UDDiagnosticItem *item = [[UDDiagnosticItem alloc] initWithLine:[self lineOfDeclTextContaining:problem.near ?: @""] column:0
+            message:problem.message severity:problem.isError ? UDDiagnosticSeverityError : UDDiagnosticSeverityWarning
+            source:UDReferencesSource];
+        [items addObject:item];
+        [self setTarget:problem forDiagnostic:item];
     }
-    return NO;
+    [self.diagnosticStore setDiagnostics:items forSource:UDReferencesSource];
 }
 
 #pragma mark - Pickers

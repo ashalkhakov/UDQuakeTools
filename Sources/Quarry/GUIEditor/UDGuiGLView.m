@@ -32,32 +32,35 @@
 #define UD_GL_CORE 0
 #endif
 
-/// A vertex as the shader takes it: the picture's x y, s t, r g b a.
-enum { UDGLVertexFloats = 8 };
+/// A vertex as the shader takes it: the picture's x y and its depth (1 /
+/// invW), s t, r g b a.
+enum { UDGLVertexFloats = 9 };
 
 /// The vertex shader: the picture (y down) to clip space, as EmitFullScreen's
-/// qglOrtho( 0, 640, 480, 0, 0, 1 ) has it. The triangles of a GUI's view
-/// have no depth (invW 1), so their s t and colors are as they are.
+/// qglOrtho( 0, 640, 480, 0, 0, 1 ) has it, w the vertex's depth so that GL
+/// interpolates its s t and colors for the perspective (a GUI's view has no
+/// depth: w 1).
 static const char *const UDGLVertexSource =
     "uniform vec2 pictureSize;\n"
-    "IN vec2 position;\n"
+    "IN vec3 position;\n"
     "IN vec2 texcoord;\n"
     "IN vec4 color;\n"
     "OUT vec2 vTexcoord;\n"
     "OUT vec4 vColor;\n"
     "void main() {\n"
-    "    gl_Position = vec4(position.x / pictureSize.x * 2.0 - 1.0, 1.0 - position.y / pictureSize.y * 2.0, 0.0, 1.0);\n"
+    "    gl_Position = vec4(position.x / pictureSize.x * 2.0 - 1.0, 1.0 - position.y / pictureSize.y * 2.0, 0.0, 1.0) * position.z;\n"
     "    vTexcoord = texcoord;\n"
     "    vColor = color;\n"
     "}\n";
 
 /// The fragment shader: GL_MODULATE, the vertex color and the second
 /// texture unit's constant; TR_CLAMP_TO_ZERO (0 0 0 1 beyond the edge) and
-/// TR_CLAMP_TO_ZERO_ALPHA (alpha 0 beyond it).
+/// TR_CLAMP_TO_ZERO_ALPHA (alpha 0 beyond it); GL_ALPHA_TEST (UDAlphaTest).
 static const char *const UDGLFragmentSource =
     "uniform sampler2D image;\n"
     "uniform vec4 constantColor;\n"
     "uniform int clampMode;\n"
+    "uniform int alphaTest;\n"
     "IN vec2 vTexcoord;\n"
     "IN vec4 vColor;\n"
     "FRAGMENT_OUT\n"
@@ -66,7 +69,10 @@ static const char *const UDGLFragmentSource =
     "    if (clampMode != 0 && (vTexcoord.x < 0.0 || vTexcoord.x > 1.0 || vTexcoord.y < 0.0 || vTexcoord.y > 1.0)) {\n"
     "        if (clampMode == 3) texel = vec4(0.0, 0.0, 0.0, 1.0); else texel.a = 0.0;\n"
     "    }\n"
-    "    FRAGMENT_COLOR = clamp(texel * vColor * constantColor, 0.0, 1.0);\n"
+    "    vec4 color = clamp(texel * vColor * constantColor, 0.0, 1.0);\n"
+    "    if ((alphaTest == 1 && !(color.a > 0.0)) || (alphaTest == 2 && !(color.a < 0.5))\n"
+    "        || (alphaTest == 3 && !(color.a >= 0.5)) || (alphaTest == 4 && !(color.a >= 0.75))) discard;\n"
+    "    FRAGMENT_COLOR = color;\n"
     "}\n";
 
 #if UD_GL_CORE
@@ -132,7 +138,7 @@ static GLuint UDGLCompile(GLenum type, const char *prelude, const char *source, 
     GLuint _vertexBuffer;
     GLuint _whiteTexture;     // the overlay's: its colors are its vertices'
 
-    GLint _pictureSizeLocation, _constantColorLocation, _clampModeLocation, _imageLocation;
+    GLint _pictureSizeLocation, _constantColorLocation, _clampModeLocation, _alphaTestLocation, _imageLocation;
     /// UDImage → its texture (an NSNumber of the name).
     NSMapTable<UDImage *, NSNumber *> *_textures;
 }
@@ -230,6 +236,7 @@ static GLuint UDGLCompile(GLenum type, const char *prelude, const char *source, 
     _pictureSizeLocation = glGetUniformLocation(_program, "pictureSize");
     _constantColorLocation = glGetUniformLocation(_program, "constantColor");
     _clampModeLocation = glGetUniformLocation(_program, "clampMode");
+    _alphaTestLocation = glGetUniformLocation(_program, "alphaTest");
     _imageLocation = glGetUniformLocation(_program, "image");
 
 #if UD_GL_CORE
@@ -332,7 +339,7 @@ static GLuint UDGLCompile(GLenum type, const char *prelude, const char *source, 
         for (int k = 0; k < 3; k++) {
             const UDScreenVert *v = &triangles[i].v[k];
             float invW = v->invW != 0 ? v->invW : 1;
-            float values[UDGLVertexFloats] = { v->x, v->y, v->s / invW, v->t / invW,
+            float values[UDGLVertexFloats] = { v->x, v->y, 1 / invW, v->s / invW, v->t / invW,
                                                v->r / invW, v->g / invW, v->b / invW, v->a / invW };
             memcpy(out, values, sizeof(values));
             out += UDGLVertexFloats;
@@ -347,11 +354,11 @@ static GLuint UDGLCompile(GLenum type, const char *prelude, const char *source, 
     glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)vertices.length, vertices.bytes, GL_STREAM_DRAW);
     GLsizei stride = UDGLVertexFloats * sizeof(float);
     glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, stride, (const void *)0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, (const void *)0);
     glEnableVertexAttribArray(1);
-    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, stride, (const void *)(2 * sizeof(float)));
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, stride, (const void *)(3 * sizeof(float)));
     glEnableVertexAttribArray(2);
-    glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, stride, (const void *)(4 * sizeof(float)));
+    glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, stride, (const void *)(5 * sizeof(float)));
     glUniform2f(_pictureSizeLocation, (GLfloat)self.pictureSize.width, (GLfloat)self.pictureSize.height);
     glUniform1i(_imageLocation, 0);
     glActiveTexture(GL_TEXTURE0);
@@ -365,7 +372,7 @@ static GLuint UDGLCompile(GLenum type, const char *prelude, const char *source, 
         while (end < count) {
             const UDTriangleCommand *next = &triangles[end];
             if ([list imageOfTriangle:end] != image || next->repeat != first->repeat || next->drawStateBits != first->drawStateBits
-                || memcmp(next->constant, first->constant, sizeof(first->constant)) != 0) break;
+                || next->alphaTest != first->alphaTest || memcmp(next->constant, first->constant, sizeof(first->constant)) != 0) break;
             end++;
         }
         [self _setStateOf:first image:image];
@@ -416,7 +423,7 @@ static GLuint UDGLCompile(GLenum type, const char *prelude, const char *source, 
     for (int part = 0; part < 2; part++) {
         for (NSUInteger i = 0; i < counts[part]; i++) {
             const UDOverlayVertex *v = &sources[part][i];
-            float values[UDGLVertexFloats] = { v->x, v->y, 0.5f, 0.5f, v->r, v->g, v->b, v->a };
+            float values[UDGLVertexFloats] = { v->x, v->y, 1, 0.5f, 0.5f, v->r, v->g, v->b, v->a };
             memcpy(out, values, sizeof(values));
             out += UDGLVertexFloats;
         }
@@ -429,16 +436,17 @@ static GLuint UDGLCompile(GLenum type, const char *prelude, const char *source, 
     glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)vertices.length, vertices.bytes, GL_STREAM_DRAW);
     GLsizei stride = UDGLVertexFloats * sizeof(float);
     glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, stride, (const void *)0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, (const void *)0);
     glEnableVertexAttribArray(1);
-    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, stride, (const void *)(2 * sizeof(float)));
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, stride, (const void *)(3 * sizeof(float)));
     glEnableVertexAttribArray(2);
-    glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, stride, (const void *)(4 * sizeof(float)));
+    glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, stride, (const void *)(5 * sizeof(float)));
     // the view's points as the picture
     glUniform2f(_pictureSizeLocation, (GLfloat)NSWidth(self.bounds), (GLfloat)NSHeight(self.bounds));
     static const float one[4] = { 1, 1, 1, 1 };
     glUniform4fv(_constantColorLocation, 1, one);
     glUniform1i(_clampModeLocation, 0);
+    glUniform1i(_alphaTestLocation, 0);
     glUniform1i(_imageLocation, 0);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, _whiteTexture);
@@ -474,6 +482,7 @@ static GLuint UDGLCompile(GLenum type, const char *prelude, const char *source, 
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap);
     glUniform4fv(_constantColorLocation, 1, triangle->constant);
     glUniform1i(_clampModeLocation, triangle->repeat == 3 || triangle->repeat == 4 ? triangle->repeat : 0);
+    glUniform1i(_alphaTestLocation, triangle->alphaTest);
 }
 
 @end

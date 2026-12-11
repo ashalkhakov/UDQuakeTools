@@ -91,6 +91,12 @@
     XCTAssertTrue([mapping validateValue:&good forKey:@"to" error:NULL]);
     XCTAssertEqualObjects(good, @"textures/b", @"trimmed");
     XCTAssertFalse([mapping validateValue:&bad forKey:@"to" error:NULL], @"a name with a space is refused");
+
+    // what an editor adds, to be typed or edited
+    XCTAssertEqualObjects([UDSkinMapping mappingToBeEdited].to, @"_default");
+    XCTAssertEqualObjects([UDSkinMapping mappingToBeEdited].from, @"*");
+    XCTAssertEqualObjects([UDSkinModel modelToBeTyped].path, @"models/");
+    XCTAssertEqualObjects([UDSoundSample sampleToBeTyped].path, @"sound/");
 }
 
 @end

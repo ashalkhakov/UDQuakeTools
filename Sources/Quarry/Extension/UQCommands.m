@@ -3,6 +3,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 #import "UQCommands.h"
+#import "UQFileFormat.h"
 #import "UQProject.h"
 #import "UDGameWorkspace.h"
 #import "UDDeclManagedObjects.h"
@@ -12,9 +13,11 @@
 #import "idDeclManager.h"
 #import "UQFindViewController.h"
 #import "UDWorkspaceSettingsWindowController.h"
+#import "UDIcarusScript.h"
 #import <objc/runtime.h>
 
 static UDDiagnosticSource const UQDiagnosticSourceDeclTest = @"test";
+static UDDiagnosticSource const UQDiagnosticSourceCompile = @"compile";
 
 @implementation UQCommands {
     NSArray<NSMenuItem *> *_menuItems;
@@ -109,18 +112,19 @@ static UDDiagnosticSource const UQDiagnosticSourceDeclTest = @"test";
 }
 
 - (IBAction)newPDA:(id)sender {
-    [self _newDeclOfTypeName:@"pda" title:@"New PDA" fileName:@"newpdas/<name>.pda"];
+    [self _newDeclOfTypeName:@"pda" title:@"New PDA"];
 }
 
 - (IBAction)newSkin:(id)sender {
-    [self _newDeclOfTypeName:@"skin" title:@"New Skin" fileName:@"skins/<name>.skin"];
+    [self _newDeclOfTypeName:@"skin" title:@"New Skin"];
 }
 
 /// A decl of its own name, in a file of its own (the type's folder, where
 /// the store puts a new decl).
-- (void)_newDeclOfTypeName:(NSString *)typeName title:(NSString *)title fileName:(NSString *)fileName {
+- (void)_newDeclOfTypeName:(NSString *)typeName title:(NSString *)title {
     idDeclManager *declManager = self._workspace.declManager;
     declType_t type = [declManager declTypeFromName:typeName];
+    NSString *fileName = [declManager defaultFileNameForDeclType:type name:@"<name>"];
     NSString *value = [declManager newName:type base:[typeName stringByAppendingString:@"_"]];
     while (YES) {
         NSString *entered = [UDTextPromptPanel runModalPromptWithTitle:title
@@ -206,7 +210,68 @@ static UDDiagnosticSource const UQDiagnosticSourceDeclTest = @"test";
 - (void)_testedDocumentDidChange:(NSNotification *)note {
     UDCodeDocument *document = note.object;
     [document.diagnosticStore clearSource:UQDiagnosticSourceDeclTest];
+    [document.diagnosticStore clearSource:UQDiagnosticSourceCompile];
     [[NSNotificationCenter defaultCenter] removeObserver:self name:UDCodeDocumentTextDidChangeNotification object:document];
+}
+
+// ---------------------------------------------------------------------------
+// MARK: - Compile Script (IBIze's)
+// ---------------------------------------------------------------------------
+
+/// The front document, when it is a Jedi Academy script's source or a
+/// compiled script: its path in the game through *path.
+- (nullable UDCodeDocument *)_scriptDocument:(NSString **)path {
+    UDCodeDocument *document = _project.workbench.selectedDocument;
+    NSString *gamePath = nil;
+    if (![UQProject parseURL:document.URL typeName:NULL name:NULL path:&gamePath] || !gamePath) return nil;
+    UQFileFormat *format = [UQFileFormat formatOfPath:gamePath inWorkspace:self._workspace];
+    if (!(format.isScriptSource || format.isCompiledScript)) return nil;
+    if (path) *path = gamePath;
+    return document;
+}
+
+- (NSArray<UDDiagnosticItem *> *)compileScriptDocument:(UDCodeDocument *)document error:(NSError **)error {
+    NSString *path = nil;
+    [UQProject parseURL:document.URL typeName:NULL name:NULL path:&path];
+    NSString *text = [document.textModel getValue] ?: @"";
+    NSData *source = [text dataUsingEncoding:NSISOLatin1StringEncoding allowLossyConversion:YES];
+    UDIcarusCompilation *compilation = nil;
+    if ([UQFileFormat formatOfPath:path inWorkspace:self._workspace].isCompiledScript) {
+        // a compiled script's text: the document saved where it compiles,
+        // which writes its .IBI (the project's) and leaves it unmodified
+        compilation = [UDIcarusScript compileText:source];
+        if (compilation.data && ![document saveToURL:document.URL error:error]) return nil;
+    } else {
+        compilation = [_project compileScriptText:text atPath:path error:error];
+        if (!compilation) return nil;
+    }
+    NSMutableArray<UDDiagnosticItem *> *items = [NSMutableArray array];
+    for (UDConfigProblem *problem in compilation.problems) {
+        [items addObject:[[UDDiagnosticItem alloc] initWithLine:[problem lineIn:source] column:0 message:problem.message
+                                                       severity:problem.isError ? UDDiagnosticSeverityError : UDDiagnosticSeverityWarning
+                                                         source:UQDiagnosticSourceCompile]];
+    }
+    return items;
+}
+
+- (IBAction)compileScript:(id)sender {
+    UDCodeDocument *document = [self _scriptDocument:NULL];
+    if (!document) {
+        NSBeep();
+        return;
+    }
+    NSError *error = nil;
+    NSArray<UDDiagnosticItem *> *problems = [self compileScriptDocument:document error:&error];
+    if (!problems) {
+        [self _present:error];
+        return;
+    }
+    [document.diagnosticStore setDiagnostics:problems forSource:UQDiagnosticSourceCompile];
+    if (problems.count == 0) [_project reloadTree];
+    // until its next edit, which takes what IBIze said away
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    [center removeObserver:self name:UDCodeDocumentTextDidChangeNotification object:document];
+    [center addObserver:self selector:@selector(_testedDocumentDidChange:) name:UDCodeDocumentTextDidChangeNotification object:document];
 }
 
 - (void)dealloc {
@@ -241,18 +306,6 @@ static UDDiagnosticSource const UQDiagnosticSourceDeclTest = @"test";
 // MARK: - New Quarry Workspace (a folder's)
 // ---------------------------------------------------------------------------
 
-- (BOOL)writeNewWorkspaceWithSettings:(NSDictionary *)settings error:(NSError **)error {
-    NSArray *names = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:_folder.path error:NULL];
-    if ([[names valueForKey:@"pathExtension"] containsObject:@"qworkspace"]) {
-        if (error) *error = [NSError errorWithDomain:@"UQCommandsErrorDomain" code:2 userInfo:@{
-            NSLocalizedDescriptionKey: @"The folder has a Quarry workspace already." }];
-        return NO;
-    }
-    NSData *data = [NSJSONSerialization dataWithJSONObject:settings options:NSJSONWritingPrettyPrinted error:error];
-    NSURL *file = [_folder URLByAppendingPathComponent:[_folder.lastPathComponent stringByAppendingPathExtension:@"qworkspace"]];
-    return data && [data writeToURL:file options:NSDataWritingAtomic error:error];
-}
-
 - (IBAction)newWorkspace:(id)sender {
     if (_settings) {
         [_settings showWindow:nil];
@@ -263,6 +316,7 @@ static UDDiagnosticSource const UQDiagnosticSourceDeclTest = @"test";
     _settings = [settings initWithWindowNibPath:[bundle pathForResource:@"UDWorkspaceSettings" ofType:@"nib"]
                                                     ?: [bundle pathForResource:@"UDWorkspaceSettings" ofType:@"xib"]
                                           owner:settings];
+    _settings.profileFolder = _folder.path;     // a mod's profile file's
     _settings.target = self;
     _settings.action = @selector(_newWorkspaceDidFinish:);
     [_settings showWindow:nil];
@@ -272,7 +326,7 @@ static UDDiagnosticSource const UQDiagnosticSourceDeclTest = @"test";
     _settings = nil;
     if (settings.result != NSModalResponseOK) return;
     NSError *error = nil;
-    if (![self writeNewWorkspaceWithSettings:settings.scratchWorkspace.dictionaryRepresentation error:&error]) {
+    if (![UDGameWorkspace writeNewSettings:settings.scratchWorkspace.dictionaryRepresentation inFolder:_folder.path error:&error]) {
         [self _present:error];
         return;
     }
@@ -293,6 +347,7 @@ static UDDiagnosticSource const UQDiagnosticSourceDeclTest = @"test";
     SEL action = item.action;
     if (sel_isEqual(action, @selector(newWorkspace:))) return _folder != nil;
     if (sel_isEqual(action, @selector(testDecl:))) return [self _declDocument:NULL name:NULL] != nil;
+    if (sel_isEqual(action, @selector(compileScript:))) return [self _scriptDocument:NULL] != nil;
     return self._workspace != nil;
 }
 

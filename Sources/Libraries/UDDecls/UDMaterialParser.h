@@ -6,6 +6,7 @@
  */
 
 #import <Foundation/Foundation.h>
+#import "UDDeclKeywordDecl.h"
 
 @class idDeclManager, UDDeclTextProblem;
 
@@ -58,35 +59,6 @@ extern const int UDGLSDstBlendZero, UDGLSDstBlendOne, UDGLSDstBlendSrcColor, UDG
 @property (nonatomic, readonly) NSInteger textIndex;
 @end
 
-/// A keyword the parse read from the text, where it is: from its token's
-/// whitespace (idLexer's) to where the next one's begins; a stage's keywords
-/// are its children.
-typedef NS_ENUM(NSInteger, UDMaterialTextKind) {
-    UDMaterialTextKeyword,
-    UDMaterialTextStage,
-    /// What the parse did not get through: the rest of the text, from the
-    /// keyword it gave up on, as it is.
-    UDMaterialTextUnparsed,
-};
-
-@interface UDMaterialTextNode : NSObject
-@property (nonatomic, readonly) UDMaterialTextKind kind;
-/// The keyword token, as written.
-@property (nonatomic, copy, readonly, nullable) NSString *keyword;
-/// What the parse read for it: the token it keeps (description's,
-/// qer_editorimage's), a stage name's rest of line its quotes taken off
-/// (MaterialDoc::ParseStage's), else the text after the keyword.
-@property (nonatomic, copy, readonly, nullable) NSString *value;
-/// A stage's: its keywords; NO for a stage the parse gave up in (its
-/// unparsed rest is its last child).
-@property (nonatomic, copy, readonly, nullable) NSArray<UDMaterialTextNode *> *children;
-@property (nonatomic, readonly) BOOL closed;
-/// Where in the text's UTF-8 bytes its leading begins (its keyword token's
-/// whitespace, as idLexer has it); a stage's close brace's, -1 for none.
-@property (nonatomic, readonly) NSInteger leadingStart;
-@property (nonatomic, readonly) NSInteger closingStart;
-@end
-
 @interface UDMaterialParser : NSObject
 
 /// idMaterial::Parse over the material @a text (with or without its name
@@ -124,7 +96,7 @@ typedef NS_ENUM(NSInteger, UDMaterialTextKind) {
 - (NSData *)registersAtTime:(float)time shaderParms:(const float *)shaderParms;
 
 /// The text the parse went through: the body's keywords and stages.
-@property (nonatomic, copy, readonly) NSArray<UDMaterialTextNode *> *body;
+@property (nonatomic, copy, readonly) NSArray<UDDeclTextNode *> *body;
 
 @end
 

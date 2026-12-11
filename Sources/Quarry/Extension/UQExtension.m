@@ -3,16 +3,23 @@
  *--------------------------------------------------------------------------------------------*/
 
 #import "UQExtension.h"
+#import "UDGameWorkspace.h"
 #import "UQProject.h"
 #import "UQDeclDocument.h"
 #import "UQEditorHost.h"
-#import "UQGuiDocument.h"
+#import "UQSourceDocument.h"
 #import "UQPakDocument.h"
 #import "UDArchiveBrowserController.h"
 #import "UQCommands.h"
 #import "UQRunning.h"
 #import "UDTabBadge.h"
 #import "UDGuiEditorViewController.h"
+#import "UDMenuEditorViewController.h"
+#import "UDAnimationConfigEditorViewController.h"
+#import "UDModelSkinEditorViewController.h"
+#import "UDArenaEditorViewController.h"
+#import "UDExtDataEditorViewController.h"
+#import "UDEffectEditorViewController.h"
 #import "UDTransportController.h"
 #import "UDBaseEditorViewController.h"
 #import "UDDeclEditorViewController.h"
@@ -20,12 +27,23 @@
 typedef struct TSLanguage TSLanguage;
 const TSLanguage *tree_sitter_idscript(void);
 const TSLanguage *tree_sitter_iddecl(void);
+const TSLanguage *tree_sitter_idshader(void);
+const TSLanguage *tree_sitter_wolfscript(void);
+const TSLanguage *tree_sitter_efx(void);
+const TSLanguage *tree_sitter_extdata(void);
+const TSLanguage *tree_sitter_icarus(void);
 
 /// The README's screenshots asked for ($UQ_OPEN): editors are remembered for it.
 static BOOL UQScreenshotScene(void) {
     NSString *open = NSProcessInfo.processInfo.environment[@"UQ_OPEN"];
     return open.length > 0;
 }
+
+/// The editors of a source document's text.
+@interface UDGuiEditorViewController (UQSourceDocumentEditor) <UQSourceDocumentEditor>
+@end
+@interface UDStructuredTextEditorViewController (UQSourceDocumentEditor) <UQSourceDocumentEditor>
+@end
 
 @implementation UQExtension {
     NSBundle *_bundle;
@@ -47,16 +65,30 @@ static BOOL UQScreenshotScene(void) {
 - (const void *)languageFuncForIdentifier:(NSString *)identifier {
     if ([identifier isEqualToString:@"idscript"]) return tree_sitter_idscript;
     if ([identifier isEqualToString:@"iddecl"]) return tree_sitter_iddecl;
+    if ([identifier isEqualToString:@"idshader"]) return tree_sitter_idshader;
+    if ([identifier isEqualToString:@"wolfscript"]) return tree_sitter_wolfscript;
+    if ([identifier isEqualToString:@"efx"]) return tree_sitter_efx;
+    if ([identifier isEqualToString:@"extdata"]) return tree_sitter_extdata;
+    if ([identifier isEqualToString:@"icarus"]) return tree_sitter_icarus;
     return NULL;
 }
 
 /// udscript-lsp, beside the bundle's binary ($UD_SCRIPT_LSP, a test's): it
-/// reads the game from the project's .qworkspace (initialize's rootUri).
+/// reads the game from the project's .qworkspace (initialize's rootUri);
+/// "--language rtcw" serves RTCW's .ai and .script, "--language efx" Jedi
+/// Academy's effect files, "--language extdata" its ext_data and siege files,
+/// "--language icarus" its ICARUS scripts.
 - (NSArray<NSString *> *)languageServerCommandForIdentifier:(NSString *)identifier {
-    if (![identifier isEqualToString:@"idscript"]) return nil;
+    NSString *language = nil;
+    if ([identifier isEqualToString:@"wolfscript"]) language = @"rtcw";
+    else if ([identifier isEqualToString:@"efx"]) language = @"efx";
+    else if ([identifier isEqualToString:@"extdata"]) language = @"extdata";
+    else if ([identifier isEqualToString:@"icarus"]) language = @"icarus";
+    else if (![identifier isEqualToString:@"idscript"]) return nil;
     NSString *tool = NSProcessInfo.processInfo.environment[@"UD_SCRIPT_LSP"]
         ?: [_bundle pathForAuxiliaryExecutable:@"udscript-lsp"];
-    return tool ? @[ tool ] : nil;
+    if (!tool) return nil;
+    return language ? @[ tool, @"--language", language ] : @[ tool ];
 }
 
 /// A Quarry project's: its game run, its scripts debugged (UQRunning.h).
@@ -78,8 +110,7 @@ static BOOL UQScreenshotScene(void) {
     if (project || !folder) return project;
     // a Quarry project: a folder with a .qworkspace (the extension is active
     // everywhere, for Pak Manager's paks)
-    NSArray *names = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:folder.path error:NULL];
-    if (![[names valueForKey:@"pathExtension"] containsObject:@"qworkspace"]) return nil;
+    if ([UDGameWorkspace settingsPathInFolder:folder.path] == nil) return nil;
     project = [[UQProject alloc] initWithFolder:folder workbench:workbench];
     [_projects setObject:project forKey:workbench];
     // $UQ_OPEN, URLs separated by spaces (the README's screenshots,
@@ -89,33 +120,36 @@ static BOOL UQScreenshotScene(void) {
     // a named event: that GUI editor in Design, the event sent (NoIntro: the
     // menu, not its intro's black), two seconds into its time; $UQ_DEBUG:
     // then debugging started, as Product > Debug
-    NSString *open = NSProcessInfo.processInfo.environment[@"UQ_OPEN"];
-    if (open.length) {
-        __weak id<UDWorkbench> weakWorkbench = workbench;
-        [project whenStarted:^(UDGameWorkspace *workspace) {
-            [weakWorkbench showNavigatorOfExtension:self];
-            for (NSString *string in [open componentsSeparatedByString:@" "]) {
-                NSURL *url = string.length ? [NSURL URLWithString:string] : nil;
-                if (url) [weakWorkbench showURL:url];
-            }
-            // the front editor's own inspector rather than the document's
-            dispatch_async(dispatch_get_main_queue(), ^{
-                NSString *title = NSProcessInfo.processInfo.environment[@"UQ_INSPECTOR"];
-                NSViewController *inspector = self->_lastHost.inspectorViewControllers.firstObject;
-                if (title.length) [self->_lastHost showInspectorPaneTitled:title];
-                else if (inspector) [weakWorkbench showEditorInspector:inspector];
-                NSString *event = NSProcessInfo.processInfo.environment[@"UQ_GUI_DESIGN"];
-                UDGuiEditorViewController *gui = (UDGuiEditorViewController *)self->_lastHost.editor;
-                if (event.length && [gui isKindOfClass:[UDGuiEditorViewController class]]) [self _design:gui event:event tries:50];
-                id controller = weakWorkbench.window.windowController;
-                NSString *debug = NSProcessInfo.processInfo.environment[@"UQ_DEBUG"];
-                if (debug.length && [controller respondsToSelector:@selector(startDebugging:)]) {
-                    [NSApp sendAction:@selector(startDebugging:) to:controller from:nil];
-                }
-            });
-        }];
+    if ([NSProcessInfo.processInfo.environment[@"UQ_OPEN"] length]) {
+        [project whenStartedSendAction:@selector(_openRequestedURLsOfProject:) to:self];
     }
     return project;
+}
+
+/// $UQ_OPEN's URLs opened in @a project's window, once its game has started.
+- (void)_openRequestedURLsOfProject:(UQProject *)project {
+    NSString *open = NSProcessInfo.processInfo.environment[@"UQ_OPEN"];
+    __weak id<UDWorkbench> weakWorkbench = project.workbench;
+    [weakWorkbench showNavigatorOfExtension:self];
+    for (NSString *string in [open componentsSeparatedByString:@" "]) {
+        NSURL *url = string.length ? [NSURL URLWithString:string] : nil;
+        if (url) [weakWorkbench showURL:url];
+    }
+    // the front editor's own inspector rather than the document's
+    dispatch_async(dispatch_get_main_queue(), ^{
+        NSString *title = NSProcessInfo.processInfo.environment[@"UQ_INSPECTOR"];
+        NSViewController *inspector = self->_lastHost.inspectorViewControllers.firstObject;
+        if (title.length) [self->_lastHost showInspectorPaneTitled:title];
+        else if (inspector) [weakWorkbench showEditorInspector:inspector];
+        NSString *event = NSProcessInfo.processInfo.environment[@"UQ_GUI_DESIGN"];
+        UDGuiEditorViewController *gui = (UDGuiEditorViewController *)self->_lastHost.editor;
+        if (event.length && [gui isKindOfClass:[UDGuiEditorViewController class]]) [self _design:gui event:event tries:50];
+        id controller = weakWorkbench.window.windowController;
+        NSString *debug = NSProcessInfo.processInfo.environment[@"UQ_DEBUG"];
+        if (debug.length && [controller respondsToSelector:@selector(startDebugging:)]) {
+            [NSApp sendAction:@selector(startDebugging:) to:controller from:nil];
+        }
+    });
 }
 
 /// $UQ_GUI_DESIGN's scene, once the GUI's time has two seconds (tries: tenths
@@ -170,7 +204,7 @@ static BOOL UQScreenshotScene(void) {
 
 /// Its segment in the bottom area (Find in Decls'): Quarry's badge.
 - (NSImage *)bottomAreaImage {
-    return UDTabBadge(@"Q", 0.55, 0.36, 0.16);
+    return [NSImage ud_badgeWithLetters:@"Q" red:0.55 green:0.36 blue:0.16];
 }
 
 - (id<UDFileSystemProvider>)workbench:(id<UDWorkbench>)workbench fileSystemProviderForScheme:(NSString *)scheme {
@@ -191,25 +225,42 @@ static BOOL UQScreenshotScene(void) {
     if (![UQProject parseURL:url typeName:&typeName name:&name path:&path]) return nil;
     UDGameWorkspace *workspace = [self projectOfWorkbench:workbench].workspace;
     if (!workspace) return nil;
-    // a GUI: its source and canvas, Quarry's GUI editor's
+    // a GUI, a menu file, a config: its source and its editor's view
     if (path) {
-        return [UQGuiDocument isGuiPath:path] ? [[UQGuiDocument alloc] initWithPath:path inWorkspace:workspace error:error] : nil;
+        UQSourceKind kind = [UQSourceDocument kindOfPath:path inWorkspace:workspace];
+        return kind != UQSourceKindNone ? [[UQSourceDocument alloc] initWithPath:path kind:kind inWorkspace:workspace error:error] : nil;
     }
     if (![UQDeclDocument isStructuredDeclType:typeName inWorkspace:workspace]) return nil;
     return [[UQDeclDocument alloc] initWithDeclType:typeName name:name inWorkspace:workspace error:error];
+}
+
+/// The editor of a source document of @a kind.
++ (nullable Class)editorClassOfKind:(UQSourceKind)kind {
+    switch (kind) {
+        case UQSourceKindGui: return [UDGuiEditorViewController class];
+        case UQSourceKindMenu: return [UDMenuEditorViewController class];
+        case UQSourceKindAnimationConfig: return [UDAnimationConfigEditorViewController class];
+        case UQSourceKindSkin: return [UDModelSkinEditorViewController class];
+        case UQSourceKindArenas: return [UDArenaEditorViewController class];
+        case UQSourceKindEffect: return [UDEffectEditorViewController class];
+        case UQSourceKindExtData: return [UDExtDataEditorViewController class];
+        case UQSourceKindNone: return Nil;
+    }
+    return Nil;
 }
 
 - (NSViewController *)workbench:(id<UDWorkbench>)workbench editorForDocument:(UDCodeDocument *)document {
     if ([document.customDocument isKindOfClass:[UQPakDocument class]]) {
         return [[UDArchiveBrowserController alloc] initWithDocument:[(UQPakDocument *)document.customDocument archiveDocument]];
     }
-    if ([document.customDocument isKindOfClass:[UQGuiDocument class]]) {
-        UQGuiDocument *gui = (UQGuiDocument *)document.customDocument;
-        UDGuiEditorViewController *editor = [[UDGuiEditorViewController alloc] init];
-        editor.item = gui.item;
-        editor.workspace = gui.workspace;
-        editor.document = gui.textDocument;
-        gui.editor = editor;
+    if ([document.customDocument isKindOfClass:[UQSourceDocument class]]) {
+        UQSourceDocument *source = (UQSourceDocument *)document.customDocument;
+        UDTextEditorViewController<UQSourceDocumentEditor> *editor = [[UQExtension editorClassOfKind:source.kind] new];
+        if (editor == nil) return nil;
+        editor.item = source.item;
+        editor.workspace = source.workspace;
+        editor.document = source.textDocument;
+        source.editor = editor;
         UQEditorHost *host = [[UQEditorHost alloc] initWithEditor:editor document:document workbench:workbench];
         if (UQScreenshotScene()) _lastHost = host;
         return host;

@@ -23,11 +23,6 @@
 #import "UDArchiveEntry.h"
 #import "UDArchiveCodec.h"
 #import "UDCodecRegistry.h"
-#import "UDPAKCodec.h"
-#import "UDPAK2Codec.h"
-#import "UDDaikatanaPAKCodec.h"
-#import "UDPK3Codec.h"
-#import "UDPK4Codec.h"
 
 /* ------------------------------------------------------------------ */
 #pragma mark - Helpers
@@ -45,16 +40,6 @@ static void printUsage(void) {
         "  com.udquake.pk3             Quake III (default for .pk3)\n"
         "  com.udquake.pk4             Doom 3 (default for .pk4)\n"
     );
-}
-
-/** Register every supported codec with the shared registry. */
-static void registerCodecs(void) {
-    UDCodecRegistry *reg = [UDCodecRegistry sharedRegistry];
-    [reg registerCodec:[[UDPAKCodec alloc] init]];
-    [reg registerCodec:[[UDPAK2Codec alloc] init]];
-    [reg registerCodec:[[UDDaikatanaPAKCodec alloc] init]];
-    [reg registerCodec:[[UDPK3Codec alloc] init]];
-    [reg registerCodec:[[UDPK4Codec alloc] init]];
 }
 
 /**
@@ -263,7 +248,6 @@ static int cmdExtract(NSArray *args) {
 
 int main(int argc, const char *argv[]) {
     @autoreleasepool {
-        registerCodecs();
 
         if (argc < 2) {
             printUsage();

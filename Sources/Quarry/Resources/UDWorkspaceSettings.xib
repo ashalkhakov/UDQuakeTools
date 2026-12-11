@@ -9,6 +9,7 @@
         <customObject id="-2" userLabel="File's Owner" customClass="UDWorkspaceSettingsWindowController">
             <connections>
                 <outlet property="objectController" destination="wsC-on-trl" id="gen-93-093"/>
+                <outlet property="profileComboBox" destination="gam-cb-001" id="gam-ou-001"/>
                 <outlet property="window" destination="QvC-M9-y7g" id="gen-94-094"/>
             </connections>
         </customObject>
@@ -43,22 +44,31 @@
                                                 <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
                                             </textFieldCell>
                                         </textField>
-                                        <popUpButton toolTip="game" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="gam-pu-001">
-                                            <rect key="frame" x="144" y="326" width="286" height="25"/>
-                                            <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                            <popUpButtonCell key="cell" type="push" title="Doom 3" bezelStyle="rounded" alignment="left" lineBreakMode="truncatingTail" state="on" borderStyle="borderAndBezel" tag="5" imageScaling="proportionallyDown" inset="2" selectedItem="gam-mi-001" id="gam-pu-002">
-                                                <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
-                                                <font key="font" metaFont="message"/>
-                                                <menu key="menu" id="gam-mn-001">
-                                                    <items>
-                                                        <menuItem title="Doom 3" state="on" tag="5" id="gam-mi-001"/>
-                                                    </items>
-                                                </menu>
-                                            </popUpButtonCell>
+                                        <comboBox toolTip="game: a built-in profile, or a mod's profile file (.json), relative to the project's folder" focusRingType="none" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="gam-cb-001">
+                                            <rect key="frame" x="146" y="326" width="250" height="25"/>
+                                            <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMinY="YES"/>
+                                            <comboBoxCell key="cell" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" sendsActionOnEndEditing="YES" borderStyle="bezel" placeholderString="doom3, or mymod.json" drawsBackground="YES" usesDataSource="YES" numberOfVisibleItems="8" id="gam-cb-002">
+                                                <font key="font" metaFont="system"/>
+                                                <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
+                                                <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+                                            </comboBoxCell>
                                             <connections>
-                                                <binding destination="wsC-on-trl" name="selectedTag" keyPath="selection.game" id="gam-bd-001"/>
+                                                <binding destination="wsC-on-trl" name="value" keyPath="selection.profileName" id="gam-bd-001"/>
+                                                <outlet property="dataSource" destination="-2" id="gam-cb-003"/>
+                                                <outlet property="delegate" destination="-2" id="gam-cb-004"/>
                                             </connections>
-                                        </popUpButton>
+                                        </comboBox>
+                                        <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="gam-bt-001">
+                                            <rect key="frame" x="400" y="320" width="90" height="32"/>
+                                            <autoresizingMask key="autoresizingMask" flexibleMinX="YES" flexibleMinY="YES"/>
+                                            <buttonCell key="cell" type="push" title="Choose…" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="gam-bt-002">
+                                                <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
+                                                <font key="font" metaFont="system"/>
+                                            </buttonCell>
+                                            <connections>
+                                                <action selector="selectProfile:" target="-2" id="gam-bt-003"/>
+                                            </connections>
+                                        </button>
                                         <textField focusRingType="none" horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="gen-01-001">
                                             <rect key="frame" x="8" y="301" width="130" height="16"/>
                                             <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
@@ -269,6 +279,27 @@
                                             </textFieldCell>
                                             <connections>
                                                 <binding destination="wsC-on-trl" name="value" keyPath="selection.pakFileExtension" id="gen-52-052"/>
+                                            </connections>
+                                        </textField>
+                                        <textField focusRingType="none" horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="gam-lb-003">
+                                            <rect key="frame" x="8" y="50" width="130" height="16"/>
+                                            <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+                                            <textFieldCell key="cell" lineBreakMode="clipping" alignment="right" title="Profile:" id="gam-lb-004">
+                                                <font key="font" metaFont="system"/>
+                                                <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog"/>
+                                                <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+                                            </textFieldCell>
+                                        </textField>
+                                        <textField toolTip="The profile &quot;Game&quot; names, or why it does not load" focusRingType="none" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="gam-tx-001">
+                                            <rect key="frame" x="144" y="10" width="344" height="56"/>
+                                            <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMinY="YES"/>
+                                            <textFieldCell key="cell" selectable="YES" alignment="left" title="Doom 3" id="gam-tx-002">
+                                                <font key="font" metaFont="system"/>
+                                                <color key="textColor" name="secondaryLabelColor" catalog="System" colorSpace="catalog"/>
+                                                <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+                                            </textFieldCell>
+                                            <connections>
+                                                <binding destination="wsC-on-trl" name="value" keyPath="selection.profileSummary" id="gam-bd-002"/>
                                             </connections>
                                         </textField>
                                     </subviews>

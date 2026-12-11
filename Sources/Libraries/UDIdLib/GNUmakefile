@@ -21,7 +21,9 @@ UDIdLib_OBJC_FILES = \
     idMath.m \
     idDict.m \
     idStrPool.m \
-    idLangDict.m
+    idLangDict.m \
+    UDQShared.m \
+    UDTextEdit.m
 
 UDIdLib_INCLUDE_DIRS = $(call ud_own_includes,UDIdLib)
 
@@ -37,7 +39,9 @@ UDIdLib_HEADER_FILES = \
     idMath.h \
     idDict.h \
     idStrPool.h \
-    idLangDict.h
+    idLangDict.h \
+    UDQShared.h \
+    UDTextEdit.h
 
 ADDITIONAL_LIB_DIRS += $(call ud_own_lib_dirs,UDIdLib)
 UDIdLib_LIBRARIES_DEPEND_UPON += $(call ud_own_libs,UDIdLib)

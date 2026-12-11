@@ -3,24 +3,25 @@
  * UDDeclMaterial.h — materials (idMaterial), kept as their tokens.
  */
 
-#import "UDDeclBase.h"
+#import "UDDeclKeywordDecl.h"
 
 @class idDeclManager, UDSourceTokens, UDDeclMaterial;
 
 NS_ASSUME_NONNULL_BEGIN
 
-// A material is its body's tokens as idLexer reads them, each with the
-// whitespace and comments before it (UDSourceTokens): written back, the
-// text as it was. What is what in them is idMaterial::Parse's to say
-// (UDMaterialParser, ported): the tokens it reads for a keyword are that
-// keyword's, a stage's braces and what is between them that stage's. An
-// edit puts tokens in, changes them or takes them out; the rest stay as
-// they were.
+// A material is kept as its tokens (UDDeclKeywordDecl), cut where
+// idMaterial::Parse cuts them (UDMaterialParser, ported).
+
+/// A lighting stage's kind (a material's shortcut keyword).
+typedef NS_ENUM(NSInteger, UDMaterialLightingStage) {
+    UDMaterialLightingBump = 1,         ///< bumpmap
+    UDMaterialLightingDiffuse = 2,      ///< diffusemap
+    UDMaterialLightingSpecular = 3,     ///< specularmap
+};
 
 /// One of a material's stages, as the parse finds them in the text (a
 /// "diffusemap", "specularmap" or "bumpmap" keyword of the material is one,
-/// as ParseMaterial makes one). It is its material's: two of the same
-/// material at the same place are equal.
+/// as ParseMaterial makes one).
 ///
 /// Its values, by KVC: name, blend, map, cubeMap, cameraCubeMap, videomap,
 /// soundmap, remoteRenderMap, mirrorRenderMap, xrayRenderMap, texGen,
@@ -37,13 +38,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// Its blend, taken apart: blendMode (a keyword of ParseBlend's, or custom for
 /// two factors), blendSource and blendDestination (the factors it draws with,
 /// nil for a lighting stage; setting one writes the two out), blendUsesFactors.
-@interface UDMaterialStage : NSObject
+@interface UDMaterialStage : UDDeclKeywordStage
 @property (nonatomic, weak, readonly, nullable) UDDeclMaterial *material;
-@property (nonatomic, readonly) NSUInteger index;
-/// The shortcut keyword it is ("diffusemap"…), nil for a braced stage.
-@property (nonatomic, copy, readonly, nullable) NSString *shortcut;
-/// Its text: "{ … }", or its shortcut keyword and image.
-@property (nonatomic, copy, readonly) NSString *text;
 @end
 
 /// A material. Its values, by KVC: materialDescription ("description"),
@@ -58,22 +54,34 @@ NS_ASSUME_NONNULL_BEGIN
 /// aasobstacle, flashlightTrigger, nonsolid, nullNormal, areaportal,
 /// qerNoCarve, discrete, noFragment, slick, collision, noimpact, nodamage,
 /// ladder, nosteps). Setting one is an edit of its tokens.
-@interface UDDeclMaterial : UDDeclBase
-/// Its body's tokens, from its open brace. TRANSIENT, as a table's values.
-@property (nonatomic, strong, nullable) UDSourceTokens *tokens;
+@interface UDDeclMaterial : UDDeclKeywordDecl
 /// Its stages, in the text's order.
 @property (nonatomic, readonly) NSArray<UDMaterialStage *> *stages;
 
-/// A stage, its text @a text ("{ … }" or a shortcut keyword and its image),
-/// put in before stage @a index (after the last for the stages' count).
-- (void)ud_insertStageText:(NSString *)text atIndex:(NSUInteger)index;
-- (void)ud_removeStageAtIndex:(NSUInteger)index;
-/// Stages @a index and @a otherIndex, each where the other was.
-- (void)ud_exchangeStageAtIndex:(NSUInteger)index withStageAtIndex:(NSUInteger)otherIndex;
-
 /// The keys a material's and a stage's values are under.
 + (NSArray<NSString *> *)ud_materialValueKeys;
-+ (NSArray<NSString *> *)ud_stageValueKeys;
+
+/// A new stage (StageView::OnAddStage's: a stage named "Stage <count + 1>")
+/// after the last; where it went.
+- (NSUInteger)ud_addStage;
+/// A lighting stage (StageView's OnAddBumpmapStage, OnAddDiffuseStage,
+/// OnAddSpecualarStage) after the last, with the image the engine gives
+/// one it has to make (AddImplicitStages' _flat and _white; _black,
+/// globalImages' no-specular one), not the editor's no map, which the parse
+/// reads past; where it went, NSNotFound for no such lighting.
+- (NSUInteger)ud_addLightingStage:(UDMaterialLightingStage)lighting;
+
+/// A stage's keys whose values are expressions, in ParseStage's order:
+/// scroll … alphaTest, then condition.
++ (NSArray<NSString *> *)ud_expressionKeys;
+/// The keyword a stage's expression value @a key is written with (its
+/// registers' keywords, ParseStage's: scroll … alphaTest, "if" for
+/// condition); nil for a key that is no expression.
++ (nullable NSString *)ud_expressionKeywordOfKey:(NSString *)key;
+/// What idMaterial::Parse says of @a text as @a key's expression, in a
+/// stage of its own (its first warning or error); nil where it reads.
++ (nullable NSString *)ud_problemWithExpression:(NSString *)text ofKey:(NSString *)key
+                                    declManager:(nullable idDeclManager *)declManager;
 @end
 
 NS_ASSUME_NONNULL_END

@@ -12,8 +12,7 @@ include $(UDLIBS_DIR)/Libraries.make
 UDWorkspace_OBJC_FILES = \
     UDGameDetectionService.m \
     UDGameWorkspace.m \
-    UDWorkspaceManager.m \
-    $(UD_SYSTEM_DIR)/UDCrashReporter.m
+    UDWorkspaceManager.m
 
 UDWorkspace_INCLUDE_DIRS = $(call ud_own_includes,UDWorkspace)
 
@@ -21,8 +20,7 @@ UDWorkspace_HEADER_FILES_DIR = .
 UDWorkspace_HEADER_FILES = \
     UDGameDetectionService.h \
     UDGameWorkspace.h \
-    UDWorkspaceManager.h \
-    UDCrashReporter.h
+    UDWorkspaceManager.h
 
 ADDITIONAL_LIB_DIRS += $(call ud_own_lib_dirs,UDWorkspace)
 UDWorkspace_LIBRARIES_DEPEND_UPON += $(call ud_own_libs,UDWorkspace)

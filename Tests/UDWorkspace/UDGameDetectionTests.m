@@ -5,6 +5,7 @@
 
 #import <XCTest/XCTest.h>
 #import "UDGame.h"
+#import "UDGameProfile.h"
 #import "UDGameDetectionService.h"
 #import "UDArchiveEntry.h"
 
@@ -49,6 +50,59 @@
     // Test 7: Auto detect by codec (com.udquake.daikatana-pak -> Daikatana)
     UDGame *game7 = [service detectGameForURL:nil entries:@[] codecIdentifier:@"com.udquake.daikatana-pak"];
     XCTAssertEqual(game7.type, UDGameTypeDaikatana, @"Should detect Daikatana for com.udquake.daikatana-pak codec");
+}
+
+- (void)testIdTech3Games {
+    UDGameDetectionService *service = [[UDGameDetectionService alloc] init];
+    NSDictionary<NSString *, NSNumber *> *paks = @{
+        @"/games/quake3/baseq3/pak0.pk3": @(UDGameTypeQuake3),
+        @"/games/quake3/missionpack/pak0.pk3": @(UDGameTypeQuake3),
+        @"/games/rtcw/main/mp_pak0.pk3": @(UDGameTypeRTCW),
+        @"/temp/sp_pak1.pk3": @(UDGameTypeRTCW),
+        @"/games/jka/base/assets0.pk3": @(UDGameTypeJediAcademy),
+        @"/temp/assets1.pk3": @(UDGameTypeJediAcademy),
+        @"/games/doom3/base/pak000.pk4": @(UDGameTypeDoom3),
+    };
+    for (NSString *path in paks) {
+        UDGame *game = [service detectGameForURL:[NSURL fileURLWithPath:path] entries:@[] codecIdentifier:nil];
+        XCTAssertEqual(game.type, paks[path].integerValue, @"%@", path);
+    }
+}
+
+- (void)testTheGamesFactsAreTheirProfiles {
+    XCTAssertEqualObjects([UDGame gameWithType:UDGameTypeRTCW].displayName,
+                          [UDGameProfile builtInProfileWithIdentifier:@"rtcw"].displayName);
+    XCTAssertEqualObjects([UDGame gameWithType:UDGameTypeUnknown].displayName, @"Auto Detect");
+    XCTAssertEqual([UDGame gameWithIdentifier:@"jka"].type, UDGameTypeJediAcademy);
+    XCTAssertEqual([UDGame gameWithDisplayName:@"Quake 2"].type, UDGameTypeQuake2);
+    UDGameProfile *quake2 = [UDGameProfile builtInProfileWithIdentifier:@"quake2"];
+    XCTAssertTrue([quake2 hasGameFolderNamed:@"XATRIX"], @"a mission pack's folder, case ignored");
+    XCTAssertTrue([quake2 marksPath:@"textures/e1u1/wall.wal"]);
+    XCTAssertFalse([[UDGameProfile builtInProfileWithIdentifier:@"doom3"] marksPath:@"maps/escape1.script"],
+                   @"Doom 3's scripts are under script/");
+    XCTAssertTrue([[UDGameProfile builtInProfileWithIdentifier:@"rtcw"] namesPak:@"MP_PAK0.pk3"]);
+}
+
+- (UDArchiveEntry *)entryAt:(NSString *)path {
+    return [[UDArchiveEntry alloc] initWithPath:path size:1 contentType:@"text/plain" modifiedAt:[NSDate date] source:nil];
+}
+
+- (void)testAPaksFilesAreTheGameWhoseProfileHasThem {
+    UDGameDetectionService *service = [[UDGameDetectionService alloc] init];
+    NSURL *pak = [NSURL fileURLWithPath:@"/temp/mod.pak"];
+    NSArray *mapScripts = @[ [self entryAt:@"maps/escape1.script"], [self entryAt:@"maps/escape1.ai"] ];
+    XCTAssertEqual([service detectGameForURL:pak entries:mapScripts codecIdentifier:nil].type, UDGameTypeRTCW,
+                   @"a map's scripts are RTCW's, not Doom 3's");
+    XCTAssertEqual([service detectGameForURL:pak entries:@[ [self entryAt:@"script/doom_main.script"] ] codecIdentifier:nil].type,
+                   UDGameTypeDoom3);
+    XCTAssertEqual([service detectGameForURL:pak entries:@[ [self entryAt:@"strange/thing.script"] ] codecIdentifier:nil].type,
+                   UDGameTypeQuake1, @"a .script no profile's folder has tells nothing");
+    XCTAssertEqual([service detectGameForURL:pak entries:@[ [self entryAt:@"pics/conback.pcx"] ] codecIdentifier:nil].type,
+                   UDGameTypeQuake2);
+    XCTAssertEqual([service detectGameForURL:[NSURL fileURLWithPath:@"/games/q2/rogue/pak0.pak"] entries:@[] codecIdentifier:nil].type,
+                   UDGameTypeQuake2, @"a mission pack's folder");
+    XCTAssertEqual([service detectGameForURL:[NSURL fileURLWithPath:@"/games/d3/d3xp/pak000.pk4"] entries:@[] codecIdentifier:nil].type,
+                   UDGameTypeDoom3);
 }
 
 @end

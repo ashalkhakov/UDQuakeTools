@@ -252,6 +252,18 @@ static BOOL UDIs(const idToken *token, const char *text) {
     NSMutableDictionary<NSString *, NSArray<UDScriptDefinition *> *> *_byPath;
 }
 
++ (NSArray<NSString *> *)scriptFolders {
+    return @[ @"script", @"maps" ];
+}
+
++ (NSString *)scriptFileExtension {
+    return @".script";
+}
+
++ (BOOL)isScriptPath:(NSString *)path {
+    return [path.pathExtension caseInsensitiveCompare:@"script"] == NSOrderedSame;
+}
+
 - (instancetype)init {
     if (!(self = [super init])) return nil;
     _byPath = [NSMutableDictionary dictionary];

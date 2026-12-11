@@ -21,26 +21,19 @@
 }
 
 - (IBAction)addOrRemoveValue:(NSSegmentedControl *)sender {
-    NSMutableArray<UDTableValue *> *values = [self.table.values mutableCopy] ?: [NSMutableArray array];
+    NSUInteger count = self.table.values.count;
     NSUInteger selected = self.valuesController.selectionIndex;
-    if (selected != NSNotFound && selected >= values.count) selected = NSNotFound;   // a stale one
+    if (selected != NSNotFound && selected >= count) selected = NSNotFound;   // a stale one
     if (sender.selectedSegment == 0) {
-        // After the selection (at the end without one), a copy of the value
-        // before it.
-        NSUInteger at = selected != NSNotFound ? selected + 1 : values.count;
-        [values insertObject:(at > 0 ? [values[at - 1] copy] : [UDTableValue valueWithNumber:0]) atIndex:at];
-        self.table.values = values;
-        [self.valuesController setSelectionIndex:at];
+        // after the selection (at the end without one)
+        [self.valuesController setSelectionIndex:[self.table ud_addValueAtIndex:selected != NSNotFound ? selected + 1 : count]];
     } else {
-        // A table has a value at least: the engine reads one with none as
-        // its default.
-        if (selected == NSNotFound || values.count <= 1) {
+        if (selected == NSNotFound || ![self.table ud_canRemoveValueAtIndex:selected]) {
             NSBeep();
             return;
         }
         [self moveSelectionOffRow:selected inController:self.valuesController];
-        [values removeObjectAtIndex:selected];
-        self.table.values = values;
+        [self.table ud_removeValueAtIndex:selected];
         [self selectRowAfterRemovingRow:selected inController:self.valuesController];
     }
 }

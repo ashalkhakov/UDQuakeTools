@@ -3,6 +3,7 @@
  */
 
 #import "UDArchiveEditor.h"
+#import "UDStagedFileSource.h"
 #import "UDArchive.h"
 #import "UDArchiveEntry.h"
 #import "UDArchiveMutation.h"
@@ -283,6 +284,51 @@ static NSString *UDArchiveNormalizePath(NSString *path) {
     }
     if (![lhs.contentType isEqualToString:rhs.contentType]) {
         return NO;
+    }
+    return YES;
+}
+
+/// @a name's path in @a directory.
+static NSString *UDArchivePathIn(NSString *directory, NSString *name) {
+    return directory.length > 0 ? [directory stringByAppendingFormat:@"/%@", name] : name;
+}
+
+- (BOOL)addFileAtURL:(NSURL *)fileURL inDirectory:(NSString *)directory error:(NSError **)error {
+    UDStagedFileSource *source = [[UDStagedFileSource alloc] initWithFileURL:fileURL];
+    return [self addSource:source atPath:UDArchivePathIn(directory, fileURL.lastPathComponent) error:error];
+}
+
+- (BOOL)addDirectoryAtURL:(NSURL *)directoryURL inDirectory:(NSString *)directory
+                    count:(NSUInteger *)count error:(NSError **)error {
+    NSString *rootPath = UDArchivePathIn(directory, directoryURL.lastPathComponent);
+    if (count) {
+        *count = 0;
+    }
+    // the enumerator names each file relative to the folder, whatever the
+    // folder's path is spelt as (/var or /private/var, C:\ or C:/)
+    NSString *folder = directoryURL.path;
+    NSDirectoryEnumerator *enumerator = [[NSFileManager defaultManager] enumeratorAtPath:folder];
+    NSString *relative = nil;
+    while ((relative = [enumerator nextObject]) != nil) {
+        BOOL isDirectory = [[enumerator.fileAttributes fileType] isEqualToString:NSFileTypeDirectory];
+        if ([relative.lastPathComponent hasPrefix:@"."]) {
+            if (isDirectory) {
+                [enumerator skipDescendants];
+            }
+            continue;
+        }
+        if (isDirectory) {
+            continue;
+        }
+        NSURL *childURL = [NSURL fileURLWithPath:[folder stringByAppendingPathComponent:relative] isDirectory:NO];
+        NSString *archivePath = [[rootPath stringByAppendingFormat:@"/%@", relative] stringByReplacingOccurrencesOfString:@"\\" withString:@"/"];
+        UDStagedFileSource *source = [[UDStagedFileSource alloc] initWithFileURL:childURL];
+        if (![self addSource:source atPath:archivePath error:error]) {
+            return NO;
+        }
+        if (count) {
+            (*count)++;
+        }
     }
     return YES;
 }

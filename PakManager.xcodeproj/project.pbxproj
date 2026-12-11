@@ -2322,6 +2322,7 @@
 		5EEFDBD6CB84282DC76712E1 /* UDMenuScriptingTests.m in Sources */ = {isa = PBXBuildFile; fileRef = CE8719DE7B2BD020BA790E11 /* UDMenuScriptingTests.m */; };
 		987695D9EB73BE1E4019C658 /* UDMenuKeyHandlingTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 0CD61D3A1315098ECD603D14 /* UDMenuKeyHandlingTests.m */; };
 		314AE2EE82928D44625F81E2 /* UDMenuEditingTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 990F7A8FA0C71FC26A174948 /* UDMenuEditingTests.m */; };
+		CFA728B2E274488361B52821 /* UDMenuScriptCommandsTests.m in Sources */ = {isa = PBXBuildFile; fileRef = BD3DFE9811AA3C55239AC1F1 /* UDMenuScriptCommandsTests.m */; };
 		23F99DCF6993E45AAD0096CE /* UDMenuConsoleTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 542841001911EA4CBBE5CF14 /* UDMenuConsoleTests.m */; };
 		C2EA7887DCFF8BE765E07F81 /* UDMenuTestFiles.m in Sources */ = {isa = PBXBuildFile; fileRef = C7DE080A2B68D7D197F918DE /* UDMenuTestFiles.m */; };
 		C6BFBB0DB7C1401FD501217E /* rvGEWorkspaceTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 4E5A0987D343A28347F60718 /* rvGEWorkspaceTests.m */; };
@@ -2368,6 +2369,7 @@
 		6688A72931D1848BA20DEC29 /* UDMenuScripting.h in Headers */ = {isa = PBXBuildFile; fileRef = 9792AD7C13AE155E1104A197 /* UDMenuScripting.h */; };
 		5379F5CC256A6F0FDD1E037A /* UDMenuKeyHandling.h in Headers */ = {isa = PBXBuildFile; fileRef = 6E2C0D1405DFF679F90427B9 /* UDMenuKeyHandling.h */; };
 		D8A56EBCD6C95D2336B0C169 /* UDMenuEditing.h in Headers */ = {isa = PBXBuildFile; fileRef = 93FAD9D0ADC76F8FF6171442 /* UDMenuEditing.h */; };
+		396F05B4132458F4FF5EDF57 /* UDMenuScriptCommands.h in Headers */ = {isa = PBXBuildFile; fileRef = 32F63F350C881D9F3F1C8015 /* UDMenuScriptCommands.h */; };
 		F8EFFC34E3B576715A2BEF25 /* UDMenuConsole.h in Headers */ = {isa = PBXBuildFile; fileRef = DC570FD01E34C1D784FF09E2 /* UDMenuConsole.h */; };
 		DF1D165D4E0727B9762762DD /* UDMenuKeyBindings.h in Headers */ = {isa = PBXBuildFile; fileRef = F52137A6A8C493AF74072B98 /* UDMenuKeyBindings.h */; };
 		494D2AC3A6DD8702730477EA /* UDMenuCapture.h in Headers */ = {isa = PBXBuildFile; fileRef = 68AD85E4A2C859561724CE40 /* UDMenuCapture.h */; };
@@ -2445,6 +2447,7 @@
 		1986B016C451311C084967E7 /* UDMenuScripting.m in Sources */ = {isa = PBXBuildFile; fileRef = 391AA977C6A762D255F817B8 /* UDMenuScripting.m */; };
 		128CDE3A44E31D79ABAA04B7 /* UDMenuKeyHandling.m in Sources */ = {isa = PBXBuildFile; fileRef = ED33152968B9045AFAC1855B /* UDMenuKeyHandling.m */; };
 		B325B34F3A6C7354D94A10B2 /* UDMenuEditing.m in Sources */ = {isa = PBXBuildFile; fileRef = 37B2ED9C606485F2F172CC84 /* UDMenuEditing.m */; };
+		FC23E633E6B8100A1F16F1D3 /* UDMenuScriptCommands.m in Sources */ = {isa = PBXBuildFile; fileRef = 45D5DB9438AD85814B712FAA /* UDMenuScriptCommands.m */; };
 		9D5A371CE27400E577E6C88D /* UDMenuConsole.m in Sources */ = {isa = PBXBuildFile; fileRef = 7542A18E685C28AEF0340522 /* UDMenuConsole.m */; };
 		0DF2AC3C2AD2C34CD5798896 /* UDMenuKeyBindings.m in Sources */ = {isa = PBXBuildFile; fileRef = 2C8EF2051BCCED219DA13939 /* UDMenuKeyBindings.m */; };
 		735E4176567BECC23BD970E2 /* UDMenuCapture.m in Sources */ = {isa = PBXBuildFile; fileRef = 2C985AC6FACEEEEEC7339942 /* UDMenuCapture.m */; };
@@ -3155,6 +3158,7 @@
 		F0C0B842AA9CB163CE0BBABA /* UDFXTimelineView.m in Sources */ = {isa = PBXBuildFile; fileRef = 481364967D51A060DC767609 /* UDFXTimelineView.m */; };
 		E936EAEBCAED3CDD1FB04F3A /* UDGuiPlayer.m in Sources */ = {isa = PBXBuildFile; fileRef = 54D41400C2635A6D3CB325C6 /* UDGuiPlayer.m */; };
 		8D59915D98D818C52CB7FF74 /* UDMenuEditorViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 7D9431E9D3D7F0E73DBAAB63 /* UDMenuEditorViewController.m */; };
+		F2CA9AFD5FECFCA2E548F923 /* UDMenuScriptsController.m in Sources */ = {isa = PBXBuildFile; fileRef = 6FDF7F1181580591D8453D2A /* UDMenuScriptsController.m */; };
 		AB2BFC5C4D441EF53EC22674 /* UDArenaEditorViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 68DBBD702A3905BDBFD25893 /* UDArenaEditorViewController.m */; };
 		0FF7E2A85C21422C5275CC02 /* UDModelSkinEditorViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 476B6738D5DC78105412A482 /* UDModelSkinEditorViewController.m */; };
 		45074949F73DC7599763E3EE /* UDAnimationConfigEditorViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = CB1BD41AAB1F514E22CF48C5 /* UDAnimationConfigEditorViewController.m */; };
@@ -3289,6 +3293,7 @@
 		2218D370ECDB1AA5425A1E17 /* UDFXTimelineView.m in Sources */ = {isa = PBXBuildFile; fileRef = 481364967D51A060DC767609 /* UDFXTimelineView.m */; };
 		520B191E59FE099DCDD01A97 /* UDGuiPlayer.m in Sources */ = {isa = PBXBuildFile; fileRef = 54D41400C2635A6D3CB325C6 /* UDGuiPlayer.m */; };
 		196392563589945C9119DC95 /* UDMenuEditorViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 7D9431E9D3D7F0E73DBAAB63 /* UDMenuEditorViewController.m */; };
+		0B04B9113D899EBBA6886F9D /* UDMenuScriptsController.m in Sources */ = {isa = PBXBuildFile; fileRef = 6FDF7F1181580591D8453D2A /* UDMenuScriptsController.m */; };
 		296272184A0E70B7C8BD3F8E /* UDArenaEditorViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 68DBBD702A3905BDBFD25893 /* UDArenaEditorViewController.m */; };
 		31F31375BF6DC418DC48E0EA /* UDModelSkinEditorViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 476B6738D5DC78105412A482 /* UDModelSkinEditorViewController.m */; };
 		77FC757E59F7E3E35347CDF5 /* UDAnimationConfigEditorViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = CB1BD41AAB1F514E22CF48C5 /* UDAnimationConfigEditorViewController.m */; };
@@ -4934,6 +4939,7 @@
 		BC8058C48C854AB54DF43004 /* UDGuiView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDGuiView.h; sourceTree = "<group>"; };
 		7EBFBC20426F0D35867D07AD /* UDGuiPlayer.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDGuiPlayer.h; sourceTree = "<group>"; };
 		A7595DD148BDD81516BD342D /* UDMenuEditorViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDMenuEditorViewController.h; sourceTree = "<group>"; };
+		29061D6FB48FC92556E4EC0D /* UDMenuScriptsController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDMenuScriptsController.h; sourceTree = "<group>"; };
 		4685A3A5DA5E84CB20434CEE /* UDArenaEditorViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDArenaEditorViewController.h; sourceTree = "<group>"; };
 		81151A730F782CC0750AF97D /* UDModelSkinEditorViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDModelSkinEditorViewController.h; sourceTree = "<group>"; };
 		F69C78F0DFBA4FF15CF4E085 /* UDAnimationConfigEditorViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDAnimationConfigEditorViewController.h; sourceTree = "<group>"; };
@@ -5001,6 +5007,7 @@
 		CE8719DE7B2BD020BA790E11 /* UDMenuScriptingTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDMenuScriptingTests.m; sourceTree = "<group>"; };
 		0CD61D3A1315098ECD603D14 /* UDMenuKeyHandlingTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDMenuKeyHandlingTests.m; sourceTree = "<group>"; };
 		990F7A8FA0C71FC26A174948 /* UDMenuEditingTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDMenuEditingTests.m; sourceTree = "<group>"; };
+		BD3DFE9811AA3C55239AC1F1 /* UDMenuScriptCommandsTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDMenuScriptCommandsTests.m; sourceTree = "<group>"; };
 		542841001911EA4CBBE5CF14 /* UDMenuConsoleTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDMenuConsoleTests.m; sourceTree = "<group>"; };
 		C7DE080A2B68D7D197F918DE /* UDMenuTestFiles.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDMenuTestFiles.m; sourceTree = "<group>"; };
 		4E5A0987D343A28347F60718 /* rvGEWorkspaceTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = rvGEWorkspaceTests.m; sourceTree = "<group>"; };
@@ -5068,6 +5075,7 @@
 		93CD2BD211C45BCC10418142 /* UDGuiView.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDGuiView.m; sourceTree = "<group>"; };
 		54D41400C2635A6D3CB325C6 /* UDGuiPlayer.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDGuiPlayer.m; sourceTree = "<group>"; };
 		7D9431E9D3D7F0E73DBAAB63 /* UDMenuEditorViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDMenuEditorViewController.m; sourceTree = "<group>"; };
+		6FDF7F1181580591D8453D2A /* UDMenuScriptsController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDMenuScriptsController.m; sourceTree = "<group>"; };
 		68DBBD702A3905BDBFD25893 /* UDArenaEditorViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDArenaEditorViewController.m; sourceTree = "<group>"; };
 		476B6738D5DC78105412A482 /* UDModelSkinEditorViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDModelSkinEditorViewController.m; sourceTree = "<group>"; };
 		CB1BD41AAB1F514E22CF48C5 /* UDAnimationConfigEditorViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDAnimationConfigEditorViewController.m; sourceTree = "<group>"; };
@@ -5136,6 +5144,7 @@
 		391AA977C6A762D255F817B8 /* UDMenuScripting.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDMenuScripting.m; sourceTree = "<group>"; };
 		ED33152968B9045AFAC1855B /* UDMenuKeyHandling.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDMenuKeyHandling.m; sourceTree = "<group>"; };
 		37B2ED9C606485F2F172CC84 /* UDMenuEditing.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDMenuEditing.m; sourceTree = "<group>"; };
+		45D5DB9438AD85814B712FAA /* UDMenuScriptCommands.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDMenuScriptCommands.m; sourceTree = "<group>"; };
 		7542A18E685C28AEF0340522 /* UDMenuConsole.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDMenuConsole.m; sourceTree = "<group>"; };
 		2C8EF2051BCCED219DA13939 /* UDMenuKeyBindings.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDMenuKeyBindings.m; sourceTree = "<group>"; };
 		2C985AC6FACEEEEEC7339942 /* UDMenuCapture.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDMenuCapture.m; sourceTree = "<group>"; };
@@ -5148,6 +5157,7 @@
 		9792AD7C13AE155E1104A197 /* UDMenuScripting.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDMenuScripting.h; sourceTree = "<group>"; };
 		6E2C0D1405DFF679F90427B9 /* UDMenuKeyHandling.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDMenuKeyHandling.h; sourceTree = "<group>"; };
 		93FAD9D0ADC76F8FF6171442 /* UDMenuEditing.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDMenuEditing.h; sourceTree = "<group>"; };
+		32F63F350C881D9F3F1C8015 /* UDMenuScriptCommands.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDMenuScriptCommands.h; sourceTree = "<group>"; };
 		DC570FD01E34C1D784FF09E2 /* UDMenuConsole.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDMenuConsole.h; sourceTree = "<group>"; };
 		F52137A6A8C493AF74072B98 /* UDMenuKeyBindings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDMenuKeyBindings.h; sourceTree = "<group>"; };
 		68AD85E4A2C859561724CE40 /* UDMenuCapture.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDMenuCapture.h; sourceTree = "<group>"; };
@@ -6298,6 +6308,7 @@
 				9792AD7C13AE155E1104A197 /* UDMenuScripting.h */,
 				6E2C0D1405DFF679F90427B9 /* UDMenuKeyHandling.h */,
 				93FAD9D0ADC76F8FF6171442 /* UDMenuEditing.h */,
+				32F63F350C881D9F3F1C8015 /* UDMenuScriptCommands.h */,
 				DC570FD01E34C1D784FF09E2 /* UDMenuConsole.h */,
 				F52137A6A8C493AF74072B98 /* UDMenuKeyBindings.h */,
 				68AD85E4A2C859561724CE40 /* UDMenuCapture.h */,
@@ -6312,6 +6323,7 @@
 				391AA977C6A762D255F817B8 /* UDMenuScripting.m */,
 				ED33152968B9045AFAC1855B /* UDMenuKeyHandling.m */,
 				37B2ED9C606485F2F172CC84 /* UDMenuEditing.m */,
+				45D5DB9438AD85814B712FAA /* UDMenuScriptCommands.m */,
 				7542A18E685C28AEF0340522 /* UDMenuConsole.m */,
 				2C8EF2051BCCED219DA13939 /* UDMenuKeyBindings.m */,
 				2C985AC6FACEEEEEC7339942 /* UDMenuCapture.m */,
@@ -6644,7 +6656,9 @@
 				D223019DD6F541BE9324A11A /* UDMenuView.m */,
 				0595F0F30F0C8EC620AF6932 /* UDMenuCanvas.m */,
 				A7595DD148BDD81516BD342D /* UDMenuEditorViewController.h */,
+				29061D6FB48FC92556E4EC0D /* UDMenuScriptsController.h */,
 				7D9431E9D3D7F0E73DBAAB63 /* UDMenuEditorViewController.m */,
+				6FDF7F1181580591D8453D2A /* UDMenuScriptsController.m */,
 			);
 			path = MenuEditor;
 			sourceTree = "<group>";
@@ -6807,6 +6821,7 @@
 				CE8719DE7B2BD020BA790E11 /* UDMenuScriptingTests.m */,
 				0CD61D3A1315098ECD603D14 /* UDMenuKeyHandlingTests.m */,
 				990F7A8FA0C71FC26A174948 /* UDMenuEditingTests.m */,
+				BD3DFE9811AA3C55239AC1F1 /* UDMenuScriptCommandsTests.m */,
 				542841001911EA4CBBE5CF14 /* UDMenuConsoleTests.m */,
 				C7DE080A2B68D7D197F918DE /* UDMenuTestFiles.m */,
 			);
@@ -7034,6 +7049,7 @@
 				6688A72931D1848BA20DEC29 /* UDMenuScripting.h in Headers */,
 				5379F5CC256A6F0FDD1E037A /* UDMenuKeyHandling.h in Headers */,
 				D8A56EBCD6C95D2336B0C169 /* UDMenuEditing.h in Headers */,
+				396F05B4132458F4FF5EDF57 /* UDMenuScriptCommands.h in Headers */,
 				F8EFFC34E3B576715A2BEF25 /* UDMenuConsole.h in Headers */,
 				DF1D165D4E0727B9762762DD /* UDMenuKeyBindings.h in Headers */,
 				494D2AC3A6DD8702730477EA /* UDMenuCapture.h in Headers */,
@@ -8151,6 +8167,7 @@
 				F0C0B842AA9CB163CE0BBABA /* UDFXTimelineView.m in Sources */,
 				E936EAEBCAED3CDD1FB04F3A /* UDGuiPlayer.m in Sources */,
 				8D59915D98D818C52CB7FF74 /* UDMenuEditorViewController.m in Sources */,
+				F2CA9AFD5FECFCA2E548F923 /* UDMenuScriptsController.m in Sources */,
 				AB2BFC5C4D441EF53EC22674 /* UDArenaEditorViewController.m in Sources */,
 				0FF7E2A85C21422C5275CC02 /* UDModelSkinEditorViewController.m in Sources */,
 				45074949F73DC7599763E3EE /* UDAnimationConfigEditorViewController.m in Sources */,
@@ -8252,6 +8269,7 @@
 				2218D370ECDB1AA5425A1E17 /* UDFXTimelineView.m in Sources */,
 				520B191E59FE099DCDD01A97 /* UDGuiPlayer.m in Sources */,
 				196392563589945C9119DC95 /* UDMenuEditorViewController.m in Sources */,
+				0B04B9113D899EBBA6886F9D /* UDMenuScriptsController.m in Sources */,
 				296272184A0E70B7C8BD3F8E /* UDArenaEditorViewController.m in Sources */,
 				31F31375BF6DC418DC48E0EA /* UDModelSkinEditorViewController.m in Sources */,
 				77FC757E59F7E3E35347CDF5 /* UDAnimationConfigEditorViewController.m in Sources */,
@@ -8405,6 +8423,7 @@
 				1986B016C451311C084967E7 /* UDMenuScripting.m in Sources */,
 				128CDE3A44E31D79ABAA04B7 /* UDMenuKeyHandling.m in Sources */,
 				B325B34F3A6C7354D94A10B2 /* UDMenuEditing.m in Sources */,
+				FC23E633E6B8100A1F16F1D3 /* UDMenuScriptCommands.m in Sources */,
 				9D5A371CE27400E577E6C88D /* UDMenuConsole.m in Sources */,
 				0DF2AC3C2AD2C34CD5798896 /* UDMenuKeyBindings.m in Sources */,
 				735E4176567BECC23BD970E2 /* UDMenuCapture.m in Sources */,
@@ -8593,6 +8612,7 @@
 				5EEFDBD6CB84282DC76712E1 /* UDMenuScriptingTests.m in Sources */,
 				987695D9EB73BE1E4019C658 /* UDMenuKeyHandlingTests.m in Sources */,
 				314AE2EE82928D44625F81E2 /* UDMenuEditingTests.m in Sources */,
+				CFA728B2E274488361B52821 /* UDMenuScriptCommandsTests.m in Sources */,
 				23F99DCF6993E45AAD0096CE /* UDMenuConsoleTests.m in Sources */,
 				C2EA7887DCFF8BE765E07F81 /* UDMenuTestFiles.m in Sources */,
 			);

@@ -29,6 +29,8 @@
 #import <objc/runtime.h>
 #import "UDMenuEditing.h"
 #import "UDInspectorViews.h"
+#import "UDReferencePicker.h"
+#import "UDMenuScriptsController.h"
 #import <UDCodeKit/UDDiagnosticStore.h>
 
 // An original menu list, and its menu file: the cursor's shader; a panel,
@@ -257,7 +259,7 @@ static NSString *const UDViewerMenuFile =
     XCTAssertNotNil(editor.modeControl);
     XCTAssertEqual(editor.modeControl.segmentCount, 2);
     XCTAssertTrue(sel_isEqual(editor.modeControl.action, @selector(changeMode:)));
-    XCTAssertEqualObjects([editor.inspectorPanes valueForKey:@"title"], (@[@"Menu", @"Item"]));
+    XCTAssertEqualObjects([editor.inspectorPanes valueForKey:@"title"], (@[@"Menu", @"Item", @"Scripts"]));
     XCTAssertEqualObjects([editor.navigatorPanes valueForKey:@"title"], (@[@"Menus"]));
     XCTAssertEqual(editor.menusOutline.dataSource, (id)editor);
     XCTAssertEqual(editor.menusOutline.delegate, (id)editor);
@@ -276,7 +278,7 @@ static NSString *const UDViewerMenuFile =
         for (NSString *keyword in dialect.itemKeywords) [known addObject:keyword.lowercaseString];
         for (NSString *keyword in dialect.menuKeywords) [known addObject:keyword.lowercaseString];
     }
-    NSSet *kinds = [NSSet setWithArray:@[ @"text", @"raw", @"numbers", @"color", @"presence", @"bool", @"choice", @"script" ]];
+    NSSet *kinds = [NSSet setWithArray:@[ @"text", @"raw", @"numbers", @"color", @"presence", @"bool", @"choice", @"condition", @"choices" ]];
     NSUInteger rows = 0;
     for (UDInspectorColumnView *column in @[ editor.menuColumn, editor.itemColumn ]) {
         for (UDInspectorRowView *row in UDInspectorViewsOfClass(column, [UDInspectorRowView class])) {
@@ -392,7 +394,7 @@ static NSString *const UDViewerMenuFile =
     XCTAssertEqualObjects(editor.itemTitleField.stringValue, @"Button “go”");
     UDInspectorColumnView *column = editor.itemColumn;
     XCTAssertEqualObjects([self field:0 of:[self row:@"name" in:column]].stringValue, @"go", @"its quotes, where it had any, off");
-    XCTAssertEqualObjects([self field:0 of:[self row:@"action" in:column]].stringValue, @"setcvar ud_clicked 1", @"its braces off");
+    XCTAssertNil([self row:@"action" in:column], @"its scripts in the Scripts pane");
     XCTAssertEqual(editor.itemTypePopUp.selectedItem.tag, ITEM_TYPE_BUTTON);
     XCTAssertEqualObjects(editor.itemTypePopUp.selectedItem.title, @"BUTTON");
     UDInspectorPopUpButton *style = UDInspectorViewsOfClass([self row:@"style" in:column], [UDInspectorPopUpButton class]).firstObject;
@@ -412,7 +414,6 @@ static NSString *const UDViewerMenuFile =
 
     // the menu's
     XCTAssertEqualObjects(editor.menuTitleField.stringValue, @"Menu “udtest”");
-    XCTAssertEqualObjects([self field:0 of:[self row:@"onOpen" in:editor.menuColumn]].stringValue, @"setcvar ud_opened 1");
     UDInspectorFlagButton *fullscreen = UDInspectorViewsOfClass([self row:@"fullscreen" in:editor.menuColumn], [UDInspectorFlagButton class]).firstObject;
     XCTAssertEqual(fullscreen.state, NSControlStateValueOn);
     XCTAssertTrue([self shows:[self row:@"focuscolor" in:editor.menuColumn]]);
@@ -443,12 +444,10 @@ static NSString *const UDViewerMenuFile =
     XCTAssertTrue([editor.currentText containsString:@"\t\t\tbackcolor 0 1 0 1\n\t\t\tvisible 1\n"], @"%@", editor.currentText);
     XCTAssertEqual([self item:@"go" of:editor]->backColor[1], 1.0f);
 
-    // a string, quoted; a script, braced
+    // a string, quoted
     [self type:@"Go On" part:0 of:@"text" in:column editor:editor];
     XCTAssertTrue([editor.currentText containsString:@"\t\t\ttext \"Go On\"\n\t\t}"], @"%@", editor.currentText);
     XCTAssertEqualObjects([self item:@"go" of:editor]->text, @"Go On");
-    [self type:@"setcvar ud_clicked 2" part:0 of:@"action" in:column editor:editor];
-    XCTAssertTrue([editor.currentText containsString:@"action { setcvar ud_clicked 2 }\n"]);
 
     // a keyword of no value, put in and taken out
     UDInspectorFlagButton *decoration = UDInspectorViewsOfClass([self row:@"decoration" in:column], [UDInspectorFlagButton class]).firstObject;
@@ -478,7 +477,6 @@ static NSString *const UDViewerMenuFile =
     [undoManager undo];     // the alignment
     [undoManager undo];     // decoration out
     [undoManager undo];     // decoration in
-    [undoManager undo];     // the action
     [undoManager undo];     // the text
     [undoManager undo];     // the colour
     [undoManager undo];     // the rect
@@ -496,8 +494,6 @@ static NSString *const UDViewerMenuFile =
     [editor changeFlag:fullscreen];
     XCTAssertTrue([editor.currentText containsString:@"\t\tfullscreen 0\n"], @"%@", editor.currentText);
     XCTAssertEqual([editor.player.display menuNamed:@"udtest"]->fullScreen, 0);
-    [self type:@"setcvar ud_opened 2" part:0 of:@"onOpen" in:editor.menuColumn editor:editor];
-    XCTAssertTrue([editor.currentText containsString:@"onOpen { setcvar ud_opened 2 }\n"]);
 }
 
 - (void)testChosenItemsAreEditedTogether {
@@ -683,6 +679,273 @@ static NSString *const UDViewerMenuFile =
     XCTAssertEqualObjects(editor.currentText, UDViewerMenuFile);
     XCTAssertEqualObjects([self menuNamesOf:editor], (@[@"udtest", @"udother"]));
     XCTAssertEqualObjects([self itemNamesOf:editor], (@[@"panel", @"go"]));
+}
+
+#pragma mark - Scripts
+
+/// The editor designing, @a itemName chosen (nil: none, the menu's scripts
+/// shown), its Scripts pane.
+- (UDMenuScriptsController *)scriptsOf:(UDMenuEditorViewController *)editor choosing:(nullable NSString *)itemName {
+    editor.designing = YES;
+    [editor.canvas select:itemName ? @[[self item:itemName of:editor]] : @[]];
+    [editor canvasSelectionDidChange:editor.canvas];
+    return editor.scriptsController;
+}
+
+/// @a menu's item (its submenus' too) whose words are @a words.
+- (nullable NSMenuItem *)itemOf:(NSMenu *)menu words:(NSArray *)words {
+    for (NSMenuItem *item in menu.itemArray) {
+        if ([item.representedObject isEqual:words]) return item;
+        NSMenuItem *found = item.submenu ? [self itemOf:item.submenu words:words] : nil;
+        if (found) return found;
+    }
+    return nil;
+}
+
+- (void)chooseRow:(NSInteger)row in:(NSTableView *)table {
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
+}
+
+- (void)testTheScriptsPaneIsConnected {
+    UQTestWindow *controller = [self openFixture];
+    if (controller == nil) return;
+    UDMenuEditorViewController *editor = [self openMenuIn:controller];
+    if (editor == nil) return;
+    UDMenuScriptsController *scripts = editor.scriptsController;
+    XCTAssertNotNil(scripts);
+    XCTAssertEqual((id)scripts.editor, (id)editor);
+    XCTAssertTrue([scripts.titleField isDescendantOf:editor.scriptsInspectorView]);
+    for (id outlet in @[ scripts.noneField, scripts.problemField, scripts.eventsTable, scripts.addEventPopUp, scripts.removeEventButton,
+                         scripts.statementsTable, scripts.addStatementPopUp, scripts.removeStatementButton, scripts.helpField,
+                         scripts.argumentsView ]) {
+        XCTAssertNotNil(outlet);
+    }
+    for (NSTableView *table in @[ scripts.eventsTable, scripts.statementsTable ]) {
+        XCTAssertEqual(table.dataSource, (id)scripts);
+        XCTAssertEqual(table.delegate, (id)scripts);
+    }
+    XCTAssertTrue(sel_isEqual(scripts.addEventPopUp.action, @selector(addEvent:)));
+    XCTAssertTrue(sel_isEqual(scripts.removeEventButton.action, @selector(removeEvent:)));
+    XCTAssertTrue(sel_isEqual(scripts.addStatementPopUp.action, @selector(addStatement:)));
+    XCTAssertTrue(sel_isEqual(scripts.removeStatementButton.action, @selector(removeStatement:)));
+    for (id control in @[ scripts.addEventPopUp, scripts.removeEventButton, scripts.addStatementPopUp, scripts.removeStatementButton ]) {
+        XCTAssertEqual([control target], (id)scripts);
+    }
+    for (NSInteger n = 1; n <= 7; n++) {
+        XCTAssertNotNil([scripts argumentLabel:n]);
+        XCTAssertTrue(sel_isEqual([scripts argumentField:n].action, @selector(argumentEdited:)), @"%ld", (long)n);
+        XCTAssertEqual([scripts argumentField:n].target, (id)scripts);
+        XCTAssertTrue(sel_isEqual([scripts argumentPick:n].action, @selector(pickArgument:)), @"%ld", (long)n);
+        XCTAssertEqual([scripts argumentPick:n].target, (id)scripts);
+    }
+
+    // nothing chosen: the open menu's scripts; the events it has none for to add
+    [self scriptsOf:editor choosing:nil];
+    XCTAssertEqualObjects(scripts.titleField.stringValue, @"Scripts of Menu “udtest”");
+    XCTAssertEqualObjects(scripts.eventKeyword, @"onOpen");
+    XCTAssertEqual(scripts.eventsTable.numberOfRows, 1);
+    XCTAssertEqualObjects([scripts tableView:scripts.eventsTable objectValueForTableColumn:[scripts.eventsTable tableColumnWithIdentifier:@"script"] row:0],
+                          @"setcvar ud_opened 1");
+    NSMutableArray *events = [NSMutableArray array];
+    for (NSMenuItem *item in scripts.addEventPopUp.itemArray) if (item.representedObject) [events addObject:item.representedObject];
+    XCTAssertEqualObjects(events, (@[@"onClose", @"onESC"]), @"Team Arena's");
+
+    // an item's: its statement's arguments, a field each, named as its command reads them
+    [self scriptsOf:editor choosing:@"go"];
+    XCTAssertEqualObjects(scripts.titleField.stringValue, @"Scripts of Item “go”");
+    XCTAssertEqualObjects(scripts.eventKeyword, @"action");
+    XCTAssertEqual(scripts.statementsTable.numberOfRows, 1);
+    NSTableView *statements = scripts.statementsTable;
+    XCTAssertEqualObjects([scripts tableView:statements objectValueForTableColumn:[statements tableColumnWithIdentifier:@"command"] row:0], @"setcvar");
+    XCTAssertEqualObjects([scripts tableView:statements objectValueForTableColumn:[statements tableColumnWithIdentifier:@"arguments"] row:0], @"ud_clicked 1");
+    [self chooseRow:0 in:statements];
+    XCTAssertEqualObjects([scripts argumentLabel:1].stringValue, @"cvar:");
+    XCTAssertEqualObjects([scripts argumentField:1].stringValue, @"ud_clicked");
+    XCTAssertEqualObjects([scripts argumentLabel:2].stringValue, @"value:");
+    XCTAssertEqualObjects([scripts argumentField:2].stringValue, @"1");
+    XCTAssertFalse([scripts argumentPick:1].isHidden, @"a cvar is picked");
+    XCTAssertTrue([scripts argumentPick:2].isHidden);
+    XCTAssertTrue([scripts argumentField:3].isHidden);
+    XCTAssertTrue([scripts.helpField.stringValue hasPrefix:@"setcvar cvar value"], @"%@", scripts.helpField.stringValue);
+    // the commands to add: the menu system's, and the game's after uiScript
+    XCTAssertNotNil([self itemOf:scripts.addStatementPopUp.menu words:@[@"open"]]);
+    XCTAssertNil([self itemOf:scripts.addStatementPopUp.menu words:@[@"defer"]], @"Jedi Academy's");
+    XCTAssertNotNil([self itemOf:scripts.addStatementPopUp.menu words:(@[@"uiScript", @"StartServer"])]);
+}
+
+- (void)testAStatementIsEditedAddedMovedAndTakenOut {
+    UQTestWindow *controller = [self openFixture];
+    if (controller == nil) return;
+    UDMenuEditorViewController *editor = [self openMenuIn:controller];
+    if (editor == nil) return;
+    UDMenuScriptsController *scripts = [self scriptsOf:editor choosing:@"go"];
+    NSUndoManager *undoManager = editor.document.undoManager;
+    [self chooseRow:0 in:scripts.statementsTable];
+
+    // an argument typed: the statement's words, the rest as it was
+    [scripts argumentField:2].stringValue = @"2";
+    [scripts argumentEdited:[scripts argumentField:2]];
+    XCTAssertTrue([editor.currentText containsString:@"\t\t\taction { setcvar ud_clicked 2 }\n"], @"%@", editor.currentText);
+    XCTAssertEqualObjects(undoManager.undoActionName, @"Edit Statement");
+    XCTAssertEqual(scripts.statementsTable.selectedRow, 0, @"still chosen");
+
+    // a command added after the chosen one, its argument picked
+    [scripts addStatement:[self itemOf:scripts.addStatementPopUp.menu words:@[@"open"]]];
+    XCTAssertTrue([editor.currentText containsString:@"action { setcvar ud_clicked 2 ; open }\n"], @"%@", editor.currentText);
+    XCTAssertEqual(scripts.statementsTable.selectedRow, 1);
+    XCTAssertEqualObjects([scripts argumentLabel:1].stringValue, @"menu:");
+    [controller showInspectorPaneTitled:@"Scripts"];
+    [self pick:201 action:@selector(pickArgument:) under:scripts.argumentsView sheetOver:editor.view.window
+          with:^(UDReferencePicker *picker) {
+              XCTAssertTrue([picker.shownNames containsObject:@"udtest"]);
+              [self choose:@"udother" in:picker];
+          } picker:^UDReferencePicker *{ return scripts.referencePicker; }];
+    XCTAssertTrue([editor.currentText containsString:@"action { setcvar ud_clicked 2 ; open udother }\n"], @"%@", editor.currentText);
+
+    // moved first; the game's own added after it; taken out
+    XCTAssertTrue([scripts moveStatementAtIndex:1 toIndex:0]);
+    XCTAssertTrue([editor.currentText containsString:@"action { open udother ; setcvar ud_clicked 2 }\n"], @"%@", editor.currentText);
+    XCTAssertEqual(scripts.statementsTable.selectedRow, 0);
+    [scripts addStatement:[self itemOf:scripts.addStatementPopUp.menu words:(@[@"uiScript", @"StartServer"])]];
+    XCTAssertTrue([editor.currentText containsString:@"action { open udother ; uiScript StartServer ; setcvar ud_clicked 2 }\n"], @"%@", editor.currentText);
+    XCTAssertTrue([scripts.helpField.stringValue hasPrefix:@"uiScript StartServer"], @"%@", scripts.helpField.stringValue);
+    [scripts removeStatement:nil];
+    XCTAssertTrue([editor.currentText containsString:@"action { open udother ; setcvar ud_clicked 2 }\n"], @"%@", editor.currentText);
+    XCTAssertEqualObjects(undoManager.undoActionName, @"Delete Statement");
+
+    for (int i = 0; i < 6; i++) [undoManager undo];
+    XCTAssertEqualObjects(editor.currentText, UDViewerMenuFile);
+}
+
+- (void)testAnEventIsAddedAndTakenOut {
+    UQTestWindow *controller = [self openFixture];
+    if (controller == nil) return;
+    UDMenuEditorViewController *editor = [self openMenuIn:controller];
+    if (editor == nil) return;
+    UDMenuScriptsController *scripts = [self scriptsOf:editor choosing:nil];
+    NSUndoManager *undoManager = editor.document.undoManager;
+    NSMenuItem *onClose = nil;
+    for (NSMenuItem *item in scripts.addEventPopUp.itemArray) if ([item.representedObject isEqual:@"onClose"]) onClose = item;
+    [scripts addEvent:onClose];
+    XCTAssertTrue([editor.currentText containsString:@"onClose { }"], @"%@", editor.currentText);
+    XCTAssertEqualObjects(scripts.eventKeyword, @"onClose");
+    XCTAssertEqual(scripts.statementsTable.numberOfRows, 0);
+    [scripts addStatement:[self itemOf:scripts.addStatementPopUp.menu words:@[@"close"]]];
+    XCTAssertTrue([editor.currentText containsString:@"onClose { close }"], @"%@", editor.currentText);
+    [scripts argumentField:1].stringValue = @"udtest";
+    [scripts argumentEdited:[scripts argumentField:1]];
+    XCTAssertTrue([editor.currentText containsString:@"onClose { close udtest }"], @"%@", editor.currentText);
+    XCTAssertEqualObjects([editor.player.display menuNamed:@"udtest"]->onClose.length ? @"read" : @"", @"read");
+
+    // onOpen taken out: onClose's shown
+    [self chooseRow:0 in:scripts.eventsTable];
+    XCTAssertEqualObjects(scripts.eventKeyword, @"onOpen");
+    [scripts removeEvent:nil];
+    XCTAssertFalse([editor.currentText containsString:@"onOpen { setcvar ud_opened 1 }"], @"%@", editor.currentText);
+    XCTAssertEqualObjects(scripts.eventKeyword, @"onClose");
+    for (int i = 0; i < 4; i++) [undoManager undo];
+    XCTAssertEqualObjects(editor.currentText, UDViewerMenuFile);
+}
+
+#pragma mark - Cvars
+
+/// The first button of @a action under @a view.
+- (nullable NSButton *)button:(SEL)action under:(NSView *)view {
+    for (NSButton *button in UDInspectorViewsOfClass(view, [NSButton class])) {
+        if (sel_isEqual(button.action, action)) return button;
+    }
+    return nil;
+}
+
+- (void)testAnItemsCvarIsPickedAndItsTestIsStructured {
+    UQTestWindow *controller = [self openFixture];
+    if (controller == nil) return;
+    UDMenuEditorViewController *editor = [self openMenuIn:controller];
+    if (editor == nil) return;
+    [self scriptsOf:editor choosing:@"go"];
+    UDInspectorColumnView *column = editor.itemColumn;
+    NSUndoManager *undoManager = editor.document.undoManager;
+
+    // the picker: the cvars the game registers, those the menus name
+    UDInspectorRowView *cvarRow = [self row:@"cvar" in:column];
+    XCTAssertTrue(sel_isEqual([self button:@selector(pickCvar:) under:cvarRow].action, @selector(pickCvar:)));
+    [self pick:0 action:@selector(pickCvar:) under:cvarRow sheetOver:editor.view.window
+          with:^(UDReferencePicker *picker) {
+              XCTAssertTrue([picker.shownNames containsObject:@"ui_ffa_fraglimit"], @"the UI's");
+              XCTAssertTrue([picker.shownNames containsObject:@"ud_clicked"], @"named by the menus");
+              [self choose:@"cg_drawFPS" in:picker];
+          } picker:^UDReferencePicker *{ return editor.cvarPicker; }];
+    XCTAssertTrue([editor.currentText containsString:@"\t\t\tcvar \"cg_drawFPS\"\n"], @"%@", editor.currentText);
+    XCTAssertTrue([[self field:0 of:cvarRow].toolTip containsString:@"registered by the cgame, default “0”"], @"%@", [self field:0 of:cvarRow].toolTip);
+
+    // what cvarTest's value does: one keyword of four, its values a list
+    [self type:@"ud_mode" part:0 of:@"cvarTest" in:column editor:editor];
+    UDInspectorListView *condition = (UDInspectorListView *)[self row:@"enableCvar" in:column];
+    XCTAssertTrue([condition isKindOfClass:[UDInspectorListView class]]);
+    XCTAssertEqual(condition.table.dataSource, (id)editor);
+    NSPopUpButton *when = UDInspectorViewsOfClass(condition, [NSPopUpButton class]).firstObject;
+    XCTAssertEqual(when.selectedItem.tag, 0, @"always");
+    [when selectItemWithTag:3];
+    [editor chooseCondition:when];
+    XCTAssertTrue([editor.currentText containsString:@"\t\t\tshowCvar { \"1\" }\n"], @"%@", editor.currentText);
+    XCTAssertEqual([self item:@"go" of:editor]->cvarFlags, CVAR_SHOW);
+    condition = (UDInspectorListView *)[self row:@"enableCvar" in:column];
+    [editor addListValue:[self button:@selector(addListValue:) under:condition]];
+    XCTAssertTrue([editor.currentText containsString:@"showCvar { \"1\" \"2\" }"], @"%@", editor.currentText);
+    [condition.table abortEditing];
+    [editor tableView:condition.table setObjectValue:@"three" forTableColumn:condition.table.tableColumns[0] row:1];
+    XCTAssertTrue([editor.currentText containsString:@"showCvar { \"1\" \"three\" }"], @"%@", editor.currentText);
+    XCTAssertEqual(condition.table.numberOfRows, 2);
+    // another of the four: the one before taken out
+    [when selectItemWithTag:4];
+    [editor chooseCondition:when];
+    XCTAssertFalse([editor.currentText containsString:@"showCvar"], @"%@", editor.currentText);
+    XCTAssertTrue([editor.currentText containsString:@"hideCvar { \"1\" \"three\" }"], @"%@", editor.currentText);
+    XCTAssertEqual([self item:@"go" of:editor]->cvarFlags, CVAR_HIDE);
+    [self chooseRow:0 in:condition.table];
+    [editor removeListValue:[self button:@selector(removeListValue:) under:condition]];
+    XCTAssertTrue([editor.currentText containsString:@"hideCvar { \"three\" }"], @"%@", editor.currentText);
+    [when selectItemWithTag:0];
+    [editor chooseCondition:when];
+    XCTAssertFalse([editor.currentText containsString:@"hideCvar"], @"%@", editor.currentText);
+
+    for (int i = 0; i < 8; i++) [undoManager undo];
+    XCTAssertEqualObjects(editor.currentText, UDViewerMenuFile);
+}
+
+- (void)testAMultisChoicesAreATableAndASlidersRangeFields {
+    UQTestWindow *controller = [self openFixture];
+    if (controller == nil) return;
+    UDMenuEditorViewController *editor = [self openMenuIn:controller];
+    if (editor == nil) return;
+    editor.designing = YES;
+    [editor addWindow:[editor.addWindowPopUp itemAtIndex:[editor.addWindowPopUp indexOfItemWithTag:ITEM_TYPE_MULTI]]];
+    UDInspectorColumnView *column = editor.itemColumn;
+    UDInspectorListView *choices = (UDInspectorListView *)[self row:@"cvarStrList" in:column];
+    XCTAssertTrue([self shows:choices], @"a Multi's");
+    XCTAssertEqual(choices.table.numberOfRows, 0);
+    [editor addListValue:[self button:@selector(addListValue:) under:choices]];
+    XCTAssertTrue([editor.currentText containsString:@"\t\t\tcvarStrList { \"Choice 1\" \"0\" }\n"], @"%@", editor.currentText);
+    choices = (UDInspectorListView *)[self row:@"cvarStrList" in:column];
+    [choices.table abortEditing];
+    [editor tableView:choices.table setObjectValue:@"Low" forTableColumn:[choices.table tableColumnWithIdentifier:@"name"] row:0];
+    [editor addListValue:[self button:@selector(addListValue:) under:choices]];
+    [choices.table abortEditing];
+    XCTAssertTrue([editor.currentText containsString:@"cvarStrList { \"Low\" \"0\" \"Choice 2\" \"1\" }"], @"%@", editor.currentText);
+    NSPopUpButton *kind = UDInspectorViewsOfClass(choices, [NSPopUpButton class]).firstObject;
+    [kind selectItemWithTag:1];
+    [editor chooseChoicesKind:kind];
+    XCTAssertFalse([editor.currentText containsString:@"cvarStrList"], @"%@", editor.currentText);
+    XCTAssertTrue([editor.currentText containsString:@"cvarFloatList { \"Low\" 0 \"Choice 2\" 1 }"], @"%@", editor.currentText);
+    UDMenuItem *multi = editor.canvas.selection.firstObject;
+    XCTAssertEqual(((UDMenuMulti *)multi->typeData)->count, 2);
+
+    // a slider's cvarFloat: its cvar and its range, fields of their own
+    [editor addWindow:[editor.addWindowPopUp itemAtIndex:[editor.addWindowPopUp indexOfItemWithTag:ITEM_TYPE_SLIDER]]];
+    [self type:@"ud_volume" part:0 of:@"cvarFloat" in:column editor:editor];
+    [self type:@"0.5" part:1 of:@"cvarFloat" in:column editor:editor];
+    [self type:@"1" part:3 of:@"cvarFloat" in:column editor:editor];
+    XCTAssertTrue([editor.currentText containsString:@"\t\t\tcvarFloat ud_volume 0.5 0 1\n"], @"%@", editor.currentText);
 }
 
 #pragma mark - Items

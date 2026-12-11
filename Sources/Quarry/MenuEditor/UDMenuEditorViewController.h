@@ -15,12 +15,14 @@
  */
 
 #import "UDStructuredTextEditorViewController.h"
+#import "UDMenuScriptsController.h"
 
-@class UDMenuPlayer, UDMenuView, UDMenuCanvas, UDMenuWindow, UDInspectorColumnView;
+@class UDMenuPlayer, UDMenuView, UDMenuCanvas, UDMenuWindow, UDInspectorColumnView, UDReferencePicker;
 
 NS_ASSUME_NONNULL_BEGIN
 
-@interface UDMenuEditorViewController : UDStructuredTextEditorViewController <UDInspecting, UDNavigating, NSOutlineViewDataSource, NSOutlineViewDelegate>
+@interface UDMenuEditorViewController : UDStructuredTextEditorViewController <UDInspecting, UDNavigating, NSOutlineViewDataSource, NSOutlineViewDelegate,
+                                                                          NSTableViewDataSource, NSTableViewDelegate, UDMenuScriptsEditing>
 
 @property (nonatomic, strong, readonly, nullable) UDMenuPlayer *player;
 
@@ -34,6 +36,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// value does not read as the keyword's.
 - (BOOL)setKeyword:(NSString *)keyword value:(nullable NSString *)value ofWindow:(UDMenuWindow *)window
              named:(NSString *)name problem:(NSString *_Nullable *_Nullable)problem;
+/// @a window's @a keyword's value as the text has it (nil: it has none).
+- (nullable NSString *)valueOfKeyword:(NSString *)keyword ofWindow:(UDMenuWindow *)window;
 
 // UDMenuViewerView.xib (its viewerView the menus running)
 @property (weak) IBOutlet UDMenuView *menuView;
@@ -104,6 +108,23 @@ NS_ASSUME_NONNULL_BEGIN
 @property (weak) IBOutlet NSTextField *itemProblemField;
 /// The Item's type: the dialect's types (menudef.h's names).
 @property (weak) IBOutlet NSPopUpButton *itemTypePopUp;
+
+/// The inspector's Scripts: the first chosen item's scripts, or the open
+/// menu's (UDMenuScriptsController).
+@property (strong) IBOutlet NSView *scriptsInspectorView;
+@property (strong) IBOutlet UDMenuScriptsController *scriptsController;
+
+/// The Item's cvars: a cvar field's "…" (a cvar the game registers, its
+/// default said, or one the menus name); what cvarTest does (enableCvar,
+/// disableCvar, showCvar or hideCvar, or none) and its values, a list; a
+/// Multi's choices (cvarStrList or cvarFloatList), a table of names and
+/// values. A list's value added, taken out or edited in its table.
+- (IBAction)pickCvar:(nullable id)sender;
+- (IBAction)chooseCondition:(nullable id)sender;
+- (IBAction)chooseChoicesKind:(nullable id)sender;
+- (IBAction)addListValue:(nullable id)sender;
+- (IBAction)removeListValue:(nullable id)sender;
+@property (nonatomic, strong, readonly, nullable) UDReferencePicker *cvarPicker;
 
 /// The canvas's choice changed (its selection action): the inspector and
 /// the outline as it is.

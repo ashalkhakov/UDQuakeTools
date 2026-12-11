@@ -17,6 +17,7 @@ UDMenusTests_OBJC_FILES = \
     UDMenuScriptingTests.m \
     UDMenuKeyHandlingTests.m \
     UDMenuEditingTests.m \
+    UDMenuScriptCommandsTests.m \
     UDMenuConsoleTests.m \
     UDMenuDialectTests.m \
     UDMenusRetailTests.m

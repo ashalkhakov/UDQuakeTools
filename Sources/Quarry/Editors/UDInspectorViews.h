@@ -68,6 +68,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Its placeholder as the XIB gives it ("max"), shown when nothing stands
 /// in for it (a range's max shows its min).
 @property (nonatomic, copy, readonly) NSString *basePlaceholder;
+/// Its tool tip as the XIB gives it (what it is), before the editor adds
+/// to it (what its value is).
+@property (nonatomic, copy, readonly) NSString *baseToolTip;
 @property (nonatomic, readonly, nullable) UDInspectorRowView *row;
 @end
 

@@ -11,6 +11,8 @@
 #import "UDMenuEditing.h"
 #import "UDMenuDefs.h"
 #import "UDInspectorViews.h"
+#import "UDMenuScriptCommands.h"
+#import "UDReferencePicker.h"
 #import "UDWorkspaceItem.h"
 #import "UDTextFileDocument.h"
 #import <UDCodeKit/UDDiagnosticStore.h>
@@ -83,6 +85,13 @@ static NSArray *UDSame(id value, NSUInteger count) {
 @property (nonatomic) BOOL syncingOutline;
 /// The menus closed in the outline by hand, by name.
 @property (nonatomic, strong) NSMutableSet<NSString *> *collapsedMenus;
+/// The Item's lists as the first chosen item has them, by their row's
+/// keyName: the keyword written (enableCvar … hideCvar, cvarStrList or
+/// cvarFloatList; absent: none), its values (a choice's: name, value).
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSString *> *listKeywords;
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSMutableArray *> *listValues;
+@property (nonatomic, strong, readwrite, nullable) UDReferencePicker *cvarPicker;
+@property (nonatomic, weak, nullable) UDInspectorValueField *pickingField;
 @end
 
 @implementation UDMenuEditorViewController {
@@ -96,6 +105,10 @@ static NSArray *UDSame(id value, NSUInteger count) {
 
 - (void)viewerDidLoad {
     self.collapsedMenus = [NSMutableSet set];
+    self.listKeywords = [NSMutableDictionary dictionary];
+    self.listValues = [NSMutableDictionary dictionary];
+    self.scriptsController.editor = self;
+    self.scriptsController.workspace = self.workspace;
     self.canvas = [[UDMenuCanvas alloc] init];
     self.canvas.target = self;
     self.canvas.action = @selector(canvasDidEdit:);
@@ -120,6 +133,7 @@ static NSArray *UDSame(id value, NSUInteger count) {
     UDMenuPlayer *player = self.player;
     // the text always: the canvas's edits are of its characters
     [player loadText:text path:self.item.path menu:player.openMenuName];
+    self.scriptsController.display = player.display;
 
     [self _showMenuNames];
     [self _showAddableTypes];
@@ -860,6 +874,7 @@ static NSArray *UDSame(id value, NSUInteger count) {
         _panes = @[
             [UDEditorPane paneWithTitle:@"Menu" letters:@"Me" red:0.42 green:0.58 blue:0.40 view:self.menuInspectorView],
             [UDEditorPane paneWithTitle:@"Item" letters:@"It" red:0.62 green:0.42 blue:0.68 view:self.itemInspectorView],
+            [UDEditorPane paneWithTitle:@"Scripts" letters:@"Sc" red:0.70 green:0.52 blue:0.30 view:self.scriptsInspectorView],
         ];
     }
     return _panes;
@@ -886,6 +901,21 @@ static NSArray *UDSame(id value, NSUInteger count) {
 /// The value @a window's @a keyword has in the text; nil for none.
 - (nullable NSString *)_valueOfKeyword:(NSString *)keyword ofWindow:(UDMenuWindow *)window {
     return [self _valueOfKeyword:keyword ofWindow:window inText:UDLatin1Data(self.currentText)];
+}
+
+- (NSString *)valueOfKeyword:(NSString *)keyword ofWindow:(UDMenuWindow *)window {
+    return [self _valueOfKeyword:keyword ofWindow:window];
+}
+
+- (BOOL)scriptsController:(UDMenuScriptsController *)controller setKeyword:(NSString *)keyword value:(NSString *)value
+                 ofWindow:(UDMenuWindow *)window named:(NSString *)name problem:(NSString **)problem {
+    NSUndoManager *undoManager = self.document.undoManager;
+    [undoManager beginUndoGrouping];
+    BOOL set = [self setKeyword:keyword value:value ofWindow:window named:name problem:problem];
+    [undoManager endUndoGrouping];
+    [undoManager setActionName:name];
+    [self _showSelection];
+    return set;
 }
 
 - (nullable NSString *)_valueOfKeyword:(NSString *)keyword ofWindow:(UDMenuWindow *)window inText:(NSData *)text {
@@ -935,6 +965,7 @@ static NSArray *UDSame(id value, NSUInteger count) {
             : [NSString stringWithFormat:@"An item of “%@”.", item.menu.windowName ?: @"its menu"];
         [self _showRowsIn:self.itemColumn of:item typeName:typeName];
     }
+    [self.scriptsController showWindow:item ?: (UDMenuWindow *)menu];
 }
 
 /// @a column's rows as @a window is: those of keywords its dialect reads
@@ -958,6 +989,10 @@ static NSArray *UDSame(id value, NSUInteger count) {
     NSData *text = UDLatin1Data(self.currentText);
     for (UDInspectorRowView *row in UDInspectorViewsOfClass(column, [UDInspectorRowView class])) {
         if (row.keyName.length == 0 || row.isHidden) continue;
+        if ([row isKindOfClass:[UDInspectorListView class]]) {
+            [self _showList:(UDInspectorListView *)row of:window inText:text];
+            continue;
+        }
         [self _showRow:row value:[self _valueOfKeyword:row.keyName ofWindow:window inText:text]];
     }
     [column tile];
@@ -974,11 +1009,12 @@ static NSArray *UDSame(id value, NSUInteger count) {
         } else if ([kind isEqualToString:@"script"]) {
             shown = value ? [UDMenuKeyword blockOfValue:value] : @"";
         } else if ([kind isEqualToString:@"numbers"] || [kind isEqualToString:@"color"]) {
-            shown = (NSUInteger)field.part < words.count ? words[(NSUInteger)field.part] : @"";
+            shown = (NSUInteger)field.part < words.count ? [UDMenuScript stringOfWord:words[(NSUInteger)field.part]] : @"";
         } else {
             shown = value ?: @"";
         }
         if (![field.stringValue isEqualToString:shown]) field.stringValue = shown;
+        if ([self _isCvarField:field]) field.toolTip = [self _toolTipOfCvarField:field named:shown];
     }
     for (UDInspectorColorWell *well in UDInspectorViewsOfClass(row, [UDInspectorColorWell class])) {
         CGFloat rgb[3] = { 0, 0, 0 };
@@ -1054,7 +1090,7 @@ static NSArray *UDSame(id value, NSUInteger count) {
         NSUInteger part = (NSUInteger)field.part;
         NSUInteger count = [kind isEqualToString:@"color"] ? 4 : UDInspectorViewsOfClass(row, [UDInspectorValueField class]).count;
         NSArray<NSString *> *firstWords = before ? [UDMenuKeyword wordsOfValue:before] : @[];
-        NSString *shown = part < firstWords.count ? firstWords[part] : @"";
+        NSString *shown = part < firstWords.count ? [UDMenuScript stringOfWord:firstWords[part]] : @"";
         if ([typed isEqualToString:shown]) return;
         // a rect's: each moved or sized by as much as the first
         BOOL byAsMuch = windows.count > 1 && [keyword caseInsensitiveCompare:@"rect"] == NSOrderedSame && UDIsNumber(typed);
@@ -1068,7 +1104,8 @@ static NSArray *UDSame(id value, NSUInteger count) {
                 if (part >= 2) value = MAX(0, value);
                 words[part] = UDNumberText((float)value);
             } else {
-                words[part] = typed;
+                // a quoted word (cvarFloat's cvar) stays quoted
+                words[part] = [words[part] hasPrefix:@"\""] ? [UDMenuScript wordOfString:typed quoted:YES] : typed;
             }
             BOOL empty = YES;
             for (NSString *word in words) empty = empty && word.length == 0;
@@ -1159,6 +1196,280 @@ static NSArray *UDSame(id value, NSUInteger count) {
         }
     }
     [self _setKeyword:keyword values:UDSame(number, windows.count) ofWindows:windows named:keyword from:popUp];
+}
+
+#pragma mark - The Item's cvars
+
+/// Whether @a field holds a cvar's name (a cvar row's, cvarFloat's first).
+- (BOOL)_isCvarField:(UDInspectorValueField *)field {
+    NSString *keyword = field.row.keyName;
+    for (NSString *cvarKeyword in @[ @"cvar", @"cvarTest", @"rectcvar" ]) {
+        if ([keyword caseInsensitiveCompare:cvarKeyword] == NSOrderedSame) return YES;
+    }
+    return [keyword caseInsensitiveCompare:@"cvarFloat"] == NSOrderedSame && field.part == 0;
+}
+
+/// A cvar field's tip: what it is, and what the cvar named is (who
+/// registers it, its default), or that the game does not register it.
+- (NSString *)_toolTipOfCvarField:(UDInspectorValueField *)field named:(NSString *)name {
+    NSString *base = field.baseToolTip;
+    if (name.length == 0) return base;
+    UDMenuCvar *cvar = [self.player.display.dialect cvarNamed:name];
+    NSString *what = cvar ? [NSString stringWithFormat:@"%@: registered by the %@, default “%@”.", cvar.name, cvar.module, cvar.defaultValue]
+                          : [NSString stringWithFormat:@"%@: the game does not register it (a cvar of the menus’ own, or a mod’s).", name];
+    return [NSString stringWithFormat:@"%@\n%@", base, what];
+}
+
+- (IBAction)pickCvar:(id)sender {
+    UDInspectorRowView *row = [UDInspectorRowView rowOfView:sender];
+    UDInspectorValueField *field = nil;
+    for (UDInspectorValueField *candidate in UDInspectorViewsOfClass(row ?: (NSView *)[NSView new], [UDInspectorValueField class])) {
+        if (candidate.part == 0) field = candidate;
+    }
+    NSWindow *window = self.view.window;
+    if (field == nil || self.player.display == nil || window == nil || window.attachedSheet != nil) {
+        NSBeep();
+        return;
+    }
+    NSMutableArray<NSString *> *details = [NSMutableArray array];
+    NSArray<NSString *> *names = [UDMenuScriptsController cvarNamesOfDisplay:self.player.display details:details];
+    self.pickingField = field;
+    self.cvarPicker = [[UDReferencePicker alloc] initWithTitle:@"A cvar" names:names details:details current:field.stringValue];
+    [self.cvarPicker beginSheetForWindow:window target:self action:@selector(_cvarPicked:)];
+}
+
+- (void)_cvarPicked:(UDReferencePicker *)picker {
+    UDInspectorValueField *field = self.pickingField;
+    if (picker.chosenName == nil || field == nil) return;
+    field.stringValue = picker.chosenName;
+    [self changeValue:field];
+}
+
+/// What a condition's pop-up's tags stand for (0: none).
+static NSArray<NSString *> *UDConditionKeywords(void) {
+    return @[ @"enableCvar", @"disableCvar", @"showCvar", @"hideCvar" ];
+}
+
+static NSArray<NSString *> *UDChoicesKeywords(void) {
+    return @[ @"cvarStrList", @"cvarFloatList" ];
+}
+
+/// Of @a keywords, the one @a window's text has last (the one the game
+/// keeps: each sets the item's flags anew), nil for none.
+static NSString *UDLastKeyword(UDMenuWindow *window, NSArray<NSString *> *keywords) {
+    for (UDMenuKeyword *record in window.keywords.reverseObjectEnumerator) {
+        for (NSString *keyword in keywords) {
+            if ([record.keyword caseInsensitiveCompare:keyword] == NSOrderedSame) return keyword;
+        }
+    }
+    return nil;
+}
+
+/// A block's words as strings, the ',' and ';' between them left out (as
+/// ItemParse_cvarStrList and the cvar tests read them).
+static NSArray<NSString *> *UDStringsOfBlock(NSString *value) {
+    NSMutableArray<NSString *> *strings = [NSMutableArray array];
+    for (NSString *word in [UDMenuKeyword wordsOfValue:[UDMenuKeyword blockOfValue:value ?: @""]]) {
+        if ([word isEqualToString:@","] || [word isEqualToString:@";"]) continue;
+        [strings addObject:[UDMenuScript stringOfWord:word]];
+    }
+    return strings;
+}
+
+- (NSArray<NSString *> *)_listKeywordsOf:(UDInspectorListView *)list {
+    return [list.valueKind isEqualToString:@"choices"] ? UDChoicesKeywords() : UDConditionKeywords();
+}
+
+- (void)_showList:(UDInspectorListView *)list of:(UDMenuWindow *)window inText:(NSData *)text {
+    NSString *rowKey = list.keyName;
+    BOOL choices = [list.valueKind isEqualToString:@"choices"];
+    NSArray<NSString *> *keywords = [self _listKeywordsOf:list];
+    NSString *keyword = UDLastKeyword(window, keywords);
+    NSArray<NSString *> *strings = keyword ? UDStringsOfBlock([self _valueOfKeyword:keyword ofWindow:window inText:text]) : @[];
+    NSMutableArray *values = [NSMutableArray array];
+    if (choices) {
+        for (NSUInteger i = 0; i < strings.count; i += 2) {
+            [values addObject:[@[strings[i], i + 1 < strings.count ? strings[i + 1] : @""] mutableCopy]];
+        }
+    } else {
+        [values addObjectsFromArray:strings];
+    }
+    if (keyword) self.listKeywords[rowKey] = keyword; else [self.listKeywords removeObjectForKey:rowKey];
+    self.listValues[rowKey] = values;
+    for (NSPopUpButton *popUp in UDInspectorViewsOfClass(list, [NSPopUpButton class])) {
+        NSUInteger index = keyword ? [keywords indexOfObject:keyword] : NSNotFound;
+        NSInteger tag = choices ? (index == NSNotFound ? 0 : (NSInteger)index) : (index == NSNotFound ? 0 : (NSInteger)index + 1);
+        [popUp selectItemWithTag:tag];
+    }
+    BOOL editable = keyword != nil || choices;
+    list.table.enabled = editable;
+    for (NSButton *button in UDInspectorViewsOfClass(list, [NSButton class])) {
+        if ([button isKindOfClass:[NSPopUpButton class]]) continue;
+        button.enabled = editable;
+    }
+    [list.table reloadData];
+}
+
+/// A list's values as its keyword's block, laid out as @a before is (a
+/// choice a line, where it has lines), its words quoted as they were
+/// (names always; a cvarFloatList's values not).
+- (NSString *)_blockOfList:(UDInspectorListView *)list keyword:(NSString *)keyword before:(nullable NSString *)before {
+    NSArray *values = self.listValues[list.keyName] ?: @[];
+    BOOL numbers = [keyword caseInsensitiveCompare:@"cvarFloatList"] == NSOrderedSame;
+    NSMutableArray<NSString *> *lines = [NSMutableArray array];
+    for (id value in values) {
+        if ([value isKindOfClass:[NSArray class]]) {
+            NSString *name = [UDMenuScript wordOfString:value[0] quoted:![value[0] hasPrefix:@"@"]];
+            NSString *number = numbers && [value[1] length] ? value[1] : [UDMenuScript wordOfString:value[1] quoted:YES];
+            [lines addObject:[NSString stringWithFormat:@"%@ %@", name, number]];
+        } else {
+            [lines addObject:[UDMenuScript wordOfString:value quoted:YES]];
+        }
+    }
+    // (nil before: no block yet, written on a line; a nil string's range is {0, 0})
+    NSRange close = before ? [before rangeOfString:@"}" options:NSBackwardsSearch] : NSMakeRange(NSNotFound, 0);
+    NSRange newline = close.location != NSNotFound ? [before rangeOfString:@"\n" options:NSBackwardsSearch
+                                                                     range:NSMakeRange(0, close.location)] : NSMakeRange(NSNotFound, 0);
+    if (newline.location != NSNotFound && lines.count) {
+        NSString *indent = [before substringWithRange:NSMakeRange(NSMaxRange(newline), close.location - NSMaxRange(newline))];
+        NSString *inner = [lines componentsJoinedByString:[NSString stringWithFormat:@"\n%@\t", indent]];
+        return [NSString stringWithFormat:@"{\n%@\t%@\n%@}", indent, inner, indent];
+    }
+    return lines.count ? [NSString stringWithFormat:@"{ %@ }", [lines componentsJoinedByString:@" "]] : @"{ }";
+}
+
+/// The list's values written as @a keyword's (the others of its kind
+/// taken out) of each chosen item, one Undo named @a name; nil @a keyword:
+/// all of them taken out.
+- (BOOL)_writeList:(UDInspectorListView *)list keyword:(nullable NSString *)keyword named:(NSString *)name {
+    NSArray<UDMenuWindow *> *windows = [self _windowsOfView:list];
+    if (windows.count == 0) return NO;
+    NSUndoManager *undoManager = self.document.undoManager;
+    NSString *before = keyword ? [self _valueOfKeyword:keyword ofWindow:windows.firstObject] : nil;
+    NSString *block = keyword ? [self _blockOfList:list keyword:keyword before:before] : nil;
+    BOOL set = YES;
+    [undoManager beginUndoGrouping];
+    for (NSString *other in [self _listKeywordsOf:list]) {
+        if (keyword && [other caseInsensitiveCompare:keyword] == NSOrderedSame) continue;
+        NSMutableArray<UDMenuWindow *> *having = [NSMutableArray array];
+        for (UDMenuWindow *window in windows) {
+            if ([self _valueOfKeyword:other ofWindow:window]) [having addObject:window];
+        }
+        if (having.count) set = set && [self _setKeyword:other values:UDSame([NSNull null], having.count) ofWindows:having named:name from:list];
+        windows = [self _windowsOfView:list];   // a keyword taken out reads them anew
+    }
+    if (keyword && set) set = [self _setKeyword:keyword values:UDSame(block, windows.count) ofWindows:windows named:name from:list];
+    [undoManager endUndoGrouping];
+    [undoManager setActionName:name];
+    [self _showSelection];
+    return set;
+}
+
+- (IBAction)chooseCondition:(id)sender {
+    UDInspectorListView *list = (UDInspectorListView *)[UDInspectorRowView rowOfView:sender];
+    if (![list isKindOfClass:[UDInspectorListView class]]) return;
+    NSInteger tag = [sender selectedItem].tag;
+    NSString *keyword = tag >= 1 && tag <= 4 ? UDConditionKeywords()[(NSUInteger)tag - 1] : nil;
+    if (keyword && [self.listValues[list.keyName] count] == 0) self.listValues[list.keyName] = [@[@"1"] mutableCopy];
+    [self _writeList:list keyword:keyword named:keyword ?: @"Always"];
+}
+
+- (IBAction)chooseChoicesKind:(id)sender {
+    UDInspectorListView *list = (UDInspectorListView *)[UDInspectorRowView rowOfView:sender];
+    if (![list isKindOfClass:[UDInspectorListView class]]) return;
+    NSInteger tag = [sender selectedItem].tag;
+    NSString *keyword = UDChoicesKeywords()[tag == 1 ? 1 : 0];
+    if (self.listKeywords[list.keyName] == nil && [self.listValues[list.keyName] count] == 0) return;   // written with its first
+    [self _writeList:list keyword:keyword named:keyword];
+}
+
+/// The keyword a list's edit writes: the one it has, else (a Multi's) the
+/// pop-up's.
+- (NSString *)_keywordOfList:(UDInspectorListView *)list {
+    NSString *keyword = self.listKeywords[list.keyName];
+    if (keyword) return keyword;
+    if (![list.valueKind isEqualToString:@"choices"]) return nil;
+    NSPopUpButton *popUp = UDInspectorViewsOfClass(list, [NSPopUpButton class]).firstObject;
+    return UDChoicesKeywords()[popUp.selectedItem.tag == 1 ? 1 : 0];
+}
+
+- (IBAction)addListValue:(id)sender {
+    UDInspectorListView *list = (UDInspectorListView *)[UDInspectorRowView rowOfView:sender];
+    NSString *keyword = [list isKindOfClass:[UDInspectorListView class]] ? [self _keywordOfList:list] : nil;
+    if (keyword == nil) {
+        NSBeep();
+        return;
+    }
+    NSMutableArray *values = self.listValues[list.keyName] ?: [NSMutableArray array];
+    self.listValues[list.keyName] = values;
+    BOOL choices = [list.valueKind isEqualToString:@"choices"];
+    [values addObject:choices ? [@[[NSString stringWithFormat:@"Choice %lu", (unsigned long)values.count + 1],
+                                   [NSString stringWithFormat:@"%lu", (unsigned long)values.count]] mutableCopy]
+                              : [NSString stringWithFormat:@"%lu", (unsigned long)values.count + 1]];
+    NSInteger row = (NSInteger)values.count - 1;
+    if ([self _writeList:list keyword:keyword named:choices ? @"Add Choice" : @"Add Value"]) {
+        list = [self _listNamed:list.keyName];
+        [list.table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
+        [list.table editColumn:0 row:row withEvent:nil select:YES];
+    }
+}
+
+- (IBAction)removeListValue:(id)sender {
+    UDInspectorListView *list = (UDInspectorListView *)[UDInspectorRowView rowOfView:sender];
+    NSString *keyword = [list isKindOfClass:[UDInspectorListView class]] ? self.listKeywords[list.keyName] : nil;
+    NSMutableArray *values = keyword ? self.listValues[list.keyName] : nil;
+    NSInteger row = list.table.selectedRow;
+    if (values == nil || row < 0 || row >= (NSInteger)values.count) {
+        NSBeep();
+        return;
+    }
+    [values removeObjectAtIndex:(NSUInteger)row];
+    [self _writeList:list keyword:keyword named:[list.valueKind isEqualToString:@"choices"] ? @"Delete Choice" : @"Delete Value"];
+}
+
+/// The Item's list row of @a keyName.
+- (nullable UDInspectorListView *)_listNamed:(NSString *)keyName {
+    for (UDInspectorListView *list in UDInspectorViewsOfClass(self.itemColumn ?: (NSView *)[NSView new], [UDInspectorListView class])) {
+        if ([list.keyName isEqualToString:keyName]) return list;
+    }
+    return nil;
+}
+
+- (nullable UDInspectorListView *)_listOfTable:(NSTableView *)tableView {
+    UDInspectorRowView *row = [UDInspectorRowView rowOfView:tableView];
+    return [row isKindOfClass:[UDInspectorListView class]] ? (UDInspectorListView *)row : nil;
+}
+
+- (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView {
+    UDInspectorListView *list = [self _listOfTable:tableView];
+    return list ? (NSInteger)[self.listValues[list.keyName] count] : 0;
+}
+
+- (id)tableView:(NSTableView *)tableView objectValueForTableColumn:(NSTableColumn *)column row:(NSInteger)row {
+    UDInspectorListView *list = [self _listOfTable:tableView];
+    NSArray *values = list ? self.listValues[list.keyName] : nil;
+    if (row < 0 || row >= (NSInteger)values.count) return @"";
+    id value = values[(NSUInteger)row];
+    if ([value isKindOfClass:[NSArray class]]) return [column.identifier isEqualToString:@"value"] ? value[1] : value[0];
+    return value;
+}
+
+- (void)tableView:(NSTableView *)tableView setObjectValue:(id)object forTableColumn:(NSTableColumn *)column row:(NSInteger)row {
+    UDInspectorListView *list = [self _listOfTable:tableView];
+    NSMutableArray *values = list ? self.listValues[list.keyName] : nil;
+    NSString *keyword = list ? [self _keywordOfList:list] : nil;
+    NSString *typed = [[object description] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (keyword == nil || row < 0 || row >= (NSInteger)values.count) return;
+    id value = values[(NSUInteger)row];
+    if ([value isKindOfClass:[NSArray class]]) {
+        NSUInteger part = [column.identifier isEqualToString:@"value"] ? 1 : 0;
+        if ([value[part] isEqualToString:typed]) return;
+        value[part] = typed;
+    } else {
+        if ([value isEqualToString:typed]) return;
+        values[(NSUInteger)row] = typed;
+    }
+    [self _writeList:list keyword:keyword named:[list.valueKind isEqualToString:@"choices"] ? @"Edit Choice" : @"Edit Value"];
 }
 
 @end

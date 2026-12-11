@@ -25,6 +25,7 @@ UDMenus_OBJC_FILES = \
     UDMenuCapture.m \
     UDMenuKeyHandling.m \
     UDMenuEditing.m \
+    UDMenuScriptCommands.m \
     UDMenuKeyBindings.m \
     UDMenuConsole.m
 
@@ -50,6 +51,7 @@ UDMenus_HEADER_FILES = \
     UDMenuCapture.h \
     UDMenuKeyHandling.h \
     UDMenuEditing.h \
+    UDMenuScriptCommands.h \
     UDMenuKeyBindings.h \
     UDMenuConsole.h
 

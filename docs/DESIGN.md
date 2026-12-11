@@ -18,11 +18,11 @@ added beside it, by the same rules.
 
 | Role | Here |
 |---|---|
-| **Information holder** knows facts and answers questions about them | a file as the game reads it (`UDEffectFile`, `UDWolfScript`, `UDAnimationConfig`, `UDSkin`, `UDInfoFile`, a menu's `UDMenuWindow`s), its parts (`UDGPGroup`, `UDGPValue`, `UDConfigToken`, `UDEffectTemplate`, `UDPrimitiveTemplate`), the decls' managed objects (`UDDecl*`), `UDArchive`, `UDGame`, a language's words (`UDEffectDialect`, `UDWolfScriptLanguage`, `UDMenuDialect`) |
+| **Information holder** knows facts and answers questions about them | a file as the game reads it (`UDEffectFile`, `UDWolfScript`, `UDAnimationConfig`, `UDSkin`, `UDInfoFile`, a menu's `UDMenuWindow`s), its parts (`UDGPGroup`, `UDGPValue`, `UDConfigToken`, `UDEffectTemplate`, `UDPrimitiveTemplate`), the decls' managed objects (`UDDecl*`), `UDArchive`, `UDGame`, a language's words (`UDEffectDialect`, `UDWolfScriptLanguage`, `UDMenuDialect`, `UDMenuScriptCommand`, `UDMenuCvar`), a menu script's statements (`UDMenuScript`) |
 | **Structurer** keeps objects and the links between them | `idFileSystem` (the search paths and paks), `idDeclManager` (the decls by type and name), `UDGameWorkspace` (a game's settings and engine), `UDMenuDisplay` (the menus loaded), `UDArchiveEditor` (a pak's working copy), `UQProject` (a window's project and its URLs), `UDPathTree` |
 | **Service provider** does one kind of work on request | the ported parsers (`idLexer`, `idParser`, `UDShaderParser`, `UDMaterialParser`, `UDMenuSource`, `UDGPGroup`'s reading), the renderers (`UDShaderRenderer`, `UDSoftwareRenderer`, `UDGuiGLView`), `UDEffectSystem`, `UDDeclTextChecker`, `UDScriptIndex`, `UDZipWriter` |
 | **Coordinator** runs a process by asking others, deciding little | the players (`UDGuiPlayer`, `UDMenuPlayer`, `UDEffectPreview`, `UDShaderPreview`, `UDParticlePreview`), `UQExtension`, `UQCommands`, `UQBuildSystem`, the language servers (`UDGameLanguageServer` and its subclasses) |
-| **Controller** decides how a view answers the user | the editors (`UDBaseEditorViewController`, `UDStructuredTextEditorViewController` and its subclasses, `UDDeclEditorViewController` and its), `UDTransportController`, the canvases (`UDMenuCanvas`, `rvGEWorkspace`) |
+| **Controller** decides how a view answers the user | the editors (`UDBaseEditorViewController`, `UDStructuredTextEditorViewController` and its subclasses, `UDDeclEditorViewController` and its), `UDTransportController`, the canvases (`UDMenuCanvas`, `rvGEWorkspace`), the menu editor's Scripts pane (`UDMenuScriptsController`) |
 | **Interfacer** turns objects into what a person or another program sees, and back | `UQEditorHost` (an editor in a UDCode tab), `UQSourceDocument`, `UQDeclDocument`, `UQPakDocument` (UDCode's documents), `UDDeclIncrementalStore` (Core Data over the decl manager), the timelines (`UDFXTimelineView`, `UDEffectTimelineView`), `UDEffectStageView`, the typed inspectors' views (`UDInspectorColumnView` and its groups, rows, fields, wells, pop-ups and check boxes; the effect editor's and the menu editor's) |
 
 ## Where a responsibility goes
@@ -167,9 +167,26 @@ added beside it, by the same rules.
   Academy's type, style, textalign…), so an editor writes the name there.
 - **Decides (class):** which dialect a game's file is read in (`ui_mp/`,
   `ui/jamp/`: multiplayer's).
+- **Knows (`UDMenuScriptCommands`):** what its script commands take (each
+  argument's name and kind, read from the Script_* functions), the
+  commands its game's UI_RunMenuScript takes after `uiScript`, the cvars
+  its game registers (ui, cgame, game, engine; their defaults), which
+  keywords hold scripts: the tables `Scripts/gen-menu-game-tables.py`
+  writes from the games' sources (`UDMenuGameTables.inc`), not by hand.
+- **Decides:** which command a statement runs (a `uiScript` one, the
+  game's).
 - **Collaborates with:** nothing; the menus, items, sources and displays ask
   it. Where a keyword's or command's function differs between games, the
   method asks its dialect (`-is:`) and does each game's.
+
+### Menu script (`UDMenuScript`, `UDMenuScriptStatement`)
+- **Knows:** a script keyword's block as its dialect splits it into
+  statements (`;` anywhere for the precompiler's, a `;` word alone for
+  COM_ParseExt's), each statement's words and where they are.
+- **Does:** a statement replaced, added, taken out or moved as text that
+  keeps the block's layout (its lines, its indentation, its comments, a
+  `;` left as the file has them).
+- **Collaborates with:** `UDMenuDialect` (how it splits).
 
 ### Menu display and source (`UDMenuDisplay`, `UDMenuSource`; ui_shared.c, ported)
 - **Knows (display):** its dialect and module, the menus loaded from a list
@@ -266,9 +283,28 @@ added beside it, by the same rules.
   text, where they go in the file and reading them are the display's and
   the menu's (`UDMenuEditing`); the type's word, name or number, the
   dialect's.
+  Cvars are picked from those the game registers and those the menus
+  name; an item's cvarTest condition (enableCvar … hideCvar, the one read
+  last counts) and a Multi's choices (cvarStrList, cvarFloatList) are
+  lists, the keyword written and the others of its kind taken out.
 - **Collaborates with:** `UDMenuPlayer`, `UDMenuCanvas`, `UDMenuDisplay` and
   its windows (their keywords, their edits), `UDMenuDialect` (which
-  keywords, which words), the inspector's views.
+  keywords, which words, which cvars), the Scripts pane's controller, the
+  inspector's views.
+
+### Menu scripts pane (`UDMenuScriptsController`)
+- **Does:** shows the chosen window's events (the script keywords it has,
+  those it may add), the chosen event's statements, and the chosen
+  statement's arguments, a field each named and typed as its command reads
+  it, with a picker for an item, a menu, a cvar, a sound, a shader or a
+  colour; turns an event added or taken out, a statement added (the menu
+  system's commands, the game's after `uiScript`), edited, dragged or taken
+  out into the keyword's new value.
+- **Decides:** nothing of the file: the statements' text is
+  `UDMenuScript`'s, the commands and their arguments the dialect's.
+- **Collaborates with:** the menu editor (`UDMenuScriptsEditing`: a
+  keyword's value read and written, one Undo each), `UDMenuScript`,
+  `UDMenuDialect`, `UDReferencePicker`.
 
 ### Typed inspectors' views (`UDInspectorColumnView`, `UDInspectorGroupView`, `UDInspectorRowView`, `UDInspectorListView`, `UDInspectorValueField`, `UDInspectorColorWell`, `UDInspectorPopUpButton`, `UDInspectorFlagButton`)
 - **Know:** what they show, as the XIB says (user-defined attributes): a

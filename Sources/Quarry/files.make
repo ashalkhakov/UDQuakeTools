@@ -65,6 +65,7 @@ QUARRY_OBJC_FILES = \
     MenuEditor/UDMenuView.m \
     MenuEditor/UDMenuCanvas.m \
     MenuEditor/UDMenuEditorViewController.m \
+    MenuEditor/UDMenuScriptsController.m \
     EffectEditor/UDEffectTimelineView.m \
     EffectEditor/UDEffectStageView.m \
     EffectEditor/UDEffectEditorViewController.m \

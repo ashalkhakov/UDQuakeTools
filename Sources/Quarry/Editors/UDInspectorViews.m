@@ -87,11 +87,17 @@ static id UDInspectorEnclosing(NSView *view, Class viewClass) {
 
 @implementation UDInspectorValueField {
     NSString *_basePlaceholder;
+    NSString *_baseToolTip;
 }
 
 - (NSString *)basePlaceholder {
     if (_basePlaceholder == nil) _basePlaceholder = [[(NSTextFieldCell *)self.cell placeholderString] copy] ?: @"";
     return _basePlaceholder;
+}
+
+- (NSString *)baseToolTip {
+    if (_baseToolTip == nil) _baseToolTip = [self.toolTip copy] ?: @"";
+    return _baseToolTip;
 }
 
 - (NSInteger)part {

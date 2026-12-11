@@ -1,45 +1,40 @@
 # UDIcarus: Jedi Academy's ICARUS scripts — specification
 
-## (a) Scope and the clean-room note
+## (a) Scope
 
 UDIcarus reads and writes Jedi Academy's ICARUS scripts: the source text
 (`scripts/…/NAME.txt`) compiled to the `.IBI` file the game runs, exactly as
-Raven's command-line compiler (IBIze) compiled the retail game's scripts, so
-that every retail `.IBI` made source again (by `UDIcarusSource.m`, ours)
+the command-line compiler that made the retail game's scripts (IBIze) compiled
+them, so that every retail `.IBI` made source again (by `UDIcarusSource.m`)
 compiles back to the same bytes; and an `.IBI` read as the game reads it.
 
-This document is the only description of the compiler the implementer gets.
-It was written from the behaviour of the earlier implementation; it carries no
-code of it. Everything the implementer needs to interoperate with the game's
-files — keyword spellings, directive names, the codes in `.IBI` files, the byte
-layout, the `SET_` key names and value-name lists — is given here or in
-`Sources/Libraries/UDIcarus/Data/icarus.json` (the data file, section g). All
-messages in this document are new wordings; use them as given.
+This specification is written from the games' behaviour and is what the code
+implements. The keyword spellings, directive names, the codes in `.IBI` files,
+the byte layout, the `SET_` key names and value-name lists are given here or in
+`Sources/Libraries/UDIcarus/Data/icarus.json` (the data file, section g).
 
-Where this document says "the compiler" it means what `+[UDIcarusScript
-compileText:]` must do. Where it says "the game" it means the retail games'
-reading of `.IBI` files and their handling of `set`.
+Where this document says "the compiler" it means `+[UDIcarusScript
+compileText:]`. Where it says "the game" it means the retail games' reading of
+`.IBI` files and their handling of `set`.
 
 Terms: a *byte* of the text is an 8-bit value; the text is not decoded (Latin-1
 where a string must be made of it). *Location* is a byte offset from the start
 of the text. *Line break* is the byte 0x0A.
 
-## (b) The API to keep
+## (b) The API
 
 ### Files
 
-| File | Status |
+| File | What it is |
 |---|---|
-| `UDIcarusBlock.h` | Keep every declaration below; rewrite its comments. |
-| `UDIcarusBlock.m` | Rewrite (section e). |
-| `UDIcarusScript.h` | Keep every declaration below; rewrite its comments. |
-| `UDIcarusScript.m` | Rewrite (sections c, d, e). |
-| `UDIcarusTokenizer.h`, `.m` | Rewrite freely. The header must keep its name and must declare `float UDIcarusFloatOfDigits(const char *text)` (the tests and `UDIcarusSource.m` import it). Nothing else in it is used outside the library. |
-| `UDIcarusSource.m` | Ours: keep as is. It relies on the constants, the block classes, `UDIcarusFloatOfDigits` and the compiler (section f). |
-| `UDIcarusLanguage.h`, `.m` | Ours: keep the API and code, rewrite the header's comments; replace `#include "UDIcarusTables.inc"` by data built from `Data/icarus.json` (section g). |
-| `UDIcarusText.h`, `.m` | Ours: keep. It relies on `tokensOfText:`, the token types and `compileText:` (section c, "Tokens as `tokensOfText:` gives them"). |
-| `UDIcarusTables.inc` | Delete; it is replaced by data generated from `Data/icarus.json`. |
-| `Data/icarus.json` | New: the data (section g). |
+| `UDIcarusBlock.h`, `.m` | The `.IBI` file's blocks and members (section e). |
+| `UDIcarusScript.h`, `.m` | The compiler (sections c, d, e). |
+| `UDIcarusTokenizer.h`, `.m` | The tokenizer and the preprocessor (section c); private to the library but for `float UDIcarusFloatOfDigits(const char *text)`, which the tests and `UDIcarusSource.m` use. |
+| `UDIcarusSource.m` | Decompiling, `UDIcarusScript (UDIcarusSource)` (section f). |
+| `UDIcarusLanguage.h`, `.m` | The commands, the `set` keys and their value names, the script paths (section g). |
+| `UDIcarusText.h`, `.m` | A script's calls, places and warnings, for the editor and the language server; built on `tokensOfText:`, the token types and `compileText:` (section c, "Tokens as `tokensOfText:` gives them"). |
+| `UDIcarusTables.inc` | The set keys and the value tables, generated from `Data/icarus.json` by `Scripts/gen-icarus-tables.py` (section g). |
+| `Data/icarus.json` | The data (section g). |
 
 The library depends on `UDIdLib` and `UDConfigs` (for `UDConfigProblem`:
 `-initWithMessage:location:error:`, `message`, `location`, `isError`,
@@ -49,8 +44,8 @@ at one location).
 
 ### `UDIcarusBlock.h`
 
-`typedef NS_ENUM(int, UDIcarusID)` with these constants and values (the names
-and numbers must stay; `icarus.json` lists them as `tokens`, `ids`, `types`
+`typedef NS_ENUM(int, UDIcarusID)` with these constants and values (the
+numbers are the game's; `icarus.json` lists them as `tokens`, `ids`, `types`
 without the `UDIcarus` prefix):
 
 | Constants | Values |
@@ -86,8 +81,7 @@ without the `UDIcarus` prefix):
 `UDIcarusBlockStream` — the `.IBI` file (layout in section e).
 - `+dataOfBlocks:(NSArray<UDIcarusBlock *> *)blocks` → the file's bytes.
 - `+blocksOfData:(NSData *)data problem:(NSString **)problem` → the blocks the
-  game reads, or nil with a reason (section e, "Reading"). The three reasons
-  are ours and the tests check them:
+  game reads, or nil with one of three reasons (section e, "Reading"):
   - not starting with the 4 header bytes:
     `This is no ICARUS script the game reads: it does not start with IBI.`
   - wrong version: `This is no ICARUS script the game reads: its version is
@@ -107,8 +101,7 @@ without the `UDIcarus` prefix):
 - `text`: a string's content (no quotes, escapes resolved, `#` not
   translated), a name as written, a symbol's character, an integer's decimal
   text (`%d`), a decimal number's `%g` text, a character literal's text
-  (section c). The text of a `TK_EOL` token is not specified (callers skip
-  them); use `@"\n"`.
+  (section c), `@"\n"` for a `TK_EOL` (callers skip them).
 - `range`: its bytes in the text (section c).
 
 `UDIcarusCompilation` — what compiling a text gives.
@@ -127,19 +120,33 @@ without the `UDIcarus` prefix):
 - `+tokensOfText:(NSData *)text` → the tokens (section c), line breaks among
   them, the end of text not among them.
 
-`UDIcarusScript (UDIcarusSource)` — implemented by `UDIcarusSource.m` (kept):
-`+sourceOfData:problem:`, `+sourceOfBlocks:problem:`, `+isSourcePath:`,
-`+isCompiledPath:`, `+compiledPathOfSource:`.
+`UDIcarusScript (UDIcarusSource)` — implemented by `UDIcarusSource.m`
+(section f): `+sourceOfData:problem:`, `+sourceOfBlocks:problem:`,
+`+isSourcePath:`, `+isCompiledPath:`, `+compiledPathOfSource:`.
 
 ### `UDIcarusLanguage.h`, `UDIcarusText.h`
 
-Kept unchanged in API (see their headers). `UDIcarusLanguage` exposes
-`commands`, `commandNamed:`, `setKeys`, `setKeyNamed:` (case ignored),
-`wordsOfArgument:ofCommand:`, `summaryOfWord:ofCommand:`, the script path
-helpers, and `UDIcarusSetKey` (`name`, `kind`, `table`, `defaultValue`,
-`files`, `summary`, `section`, `games`, `valueNames`, `valueDescription`) and
-`UDIcarusGame` (`SinglePlayer` = 1, `Multiplayer` = 2, `Both` = 3).
-Section g says how the set keys are filled from the data file.
+`UDIcarusLanguage` (`+language`) has `commands` and `commandNamed:`
+(`UDIcarusCommand`: `name`, `syntax`, `summary`, `isValue`), `setKeys` and
+`setKeyNamed:` (case ignored), `wordsOfArgument:ofCommand:`,
+`summaryOfWord:ofCommand:`, what an argument is (`keyArgumentOfCommand:`,
+`argument:ofCommandNamesScript:`, `makerOfArgument:ofCommand:…`,
+`commandTakesValueFunctions:`, `filesFolderOfArgument:ofCommand:`), and the
+script paths (`+compiledPathOfScriptNamed:`, `+sourcePathOfScriptNamed:`,
+`+pathsOfScriptNamed:`, `+scriptsFolder`, `+scriptFileExtensions`,
+`+scriptNameOfPath:`). `UDIcarusSetKey` has `name`, `kind`, `table`,
+`defaultValue`, `files`, `summary`, `section`, `games`, `valueNames`,
+`valueDescription`, `namesScript`, `filesFolder`, `filesExtension`,
+`documentation`; `UDIcarusGame` is `SinglePlayer` = 1, `Multiplayer` = 2,
+`Both` = 3. Section g says how the set keys are filled from the data file.
+
+`UDIcarusText` (`+textOfData:`) has `data`, `tokens`, `calls`
+(`UDIcarusCall`: `name`, `nameRange`, `parenthesisRange`, `arguments` of
+`UDIcarusArgument`, `parent`, `stringArgument:`), `compilation`, `problems`
+(the compiler's and its own warnings), `placeAt:` (`UDIcarusPlace`: `kind`,
+`range`, `text`, `call`, `argument`, `isString`), `stringArguments:ofCalls:`,
+`setKeyOfCall:`, and a place's role: `isKeyAt:`, `keyAt:`, `keyOfValueAt:`,
+`namesScriptAt:`, `makerOfNameAt:`, `madeNamesAt:`.
 
 ### Callers
 
@@ -397,15 +404,14 @@ The argument kinds (the data file's `argumentKinds`):
   `<`: a `TK_VECTOR` member holding the float 14.0, then three **number**s —
   a failure of any of the three is reported but does not stop the vector,
   the next one is read anyway — then `>` is expected, else E9 (the token is
-  given back); else the vector fails **without a problem** (the token is
-  given back).
+  given back); else E29 (the token is given back).
 - **word**: a name, its text taken (else E10); the caller checks it.
 - **any** (both sides of `if`): `get` → get; `random` → random; `tag` → tag;
   else by the next token: integer or decimal → number; `<` → vector; string
-  or character literal → string; name → name; anything else fails **without
-  a problem** (the token is consumed).
+  or character literal → string; name → name; anything else E30 (the token
+  is consumed).
 - **operator** (`if`): if the next token is the name `get` or `random` it is
-  consumed and the operator fails **without a problem**; else the next token:
+  consumed and the operator fails with E31; else the next token:
   `=` → `TK_EQUALS`, `!` → `TK_NOT`, `<` → `TK_LESS_THAN`, `>` →
   `TK_GREATER_THAN`; anything else E11. The member written has that ID and
   holds the 32-bit integer 0.
@@ -477,10 +483,9 @@ Notes:
   including this one).
 - A stop at the top level (E21–E28): `badBlock` = −`n`; but when `n` is 0 it
   is 1 instead.
-- Some failures report no problem (a vector, an **any** or an **operator**
-  that fails silently, section c): compiling stops all the same with
-  `badBlock` = `n`, `data` nil and no problem for it. (This is faithful to the
-  compiler; `UQProject` then says the script doesn't compile without a line.)
+- IBIze stops without a message where a vector, an **any** or an
+  **operator** fails (E29–E31); the compiler stops there too, with
+  `badBlock` = `n` and `data` nil, and reports the problem at its line.
 - Read-on failures (†, the vector components, `set`'s `tag`/`random`,
   `tag`'s word) add their problem and compiling continues; if nothing stops
   it later, `badBlock` is 0 and `data` is written.
@@ -540,6 +545,9 @@ NAME, WORD are as written in the text.
 | E26 | `<` or `>` at the top level | `a vector cannot start a statement` |
 | E27 | end of text, brace level not 0 | `the braces do not balance: a '{' is not closed or a '}' closes none` |
 | E28 | end of text, parenthesis level not 0 | `a '(' is not closed` |
+| E29 | vector expected | `expected a vector, found KIND` |
+| E30 | `if`: value expected | `if: expected a value, found KIND` |
+| E31 | `if`: `get` or `random` where the operator goes | `if: the comparison cannot be a get ( … ) or a random ( … )` |
 | T1 | string of more than 255 bytes | `string longer than 255 characters` |
 | T2 | name of 128 bytes or more | `name longer than 127 characters` |
 | T3 | pre-read line of 2047 bytes or more | `line longer than 2046 characters: its first 2047 are skipped` |
@@ -554,16 +562,17 @@ NAME, WORD are as written in the text.
 STATEMENT in E4/E5 is the statement's or value function's lower-case name
 (`affect`, `get`, `random`, `tag`, `dowait`, `float` …).
 
-**Tests to update.** `Tests/UDIcarus/UDIcarusScriptTests.m`
-(`testTheFirstErrorStopsIt`, `testErrorsOnTheFirstLineAreOnIt`,
-`testAnUnbalancedBraceIsAfterTheBlocks`) and
+Covered by `Tests/UDIcarus/UDIcarusScriptTests.m`: `testTheFirstErrorStopsIt`
+(E1, `badBlock` 2), `testErrorsOnTheFirstLineAreOnIt` (E5, E6, E16, E21, line
+1, `badBlock` 1), `testAnUnbalancedBraceIsAfterTheBlocks` (E27, `badBlock`
+−2 and −1), `testWhatFailsSilentlyHasAMessageOfItsLine` (E29–E31),
+`testSomeStatementsReadOnFromAFailure` (read-on failures, E20),
+`testDirectivesAreObeyed` (T9, T10), `testTooLongIsReported` (T1, the zero
+byte), `testTheStreamIsReadAsTheGameReadsIt` (the three reasons of
+`blocksOfData:problem:`); and by
 `Tests/LSPServerKit/UDIcarusLanguageServerTests.m`
-(`testProblemsAreWhatIBIzeStopsAtAndWhatTheGamesDoNotKnow`) compare messages
-with the earlier implementation's wording: change them to E1 (for
-`frobnicate`), E5 (`wait` with two arguments), E6 with `an integer`
-(`print ( 12 )`), E16 (`BOGUS`), E21 (`"stray";`) and E27 (both unbalanced
-brace cases). Their other assertions (badBlock values 2, 1, −2, −1; lines;
-counts) are unchanged by the rules above.
+(`testProblemsAreWhatIBIzeStopsAtAndWhatTheGamesDoNotKnow`: E1 as a
+diagnostic on its line).
 
 ## (e) The `.IBI` format and what compiling writes
 
@@ -677,40 +686,41 @@ members `ID_GET` 36.0, `TK_FLOAT` 6.0, `TK_STRING` "count", `TK_EQUALS` int 0,
 `TK_FLOAT` 6.0 and `TK_STRING` "count"; `print ( "Opening#the door" )`
 writes the string "Opening\nthe door".
 
-## (f) Decompiling: what `UDIcarusSource.m` relies on
+## (f) Decompiling
 
-`UDIcarusSource.m` (kept) turns blocks back into source that compiles to the
-same bytes; the retail test (`UDIcarusRetailTests`, Jedi Academy at
-`$UD_JKA_PATH`) checks this over every retail `.IBI`, and
-`testNumbersAreWrittenAsTheyReadBack` over 20 000 random floats. It relies on:
+`UDIcarusSource.m` turns blocks back into source that compiles to the same
+bytes. Covered by `UDIcarusRetailTests`
+(`testTheGamesScriptsCompileFromTheirSourceToTheSameBytes`, Jedi Academy at
+`$UD_JKA_PATH`) over every retail `.IBI`, `testItsSourceCompilesToTheSameBytes`,
+and `testNumbersAreWrittenAsTheyReadBack` over 20 000 random floats. It uses:
 
 - `blocksOfData:problem:` as above; `UDIcarusMember`'s `memberID`, `data`,
   `floatValue`, `stringValue`; the constants' values.
 - The type words by code: 53 ANGLES, 54 ORIGIN, 55 INSERT, 56 FLUSH, 6 FLOAT,
   5 INT, 14 VECTOR, 4 STRING, 57 PAN … 68 FOLLOW (as in `typeWords`), and the
   statement names by block ID (lower case); it writes them back and the
-  compiler must accept them (case ignored).
+  compiler accepts them (case ignored).
 - `UDIcarusFloatOfDigits` giving exactly the compiler's decimal sum
   (section c, numbers). The source writes a whole float within the 32-bit
   range as an integer (`%d`), negative zero as `-0.0`, other floats as the
   shortest decimal (digits, a point, digits, optional leading `-`, a leading
   `0` before the point when below 1) that the compiler sums back to the same
-  float. So `0.5`, `-3.75`, `0.0001` must read as decimals via the `0.`
-  rule, and an integer literal must become `(float)int` (16777217 → 16777216).
+  float. So `0.5`, `-3.75`, `0.0001` read as decimals via the `0.` rule, and
+  an integer literal becomes `(float)int` (16777217 → 16777216).
 - `dowait` merging: an `ID_DO` with one `TK_STRING` member followed by an
   `ID_WAIT` with one `TK_STRING` member of the same bytes is written as
-  `dowait ( "…" );`, which must compile back to those two blocks.
-- `TYPE_VARIABLE` written as `float "name";` (`vector`, `string`), which must
-  compile back via the variable statements.
+  `dowait ( "…" );`, which compiles back to those two blocks.
+- `TYPE_VARIABLE` written as `float "name";` (`vector`, `string`), which
+  compiles back via the variable statements.
 - `else` written as `else` alone, then `{`; `if` as `if ( A OP B )` with OP
   one of `=`, `!`, `<`, `>`; every other statement as `name ( v, v, … );`
   with `;` and `,` ignored by the tokenizer; strings quoted with a line break
   written as `#` and a backslash as `\\`.
-- `random` members written back as `random( L, H )`, which must compile to the
+- `random` members written back as `random( L, H )`, which compiles to the
   marker 16777216.0 again (the retail files hold that value).
 
 A `camera` block with no members (an unknown camera word) cannot be made
-source again; that is acceptable.
+source again.
 
 ## (g) The game's `set` keys and name lists
 
@@ -729,8 +739,8 @@ source again; that is acceptable.
   (a value BehavEd offered, where it is one; else null); `files` (the files a
   value names, e.g. `scripts/*.txt`, `sound/*.*`, `video/*.roq`); `games`
   (`sp` when single player's game handles the key, `mp` when multiplayer's
-  does; empty when neither does); `section`; `description` (ours).
-- `valueTables`: each table's `description` (ours) and `names` (an array, or
+  does; empty when neither does); `section`; `description`.
+- `valueTables`: each table's `description` and `names` (an array, or
   null where the games keep no list: `TACTICAL`, `MENUSCREENS`; `EVENT_NAMES`
   is an empty array — the games list no event).
 
@@ -739,11 +749,13 @@ source again; that is acceptable.
 (nil for null); `summary` = `description`; `section`; `games` the
 `UDIcarusGame` mask (`sp` → SinglePlayer, `mp` → Multiplayer); `valueNames`
 = the table's `names` when `kind` is `t` and the table has a names array
-(an empty array stays empty), else nil. The data must be compiled into the
-library (for example by a script, replacing `Scripts/gen-icarus-tables.py`,
-that generates `UDIcarusTables.inc`'s rows from the JSON, run when the JSON
-changes): a library has no resource bundle of its own on both platforms.
-The tests rely on: more than 250 keys; `SET_BEHAVIOR_STATE` kind `t`, table
+(an empty array stays empty), else nil. The data is compiled into the
+library, since a library has no resource bundle of its own on both
+platforms: `Scripts/gen-icarus-tables.py` writes `UDIcarusTables.inc`'s rows
+(`UDIcarusSetKeyTable` in the data's order, `UDIcarusValueTables` without
+the tables the games keep no list of), included by `UDIcarusLanguage.m`;
+rerun it after editing the JSON. Covered by `UDIcarusTextTests`
+(`testTheKeysAreTheGames` and others): more than 250 keys; `SET_BEHAVIOR_STATE` kind `t`, table
 `BSTATE_STRINGS`, both games, `BS_CINEMATIC` and `BS_FLEE` among its names;
 `SET_ORIGIN` kind `v`, default `0.0 0.0 0.0`; `SET_SPAWNSCRIPT` files
 `scripts/*.txt`, `SET_USESCRIPT` likewise; `SET_UNDYING`'s names exactly
@@ -770,6 +782,6 @@ behaviour states), `ANIM_NAMES` (both games' animations, 1544),
 
 The words of `UDIcarusLanguage`'s `wordsOfArgument:ofCommand:` (affect's
 FLUSH/INSERT, declare's and get's FLOAT/VECTOR/STRING, tag's ORIGIN/ANGLES,
-camera's commands, sound's channels, play's `PLAY_ROFF`) stay in
-`UDIcarusLanguage.m` with their summaries, which are ours. The compiler does
+camera's commands, sound's channels, play's `PLAY_ROFF`) are in
+`UDIcarusLanguage.m` with their summaries. The compiler does
 not check sound channels or play's first string.

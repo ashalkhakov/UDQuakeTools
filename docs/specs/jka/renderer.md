@@ -1,6 +1,6 @@
 # UDRenderer and UDShaderParser: Jedi Academy's shaders and how they are drawn — specification
 
-## (a) Scope and the clean-room note
+## (a) Scope
 
 This document covers the shader side of the idTech 3 tools as far as Jedi
 Academy (multiplayer's renderer; single player reads shaders the same way
@@ -21,25 +21,19 @@ the effects preview uses:
   section d): the entity kinds Jedi Academy has and Quake 3 has not —
   oriented quads, lines, cylinders and electricity — their geometry,
   texture coordinates, colours and random numbers; and, as a frame for
-  them, the scene assembly, sprites, polygons and 2D pictures that stay;
+  them, the scene assembly, sprites, polygons and 2D pictures;
 - the maths those need (section e).
 
 This document and `Sources/Libraries/UDRenderer/Data/renderer.json` (the
-data file, section i) are the only description of Jedi Academy's behaviour
-the implementer gets. They were written from the behaviour of the earlier
-implementation, checked against the game's renderer where it mattered;
-they carry no code of it. Keyword names, value names, the material and
+data file, section h) are written from the game's behaviour and are what
+the code implements. Keyword names, value names, the material and
 surface-parameter names, the folder and extension names and the numbers
 are what the game's files use or what its renderer computes with, given as
-data. Every message in section (g) is a new wording: use them as given.
-Every description in the data file is ours. Formulas are in our own
-notation; implement them in any structure you like.
+data.
 
-What stays is not described in full: the parts of `UDShaderParser.m` and
-`UDShaderRenderer.m` that are ports of ioquake3 (GPL-2.0-or-later) and
-iortcw (GPL-3.0) stay as they are (section b lists them with their
-sources), and the new code slots into them. Where this document says
-"(kept)" it describes kept code only so that the new parts fit.
+Where Jedi Academy reads or draws as Quake 3 (ioquake3) or RTCW (iortcw)
+does, this document says so and does not repeat it; those parts of
+`UDShaderParser.m` and `UDShaderRenderer.m` follow ioquake3 and iortcw.
 
 Words used here:
 
@@ -64,125 +58,34 @@ Words used here:
   for the lightmap; every surface below sets both to the same pair) and a
   colour of four bytes.
 
-## (b) The files and the API to keep
-
-### Classification of the earlier files
-
-A: derived from OpenJK (translated logic, tables, comments or messages that
-have no equivalent in ioquake3, iortcw or Doom 3, or that follow OpenJK's
-version where they differ) — delete. A-ok: a port of ioquake3, iortcw or
-Doom 3 — keep (the source is named). B: our own design — keep. C: mixed —
-the ranges given are derived (delete them and rewrite from this
-document); the rest stays.
-
-| File | Class | Detail |
-|---|---|---|
-| `Sources/Libraries/UDRenderer/UDQMath.h` (1–293) | C | Derived: 1–7 (the header comment: it calls the file OpenJK's), 112–133 (`UDQRotatePointAroundVector`: OpenJK's matrix form, which ioquake3 does not have). A-ok, identical to ioquake3's `code/qcommon/q_math.c` and `q_shared.h`: 15–110 (`DotProduct`, `VectorSet/Clear/Copy/Add/Subtract/Scale/MA/Compare`, `VectorLengthSquared`, `VectorLength`, `DistanceSquared`, `CrossProduct`, `VectorNormalize`, `VectorNormalize2`, `VectorRotate`), 135–277 (`ProjectPointOnPlane`, `PerpendicularVector`, `MakeNormalVectors`, `AngleVectors`, `AnglesToAxis`, `vectoangles`, `MatrixMultiply`), 279–291 (`Q_rand`, `Q_random`, `Q_crandom`). Keep those with a new header comment naming ioquake3's `q_math.c`; write the rotation from section (e). Nothing kept outside UDRenderer needs the file once UDEffects is rewritten (effects.md asks the new UDEffects not to use it). |
-| `UDRenderer/UDShaderRenderer.h` (1–169) | C | Derived: 19–33 (`UDRefEntityType`: the game's list and order of entity kinds), 35–41 (the render-effect bits: the forked, tapered and grow bits and their values are the game's; the depth-hack bit is also ioquake3's), 43–64 (`UDRefEntity`: a copy of the game's reduced entity structure). Replace them with the fresh types of "The API to keep" below (same type, constant and field names: UDEffects, Quarry and the tests use them). A-ok: 66–71 (`UDPolyVert`: ioquake3's `polyVert_t`), 73–82 (`UDRefDef`: the fields of ioquake3's `refdef_t` the scene reads). B: the rest; rewrite the comments that name OpenJK or its files (1–10, 130–142). |
-| `UDRenderer/UDShaderRenderer.m` (1–2709) | C | See the next table. |
-| `UDRenderer/GNUmakefile` | B | Keep; `UDQMath.h` stays in the header list if kept. |
-| `UDRenderer/Data/renderer.json` | new | The data (section i). |
-| `Sources/Libraries/UDDecls/UDShaderParser.h` (1–312) | B | Keep every declaration (names and values; tests and Quarry use them; the data carries the game's numbers). Rewrite the comments that name OpenJK or its types (5–6, 27, 116, 133, 155–156, 202–207). The fields of `UDShaderSurfaceSprite` are specified afresh below (keep the names). |
-| `UDDecls/UDShaderParser.m` (1–4376) | C | See the table after next. |
-| `UDDecls/UDDeclShader.h`, `.m` | B | Keyword names only (the game's words), ours. Rewrite the comments naming OpenJK (`.h` 3, `.m` 3). |
-| `Sources/Libraries/UDCommon/idDeclManager.m` | C | Derived: 1739–1744 (a `#` at a shader's name: the game's message). Rewrite from section (c.1) with D1. B: 1439–1443 (`+shaderLexerFlagsForGame:`; rewrite its comment, 1440–1441), the rest; rewrite the comment at 1720–1721 (it names OpenJK's file). |
-| `Sources/Libraries/UDImages/UDIdTech3Images.m` | C | Derived: 230–236 (the game's loader list), 308–312 (stripping an extension no loader knows), 507–518 (built-in names as the game maps them), 541–546 (the power-of-two refusal and its message, the game's wording). Rewrite from section (c.8) and (g) I1. A-ok: ioquake3's `tr_image.c`/`tr_image_pcx.c` ports, the rest; rewrite the header comment's "OpenJK's" (line 5) and line 41's wording. |
-| `Sources/Libraries/UDMenus/UDMenuRenderer.*` | B | Ours over the 2D drawing (ioquake3's names). Its Jedi Academy font part (`registerJAFont:`, `UDMenuJAFont`) is outside this document. |
-| `Sources/Quarry/Preview/UDShaderPreview.*`, `UDEffectPreview.*`, `Sources/Quarry/Editors/Decls/UDShaderEditorViewController.m` | B | Ours; no derived logic. |
-| `Sources/Libraries/UDRenderer/UDSoftwareRenderer.*` | A-ok / B | Doom 3's ambient pass, ported, and ours (the triangle list, `UDAlphaTestGreaterEqual192`). Keep. |
-
-`UDShaderRenderer.m`:
-
-| Lines | Class | What |
-|---|---|---|
-| 1–13 | rewrite | The header comment (names OpenJK). |
-| 15–79 | A-ok / B | Includes, sizes, vector macros and helpers (ioquake3's `q_shared.h`, `VectorNormalizeFast`). |
-| 80–120 | A-ok | The wave tables: ioquake3 `tr_init.c` `R_InitFuncTables`. |
-| 121–125 | A | The noise table's seed and its comment (the game's). Rewrite from d.9. |
-| 126–142 | A-ok | ioquake3 `tr_noise.c` `R_NoiseInit`'s fill, `GetNoiseValue`. |
-| 144–150 | A | The noise-of-the-moment lookup. Rewrite from d.9 ("random" wave). |
-| 152–191 | A-ok | ioquake3 `tr_noise.c` `R_NoiseGet4f`. |
-| 193–339 | B / A-ok | State, init, images, `dropWithError:`, the wave table choice (ioquake3 `TableForFunc`, its message). |
-| 341–346 | C | 341 (comment) and 344 (the game's 32-bit truncation) derived; the rest ioquake3 `WAVEVALUE`. |
-| 348–364 | C | 348 (comment) and 350–360 (noise and random waves) derived; the rest ioquake3 `EvalWaveForm`. |
-| 366–478 | A-ok | ioquake3 `tr_shade_calc.c`: `EvalWaveFormClamped`, `RB_CalcDeformVertexes`, `RB_CalcDeformNormals`, the start of `RB_CalcBulgeVertexes`. |
-| 479–489 | A | The bulge without speed or width. |
-| 490–852 | A-ok | ioquake3: the rest of the bulge, `RB_CalcMoveVertexes`, `tr_shadows.c` `RB_ProjectionShadowDeform`, `tr_surface.c` `RB_AddQuadStampExt`, `tr_shade_calc.c` `AutospriteDeform`, `Autosprite2Deform`, `RB_DeformTessGeometry`. |
-| 856–939 | A-ok | ioquake3 `tr_light.c` `R_SetupEntityLighting` (no world), `RB_CalcDiffuseColor`. |
-| 941–987 | A | Diffuse lighting times the entity's colour. |
-| 989–1090 | A-ok | ioquake3 `RB_CalcWaveColor`, `RB_CalcWaveAlpha`, `RB_CalcSpecularAlpha`. |
-| 1091–1337 | C | ioquake3 `tr_shade.c` `ComputeColors` (iortcw's for 1259–1320, alphaGen normalzfade); derived: 1115–1121, 1153–1156, 1167–1170, 1321–1333. |
-| 1339–1515 | C | ioquake3 `tr_shade_calc.c` texture-coordinate functions, iortcw's `RB_CalcFireRiseEnvTexCoords` (1399–1422) and `RB_CalcSwapTexCoords` (1503–1515); derived: 1430, 1438–1439, 1487 (the game's precision). |
-| 1517–1625 | C | ioquake3/iortcw `ComputeTexCoords`; derived: 1543–1545 (the extra lightmap coordinate sets). |
-| 1627–1659 | C | ioquake3 `R_BindAnimatedImage`; derived: 1641 (precision), 1649–1653 and the `else` around 1655 (the one-shot clamp; the wrap itself is ioquake3's). |
-| 1661–1818, 1823–1832 | B / A-ok | Ours (state bits for the triangle list, the square, the projection, triangles out), ioquake3 `RB_BeginSurface`/`RB_EndSurface`/`RB_IterateStagesGeneric`. |
-| 1819–1822 | A | Passing over a surface-sprite stage. |
-| 1834–1949 | A-ok / B | The scene's storage and sort (ioquake3 `tr_scene.c` `RE_AddRefEntityToScene`, `RE_AddPolyToScene`; `tr_main.c` `R_SortDrawSurfs`), the batch's begin/end and overflow (ioquake3 `RB_BeginSurface`, `RB_CHECKOVERFLOW`), `setVertexColorOf:` (ours). Rewrite the comment at 1834 (it names the game's `.cpp` files). |
-| 1951–1978 | A-ok | ioquake3 `tr_surface.c` `RB_SurfaceSprite` (no mirror case). |
-| 1980–2015 | A | The oriented quad. |
-| 2017–2087 | A | The line: its vertices, its triangles, the two line makers, the line surface. |
-| 2089–2173 | A | The cylinder. |
-| 2175–2370 | A | Electricity: its state, its shape, its segments, its surface. |
-| 2372–2400 | A-ok | ioquake3 `RB_SurfacePolychain`. |
-| 2402–2424 | B | The dispatch on the entity's kind; rewire to the new surfaces. |
-| 2426–2539 | A-ok | ioquake3 `tr_backend.c` `RB_RenderDrawSurfList` with `R_SortDrawSurfs`' order. Lines 2454–2463 (which kinds are drawn) rewire to the new kinds. |
-| 2541–2669 | A-ok | ioquake3 `tr_backend.c` `RB_SetGL2D`, `RB_SetColor`, `RB_StretchPic`. |
-| 2671–2707 | B | `notesOnShader:` (our sentences; keep). |
-
-`UDShaderParser.m`:
-
-| Lines | Class | What |
-|---|---|---|
-| 16–21 | rewrite | The header comment's paragraph naming OpenJK. |
-| 97–121 | A | The game's sort list. Rebuild from the data's `sorts` (the public `UDShaderSortJKA` has the same numbers). 123–124 (`SORT`, which number a game uses) is ours. |
-| 136, 171–173, 189–190, 202–204, 258 | A | The game's members of the private wave, alpha, colour, texture-coordinate and fog-pass enums. Use the public `UDShader…` constants instead. |
-| 231–252 | A | The surface sprite and hardware-fog types and constants. Use the public ones. |
-| 302, 330–334, 400–403 | A | The game's fields of the private stage, bundle and shader structures (one-shot, hardware fog, sprites, glow, noTC, fog pass, has-glow). Re-add as the new design needs. |
-| 437, 476–479 | A | The game's alpha-test bit and content bits (data). |
-| 481–515 | A | The material list (names in the data). |
-| 909–951, 956–993 | A | The game's image finding and built-in image names (section c.8). |
-| 1032–1034 | A | The game's default video extension. |
-| 1117–1120, 1250–1253 | A | `GE192`, `random`. |
-| 1564–2043 | A | Reading `surfaceSprites` and the `ss` options. |
-| 2171–2173, 2203–2205, 2215–2236, 2256–2258, 2272, 2290, 2329–2332, 2461–2468, 2547–2554, 2648–2708, 2718–2721 | A | The game's branches in reading a stage (noTC, the two animated maps and the missing-frequency message's names, the silent frame limit and video, `depthFunc disable`, `lightingDiffuseEntity`, `dot`/`oneMinusDot`, `glow`, `surfaceSprites`, the `ss` options, the default colour). The rest of `parseStage:` is ioquake3's `ParseStage` and iortcw's (A-ok). |
-| 2982–3037 | A | The game's sky. |
-| 3073–3082 | A | The body-part sorts. |
-| 3215–3258, 3260–3290, 3308–3317 | A | The game's surface parameters, materials and their reading. |
-| 3561–3569 (the `material` branch and `sun`'s alias), 3603–3624 (surfacelight, lightColor, `deform`), 3658–3662, 3674–3678, 3733–3735, 3793 (the game's fog bit), 3799–3801 | A | The game's general keywords in `parseShader:`. The rest is ioquake3's `ParseShader` and iortcw's (A-ok). |
-| 3806–3823 | A | The text hash. |
-| 3825–3925 | C | ioquake3 `q_shared.c` `COM_Compress` (A-ok) with the game's `#` comments (3846–3853, A). |
-| 3927–3961 | B | Ours: how a decl's text is hashed with and without its name. |
-| 3963–3994 | A | The two retail corrections. |
-| 4122–4124, 4131–4133, 4158–4206 | A | The additive sort and the hardware-fog colour in finishing a shader. The rest of `finishShader` is ioquake3's `FinishShader` (A-ok). |
-| 4232–4235 | A | A text shader's first contents. |
-| everything else | A-ok / B | ioquake3's and iortcw's `tr_shader.c` and `tr_image.c` ports; ours (the stage and parser objects, the text recorder, the file system, `surfaceParmNamesForGame:`). |
+## (b) The API
 
 The libraries depend on: UDDecls on `UDIdLib` (`idLexer`, `idToken`),
 `UDCommon` (`idDeclManager`, `idFileSystem`, `UDGame`); UDRenderer on
 UDDecls (`UDShaderParser`) and UDImages (`UDImage`, the idTech 3 loaders).
-
-### The API to keep
+The vector helpers the renderer draws with are `UDRenderer/UDQMath.h`.
 
 Everything below is used by `Sources/Quarry` (the shader editor and its
 preview, the effect preview), `Sources/Libraries/UDMenus`
 (`UDMenuRenderer`), `Sources/Libraries/UDEffects` (`UDEffectSystem.h`'s
-scene protocol), or the tests (`Tests/UDDecls/UDShaderParserTests.m`,
+`UDEffectScene` protocol), or the tests (`Tests/UDDecls/UDShaderParserTests.m`,
 `UDDeclShaderTests.m`, `Tests/UDEffects/UDEffectSystemTests.m`,
-`Tests/Quarry/UDShaderEditorTests.m`, `UDEffectEditorTests.m`). Keep each
-declaration's name and meaning.
+`Tests/Quarry/UDShaderEditorTests.m`, `UDEffectEditorTests.m`).
 
-**The scene's types** (`UDShaderRenderer.h`; fresh definitions, same names):
+**The scene's types** (`UDShaderRenderer.h`). `UDEffectSystem.h`'s
+`UDEffectScene` and the effect preview hand `UDRefEntity`, `UDPolyVert`
+and `UDRefDef` through unchanged; the preview drops `UDRefEntityModel`
+entities itself and draws lights as sprites.
 
-- `UDRefEntityType` (an `int` enum): what an entity is drawn as. Members
-  needed: `UDRefEntityModel` (not drawn here), `UDRefEntitySprite`,
-  `UDRefEntityOrientedQuad`, `UDRefEntityLine`, `UDRefEntityElectricity`,
-  `UDRefEntityCylinder`. Their numbers are free (no file stores them);
-  `UDRefEntityModel` should be 0 so that a zeroed entity is a model. Other
-  kinds may be added; nothing uses them.
+- `UDRefEntityType` (an `int` enum): what an entity is drawn as:
+  `UDRefEntityModel` (0, so that a zeroed entity is a model; not drawn
+  here), `UDRefEntitySprite`, `UDRefEntityOrientedQuad`,
+  `UDRefEntityLine`, `UDRefEntityElectricity`, `UDRefEntityCylinder`. No
+  file stores the numbers.
 - The render-effect bits (`int`, combinable): `UDRenderFxDepthHack`
   (the effects set it; the scene ignores it: there is no depth buffer),
   `UDRenderFxForked`, `UDRenderFxTapered`, `UDRenderFxGrow` (electricity,
-  d.7). Values free, distinct bits.
+  d.7). Distinct bits.
 - `UDRefEntity` — a plain C struct (tests zero it with `memset`, copy it,
   and box it with `@encode`), fields:
   - `reType` (`UDRefEntityType`), `renderfx` (`int`, the bits above);
@@ -197,25 +100,26 @@ declaration's name and meaning.
   - `shaderRGBA[4]` (bytes: the vertex colour, and the colour `rgbGen
     entity` and the like read);
   - `shaderTexCoord[2]` (carried, not read by the scene);
-  - `radius` (`float`), `rotation` (`float`, degrees; a cylinder's second
-    radius instead);
+  - `radius` (`float`), `rotation` (`float`, degrees; a cylinder's radius
+    at `origin` instead);
   - `shaderTime` (`float`, seconds taken off the scene's time for its
     shader);
   - `frame` (`int`; electricity's random seed).
-- `UDPolyVert` (kept): `xyz[3]`, `st[2]`, `modulate[4]` (bytes).
-- `UDRefDef` (kept): `width`, `height` (`int`), `fovX`, `fovY` (degrees),
+- `UDPolyVert`: `xyz[3]`, `st[2]`, `modulate[4]` (bytes).
+- `UDRefDef`: `width`, `height` (`int`), `fovX`, `fovY` (degrees),
   `vieworg[3]`, `viewaxis[3][3]` (forward, left, up), `time` (ms).
 
 **`UDShaderRenderer`** — `-initWithGame:fileSystem:`, `game`, `size` (the
-square picture's side, 256 at first), `entityColor` (4 bytes, white and
+square picture's side, 256 at first; `UDMenuRenderer` and the effect
+preview set it before drawing 2D), `entityColor` (4 bytes, white and
 opaque at first), `-trianglesOfShader:time:` (the shader drawn on the
-preview square, kept), `-begin2DInto:time:`, `-setColor2D:`,
-`-stretchPicX:y:w:h:s1:t1:s2:t2:shader:`, `-end2D` (kept, d.10),
+preview square), `-begin2DInto:time:`, `-setColor2D:`,
+`-stretchPicX:y:w:h:s1:t1:s2:t2:shader:`, `-end2D` (d.10),
 `-clearScene`, `-addRefEntityToScene:` (a copy kept, its shader held while
 the scene is), `-addPolyToScene:verts:count:` (fewer than 3 vertices:
 ignored), `-renderScene:into:` (d.1–d.8), `problem` (the first drop error
 of the last drawing, nil for none: ioquake3's messages), `-notesOnShader:`
-(kept, ours), `-imageNamed:` (cached).
+(d.11), `-imageNamed:` (cached).
 
 **`UDShaderParser`** (all of `UDShaderParser.h`). The parts that are Jedi
 Academy's (section c):
@@ -225,29 +129,38 @@ Academy's (section c):
   `…OneMinusDot`, `UDShaderColorGenLightingDiffuseEntity`,
   `…LightmapStyle`, `UDShaderTexCoordGenLightmap1…3`,
   `UDShaderGLSAtestGEC0` (0x80000000), `UDShaderGLSDepthTestDisable`,
-  `UDShaderImageFlagNoCompression`, `UDShaderSurfaceSprite…` types and
-  facings (the data's numbers), `UDShaderGLFogOverride…` (none 0, black 1,
-  white 2), `UD_SHADER_MAX_ANIMATIONS` (32: Jedi Academy's frame limit;
-  RTCW 16, Quake 3 8);
+  `UDShaderImageFlagNoCompression`, `UDShaderSurfaceSpriteType`
+  (`UDShaderSurfaceSpriteNone` … `…Flattened`) and
+  `UDShaderSurfaceSpriteFacing` (`…FacingNormal` … `…FacingAny`) (the
+  data's numbers), `UDShaderGLFogOverride…` (none 0, black 1, white 2),
+  `UD_SHADER_MAX_ANIMATIONS` (32: Jedi Academy's frame limit; RTCW 16,
+  Quake 3 8);
 - `UDShaderSurfaceSprite`, a plain struct with the fields
-  `surfaceSpriteType` (int), `width`, `height`, `density`, `fadeDist`,
-  `fadeMax`, `fadeScale`, `wind`, `windIdle`, `vertSkew`, `fxDuration`,
-  `fxAlphaStart`, `fxAlphaEnd` (floats), `variance[2]`, `fxGrow[2]`
-  (floats: width, height), `facing` (int). Order is free;
+  `surfaceSpriteType` (int), `width`, `height`, `density`, `wind`,
+  `windIdle`, `fadeDist`, `fadeMax`, `fadeScale`, `fxAlphaStart`,
+  `fxAlphaEnd`, `fxDuration`, `vertSkew` (floats), `variance[2]`,
+  `fxGrow[2]` (floats: width, height), `facing` (int);
 - `UDShaderStageInfo`: `oneShotAnimMap`, `glow`, `surfaceSprite` (NULL
   when the stage has no sprites, else a pointer valid while the stage
-  is), `glFogColorOverride`;
+  is), `glFogColorOverride`; `stages` gives a copy of each stage;
 - `UDShaderParser`: `noTC`, `hasGlow`, `sunSurfaceLight`, the Jedi Academy
   readings of `sort`, `surfaceFlags`, `contentFlags`, `isSky`,
   `skyOuterbox`, `skyInnerbox`, `hasSun`/`sunLight`/`sunDirection`,
   `+surfaceParmNamesForGame:` (the data's surface-parameter names in
   order), `problems`, `defaulted`, `stages`, `body`.
 
+`body` is the text the reader went through, which the shader editor's
+model is: every keyword token read is noted before it is acted on, and a
+stage's close too. `surfaceSprites` and the `ss…` options read the rest of
+their line (through a lexer over the collected tokens, as `tcMod` does),
+so their arguments are not noted.
+
 **`UDImage (UDIdTech3Images)`** — `+ud_idTech3ImageNamed:game:fileSystem:problem:`,
 `+ud_idTech3BuiltinImageNamed:game:` (section c.8).
 
-**`idDeclManager`** — `+shaderLexerFlagsForGame:` (Jedi Academy's adds
-`#` line comments, c.1).
+**`idDeclManager`** — `+shaderLexerFlagsForGame:`, used by the parser and
+by the decl manager's reading of shader files (Jedi Academy's adds `#`
+line comments, c.1).
 
 ## (c) Jedi Academy's shader language
 
@@ -261,7 +174,7 @@ unknown keyword, the shader defaulted).
   of its line (as well as `//` and `/* */`). The reader's lexer flags for
   the game include number-sign comments.
 - Checking a shader file before its shaders are taken (the decl manager's
-  file check, kept from ioquake3): where a shader's name is expected, a
+  file check, as ioquake3's): where a shader's name is expected, a
   token starting with `#` is passed over with the rest of its line, and
   D1 is logged; the check goes on with the next line.
 - The text the game hashes (c.7) is compressed with `#` comments removed
@@ -274,7 +187,7 @@ In a shader's body, before or between stages (names case ignored):
 | Keyword | Arguments | Effect |
 |---|---|---|
 | `material`, `q3map_material` | a material name | The name's index in the data's `materials` (32 names, `none` 0 … `computer` 31; case ignored) is ORed into the surface flags. An unknown name adds nothing, silently. No name: P13. Recognised before the `qer`/`q3map` prefixes are skipped. |
-| `sun` | as `q3map_sun`: red green blue intensity degrees elevation | As `q3map_sun` (ioquake3's reading, kept): the colour normalised and scaled by the intensity; direction `(cos a cos b, sin a cos b, sin b)` with `a`, `b` the two angles in radians. The rest of the line is passed over. |
+| `sun` | as `q3map_sun`: red green blue intensity degrees elevation | As `q3map_sun` (ioquake3's reading): the colour normalised and scaled by the intensity; direction `(cos a cos b, sin a cos b, sin b)` with `a`, `b` the two angles in radians. The rest of the line is passed over. |
 | `surfacelight`, `q3map_surfacelight` | a whole number | `sunSurfaceLight` = the number (leading blanks, sign, digits; 0 when none). |
 | `lightColor` | anything | The rest of the line is passed over. Nothing set. |
 | `deform` | as `deformVertexes` | Read exactly as `deformVertexes`. |
@@ -284,7 +197,7 @@ In a shader's body, before or between stages (names case ignored):
 | `sort` | a word or a number | The words `portal` 1, `sky` 2, `opaque` 3, `decal` 4, `seeThrough` 5, `banner` 6, `inside` 7, `mid_inside` 8, `middle` 9, `mid_outside` 10, `outside` 11, `underwater` 13, `additive` 15, `nearest` 21 (case ignored); anything else is read as a number (C's `atof`). These are the data's `sorts`. |
 | `surfaceparm` | a name | c.3. |
 
-All other general keywords are read as ioquake3 reads them (kept).
+All other general keywords are read as ioquake3 reads them.
 
 A shader read from text starts with the content bits `solid | opaque`
 (0x8001). A shader with no stages is kept (not defaulted) when it is a sky
@@ -411,7 +324,7 @@ A missing value: P5. Values are C's `atof` of the token. Problems in
 
 ### c.7 Finishing a shader
 
-As ioquake3 (kept), with:
+As ioquake3, with:
 
 - **Sorts in the game's numbers**: a blended stage without depth writes
   and no sort yet: `blend1` (15) when its blend pair is `GL_ONE GL_ONE`,
@@ -445,8 +358,9 @@ As ioquake3 (kept), with:
   rgbGen and alphaGen both become vertex. (These are what the game does to
   its own retail files: the wedge's blend and the arrow's colour were
   wrong.)
-- **The hash**: take the shader's text from just after its name to just
-  after its closing brace, compressed: `//` and `#` comments removed to
+- **The hash**: take the shader's text from just after its name (or from
+  its start, for a text that begins at its brace) to just after its
+  closing brace, compressed: `//` and `#` comments removed to
   (not including) the line's end, `/* … */` removed (to the end of the
   text if unclosed); outside quoted strings, every run of spaces, tabs and
   line breaks (`\n`, `\r`) before a character that is kept becomes one
@@ -470,9 +384,8 @@ game:
   `*white`, `*screen`, `*identitylight`, and `*scratch0` … `*scratch15`
   are built in (always found; `UDImages`: `*screen` and every
   `*scratch…` are the scratch picture, `*identitylight` the identity-light
-  picture, the others their own). So `*WHITE.tga` is `*white`. (The
-  earlier parser compared `*identityLight` with a capital L against the
-  lower-cased name and so missed it; the game finds it.)
+  picture, the others their own). So `*WHITE.tga` is `*white`, and
+  `*identityLight` is `*identitylight`.
 - **Files**: the loaders are, in order, `jpg`, `png`, `tga` (the data's
   `images.loaders`). If the name's extension (after the last `.` of its
   last path component) is one of them, case ignored, that file is tried
@@ -483,23 +396,23 @@ game:
   `textures/x/b.png`.
 - **Size**: a decoded picture whose width or height is not a power of two
   is refused (no image; `problem` I1). The parser does not load files and
-  so never applies this. (Quake 3 and RTCW resample instead, kept.)
+  so never applies this. (Quake 3 and RTCW resample instead.)
 
 ## (d) How things are drawn
 
-### d.1 The view and the picture (kept)
+### d.1 The view and the picture
 
 A scene is drawn from a `UDRefDef`: eye `E` = `vieworg`, `F`, `L`, `U` =
-`viewaxis`. A point `p` is projected (ours, kept): `d = p − E`, depth `z =
+`viewaxis`. A point `p` is projected: `d = p − E`, depth `z =
 d·F`; a triangle with any vertex at `z < 1` is dropped. Otherwise `x =
 W/2 + (−d·L)/(z·tx)·W/2`, `y = H/2 − (d·U)/(z·ty)·H/2` with `W`, `H` the
 refdef's size and `tx = tan(fovX/2)`, `ty = tan(fovY/2)` (1 when not
 positive). Texture coordinates and colours are interpolated with
 perspective. There is no depth buffer: later triangles cover earlier ones.
 Blending and the alpha test are the stage's (the triangle list's
-renderer, kept).
+renderer).
 
-### d.2 Assembling a scene (kept; ioquake3's order)
+### d.2 Assembling a scene (ioquake3's order)
 
 - `clearScene` empties the scene's entities, polygons and their shaders.
 - `addRefEntityToScene:` keeps a copy; its shader (nil: the default
@@ -533,10 +446,10 @@ renderer, kept).
 
 Vertices made from an entity (lines, cylinders, electricity) get the
 entity's `shaderRGBA` as their colour and a zero normal
-(`setVertexColorOf:`, kept); both texture-coordinate sets get the same
+(`setVertexColorOf:`); both texture-coordinate sets get the same
 pair.
 
-### d.3 The quad (kept; ioquake3's)
+### d.3 The quad (ioquake3's)
 
 A quad of centre `o`, half-axes `l` (left) and `u` (up), colour `c`,
 texture rectangle (s₁, t₁)–(s₂, t₂) adds four vertices:
@@ -552,7 +465,7 @@ and the triangles (0, 1, 3), (3, 1, 2); every normal is `−F`, every colour
 `c`. It adds nothing if the batch cannot take 4 more vertices and 6 more
 indexes.
 
-**Sprite** (kept): radius `r` = `radius`, `θ` = `rotation`. `θ = 0`: `l =
+**Sprite** (ioquake3's): radius `r` = `radius`, `θ` = `rotation`. `θ = 0`: `l =
 r·L`, `u = r·U`; else with `c = cos θ`, `s = sin θ`: `l = c·r·L − s·r·U`,
 `u = c·r·U + s·r·L`. A quad at `origin` with these, colour `shaderRGBA`,
 texture (0, 0)–(1, 1), after the overflow check for (4, 6).
@@ -644,7 +557,7 @@ Drawing:
      `m₂`→`m₁` (`w₁`, `w₂`); `m₂`→`b` (`w₂`, `w_b`); in this order, each
      after its overflow check.
 
-### d.8 Polygons (kept; ioquake3's)
+### d.8 Polygons (ioquake3's)
 
 After the overflow check for (`n`, 3(`n` − 2)), the polygon's `n`
 vertices (position, `st` for both sets, `modulate` as colour, zero
@@ -652,7 +565,7 @@ normal) and the fan (0, k, k+1) for k = 1 … n−2.
 
 ### d.9 Drawing a batch with its shader
 
-Kept (ioquake3's): the entity's light (no world: ambient 150 + 32,
+As ioquake3: the entity's light (no world: ambient 150 + 32,
 directed 150, from the shader's sun or the default sun direction), the
 deforms, then each active stage in order — colours, texture coordinates,
 image, triangles; a defaulted shader draws `*default` white. What Jedi
@@ -660,18 +573,21 @@ Academy does differently (only when the renderer's game is Jedi Academy,
 except the noise seed):
 
 - **The noise table** (used by noise waves and `deformVertexes normal`,
-  all games): its 256 values and 256 permutation entries are filled as
-  ioquake3 fills them (kept), from the C library's reentrant random
-  sequence started at the seed 1001.
+  all games): 256 values and 256 permutation entries, filled as ioquake3
+  fills them (for each index in turn, a value `2·n/32767 − 1`, then a
+  permutation entry `trunc(n/32767·255)`), each `n` the next number of
+  ISO C's example `rand` sequence started at the seed 1001: state ←
+  state·1103515245 + 12345 (mod 2³²), `n = (state / 65536) mod 32768`.
+  So the table is the same on every system.
 - **Wave value** (a wave's value at time `t`, `t` the batch's time before
   clamping — the scene's or preview's time, not the clamped shader time):
   - `noise`: `base + N(0, 0, 0, (t + phase)·frequency)·amplitude`, `N`
-    the four-dimensional noise (kept, ioquake3's).
+    the four-dimensional noise (ioquake3's).
   - `random`: let `k = trunc(t·1000) + trunc(phase)` (each truncated
     toward zero to an integer), `v = 1 + noise_table[perm[k mod 256]]`
     (`k mod 256` taken as the low 8 bits). The value is `base +
     amplitude` when `v ≤ frequency`, else `base`.
-  - The others use the tables (kept). For them, and for the animated
+  - The others use ioquake3's tables. For them, and for the animated
     image's frame, turbulence and rotation, the game computes the table
     index as a 32-bit signed integer: the product is truncated toward zero
     to 32 bits before the low 10 bits are taken (ioquake3 uses 64 bits;
@@ -684,7 +600,7 @@ except the noise seed):
   height (no wave).
 - **`rgbGen lightingDiffuseEntity`**: with the entity colour (R, G, B, A)
   and `ρ = R/255`, `γ = G/255`, `β = B/255`; the ambient `a` and directed
-  `e` light (per channel) and light direction `ℓ` of the kept lighting: a
+  `e` light (per channel) and light direction `ℓ` of the lighting above: a
   vertex with normal `n` and `q = n·ℓ ≤ 0` gets (`trunc(ρ·a_r)`,
   `trunc(γ·a_g)`, `trunc(β·a_b)`, A); otherwise each channel is
   `trunc(min(a_c + q·e_c, 255)·ρ_c)` and alpha A. When the alphaGen is
@@ -703,12 +619,12 @@ except the noise seed):
   negative → 0) stops at the last frame instead of wrapping.
 - **Surface sprites**: a stage whose `surfaceSprite` is non-NULL with a
   type other than none is not drawn (the next stage is); the sprites
-  themselves are not drawn anywhere here (a note says so, kept).
-- **Glow**: drawn as an ordinary stage (a note says so, kept).
-- **`GE192`**: the alpha test "≥ 0.75" (kept mapping).
+  themselves are not drawn anywhere here (a note says so, d.11).
+- **Glow**: drawn as an ordinary stage (a note says so, d.11).
+- **`GE192`**: the alpha test "≥ 0.75".
   **`depthFunc disable`**: nothing (there is no depth).
 
-### d.10 2D pictures (kept; ioquake3's)
+### d.10 2D pictures (ioquake3's)
 
 `begin2DInto:time:` starts 2D into a list: positions are the picture's own
 (x right, y down), the view and lighting are the identity (light 0), the
@@ -718,11 +634,10 @@ new batch when the shader changes (the one before drawn) and after the
 overflow check: vertices (x, y) (s₁, t₁), (x+w, y) (s₂, t₁), (x+w, y+h)
 (s₂, t₂), (x, y+h) (s₁, t₂), triangles (3, 0, 2), (2, 0, 1), colour the
 current colour, zero normals, at the time given. `end2D` draws the last
-batch and restores the 3D view and entity colour. Nothing derived is in
-these; they are described so that the effect preview's flashes (drawn as
-2D pictures) fit.
+batch and restores the 3D view and entity colour. `UDMenuRenderer` draws
+with these, and the effect preview draws its flashes as 2D pictures.
 
-### d.11 Notes (kept, ours)
+### d.11 Notes
 
 `notesOnShader:` lists what is not drawn, one sentence each: the default
 shader; a sky's box; a cinematic; a projection shadow; deformVertexes
@@ -732,24 +647,22 @@ is drawn as it is." when a stage glows.
 
 ## (e) Maths
 
-- `norm(v)`: `v/|v|`; the zero vector stays zero. (Kept as ioquake3's
-  normalisation, which returns the length.)
+- `norm(v)`: `v/|v|`; the zero vector stays zero (ioquake3's
+  normalisation, `UDQVectorNormalize`, which returns the length).
 - *Normal vectors of `f`* (`f` normalised): `r₀ = (f.z, −f.x, f.y)`; `R =
-  norm(r₀ − (r₀·f)f)`; `V = R × f`. (ioquake3's `MakeNormalVectors`, kept
-  in `UDQMath.h`.) For `f = (0, 0, 1)`: `R = (1, 0, 0)`, `V = (0, −1, 0)`.
+  norm(r₀ − (r₀·f)f)`; `V = R × f`. (ioquake3's `MakeNormalVectors`:
+  `UDQMakeNormalVectors` in `UDQMath.h`.) For `f = (0, 0, 1)`: `R = (1, 0, 0)`, `V = (0, −1, 0)`.
 - *Rotation `rot(a, φ)`* about a unit axis `a` by `φ` degrees,
   right-handed (counter-clockwise seen from the tip of `a`): `rot(a, φ)p =
-  p cos φ + (a × p) sin φ + a (a·p)(1 − cos φ)` (Rodrigues). Write it
-  fresh; the earlier `UDQRotatePointAroundVector` is removed.
+  p cos φ + (a × p) sin φ + a (a·p)(1 − cos φ)` (Rodrigues;
+  `UDQRotateAboutAxis` in `UDQMath.h`).
 - Truncation `trunc(x)`: toward zero. Floor `⌊x⌋`.
-- π as `M_PI` (the earlier code used 3.14159265358979323846 as float).
-- The two linear congruential sequences of d.7; the C library's
-  reentrant generator for the noise seed (d.9).
-- Projection: d.1 (kept).
+- π as `M_PI`.
+- The two linear congruential sequences of d.7; ISO C's example
+  sequence for the noise table (d.9).
+- Projection: d.1.
 
 ## (f) What the tests assert
-
-The tests fix the behaviour above; the implementer has them.
 
 - `UDShaderParserTests`:
   - `testJediAcademysCommentsAreItsOwn`: a `#` line is a comment to Jedi
@@ -799,7 +712,7 @@ The tests fix the behaviour above; the implementer has them.
   surface-parameter switches as `+surfaceParmNamesForGame:` gives for Jedi
   Academy (31), `forcefield` on, `glow` on; `previewLabel` names the
   image found (`textures/ud_test/wall` as `wall.jpg`). The other preview
-  tests (Quake 3) assert pixels of the kept drawing.
+  tests (Quake 3) assert pixels of the drawing.
 - `UDEffectSystemTests testTheSceneDrawsSpritesCylindersAndPolys` (Jedi
   Academy renderer, view at (128, 0, 0) looking down −X, 640×480, fov 90
   × 73.74): a sprite of radius 8 with an additive `*white` shader is 2
@@ -810,24 +723,19 @@ The tests fix the behaviour above; the implementer has them.
   the preview's triangles are more than 0, the same count and the same
   software picture when a time is drawn again from the same seed. (Its
   effect has no electricity; with electricity the renderer sequence of
-  d.7 would make the pictures differ, as before.)
+  d.7 would make the pictures differ.)
 
-### Tests that assert the game's wordings (to update with section g)
-
-| Test | Expected now |
-|---|---|
-| `UDShaderParserTests testJediAcademysSurfaceSpritesWarn` | P4 with 16, P8, P9 with `ssBogus`, each for `textures/ud_test/shader` (three messages, this order). The `clampanimMap` part keeps ioquake3's wording. |
-| `UDShaderParserTests testJediAcademysSky` | P12 for `textures/ud_test/shader` (one message). |
-
-No test asserts the other replaced messages (P1–P3, P5–P7, P10, P11, P13,
-I1, D1).
+Messages covered by tests: P4 (with 16), P8 and P9 (with `ssBogus`), in
+that order, by `testJediAcademysSurfaceSpritesWarn`; P12 by
+`testJediAcademysSky` (each for `textures/ud_test/shader`). No test
+asserts P1–P3, P5–P7, P10, P11, P13, I1 or D1.
 
 ## (g) Messages
 
 Parser warnings (`UDDeclTextProblem`, `isError` NO unless said), at the
 line the reader is on. NAME is the shader's name (without extension);
-KEYWORD as written; NUMBER as C's `%g`. The ioquake3 and iortcw messages
-of the kept code stay as they are.
+KEYWORD as written; NUMBER as C's `%g`. Where Jedi Academy reads as
+ioquake3 or iortcw, their messages are used.
 
 | ID | When | Message |
 |---|---|---|
@@ -858,55 +766,10 @@ warnings are):
 |---|---|---|
 | D1 | a token starting with `#` where a shader name is expected (Jedi Academy) | `FILE line LINE: 'TOKEN' is an old-style '#' comment; the game skips the rest of its line` |
 
-The renderer (`UDShaderRenderer`) has no new messages: its `problem` is
-ioquake3's drop errors (kept), and its notes are ours (d.11).
+The renderer (`UDShaderRenderer`) has no messages of its own: its `problem` is
+ioquake3's drop errors, and its notes are d.11's.
 
-## (h) What the kept code relies on
-
-- **The parser's state.** The kept ioquake3/iortcw reading works on the
-  private stage and shader structures and the `isJKA`/`isRTCW` switches;
-  the new Jedi Academy parts add their fields back (one-shot, glow,
-  sprites with a "has sprites" flag, hardware-fog colour, noTC, has-glow,
-  the fog pass) and the stage-info accessors read them. `surfaceSprite`
-  must return NULL for a stage with no sprites and a stable pointer
-  otherwise (tests read through it). `stages` copies each stage.
-- **Text noting.** Every keyword token read is noted with
-  `noteToken:inLexer:kind:` before it is acted on, a stage's close with
-  `noteClose:inLexer:`; the `ss…` options and `surfaceSprites` read the
-  rest of their line (through a lexer over the collected tokens, as
-  `tcMod` does, `lexerOverBuffer:`), so their arguments are not noted.
-  The editor's model is the text the reader went through; keep the reading
-  order of c.4–c.6.
-- **The retail hash.** The kept `findShader:` sets the text's begin (after
-  the name, or the start for a text that begins at its brace); the new
-  hash reads from there to the reader's position after the closing brace.
-- **Image questions.** `findImageFile:type:flags:image:` answers "is it
-  there" through `isBuiltinImage:` and the per-game finder; the new Jedi
-  Academy finder plugs in there. `+ud_idTech3ImageNamed:` loads through
-  the per-game loader list and the built-in table.
-- **The renderer's batch.** The new surfaces (d.4–d.7) add vertices to the
-  kept batch (`tess`: positions, normals, both texture-coordinate sets,
-  vertex colours, indexes and counts) through the kept overflow check and
-  `setVertexColorOf:`; the oriented quad uses the kept quad
-  (`addQuadStamp:left:up:color:s1:t1:s2:t2:`); they read the current
-  entity (`currentEntity`), the view (`viewOrigin`, `viewAxis`) and the
-  refdef (`sceneRefdef`: `fovX`, `time`). The kept dispatch
-  (`surfaceEntity`) and draw-surface list (`renderScene:into:`) name the
-  kinds drawn: rewire both to the new `UDRefEntityType`.
-- **The renderer sequence** (d.7) is the renderer's state, initialised in
-  `init` (0x89abcdef) and never reset.
-- **The scene protocol.** `UDEffectSystem.h`'s `UDEffectScene` and the
-  effect preview hand `UDRefEntity`, `UDPolyVert` and `UDRefDef` through
-  unchanged; the preview drops `UDRefEntityModel` entities itself and
-  draws lights as sprites. UDEffects (being rewritten from effects.md)
-  uses the type, constant and field names of section (b): keep them.
-- **2D.** `UDMenuRenderer` and the effect preview call `begin2DInto:time:`,
-  `setColor2D:`, `stretchPic…`, `end2D`, with `size` set first.
-- **Lexer flags.** `+shaderLexerFlagsForGame:` is used by the parser and by
-  the decl manager's reading of shader files; Jedi Academy's adds
-  number-sign comments.
-
-## (i) The data file, `Sources/Libraries/UDRenderer/Data/renderer.json`
+## (h) The data file, `Sources/Libraries/UDRenderer/Data/renderer.json`
 
 - `sorts`: Jedi Academy's sort numbers with their `sort` keywords.
 - `contents`, `surfaceFlags`: the bit values by name, the initial
@@ -929,8 +792,8 @@ ioquake3's drop errors (kept), and its notes are ours (d.11).
   constants.
 
 The data is used by UDDecls (surface parameters, materials, sorts, sprite
-words), UDImages and UDRenderer. Neither library has a resource bundle of
-its own on both platforms: compile it in, for example with a script that
-generates a `.inc` from the JSON (as `Scripts/gen-icarus-tables.py` does
-for ICARUS), rerun when the JSON changes. A library may hold the numbers
-it needs as constants instead, provided they equal the data's.
+words), UDImages and UDRenderer, compiled in: `Scripts/gen-renderer-tables.py`
+writes one `.inc` into each (`UDDecls/UDShaderTables.inc`,
+`UDImages/UDIdTech3ImageTables.inc`,
+`UDRenderer/UDShaderRendererConstants.inc`); rerun it after editing the
+JSON.

@@ -2850,7 +2850,7 @@
   ]
  },
  "animations": {
-  "note": "model_g2anim's names: the games' animation lists, which UDExtData's data file already carries (Sources/Libraries/UDExtData/Data/extdata.json, tables.animationsMP and tables.animationsSP). A name's number is its place in its game's list, from 0; case is ignored.",
+  "note": "model_g2anim's names: the games' animation lists, which UDExtData's data file carries (Sources/Libraries/UDExtData/Data/extdata.json, tables.animationsMP and tables.animationsSP). A name's number is its place in its game's list, from 0; case is ignored.",
   "mp": "extdata.json tables.animationsMP",
   "sp": "extdata.json tables.animationsSP"
  },

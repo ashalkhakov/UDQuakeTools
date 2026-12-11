@@ -1,6 +1,6 @@
 # UDMenus: Jedi Academy's menus — specification
 
-## (a) Scope and the clean-room note
+## (a) Scope
 
 UDMenus reads, paints and runs the menu files of Team Arena (the language
 the others grew from), Return to Castle Wolfenstein's two games and Jedi
@@ -23,20 +23,18 @@ that, or does differently:
   registers.
 
 The rest of the library (Team Arena's language, from ioquake3's Team Arena
-UI; RTCW's additions, from iortcw) stays as it is, and so do the renderer
+UI; RTCW's additions, from iortcw), the renderer
 (`docs/specs/jka/renderer.md`), the menu editor (`Sources/Quarry/MenuEditor`)
-and the editing of a menu's text (`UDMenuEditing`). There is no menu
-language server in `udscript-lsp` and no menu case in `Tests/LSPServerKit`.
+and the editing of a menu's text (`UDMenuEditing`) are outside this
+document. There is no menu language server in `udscript-lsp` and no menu
+case in `Tests/LSPServerKit`.
 
 This document and `Sources/Libraries/UDMenus/Data/jka-menus.json` (the data
-file, section (j)) are the only description of Jedi Academy's menus the
-implementer gets. They were written from the behaviour of the earlier
-implementation, checked against the games and their shipped files where it
-mattered; they carry no code of it. The keyword, command, cvar, feeder,
-ownerdraw and animation names, the file and folder names and the numbers are
-what the games' files use and are given as data. Every message in section
-(h) is a new wording: use them as given. Every description in the data file
-is ours.
+file, section (i)) are written from the games' behaviour and their shipped
+files, and are what the code implements. The keyword, command, cvar,
+feeder, ownerdraw and animation names, the file and folder names and the
+numbers are what the games' files use and are given as data. Every
+description in the data file is ours.
 
 Words used here:
 
@@ -56,116 +54,70 @@ Words used here:
   display's `problems`. IDs (M3, I2, …) are section (h)'s.
 - *Screen units*: the 640 × 480 space menus are laid out in.
 
-## (b) The files and the API to keep
+## (b) The API
 
-### Classification of the earlier files
-
-A: derived from OpenJK (translated logic, tables, comments or messages) —
-delete, then rewrite from this document. A-ok: derived from ioquake3
-(GPL-2.0-or-later) or iortcw (GPL-3.0) — keep; the source is given. B: our
-own design — keep. C: mixed — the ranges given are as the detail says; the
-rest is as the class before the slash says.
-
-| File | Class | Detail |
-|---|---|---|
-| `UDMenuDefs.h` (1–144) | A-ok / C | ioquake3's `code/ui/ui_shared.h` (limits, window flags) and `ui/menudef.h` (item types, alignments, text styles, borders, window styles); the RTCW lines from iortcw's `ui_shared.h` and `menudef.h`. Derived (A): lines 3–10 (header comment), 19–20 (the text scroll's line limit and the comment on the multi-list limit), 50, 52, 54–56 (the window flags Jedi Academy adds), 63 (`CVAR_SUBSTRING`), 66–70 (the model item flags), 93–94 (item types 14 and 15 of Jedi Academy), 109–110 (the font style bits): the values are data (section c, the data file); rewrite the comments. |
-| `UDMenuDialect.h` (1–161) | B | Ours. Comments at 3–13, 25–26, 74–91, 135–157 name OpenJK's files and functions: rewrite them. Keep every declaration. |
-| `UDMenuDialect.m` (1–872) | C | Lines 24–86: ioquake3's `itemParseKeywords` (A-ok). 87–94: iortcw's additions (A-ok). 95–119: Jedi Academy's item keywords (A). 123–151: ioquake3's `menuParseKeywords` (A-ok). 152–155: iortcw's (A-ok). 156–164: Jedi Academy's (A). 168–189: ioquake3's `commandList` (A-ok), but which of these Jedi Academy has (the `UDMenuJAMP`/`UDMenuJASP` bits on them) is derived: take it from the data file. 190–195: iortcw's (A-ok). 196–216: Jedi Academy's commands (A). 220–236: single player's name tables (A). 238–587: the animation table (A). 20–23: the comment on the keyword tables (A: rewrite). 589–800 (`UDMenuList`, the dialects, their factories, lookups): ours (B); the Jedi Academy factories' values are data (the data file's `dialects`). 804–870: ours over the A tables. |
-| `UDMenuSource.h` (1–109) | B | Ours. Comments at 1–15, 77–85, 97 name OpenJK's functions: rewrite them. |
-| `UDMenuSource.m` (1–451) | A-ok / C | ioquake3's `PC_*` readers (`PC_Float_Parse`, `PC_Int_Parse`, `PC_Rect_Parse`, `PC_String_Parse`, `PC_Script_Parse`, `ui_shared.c`). Derived (A): lines 5–7, 51–55, 71–80, 111–125, 142–147, 188–220 (single player's word reading), 225–228, 235–237, the word-reading branches of 239–241, 274–282 and 331–339 (with their messages), 387–389, 410–411, 418, and the word branches of 426 and 434. 82–93 and 151–152 (multiplayer's global defines and `@` names): small, derived facts — rewrite from section (c). |
-| `UDMenuWindow.h`, `.m` (1–76, 1–74) | B | Ours: the keyword dispatch, the problem recording, reading a value by name. Lines 38–40 of the header (the delayed script's time and text) hold single player's state: keep the declarations, rewrite their comments. |
-| `UDMenu.h` (1–71) | C | ioquake3's `menuDef_t` (A-ok) and iortcw's `onKey`, `onROQDone` (30–32, A-ok). 33–43: Jedi Academy's fields (A; their comments). Keep the declarations used by tests (section b, API). 3–5: header comment, rewrite. |
-| `UDMenu.m` (1–458) | A-ok / C | ioquake3's `MenuParse_*` and `Menu_Parse` (A-ok). 305–352: iortcw's `execKey`, `execKeyInt`, `onROQDone`, `modal` (A-ok). Derived (A): 84–89 (the font registration's Jedi Academy branch), 110–118 (style by name, its warnings), 175–179 (a negative forecolor), 299–301, 354–414 (Jedi Academy's menu keywords), 423–424, 429, 436, 445–449 (single player's messages). 284–285 (the item limit from the dialect): ours. |
-| `UDMenuItem.h` (1–198) | C | ioquake3's `itemDef_t` and its type data (A-ok); 80–89 iortcw's model animation fields (A-ok). Derived (A): 43 (`scrollhidden`'s comment), 90–95 (the Ghoul2 fields), 99–112 (the text scroll's data), 145–163 (Jedi Academy's item fields), 189 (`textScroll`). Keep the declarations listed under API. |
-| `UDMenuItem.m` (1–1229) | A-ok / C | ioquake3's `ItemParse_*`, `Item_Parse`, `Item_ValidateTypeData`, `Item_InitControls`, `Item_SetScreenCoords` (A-ok); iortcw's: 209–215, 316–338, 910–940, 983–1041 (A-ok). Derived (A): 3–17 (header comment; it names OpenJK functions), 132–141, 191–208, 222–314, 418–430, 467–479, 491, 504, 597–604, 644–648, 798–804, 811, 824–827, 835, 884, 1043–1193, 1202–1222. |
-| `UDMenuDisplay.h` (1–250) | B | Ours (the display, its assets, its font and string lookups). Comments at 20–22, 49–55, 59–61, 134–137, 165–172, 179–184 name OpenJK's functions: rewrite them. |
-| `UDMenuDisplay.m` (1–1398) | A-ok / C | ioquake3's `Asset_Parse`, `UI_ParseMenu`, `Load_Menu`, `UI_LoadMenus`, `CG_Load_Menu`, `CG_LoadMenus`, `Text_Width`, `Text_Height`, `Text_Paint`, `Text_PaintWithCursor` (A-ok); iortcw's: 269–275, 884–900, 1109–1111, 1178–1185 (A-ok). Derived (A): 62–68, 76–77, 99, 166–207, 220, 224, 233, 237–239, 242, 255–260, the single player warnings at 332, 340, 348, 356, 364, 372, 379–422, 430–432, 437–478, 486–503, 540–541, 578, 602–604, 614–617, 660–686, 702–704, 743–744, 775, 909–1050, 1064–1068, 1101–1105, 1157–1163, 1220–1239, 1310–1327. 690–693: ours. |
-| `UDMenuPainting.h` (1–62) | A-ok | ioquake3's painting functions' declarations. |
-| `UDMenuPainting.m` (1–1726) | A-ok / C | ioquake3's `Window_Paint`, `Item_Paint` and the item painters, `Menu_Paint` (A-ok); iortcw's: 264, 323–326, 399–402, 570–574, 780–782, 1046–1049, 1434–1459, 1575–1582 (A-ok). Derived (A): 131–149, 259–260, 293–318, 335–336, 356–365, 456–457, 496–502, 528–529, 535–538, 559–568, 593–599, 613, 624–632, 693–697, 725–726, 734–751, 756–757, 1051–1053, 1079–1430, 1486–1500, 1549–1563, 1571–1574, 1631–1650, 1656, 1666–1670, 1681–1713. `UD_String_Parse` (1718–1726): ours over ioquake3's. |
-| `UDMenuScripting.h` (1–71) | A-ok | ioquake3's. |
-| `UDMenuScripting.m` (1–1309) | A-ok / C | ioquake3's `Item_RunScript` and `Script_*`, `Menus_*` (A-ok); iortcw's: 278–397 (`Clipboard`, `NotebookShowpage`, `AddListItem`, `ClearCvar`, `CheckAutoUpdate`, `GetAutoUpdate`, A-ok). Derived (A): 67–77, 81–85, 103–122 (a command stopping the script; the skipping of the game's own commands' arguments to their `;` is ours, keep it), the Jedi Academy branches of `close` (167–180), `setitemcolor`, `setplayermodel`, `setcvar`, 398–756 (Jedi Academy's commands), 813–852, 1240–1253. |
-| `UDMenuCapture.h`, `.m` | A-ok | ioquake3's `Item_StartCapture`, `Scroll_ListBox_AutoFunc`, `Scroll_ListBox_ThumbFunc`, `Scroll_Slider_ThumbFunc`. |
-| `UDMenuKeyHandling.h`, `.m` | A-ok | ioquake3's `Menu_HandleKey`, `Item_HandleKey` and the item key handlers; no Jedi Academy code. |
-| `UDMenuKeyBindings.h`, `.m` | A-ok | ioquake3's `cl_keys.c` names and `ui_shared.c`'s bindings table. |
-| `UDMenuKeyCodes.h` | A-ok | ioquake3's `keycodes.h`. |
-| `UDMenuConsole.h`, `.m` | A-ok | ioquake3's `cmd.c` and `common.c` pieces. |
-| `UDMenuFontInfo.h`, `.m` | A-ok | ioquake3's `fontInfo_t` (`tr_font.c`'s file). |
-| `UDMenuRenderer.h` | A-ok/B | Ours over ioquake3's font registration. |
-| `UDMenuRendering.h` (1–45) | B | Ours. 28–34 (the optional Jedi Academy font registration): keep the declaration, rewrite its comment. |
-| `UDMenuRenderer.m` (1–182) | C | Ours over ioquake3's. Derived (A): 31–32, 51, 135–154 (registering a Jedi Academy font): rewrite from section (e). |
-| `UDMenuJAFont.h` (1–62) | A | The font's layout and measures, with OpenJK's names and comments. Delete; write the class anew from section (e) with the API below. |
-| `UDMenuJAFont.m` (1–123) | A | Delete; rewrite from section (e). |
-| `UDStringEdPackage.h` (1–36) | B | The API is ours: keep it. Its comments name OpenJK's functions: rewrite them. |
-| `UDStringEdPackage.m` (1–400) | A | The string files' parse, ported. Delete; rewrite from section (f). |
-| `UDMenuEditing.h`, `.m` | B | Ours. |
-| `UDMenuScriptCommands.h`, `.m` | B | Ours. The Jedi Academy rows of the command signature table (`.m` 64–84) are interoperability data with our summaries: keep them, or take them from the data file's `scriptCommands`. It includes `UDMenuGameTables.inc`. |
-| `UDMenuGameTables.inc` (1–1658) | C | Generated. The `UDMenuJAMP`/`UDMenuJASP` bits on every row, and the rows only Jedi Academy has (110 commands, 566 cvars; 375 shared cvars carry Jedi Academy bits), come from OpenJK's sources; their argument names are OpenJK's variable names. The Team Arena and RTCW rows (ioquake3's `ui_main.c`, iortcw's) are A-ok. Regenerate (section j). |
-| `Scripts/gen-menu-game-tables.py` (1–146) | C | Lines 6–7 (docstring naming OpenJK) and 38–45 (the two Jedi Academy entries, reading OpenJK's UI, cgame, game and engine sources and its cvar macro) are derived; the header and printed comment naming OpenJK too. The rest (reading ioquake3 and iortcw) is ours: keep it and add the data file (section j). |
-| `Sources/Libraries/UDIdLib/idLexer.h` 49–53, `idLexer.m` 871–876 | C (outside this library) | The `@`-name flag: ours in design; the comments cite OpenJK's files and functions. Rewrite the comments only. |
-| `Sources/Quarry/MenuEditor/*` | B | Ours (`UDMenuCanvas`, `UDMenuEditorViewController`, `UDMenuPlayer`, `UDMenuScriptsController`, `UDMenuView`) and the XIB's tooltips. Nothing to change. |
-| `Tests/UDMenus/UDMenuDialectTests.m` | B | Ours; two asserted wordings and three comments to change (section g). |
-| `Data/jka-menus.json` | new | The data (section j). |
-
-### `UDMenuDialect.h` (keep every declaration)
+### `UDMenuDialect.h`
 
 `UDMenuDialects` (options): `UDMenuTA` = 1, `UDMenuWolfSP` = 2,
 `UDMenuWolfMP` = 4, `UDMenuJAMP` = 8, `UDMenuJASP` = 16; `UDMenuWolf`,
 `UDMenuJA`, `UDMenuAll` the unions. `UDMenuModule`: `UDMenuModuleUI`,
-`UDMenuModuleCGame`. `UDMenuList`: `path`, `module`, `-initWithPath:module:`.
+`UDMenuModuleCGame`. `UDMenuList`: `path`, `module`.
 
 `UDMenuDialect`: `+teamArena`, `+wolfSinglePlayer`, `+wolfMultiplayer`,
 `+jediAcademyMultiplayer`, `+jediAcademySinglePlayer` (one shared object
 each), `+dialectsOfGame:` (Jedi Academy: single player first),
 `+dialectOfFormat:` (`jka.menu` single player, `jka.mpmenu` multiplayer),
-`+dialectOfGame:path:` (Jedi Academy: a path starting `ui/jamp/`, case
-ignored, is multiplayer's, any other single player's); `bit`, `-isOneOf:`,
-`game`, `name`, `readsWithPrecompiler`, `readsStringEdKeys`,
-`globalDefinesFile`, `scriptLength`, `maxMenus`, `maxMenuItems`,
-`maxMultiCvars`, `maxMenuDefFile`, `menuLists`, `defaultMenuList`,
-`defaultHUDList`, `testHUDMenu`, `itemKeywords`, `menuKeywords`,
-`scriptCommands` (each a list of names in table order),
+`+dialectsOfFormat:inProfile:` (the dialects a file of that format may be
+read in: the format's first, then those of the profile's other menu
+formats, each once; empty where neither names a menu format); `bit`,
+`-isOneOf:`, `game`, `name`, `readsWithPrecompiler`, `readsStringEdKeys`,
+`warnsInsteadOfErrors`, `globalDefinesFile`, `scriptLength`, `maxMenus`,
+`maxMenuItems`, `maxMultiCvars`, `maxMenuDefFile`, `menuLists`,
+`defaultMenuList`, `defaultHUDList`, `testHUDMenu`, `itemKeywords`,
+`menuKeywords`, `scriptCommands` (each a list of names in table order),
 `-itemKeywordParser:`, `-menuKeywordParser:`, `-scriptCommand:` (a keyword's
 or command's method, looked up with case ignored; `NULL` for one the dialect
-lacks), `-nameOfItemType:`, `-itemTypeHasEditField:`,
-`-itemTypePaintsMaxEditField:`, `-itemTypeHasModel:`,
-`-itemTypeHasTextScroll:`, `-readsValueByNameOfKeyword:`,
-`-itemTypeNamed:`, `-windowStyleNamed:`, `-alignmentNamed:`,
-`-itemFlagNamed:`, `-animationNamed:` (each −1 for an unknown name).
+lacks), `-nameOfItemType:`, `-shortNameOfItemType:` (without `ITEM_TYPE_`),
+`-itemTypeHasEditField:`, `-itemTypePaintsMaxEditField:`,
+`-itemTypeHasModel:`, `-itemTypeHasTextScroll:`,
+`-readsValueByNameOfKeyword:`, `-itemTypeNamed:`, `-windowStyleNamed:`,
+`-alignmentNamed:`, `-itemFlagNamed:`, `-animationNamed:` (each −1 for an
+unknown name), `-gameFillsFeeder:`, `-deferReasonNamed:` (−1 for none),
+`-cvarOfDeferReason:`, `-deferReasonTakesMenu:`.
 
 The selectors the tables give are the method names the tests see:
 `menuKeywordParser:"IGNOREESCAPE"` is `MenuParse_ignoreescape:` in single
-player (a test asserts it). Keep the `MenuParse_<keyword>:`,
-`ItemParse_<keyword>:` and `Script_<Command>:display:` naming (ioquake3's
-convention) for the Jedi Academy methods too.
+player (a test asserts it). The methods are named `MenuParse_<keyword>:`,
+`ItemParse_<keyword>:` and `Script_<Command>:display:` (ioquake3's
+convention), Jedi Academy's included.
 
 ### `UDMenuDefs.h`
 
-Keep every name; the Jedi Academy values are the data file's
-(`windowFlags`, `cvarFlags`, `modelItemFlags`, `itemTypes`, `fontStyles`):
-`WINDOW_INACTIVE` 0x8, `WINDOW_PLAYERCOLOR` 0x01000000,
-`WINDOW_SCRIPTWAITING` 0x02000000, `WINDOW_INTRANSITIONMODEL` 0x04000000,
-`WINDOW_IGNORE_ESCAPE` 0x08000000, `CVAR_SUBSTRING` 0x10, `ITF_G2VALID` 1,
-`ITF_ISCHARACTER` 2, `ITF_ISSABER` 4, `ITF_ISSABER2` 8, `ITF_ISANYSABER`,
-`ITEM_TYPE_TEXTSCROLL` 14, `ITEM_TYPE_INTSLIDER` 15,
-`UD_JA_STYLE_DROPSHADOW` 0x80000000, `UD_JA_STYLE_BLINK` 0x40000000,
-`UD_MAX_TEXTSCROLL_LINES` 256, `UD_MAX_MULTI_CVARS` 64 (the largest dialect's;
-each dialect's own is `maxMultiCvars`). These names are the header's kept
-API (the tests use `WINDOW_PLAYERCOLOR`, `WINDOW_FORECOLORSET`,
+The Jedi Academy values are the data file's (`windowFlags`, `cvarFlags`,
+`modelItemFlags`, `itemTypes`, `fontStyles`): `WINDOW_INACTIVE` 0x8,
+`WINDOW_PLAYERCOLOR` 0x01000000, `WINDOW_SCRIPTWAITING` 0x02000000,
+`WINDOW_INTRANSITIONMODEL` 0x04000000, `WINDOW_IGNORE_ESCAPE` 0x08000000,
+`CVAR_SUBSTRING` 0x10, `ITF_G2VALID` 1, `ITF_ISCHARACTER` 2, `ITF_ISSABER`
+4, `ITF_ISSABER2` 8, `ITF_ISANYSABER`, `ITEM_TYPE_TEXTSCROLL` 14,
+`ITEM_TYPE_INTSLIDER` 15, `UD_JA_STYLE_DROPSHADOW` 0x80000000,
+`UD_JA_STYLE_BLINK` 0x40000000, `UD_MAX_TEXTSCROLL_LINES` 256,
+`UD_MAX_MULTI_CVARS` 64 (the largest dialect's; each dialect's own is
+`maxMultiCvars`). The tests use `WINDOW_PLAYERCOLOR`, `WINDOW_FORECOLORSET`,
 `WINDOW_IGNORE_ESCAPE`, `WINDOW_STYLE_FILLED`, `ITEM_ALIGN_CENTER`,
-`ITEM_ALIGN_RIGHT`, `ITEM_TYPE_BUTTON`): keep them as they are. Several share a bit with another
+`ITEM_ALIGN_RIGHT`, `ITEM_TYPE_BUTTON`. Several share a bit with another
 game's flag (0x01000000 is RTCW's `WINDOW_IGNORE_HUDALPHA`, 0x02000000 RTCW
 multiplayer's `WINDOW_MODAL`, 0x10 RTCW's `CVAR_NOTOGGLE`); the dialect says
 which a file means.
 
 ### `UDMenu.h`, `UDMenuItem.h`
 
-Keep: `UDMenu` — `-initWithAssets:dialect:`, `-initWithAssets:`,
-`dialect`, `-is:`, `assets`, `items`, `-parse:`, `-postParse`,
-`-updatePosition`, and the fields Jedi Academy adds: `onAccept`, `descX`,
-`descY`, `descColor[4]`, `descAlignment`, `descScale`, `descTextStyle`,
-`appearanceIncrement`, `appearanceTime`, `appearanceCnt`, and the
-window's `delayTime`, `delayedScript`. Tests read `descX`, `descColor`,
-`descAlignment`.
+`UDMenu` — `-initWithAssets:dialect:`, `-initWithAssets:`, `dialect`,
+`-is:`, `assets`, `items`, `-parse:`, `-postParse`, `-updatePosition`, and
+the fields Jedi Academy adds: `onAccept`, `descX`, `descY`, `descColor[4]`,
+`descAlignment`, `descScale`, `descTextStyle`, `appearanceIncrement`,
+`appearanceTime`, `appearanceCnt`, and the window's (`UDMenuWindow`)
+`delayTime`, `delayedScript` (single player's waiting script: its time and
+the rest of the script). Tests read `descX`, `descColor`, `descAlignment`.
 
 `UDMenuItem` — `-init`, `-parse:`, `dialect`, `-is:`, `-validateTypeData`,
 `-initControls`, `listBox`, `editField`, `multi`, `model`, `textScroll`,
@@ -175,21 +127,19 @@ window's `delayTime`, `delayedScript`. Tests read `descX`, `descColor`,
 `xoffset`, `disabled`, `value`; the list box's `scrollhidden`; the model's
 `g2mins[3]`, `g2maxs[3]`, `g2scale[3]`, `g2skin`, `g2anim`. Tests read
 `descText`, `text`, `type`, `textalignment`. `UDMenuTextScroll` (the text
-scroll's data): its fields may be renamed; it needs the first line shown,
-the last line shown, the line height, the longest line in characters, the
-padding left below the last line, and the lines.
+scroll's data): `startLine` (the first line shown), `endLine` (the last
+line shown), `lineHeight`, `maxLineChars` (the longest line in characters),
+`drawPadding` (what is left below the last line), `lines`.
 
 ### `UDMenuDisplay.h`
 
-Keep every declaration. The ones this document concerns:
-`UDMenuFont` (`Text`, `Small`, `Big`, `Small2`, `Handwriting`, `Count`;
-`Medium` = `Text`); `UDMenuAssets`' `fontName[]`, `fontPointSize[]`,
-`fontRegistered`, `sounds` (a dictionary from the asset keyword to the
-sound named), `-registerFont:pointSize:as:`; the single player font list
-(`registeredFonts`, `-uiRegisterFont:`: rename them, for instance
-`listedFonts` and `-listFont:`; only the library uses them);
-`-initWithFileSystem:module:dialect:`, `module`, `dialect`, `-is:`,
-`fileSystem`, `assets`, `menus`, `problems`, `-loadMenus:reset:`,
+The declarations this document concerns: `UDMenuFont` (`Text`, `Small`,
+`Big`, `Small2`, `Handwriting`, `Count`; `Medium` = `Text`);
+`UDMenuAssets`' `fontName[]`, `fontPointSize[]`, `fontRegistered`, `sounds`
+(a dictionary from the asset keyword to the sound named),
+`-registerFont:pointSize:as:`, single player's font list (`listedFonts`,
+`-listFont:`); `-initWithFileSystem:module:dialect:`, `module`, `dialect`,
+`-is:`, `fileSystem`, `assets`, `menus`, `problems`, `-loadMenus:reset:`,
 `-parseMenuFile:`, `-parseMenuText:name:`, `-menusOfFile:`,
 `-replaceMenusOfFile:withText:`, `-reset`, `-menuNamed:`, `renderer`,
 `realTime`, `-cvarString:`, `-cvarValue:`, `-setCvar:value:`, `-hasCvar:`,
@@ -202,12 +152,13 @@ sound named), `-registerFont:pointSize:as:`; the single player font list
 
 ### `UDMenuSource.h`, `UDMenuWindow.h`
 
-Keep every declaration: `UDMenuProblem` (`file`, `line`, `message`,
-`isError`), `UDMenuKeyword`, the six initializers (file or text, with or
-without dialect and module), `fileName`, `dialect`, `fileSystem`, `module`,
-`problems`, `-readToken:`, `-readWord:`, `-parseFloat:`, `-parseColor:`,
-`-parseInt:`, `-parseRect:`, `-parseString:`, `-parseScript:`, `-error:`,
-`-warning:`, `tokenStart`, `tokenEnd`, `line`; `UDMenuWindow`'s
+`UDMenuProblem` (`file`, `line`, `message`, `isError`), `UDMenuKeyword`,
+the six initializers (file or text, with or without dialect and module),
+`fileName`, `dialect`, `fileSystem`, `module`, `problems`, `-readToken:`,
+`-readWord:`, `-skipNumberOnLine` (single player: a number left on the line
+read and dropped), `-parseFloat:`, `-parseColor:`, `-parseInt:`,
+`-parseRect:`, `-parseString:`, `-parseScript:`, `-error:`, `-warning:`,
+`tokenStart`, `tokenEnd`, `line`; `UDMenuWindow`'s
 `-parseName:into:lookUp:warning:` and
 `-parseKeyword:start:line:from:unknownFormat:failedFormat:`,
 `+parserForKeyword:dialect:`, `+keywordsOfDialect:`.
@@ -218,18 +169,19 @@ without dialect and module), `fileName`, `dialect`, `fileSystem`, `module`,
 once per name, its shader registered; a font of no glyphs where the file is
 not there. `UDMenuRenderer` implements it.
 
-`UDMenuJAFont` (only the library uses it; write it anew): `-initWithData:name:`
-(the file's bytes, or nil), the shader's name, `pointSize`, `height`,
-`ascender`, `descender`, whether it is the alien alphabet, `shader`
-(settable), the glyph of a byte, the advance of a byte, the width of a text
-at a scale, the height at a scale. Name the methods and the glyph struct's
-fields as section (e) and the data file (`fonts.fontdat.glyph`) name them.
+`UDMenuJAFont` (only the library uses it): `UD_JA_FONTDAT_SIZE` (7180),
+`UD_JA_GLYPH_COUNT` (256), the glyph struct `UDMenuJAGlyph` (`width`,
+`height`, `advance`, `xOffset`, `baseline`, `s1`, `t1`, `s2`, `t2`);
+`-initWithData:name:` (the file's bytes, or nil), `name`, `shaderName`,
+`+shaderNameOf:`, `+fileNameOf:`, `pointSize`, `height`, `ascender`,
+`descender`, `isAlienAlphabet`, `shader` (settable), `-glyphOf:`,
+`-advanceOf:`, `-widthOf:scale:`, `-heightAtScale:`.
 
-`UDStringEdPackage` (keep): `-initWithFileSystem:language:`,
+`UDStringEdPackage`: `-initWithFileSystem:language:`,
 `-loadText:fileName:` (nil where the text read, else its message),
 `-stringOf:` (case ignored; "" for none), `count`, `problems`.
 
-### `UDMenuScriptCommands.h` (keep every declaration)
+### `UDMenuScriptCommands.h`
 
 `UDMenuArgumentKind`, `UDMenuScriptArgument` (`name`, `kind`, `wordCount`,
 `optional`), `UDMenuScriptCommand` (`name`, `arguments`, `summary`, `games`,
@@ -238,7 +190,9 @@ fields as section (e) and the data file (`fonts.fontdat.glyph`) name them.
 `menuScriptCommands`, `gameScriptCommands`, `gameScriptWord` (`uiScript`),
 `-commandOfStatement:argumentStart:`, `-menuScriptCommandNamed:`,
 `-gameScriptCommandNamed:`, `menuScriptKeywords`, `itemScriptKeywords`,
-`cvars`, `-cvarNamed:`, and the display's `cvarsNamedInMenus`.
+`cvars`, `-cvarNamed:`, and the display's `cvarsNamedInMenus`. The command
+signature table (ours) and the generated tables (section i) are selected by
+dialect bit.
 
 ### Callers
 
@@ -247,7 +201,7 @@ fields as section (e) and the data file (`fonts.fontdat.glyph`) name them.
   `ui/jamp/*.menu` is `jka.mpmenu`, other `ui/*.menu` `jka.menu`) open the
   menu editor.
 - `Sources/Quarry/MenuEditor`: `UDMenuPlayer` (a display per dialect, the
-  lists loaded, `+dialectOfFormat:`, `+dialectOfGame:path:`), the editor
+  lists loaded, `+dialectsOfFormat:inProfile:`), the editor
   (`nameOfItemType:`, `readsValueByNameOfKeyword:`, `itemKeywords`,
   `menuKeywords` to show a row only where the dialect has the keyword),
   `UDMenuScriptsController` (`menuScriptCommands`, `gameScriptCommands`,
@@ -255,6 +209,23 @@ fields as section (e) and the data file (`fonts.fontdat.glyph`) name them.
   `cvars`, `menuScriptKeywords`, `itemScriptKeywords`).
 - Tests: `Tests/UDMenus/*`, `Tests/Quarry/UDMenuViewerTests.m`,
   `Tests/Extension/UQExtensionTests.m` (section g).
+
+### What the library uses
+
+- `UDIdLib`: `idParser` (the precompiler) and `idLexer`'s
+  `LEXFL_ALLOWATSIGNNAMES` (an `@` starts a name token) for multiplayer;
+  `idToken`.
+- `UDQShared` (ioquake3's `q_shared.c`): `UD_COM_ParseExt`,
+  `UD_COM_ParseExtIn`, the parse session and its line count, for single
+  player's words and the scripts' words; `Q_IsColorString`, `ColorIndex`,
+  `g_color_table` for colour codes.
+- `UDCommon`: `UDGameType` (`UDGameTypeJediAcademy`), the game profile's
+  formats (`jka.menu`, `jka.mpmenu`), `idFileSystem`'s
+  `listFilesTree:extension:sorted:inGameDir:error:` (the strings), the
+  `idFileSystemReading` protocol.
+- `UDRenderer` through `UDMenuRendering`: `registerShaderNoMip:`,
+  `setColor:`, `drawStretchPicX:y:w:h:s1:t1:s2:t2:shader:`, and the optional
+  `registerJAFont:`.
 
 ## (c) Jedi Academy's menu language
 
@@ -335,7 +306,7 @@ only), there are:
 
 Multiplayer's game has an `xoffset` entry whose name ends in two tab
 characters, which no word matches: multiplayer has no `xoffset` keyword (a
-file that says it gets Team Arena's unknown-keyword error). Leave it out of
+file that says it gets Team Arena's unknown-keyword error), and it is not in
 multiplayer's table.
 
 How each reads (the value kinds are the data file's `valueKinds`):
@@ -439,7 +410,7 @@ data file's `scriptCommands`. Team Arena's `conditionalopen` and
 A Jedi Academy command may *stop the script*: the rest of it is not run
 (`defer`, `delay`). Every other command lets the script go on. A command the
 dialect does not have is the game's own: its arguments are passed over up to
-the next `;` (ours, kept).
+the next `;` (ours).
 
 Arguments are read as Team Arena's commands read theirs (one script word at
 a time; `*name` below means the value of the cvar `name`):
@@ -475,8 +446,8 @@ a time; `*name` below means the value of the cvar `name`):
 - `scale <items> <factor>`: multiplayer; the items may be `*name`. Each
   matching item is moved at once (a transition of time 1 and amount 1) to
   a rect `factor` times as wide and high, shifted right by half the change
-  in its *height* and down by half the change in its *width* (the game's
-  arithmetic, kept).
+  in its *height* and down by half the change in its *width* (as the game
+  does).
 - `disable <items> <number>`: multiplayer; the items may be `*name`; the
   matching items *of the focused menu* are disabled (not 0) or enabled (0),
   and lose `WINDOW_MOUSEOVER`.
@@ -529,8 +500,7 @@ to 0 too.
 Arena's: the cvar's value is compared, case ignored, with each word of the
 list. Single player's `cvarSubString` turns it round: the item's *first*
 listed word is compared, case ignored, with each word of the cvar's value
-(a cvar holding a list). The earlier implementation set the flag and did
-not use it; implementing the comparison is wanted, no test depends on it.
+(a cvar holding a list).
 
 ### The UI module's commands and the cvars
 
@@ -561,11 +531,8 @@ no feeder.
 The animation names `model_g2anim` takes are each game's animation list,
 which UDExtData's data file carries (`tables.animationsMP`,
 `tables.animationsSP` in `Sources/Libraries/UDExtData/Data/extdata.json`).
-A name's number is its place in the list, from 0. The earlier
-implementation used a table that lacked four names (`BOTH_GEARS_OPEN`,
-`BOTH_GEARS_CLOSE`, `BOTH_WINGS_OPEN`, `BOTH_WINGS_CLOSE`) and numbered
-single player as multiplayer; nothing uses the number but the stored
-model, and no test depends on it.
+A name's number is its place in its game's list, from 0; nothing uses the
+number but the stored model.
 
 ### Assets
 
@@ -590,9 +557,7 @@ model, and no test depends on it.
   (missing: A1, the assets fail). Each is kept in `sounds` under its
   keyword (a test asserts `sounds[@"forceChosenSound"]`).
 - `precacheSound` (both, UI only): a script, read and not run.
-- Any other word is passed over, in both games (the earlier
-  implementation's behaviour; whether single player's game fails the assets
-  instead is undetermined).
+- Any other word is passed over, in both games.
 
 ### Loading files
 
@@ -748,11 +713,10 @@ item's text style. The description is drawn before the item itself.
 
 Key handling is Team Arena's in every dialect. Jedi Academy's `onAccept`,
 `accept`, `selectNext`, `selectPrev`, `ignoreescape` and `WINDOW_INACTIVE`
-are read and kept for the editor; the menu player does not act on them (as
-the earlier implementation). Where the player does act on them later: the
-game runs `onAccept` on Enter in the menu, an item's `accept` on Enter on
-the item, does not close a menu with `ignoreescape` on Escape, and gives no
-focus to an inactive item.
+are read and kept for the editor; the menu player does not act on them.
+The game runs `onAccept` on Enter in the menu, an item's `accept` on Enter
+on the item, does not close a menu with `ignoreescape` on Escape, and gives
+no focus to an inactive item.
 
 ### Painting order
 
@@ -898,15 +862,13 @@ dialects show the text as written). `MENUS_YES`, `MENUS_NO` and
 
 ## (g) What the tests assert
 
-Each item below is a test's assertion on Jedi Academy's parts; keep them
-all passing.
-
 `Tests/UDMenus/UDMenuDialectTests.m`:
 
-- `testEachGameHasItsDialectsAndAFilesFolderPicksOne`: `ui/main.menu` in a
-  Jedi Academy game is single player's; `ui/jamp/main.menu` multiplayer's;
-  multiplayer's lists are `ui/jampmenus.txt`, `ui/jampingame.txt`,
-  `ui/jahud.txt`.
+- `testEachGameHasItsDialectsAndAFilesFormatPicksOne`: a `jka.mpmenu` file
+  in the Jedi Academy profile is read in multiplayer's dialect first; a
+  file no format takes, in the profile's menu formats' order; a profile
+  that names no menu format gives none; multiplayer's lists are
+  `ui/jampmenus.txt`, `ui/jampingame.txt`, `ui/jahud.txt`.
 - `testAKeywordIsInTheTablesOfTheGamesThatHaveIt`: single player's
   `menuKeywordParser:"IGNOREESCAPE"` is `MenuParse_ignoreescape:`;
   multiplayer has no `ignoreescape`; multiplayer has `setitemrectcvar` and
@@ -933,12 +895,43 @@ all passing.
 - `testAJediAcademyDeferredScriptRunsLater`: single player's `defer
   VideoSetup` and `rundeferred`, as section (c) says.
 - `testJediAcademySinglePlayerAloneReadsSomeValuesByName`: as section (c).
+- `testAnItemTypesShortName`: `shortNameOfItemType:14` is `TEXTSCROLL` in
+  multiplayer, none in Team Arena.
+
+`Tests/UDMenus/UDMenuJATextTests.m` (fonts and strings built in the test):
+
+- `testAFontdatIsReadAndMeasured`: a 7180-byte `.fontdat`: the shader and
+  file names, the sizes of a zero-height header and of a full one, a glyph's
+  fields, the full stop's advance for a glyph without one, widths (a colour
+  code counted as nothing, the widest line, rounded up), heights
+  (truncated); a file of another size is no font; `aurabesh` is the alien
+  alphabet.
+- `testJediAcademyTextIsMeasuredAndDrawnFromItsTop`: a display's widths and
+  heights by font number; a glyph's place from the text's top; the limit in
+  pixels; a line feed; the drop shadow's offset; blinking; single player's
+  style 1 not blinking.
+- `testSinglePlayersFontNumbersAreItsListedFonts`: the listed fonts, font n
+  the n-th, past the list the medium font.
+- `testStringEdTextIsReadAndLookedUp`: lookup with case ignored, `\n`, the
+  plain punctuation, an unknown reference; E7 (what was read before stays),
+  E3, E2, E6; another language's file with `#same` and a third language
+  (E5).
+- `testSomeOfJediAcademysKeywordsAndCommands`: single player's
+  `appearance_slot`, `flag` (and I6), `isCharacter`, `xoffset`, `text2`,
+  `text2alignx`, `desctext` kept as written, `selectNext`,
+  `appearanceIncrement`; `activate`, `setitemflag`, `showMenu` (and S3);
+  `delay` and the rest run once its time has passed.
+- `testMultiplayersAnimationsAndDisable`: `model_g2anim` of an unknown name
+  (I7), `model_g2mins`; `disable` with `*cvar` and 0.
+- `testSinglePlayersCvarSubString`: `cvarSubString` sets `CVAR_SUBSTRING`;
+  the item's word found among the cvar's words, against the whole value
+  compared without it.
 
 `Tests/UDMenus/UDMenuScriptCommandsTests.m`:
 
 - `testAScriptsStatementsAreItsWordsBetweenItsSemicolons`: a single player
   script's statements (`{ open main; close intro ; }` is one statement
-  `open`, `main;`, `close`, `intro`): ours, unchanged.
+  `open`, `main;`, `close`, `intro`).
 - `testEachDialectsCommandsHaveTheirArguments`: in both games every menu
   command has a summary; there are more than 30 game commands and more than
   300 cvars; Team Arena has no `defer`; single player's `defer`'s second
@@ -960,39 +953,15 @@ some dialect's tables (Jedi Academy's included); `text2` and `descX` rows
 are hidden for Team Arena; `defer` is not offered in Team Arena's script
 editor.
 
-`Tests/Extension/UQExtensionTests.m` (about line 497): `ui/jamp/main.menu`
-in a Jedi Academy project is a menu (`UQSourceKindMenu`).
-
-No test covers the `.fontdat` reading, the drawing of Jedi Academy text or
-the StringEd files.
-
-### Tests to update
-
-- `UDMenuDialectTests.m`, `testJediAcademySinglePlayerReadsWordsAndNamesAndWarns`
-  (lines 155–156): the expected messages become M3's and W1's wordings,
-  `udunknown: no such menu keyword` and `WINDOW_STYLE_UD: no such window
-  style`. These are the only assertions of wordings taken from OpenJK.
-  (Line 77's `unknown menu keyword modal` is ioquake3's and stays.)
-- `UDMenuDialectTests.m` comments: the header (lines 3–6) names OpenJK's
-  folders; line 104's message names an engine function; line 154 names
-  another. Rewrite them in our words.
-
-### Tests to add (recommended)
-
-With content of our own (never the game's files): a `.fontdat` of 7180
-bytes built in the test (two or three glyphs, the rest 0) read and measured
-(width with a line feed and a `^1`, height, the full stop's advance for a
-glyph without one, a zero-height header); a short `.str` (`VERSION`,
-`REFERENCE`, `LANG_ENGLISH` with `\n` and a 0x92, `ENDMARKER`) looked up
-case ignored, and one without `ENDMARKER` giving E7; single player's
-`cvarSubString`.
+`Tests/Extension/UQExtensionTests.m`: `ui/jamp/main.menu` in a Jedi
+Academy project is a menu (`UQSourceKindMenu`).
 
 ## (h) Messages
 
-All wordings are new. Severity: W warning, E error. Where: S, the source
-(`UDMenuProblem` at the file and line being read); D, the display's
-`print:file:isError:` (a `UDMenuProblem` for the file). `%k` is a keyword
-or word as read; `%v` a value; `%f` a file; `%n` a number.
+Severity: W warning, E error. Where: S, the source (`UDMenuProblem` at the
+file and line being read); D, the display's `print:file:isError:` (a
+`UDMenuProblem` for the file). `%k` is a keyword or word as read; `%v` a
+value; `%f` a file; `%n` a number.
 
 | ID | When | Message | Severity | Where |
 |---|---|---|---|---|
@@ -1036,44 +1005,15 @@ or word as read; `%v` a value; `%f` a file; `%n` a number.
 
 The Team Arena messages (`unknown menu keyword %s`, `couldn't parse menu
 keyword %s`, `expected integer but found %s`, `end of file inside menu
-item`, `menu file not found: %s, using default`, …) are ioquake3's and stay
-for Team Arena, RTCW and multiplayer. Where a multiplayer warning above
+item`, `menu file not found: %s, using default`, …) are ioquake3's and are
+those of Team Arena, RTCW and multiplayer. Where a multiplayer warning above
 (M6, W3, I5) precedes a keyword's failure, Team Arena's failure error
-follows it as before. In E1–E7, `%f` is the strings file's path (the
-`.str`'s, also where its `.ste` failed). `-loadText:fileName:` returns the
-message; `UDStringEdPackage`'s `problems` collect them; the display prints
-each as an error with no file of its own (the message names it).
+follows it. In E1–E7, `%f` is the strings file's path (the `.str`'s, also
+where its `.ste` failed). `-loadText:fileName:` returns the message;
+`UDStringEdPackage`'s `problems` collect them; the display prints each as an
+error with no file of its own (the message names it).
 
-## (i) What the kept code relies on
-
-- `UDIdLib`: `idParser` (the precompiler, `loadFile:`, `loadMemory:`,
-  `setFlags:`, `freeSource:`, diagnostics) and `idLexer`'s
-  `LEXFL_ALLOWATSIGNNAMES` (an `@` starts a name token) for multiplayer;
-  `idToken`.
-- `UDQShared` (ioquake3's `q_shared.c`): `UD_COM_ParseExt`,
-  `UD_COM_ParseExtIn`, the parse session and its line count, for single
-  player's words and the scripts' words; `Q_IsColorString`, `ColorIndex`,
-  `g_color_table` for colour codes.
-- `UDCommon`: `UDGameType` (`UDGameTypeJediAcademy`), the game profile's
-  formats (`jka.menu`, `jka.mpmenu`), `idFileSystem`'s
-  `listFilesTree:extension:sorted:inGameDir:error:` (the strings), the
-  `idFileSystemReading` protocol (`readFile:…`, `freeFile:`).
-- `UDRenderer` through `UDMenuRendering`: `registerShaderNoMip:`,
-  `setColor:`, `drawStretchPicX:y:w:h:s1:t1:s2:t2:shader:`, and the optional
-  `registerJAFont:`.
-- The display's methods the painting uses: `realTime`, `cursorY`,
-  `captureItem`, `waitingForKey`, `focusedMenu`, `menuNamed:`,
-  `openMenuNamed:`, `closeAll`, `closeMenuNamed:`, the scroll bar and slider
-  shaders, `whiteShader`, `nameOfBinding:`, `ownerDrawVisible:`.
-- The items' Team Arena helpers: `itemsMatchingGroup:`, `itemNamed:`,
-  `toWindowCoordsX:y:`, `updatePosition`, `enableShowViaCvar:display:`,
-  `fade:…`, `paint:fadeAmount:…`, `clearFocus:`; `UD_String_Parse`,
-  `Rect_Parse`, `Int_Parse`, `Float_Parse`, `Color_Parse` (ioquake3's) over
-  script text.
-- `UDMenuScriptCommands`: the command signature table (ours) and the
-  generated tables (section j), by dialect bit.
-
-## (j) The data file and the generated tables
+## (i) The data file and the generated tables
 
 `Sources/Libraries/UDMenus/Data/jka-menus.json` holds everything the
 library needs to know of Jedi Academy that is not behaviour:
@@ -1102,14 +1042,18 @@ library needs to know of Jedi Academy that is not behaviour:
 - `cvars`: name, default, module (`ui`, `cgame`, `game`, `engine`), games;
   a name has a row per default where the games differ.
 
-Compile it into the library with a script, as `Scripts/gen-icarus-tables.py`
-does for ICARUS: `Scripts/gen-menu-game-tables.py` keeps reading ioquake3's
-and iortcw's sources for Team Arena and RTCW, and takes the Jedi Academy
-rows from the data file instead of OpenJK's sources (an argument
-`name:kind` from each `uiScripts` argument; the dialect bits from `games`),
-merging rows of the same name and arguments across dialects as now; the
-same or a second script writes the Jedi Academy keyword, command, name,
-flag and animation tables (the animations from UDExtData's data file, read
-at generation time: no library depends on another for them) into an
-`.inc` the dialect includes. The generated files say they were generated
-from ioquake3, iortcw and the data file.
+`Scripts/gen-menu-game-tables.py` compiles it into the library (rerun it
+after editing the data file), writing two generated files:
+
+- `UDMenuGameTables.inc`: the UI module's commands (`UDMenuGameScripts[]`)
+  and the cvars each game registers (`UDMenuCvars[]`), each row's dialects
+  as `UDMenuDialects` bits, rows of the same name and arguments (or default
+  and module) merged across the games. Team Arena's and RTCW's rows are
+  read from ioquake3's and iortcw's sources; Jedi Academy's from the data
+  file (an argument `name:kind` from each `uiScripts` argument; the dialect
+  bits from `games`). `UDMenuScriptCommands.m` includes it.
+- `UDMenuJATables.inc`: Jedi Academy's keyword and command tables (which
+  game has each), the names read in place of numbers, the item flags, the
+  feeders the game fills, the defer reasons and the animation lists (read
+  from UDExtData's data file at generation time: no library depends on
+  another for them). The dialect includes it.

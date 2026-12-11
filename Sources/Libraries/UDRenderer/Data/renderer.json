@@ -1,5 +1,5 @@
 {
-  "about": "Jedi Academy's additions to the idTech 3 shader language and the numbers its renderer draws with, for UDDecls (UDShaderParser), UDImages and UDRenderer (UDShaderRenderer). Names are the words of the game's shader files; numbers are the game's; every description is ours. See docs/specs/jka/renderer.md.",
+  "about": "Jedi Academy's additions to the idTech 3 shader language and the numbers its renderer draws with, for UDDecls (UDShaderParser), UDImages and UDRenderer (UDShaderRenderer). Names are the words of the game's shader files; numbers are the game's. See docs/specs/jka/renderer.md.",
   "games": ["jka"],
 
   "sorts": {

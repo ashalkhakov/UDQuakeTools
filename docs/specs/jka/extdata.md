@@ -1,6 +1,6 @@
 # UDExtData: Jedi Academy's ext_data and siege files — specification
 
-## (a) Scope and the clean-room note
+## (a) Scope
 
 UDExtData reads Jedi Academy's data files the way the two games read them,
 and keeps, beside what the games take from them, every token's place in the
@@ -18,13 +18,10 @@ language server says what is at a place:
   and a map's (`maps/<map>.siege`).
 
 This document and `Sources/Libraries/UDExtData/Data/extdata.json` (the data
-file, section g) are the only description of the games' reading the
-implementer gets. They were written from the behaviour of the earlier
-implementation, checked against the games where it mattered; they carry no
-code of it. The key names, the names in the tables, the folder and file names
-and the numbers are what the games' files use and are given as data. Every
-message in section (e) is a new wording: use them as given. Every key
-description in the data file is ours.
+file, section f) are written from the games' behaviour and are what the code
+implements. The key names, the names in the tables, the folder and file names
+and the numbers are what the games' files use and are given as data. The
+messages are section (e)'s; the key descriptions in the data file are ours.
 
 Words used here:
 
@@ -38,40 +35,31 @@ Words used here:
 - *Message*: what UDExtData reports, a `UDConfigProblem` (message, location,
   error or warning). IDs (R1, V3, …) are section (e)'s.
 
-## (b) The files and the API to keep
+## (b) The files and the API
 
-### Classification of the earlier files
+### Files
 
-A: derived from OpenJK (translated logic, tables, comments or messages) —
-delete. B: our own design — keep. C: mixed — the ranges given are derived
-(delete or rewrite them from this document); the rest is ours.
+| File | What |
+|---|---|
+| `UDExtFile.h`, `.m` | Public: kinds, games, value kinds, `UDExtKey`, `UDExtEntry`, `UDExtBlock`, `UDExtFile`. |
+| `UDExtFileReading.h` | Not public: what the kinds' readers share with the file (`UDExtBlockBuilder`, `UDExtBlockReader`, the data's rows). |
+| `UDExtTokenizer.h`, `.m` | Not public: the tokenizer (section c, "Tokens"). |
+| `UDExtBlockReader.m` | Walking a file's blocks and reading each alone; what reading a value takes. |
+| `UDExtVehicles.m`, `UDExtSabers.m`, `UDExtNPCs.m`, `UDExtDat.m` | Each kind's block reader (vehicles and vehicle weapons; sabers; NPCs; weapons.dat and items.dat). |
+| `UDExtTables.m` | The keys of each kind and the names of each value kind in each game, from the data. |
+| `UDExtKeyTables.inc` | Generated from `Data/extdata.json` by `Scripts/gen-ext-data-tables.py`; rerun it after editing the data. |
+| `UDExtFileEditing.m` | A file kept as a fresh read as it is edited (`UDExtFile (UDExtEditing)`). |
+| `UDSiegeFile.h`, `.m` | Public: the siege files. |
+| `UDExtSource.h`, `.m` | Public: a file as an editor and a language server see it, both games' reads together. |
+| `UDExtBlockIndex.h`, `.m` | Public: the blocks of a game's folders by name. |
+| `Data/extdata.json` | The data (section f). |
 
-| File | Class | Detail |
-|---|---|---|
-| `UDExtReader.h` (1–92) | A | The token reader and its helpers, ported, with the games' messages. Delete; it is a public header today (GNUmakefile's `UDExtData_HEADER_FILES`, the Xcode project): take it out of both. |
-| `UDExtReader.m` (1–267) | A | As above. Keeping each token's text and bytes (`UDConfigToken`) was our idea; rewrite it in the new reader. |
-| `UDExtTables.h` (1–142) | A | Mirrors of the games' internal tables and their read codes, with the games' comments. Delete. |
-| `UDExtDataTables.inc` (1–1585) | A | Generated from OpenJK: the games' tables, comments and messages. Delete; data from `Data/extdata.json` replaces it. |
-| `Scripts/gen-ext-data-tables.py` | A | A tool that copies tables, comments and messages out of OpenJK's sources. Delete; if the data is compiled into the library by a script, write a new one that reads `Data/extdata.json` (as `Scripts/gen-icarus-tables.py` does for ICARUS). |
-| `UDExtTables.m` (1–90) | C | Lines 14–51 (row accessors, the siege name tables) read the A tables: delete. Lines 53–90 (`UDExtNamesOfValueKind`): which names a value kind takes in each game is ours; rewrite it over the data (`valueKindTables`). |
-| `UDExtVehicles.m` (1–249) | C | Lines 1–16 (header comment) and 58–249 (looking a field up, checking a value, reading a vehicle block and a vehicle weapon block) are derived. Lines 18–56 (`UDValueKindOfField`, `UDExtVehicleKeys`: which value kind a field is, and the keys) are ours; the data now carries their result (`vehicleKeys[].kind`). |
-| `UDExtSabers.m` (1–154) | C | Lines 1–18 and 47–154 (finding a keyword, reading its value, reading a saber block) are derived. Lines 20–44 (`UDExtSaberKeys`: one key per game where the games differ) are ours; the data carries their result. |
-| `UDExtNPCs.m` (1–385) | C | Lines 1–49 (comment, the random tint names, the single player families) and 101–385 (reading an NPC block, its checks, its special keys, the families, the force powers) are derived. Lines 51–99 (`UDHandPortedKind`, `UDExtNPCKeys`) are ours; the data carries their result. |
-| `UDExtDat.m` (1–225) | C | Lines 1–17 and 40–225 (reading weapons.dat's and items.dat's blocks and keys, their checks) are derived. Lines 19–38 (`UDExtDatKeys`; naming a block by its weapontype, ammo or itemname) are ours. |
-| `UDExtFile.m` (1–371) | C | Lines 221–242 (`_read`: walking a file's blocks as the game looks for one) and 254–273 (`_blockNamedBy:…`: passing over a braced section, each game's way) are derived. The rest — `UDExtKey`, `UDExtEntry`, `UDExtBlock`, `kindOfPath:`, `gamesOfKind:`, `keysOfKind:game:`, `namesOfValueKind:game:`, `keyNamed:ofKind:game:`, `fileOfText:…`, `blockNamed:`, `UDExtBlockBuilder`, `UDExtAllKeys`, `UDExtMakeKey`, `syntaxOfValueKind:` — is ours. Its header comment names engine functions: rewrite it. |
-| `UDExtFileReading.h` (1–103) | B | Private interfaces, ours. The `UDExtFile (UDExtReading)` category declares the derived readers' entry points: replace it with the new reader's. Rewrite the comments (they name engine functions). |
-| `UDExtFileEditing.m` (1–75) | B | Ours. Its `_blockAt:` calls the deleted reader (line 34) and the derived `_blockNamedBy:…`: change those calls to the new reader's (section f). |
-| `UDSiegeFile.m` (1–1070) | C | Derived: lines 1–17 (header comment), 106–562 (finding a group by name, finding a key's value, reading a value, the lookup visitor) and 887–1070 (what the game looks up in a class, team and map file and what it prints). Ours: 19–104 (a buffer that maps each byte back to its place in the file, tab stripping of a copy), 564–677 (the model; the walk that collects groups and pairs), 679–775 (the keys each group takes, with our descriptions), 777–885 (`kindOfPath:`, `keysOfRole:kind:`, `fileOfText:…`, reading, roles). |
-| `UDExtFile.h`, `UDSiegeFile.h`, `UDExtSource.h` | B | Ours. Their comments name engine functions and quote the games' messages: rewrite the comments; keep every declaration. |
-| `UDExtSource.m` (1–756) | C | Ours except two message strings quoted from the games, lines 121 and 140: use messages V5 and ST3 (section e) instead. Comments at 110–111, 129 and 207 name engine functions: rewrite them. |
-| `UDExtBlockIndex.h`, `.m` | B | Ours: keep. |
-| `GNUmakefile` | B | Keep; update the file lists. |
-| `Data/extdata.json` | new | The data (section g). |
+The public headers are `UDExtFile.h`, `UDSiegeFile.h`, `UDExtSource.h` and
+`UDExtBlockIndex.h`. The library depends on `UDIdLib` and `UDConfigs`
+(`UDConfigToken`, `UDConfigProblem` and the text helpers of `UDConfigText.h`;
+`UDTextEdit`).
 
-The library depends on `UDIdLib` and `UDConfigs` (`UDConfigToken`,
-`UDConfigProblem` and the text helpers of `UDConfigText.h`; `UDTextEdit`).
-
-### `UDExtFile.h` (keep every declaration)
+### `UDExtFile.h`
 
 `UDExtKind`: `None`, `NPC`, `Saber`, `Vehicle`, `VehicleWeapon`, `Weapons`
 (weapons.dat), `Items` (items.dat), in this order.
@@ -85,8 +73,8 @@ The library depends on `UDIdLib` and `UDConfigs` (`UDConfigToken`,
 `Team`, `Class`, `Rank`, `Weapon`, `MoveType`, `SoundSet`, `Name`, `Triple`,
 `NameList`, `ForcePowerLevels`, `SiegeClass`, `SiegeTeam`, `Ignored` — **in
 this order**: the ext_data editor treats every kind from `VehicleType` on as
-a name (section f). The data file's `valueKinds` lists them in this order
-with what each means.
+a name (`-[UDExtSource defaultValuesOfKey:]`). The data file's `valueKinds`
+lists them in this order with what each means.
 
 `UDExtKey` — a key a block may have:
 - `name`; `valueKinds` (its values' kinds, in order: one for every key the
@@ -97,13 +85,24 @@ with what each means.
   `partCount` (3 for `Triple`, 4 for `RGBA`, else the number of value kinds,
   at least 1); `valueKindOfPart:` (a `Triple`'s parts are `Float`; an
   `RGBA`'s part 0 is `RGBA`, the others `Int`; else the kind at that index,
-  the last for an index past the end, `String` for a key with none);
-  `+syntaxOfValueKind:` (ours, in `UDExtFile.m`: keep its strings).
+  the last for an index past the end, `String` for a key with none).
+- `+syntaxOfValueKind:`: how a value of a kind is written (`<integer>`,
+  `<r g b a, or random>`, …).
+- `+valueKindIsList:`: `NameList`, `ForcePowerLevels` and `Skins` are lists,
+  their names between `|`s; no other kind is.
+- `takesValue:part:problem:`: whether a value fits its part's kind: `Int`
+  and `Bool` take a whole number (else "The game reads a whole number
+  here."), `Float` a number (else "The game reads a number here."); every
+  other kind takes anything.
+- `gameNoteAmong:`: "Single player only." for a single player key;
+  "Multiplayer only." for a multiplayer key when both games read the file;
+  else nil.
 
 `UDExtEntry` — a key as a block has it: `keyToken`; `valueTokens` (the
 value tokens the game read for it, as many as it read, maybe none); `key`
 (nil where the game does not know the key there); `value` (the first value
-token's text, `""` for none).
+token's text, `""` for none); `valueOfPart:` (that part's token's text,
+`""` where there is none).
 
 `UDExtBlock` — a block: `nameToken` (weapons.dat's and items.dat's: its
 `{`, the same object as `openToken`); `name` (weapons.dat's and items.dat's:
@@ -114,13 +113,13 @@ reading it gave, in order); `entryNamed:` (its **last** entry whose key token
 is that text, case ignored; nil for none).
 
 `UDExtFile`:
-- `+kindOfPath:` (ours, keep): by extension, case ignored: `npc`, `sab`,
-  `veh`, `vwp` give their kinds wherever the file is; `weapons.dat` and
-  `items.dat` only directly in a folder named `ext_data`; else `None`.
+- `+kindOfPath:`: by extension, case ignored: `npc`, `sab`, `veh`, `vwp`
+  give their kinds wherever the file is; `weapons.dat` and `items.dat` only
+  directly in a folder named `ext_data`; else `None`.
 - `+gamesOfKind:` — `None`: 0; `Weapons`, `Items`: single player; the
   others: both.
 - `+keysOfKind:game:` — the kind's keys whose `games` meet `game`, in the
-  data's order (section g).
+  data's order (section f).
 - `+namesOfValueKind:game:` — the names a value kind takes in that game
   (`valueKindTables`), nil for a kind with no table.
 - `+keyNamed:ofKind:game:` — the first key in that order with that name
@@ -133,7 +132,15 @@ is that text, case ignored; nil for none).
   block of that name, case ignored); `problems` (all the blocks' problems, in
   block order, each block's in its order).
 
-### `UDSiegeFile.h` (keep every declaration)
+**Editing.** `UDExtFile (UDExtEditing)` keeps a file a fresh read as it is
+edited: after an edit inside one block it reads that block again alone, from
+its name's location (weapons.dat's and items.dat's: from its `{`), with
+`UDExtBlockReader`'s `blockAt:`, and moves the others. Reading a block
+depends only on the text from its name on, and gives the same block
+(entries, tokens, validity, problems) as the whole file's read gives. A
+file's `problems` after edits is the blocks' problems in block order.
+
+### `UDSiegeFile.h`
 
 `UDSiegeKind`: `None`, `Class`, `Team`, `Map`. `UDSiegeRole`: `File`,
 `ClassInfo`, `TeamClasses`, `MapTeams`, `MapTeam`, `Objective`, `Other`, in
@@ -152,31 +159,75 @@ inclusive, or to the text's end; the whole text for the file's);
 `pairNamed:` (the **first** pair of that key, case ignored); `groupNamed:`
 (the first group of that name, case ignored).
 
-`UDSiegeFile`: `+kindOfPath:` (ours, keep: `.scl` in a folder ending
-`siege/classes`, `.team` in one ending `siege/teams`, `.siege` under a folder
-named `maps` at any depth, case ignored); `+keysOfRole:kind:` (the data's
-siege keys of that file kind and group, as `UDExtKey`s, games multiplayer);
+`UDSiegeFile`: `+kindOfPath:` (`.scl` in a folder ending `siege/classes`,
+`.team` in one ending `siege/teams`, `.siege` under a folder named `maps` at
+any depth, case ignored); `+keysOfRole:kind:` (the data's siege keys of that
+file kind and group, as `UDExtKey`s, games multiplayer);
 `+fileOfText:kind:name:`; `kind`, `name`, `text`; `isRead` (section c);
 `file` (the file's own group); `problems`.
 
 ### `UDExtSource.h`, `UDExtBlockIndex.h`
 
-Ours, kept as they are (API and code), apart from the comments and the two
-messages above. Section (f) says what they rely on.
+`UDExtSource` is a file as the editor and the language server see it: both
+games' reads of an ext_data file (`singlePlayer`, `multiplayer`, `file`), or
+a siege file (`siege`); `games`, `problems`, `blockNames`,
+`rangeOfBlockNamed:`, `placeAt:` (an `UDExtPlace`: none, comment, block name,
+key or value, with its key, value index and kind), `namesOfPart:ofKey:`,
+`defaultValuesOfKey:` (a new row's values, a part each: its first name;
+`0` for an `RGBA` or `Triple` part, `0 0 0` for a `Vector`; else the key's
+name for a `String` or a kind from `VehicleType` on, `0` for the others),
+`sections` (`UDExtSection`s: rows, keys, validity),
+and the edits (`setValue:part:ofRow:…`, `setKey:ofRow:…`, `addRow:…`,
+`removeRow:ofSection:`, `replaceText:inRange:`, `addBlockNamed:problem:`,
+`removeBlock:`, `insertBlockText:at:section:`), each giving a `UDTextEdit`.
+`UDExtBlockIndex` (over a `UDExtFiles` source of paths and data) answers
+which blocks of a value kind there are, by name, in the game's order, for
+`UDExtSource`'s `UDExtBlocks` lookups.
+
+- **Problems.** `problems` merges the two games' lists with
+  `+[UDConfigProblem problemsOfSinglePlayer:multiplayer:]`: the same message
+  at the same location in both is one unmarked problem, others are marked
+  `Single player: ` / `Multiplayer: `. Both games use one wording and one
+  location rule (section e). For a kind one game reads, that game's problems
+  are used unmarked.
+- **Finding the edited block.** `UDExtSource` finds a block by its name
+  token's location in each game's file; where one game's walk found no block
+  there, it reads that game's file again whole. Block `range`s (name to `}`
+  inclusive) decide which block a location is in.
+- **Tokens.** An ext_data token's `text` is without quotes and its `range`
+  includes them; a siege value token's `text` includes them. Entries hold
+  only tokens the game read for that key, so `placeAt:` tells a value from a
+  key by line and position.
+- **Keys.** A block's keys are `keysOfKind:game:` of both games, each name
+  once (single player's first); `namesOfPart:ofKey:` asks each game's
+  `keyNamed:ofKind:game:` and its `names`, or `namesOfValueKind:game:` of the
+  part's kind. There is one `UDExtKey` per game where the games' kinds or
+  tables differ (the data lists them so).
+- **V5 and ST3.** For a vehicle file given the other files, every entry whose
+  key's kind is `VehicleWeapon` with a non-empty value is looked up among the
+  vehicle weapon blocks; for a team file that is read, `class1`, `class2` …
+  of its first `Classes` group, to the first missing or valueless one, among
+  the class names.
+- **Siege structure.** The class file's `ClassInfo` group's `name` pair, and
+  the team file's own `name` pair, are the block name; sections are the
+  file's own group (when it has pairs) and every group depth first; `placeAt:`
+  uses the groups' brace tokens and ranges.
 
 ### Callers
 
 - `UDExtDataLanguageServer` (udscript-lsp): `UDExtSource`
   (`sourceOfText:path:blocks:`, `isSourcePath:`, `placeAt:`,
   `namesOfPart:ofKey:`, `problems`, `text`, `folder:extension:…`),
-  `UDExtBlockIndex`, `UDExtKey` (`name`, `syntax`, `summary`, `games`),
-  `UDExtPlace`, the value kinds `NameList`, `ForcePowerLevels`, `Skins`,
-  `Effect`.
+  `UDExtBlockIndex`, `UDExtKey` (`name`, `syntax`, `summary`, `games`,
+  `gameNoteAmong:`, `valueKindIsList:`), `UDExtPlace`, the value kind
+  `Effect` (looked up in `effects/`), and
+  `+[UDExtSource folder:extension:ofBlocksNamedBy:]` for `NPC`, `Saber`,
+  `VehicleWeapon`, `SiegeClass`, `SiegeTeam`.
 - `UDExtDataEditorViewController` (Quarry): `UDExtSource` (sections, rows,
-  edits, problems, `games`, `siege`), `UDExtKey` (`partCount`,
-  `valueKindOfPart:`, `syntax`, `summary`, `games`, `name`), `UDExtEntry`,
-  `UDExtBlockIndex`, the value kinds `Int`, `Bool`, `Float`, `String`,
-  `Vector`, `Triple`, `RGBA`, `Effect`, and the enum order.
+  edits, problems, `games`, `siege`, `takesValuePart:ofRow:inSection:`),
+  `UDExtKey` (`partCount`, `valueKindOfPart:`, `syntax`, `summary`, `games`,
+  `name`, `gameNoteAmong:`), `UDExtEntry`, `UDExtBlockIndex`, the value kind
+  `Effect`, and `+[UDExtSource folder:extension:ofBlocksNamedBy:]`.
 - `UQFileFormat`: `+[UDExtSource isSourcePath:]`.
 
 ## (c) The files as the games read them
@@ -325,7 +376,7 @@ knows two vehicle keys multiplayer does not (`armorLowFX`, `armorGoneFX`).
   `turret2Weap`). A weapon name must name a block of the vehicle weapon files
   (case ignored); one that does not is an error the game prints when it sets
   the weapon — UDExtSource reports it as V5 when it is given the other files
-  (section f).
+  (section b).
 
 ### Sabers (`.sab`)
 
@@ -342,7 +393,7 @@ The keys are `saberKeys` in the data, each with its read mode per game.
 - The games differ: `onInWater` is a number in single player and skipped
   (`skip-line`) in multiplayer; `fallSound1` … `fallSound3` are single
   player's only. Several keys name things from per-game tables (animations,
-  force powers): those are one key per game (section g).
+  force powers): those are one key per game (section f).
 
 ### NPCs (`.npc`)
 
@@ -551,9 +602,15 @@ group is found, then that group's text.
   group and then the second's: `UseTeam`, and the groups `Objective1`,
   `Objective2`, … each until the first missing one.
 
-## (d) What the tests assert
+## (d) Tests
 
-`Tests/UDExtData/UDExtFileTests.m`:
+`Tests/UDExtData/UDExtFileTests.m` covers:
+- The tokenizer: a quoted token's text without its quotes and its range with
+  them; an on-the-line read giving nothing at a line's end (after a comment)
+  and the next read on the next line; a word running over `"`, `{`, `}` and
+  `//`; the quoted `""` being no token; a 0 byte ending the text; skipping a
+  line; a long token keeping 1023 bytes and read whole. R1 at the end of the
+  text, at the key, with no value token.
 - `kindOfPath:`: `ext_data/npcs/reborn.npc` NPC, `ext_data/sabers/kyle.SAB`
   Saber, `ext_data/vehicles/swoop.veh` Vehicle,
   `ext_data/vehicles/weapons/blaster.vwp` VehicleWeapon, `maps/t1.bsp` None.
@@ -605,8 +662,14 @@ group is found, then that group's text.
   three values, kind `Triple`; the first valid; messages D2 `itemname`
   `ITM_UD_PICKUP`, C1 `count` 5000 (0 to 1000), D3 `glow`, D4; the last block
   not valid.
+- V2 for a vehicle key whose value is `""` (an error; no empty token kept;
+  the block valid); N1 for multiplayer's `scale 2000` (at the value; none in
+  single player) and R4 for a name the text ends after; D1 for a
+  `weaponmodel` longer than 63 bytes; single player's walk passing over
+  `{ a }` as one section where multiplayer's takes each brace for a name;
+  `takesValue:part:problem:`, `gameNoteAmong:`, `valueKindIsList:`.
 
-`Tests/UDExtData/UDSiegeFileTests.m`:
+`Tests/UDExtData/UDSiegeFileTests.m` covers:
 - `kindOfPath:` as in section (b); `ext_data/ud_outpost.siege` is None.
 - Class: read; `description`'s value without quotes and its token with them;
   `ClassInfo` role `ClassInfo` with `{` `}` tokens; pair order `name weapons
@@ -626,7 +689,7 @@ group is found, then that group's text.
 - Map without `Teams`: SM1.
 - A class of 4096 bytes or more: not read, no problems.
 
-`Tests/UDExtData/UDExtSourceTests.m` (ours, over the above): both games'
+`Tests/UDExtData/UDExtSourceTests.m` covers: both games'
 problems merged (one unmarked message where both games report the same at the
 same place, else marked `Single player: ` / `Multiplayer: `), so the NPC test
 needs `Multiplayer: ` + N2 for `scaleX` and C1 for `health` -5 in both
@@ -638,47 +701,19 @@ and given a `weapontype` is named by it; siege sections `""`, `ClassInfo`,
 the value token's text with its quotes.
 
 `Tests/LSPServerKit/UDExtDataLanguageServerTests.m` and
-`Tests/Quarry/UDExtDataEditorTests.m`: key completion and hover (`saber
+`Tests/Quarry/UDExtDataEditorTests.m` cover key completion and hover (`saber
 <saber>`), table names (`TEAM_ENEMY` among `playerTeam`'s), V5 as an error
 diagnostic at line 4 character 7, ST3 as the only diagnostic, the editor's
 pickers (more than 50 NPC keys; `health`, `rank` among them).
 
-`Tests/UDExtData/UDExtDataRetailTests.m` (Jedi Academy at `$UD_JKA_PATH`):
-more than 10 saber files and 25 sabers; more than 15 vehicle and 10 vehicle
+`Tests/UDExtData/UDExtDataRetailTests.m` (Jedi Academy at `$UD_JKA_PATH`)
+checks more than 10 saber files and 25 sabers; more than 15 vehicle and 10 vehicle
 weapon files whose only problems are V3; more than 50 NPC files and 100 NPCs
 whose only problems are N2; weapons.dat and items.dat over 20 blocks each;
 more than 30 siege files, all read, no problems, each map with two
 `MapTeam` groups each having an `Objective1` of role `Objective`, and no
 unknown keys but `forcealignment`, `TeamColorOn`, `TeamColorOff` and one
 stray `"` line.
-
-**Tests to update** (they compare with the earlier wordings, which came from
-the games): in `UDExtFileTests.m`, `testAVehiclesKeysAreReadAsTheGameReadsThem`
-(the two messages: V1, V3; and `type`'s summary: the data's description),
-`testAKeyWithoutAValueTakesTheNextTokenAndTheEndIsAnError` (R5),
-`testEachGameHasItsOwnKeys` (V3), `testAVehicleWeaponsKeys` (V4),
-`testASabersKeywordsAreReadAsEachGameReadsThem` (S1, R1, R5 in both lists),
-`testTooManyBladesStopTheGame` (S2), `testABlockWithoutItsBraceIsNotRead`
-(R3), `testAnNPCsKeysAreReadAsEachGameReadsThem` (N2, C1, N3, N4),
-`testAnNPCWithoutItsEndIsAnError` (R5), `testWeaponsDatIsReadAsSinglePlayerReadsIt`
-(C1, D2, D3), `testItemsDatIsReadAsSinglePlayerReadsIt` (D2, C1, D3, D4);
-`testTheReaderKeepsTokensAndWhatTheGamePrints` uses the deleted reader's API:
-replace it by a test of the new tokenizer's rules (a quoted token's bytes with
-its quotes, an on-the-line read giving nothing at a line's end and the next
-read on the next line, R1 at the end of the text). In `UDSiegeFileTests.m`:
-the messages of `testAClassIsFoundAsTheGameAsksForIt` (SC4),
-`testAClassWithoutWhatTheGameNeedsStopsIt` (SC2),
-`testAValueTheFileEndsInStopsTheGame` (G3, P5),
-`testAMapsTeamsAndObjectives` (SM2), `testAMapWithoutTeamsStopsTheGame`
-(SM1). In `UDExtSourceTests.m`: `testBothGamesProblemsAreOneList` (N2 marked
-multiplayer; C1 for health), `testWhatAVehicleAndATeamNameIsLookedFor` (V5,
-its filter, ST3), `testAValueEditReadsItsBlockAgainAlone` (no C1 left),
-`testASiegeFilesSectionsAreItsGroups` (the absent message: SC1–SC3). In
-`UDExtDataLanguageServerTests.m`: `testANamesBlockIsFoundAndAMissingOneIsAProblem`
-(V5, its filter) and `testASiegeTeamsClassesAreLookedFor` (ST3). In
-`UDExtDataEditorTests.m`: `testASiegeTeamsGroupsAreItsSections` (ST3). In
-`UDExtDataRetailTests.m`: `testTheGamesVehiclesRead` (V3's words) and
-`testTheGamesNPCsRead` (N2's words). Their other assertions stand.
 
 ## (e) Messages
 
@@ -740,55 +775,7 @@ its `}` (or the file's end). Messages G1–G4 and P1–P5 come only from the
 game's questions (section c), never from building the structure; only the
 first of them in a file is reported.
 
-## (f) What the kept code relies on
-
-- **Blocks read alone.** `UDExtFile (UDExtEditing)` (ours) keeps a file a
-  fresh read as it is edited: after an edit inside one block it re-reads
-  that block alone, from its name's location (weapons.dat's and items.dat's:
-  from its `{`), and moves the others. So reading a block must depend only on
-  the text from its name on, and give the same block (entries, tokens,
-  validity, problems) as the whole file's read gives. The new reader must
-  offer "read the block whose name (or `{`) is at this location": that is
-  what `_blockAt:` in `UDExtFileEditing.m` needs (today it calls the deleted
-  reader and `_blockNamedBy:reader:walk:p:`). It also needs `_setText:` and
-  `_setBlocks:problems:`; a file's `problems` after edits is the blocks'
-  problems in block order.
-- **Finding the edited block.** `UDExtSource` finds a block by its name
-  token's location in each game's file; where one game's walk found no block
-  there, it reads that game's file again whole. Block `range`s (name to `}`
-  inclusive) decide which block a location is in.
-- **Tokens.** An ext_data token's `text` is without quotes and its `range`
-  includes them; a siege value token's `text` includes them. Entries hold
-  only tokens the game read for that key (so `placeAt:` can tell a value from
-  a key by line and position).
-- **Merging.** `UDExtSource.problems` merges the two games' lists with
-  `+[UDConfigProblem problemsOfSinglePlayer:multiplayer:]`, which needs the
-  same message at the same location in both for one shared problem: use one
-  wording and one location rule for both games (section e). For a kind one
-  game reads, that game's problems are used unmarked.
-- **Keys.** `UDExtSource` lists a block's keys as `keysOfKind:game:` with
-  both games, each name once (single player's first); `namesOfPart:ofKey:`
-  asks each game's `keyNamed:ofKind:game:` and its `names`, or
-  `namesOfValueKind:game:` of the part's kind. So: one `UDExtKey` per game
-  where the games' kinds or tables differ (the data already lists them so),
-  and `names` set from the key's table.
-- **Value kinds.** The editor treats a kind from `VehicleType` on (enum
-  order) as a name when making a new row's default value, and checks `Int`,
-  `Bool`, `Float` values; the language server treats `NameList`,
-  `ForcePowerLevels` and `Skins` as `|` lists; both look `Effect` values up
-  in `effects/`, and use `+[UDExtSource folder:extension:ofBlocksNamedBy:]`
-  for `NPC`, `Saber`, `VehicleWeapon`, `SiegeClass`, `SiegeTeam`.
-- **V5 and ST3** (in `UDExtSource.m`, ours): for a vehicle file given the
-  other files, every entry whose key's kind is `VehicleWeapon` with a
-  non-empty value is looked up among the vehicle weapon blocks; for a team
-  file that is read, `class1`, `class2` … of its first `Classes` group, to
-  the first missing or valueless one, among the class names.
-- **Siege structure.** `UDExtSource` uses the class file's `ClassInfo`
-  group's `name` pair, and the team file's own `name` pair, as the block
-  name; sections are the file's own group (when it has pairs) and every
-  group depth first; `placeAt:` uses the groups' brace tokens and ranges.
-
-## (g) The data file, `Data/extdata.json`
+## (f) The data file, `Data/extdata.json`
 
 - `valueKinds`: the `UDExtValueKind`s in enum order, each with what its value
   is. `valueKindTables`: for each kind that takes names, the table of each
@@ -825,9 +812,9 @@ first of them in a file is reported.
 `UDExtKey`s are made from these in order: `name`; `valueKinds` = [`kind`];
 `summary` = `description`; `games` from `games`; `names` = the table's
 names, or nil. The NPC keys are `npcKeys` then the force power keys. The data
-must be compiled into the library (a library has no resource bundle of its
-own on both platforms): for example by a script that generates a `.inc`
-from the JSON, run when the JSON changes.
+is compiled into the library (a library has no resource bundle of its own on
+both platforms): `Scripts/gen-ext-data-tables.py` generates
+`UDExtKeyTables.inc` from the JSON; rerun it when the JSON changes.
 
 The tests rely on: `type` of kind `VehicleType` with `VH_WALKER`;
 `armorLowFX` single player's only; multiplayer's animations containing

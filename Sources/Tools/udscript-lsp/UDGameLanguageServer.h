@@ -36,6 +36,11 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// A file as it is now: as open, or in the file system; nil, neither.
 - (nullable NSString *)textOfPath:(NSString *)path;
+/// A file's bytes in the file system (a map, a model: what is not opened
+/// as text), nil for none.
+- (nullable NSData *)fileSystemDataOfPath:(NSString *)path;
+/// Whether the file system has @a path, without reading it.
+- (BOOL)fileSystemHasPath:(NSString *)path;
 /// @a directory's files with @a extension (".script"), in the file system.
 - (NSArray<NSString *> *)pathsInDirectory:(NSString *)directory extension:(NSString *)extension;
 

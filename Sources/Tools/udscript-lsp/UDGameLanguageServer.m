@@ -35,14 +35,25 @@ enum { UDSeverityError = 1, UDSeverityWarning = 2 };
 
 #pragma mark - Texts
 
-/// A file in the file system, or nil.
-- (NSString *)fileSystemTextOfPath:(NSString *)path {
+- (NSData *)fileSystemDataOfPath:(NSString *)path {
     if (_fileSystem == nil) return nil;
     void *buffer = NULL;
     int length = [_fileSystem readFile:path buffer:&buffer timestamp:NULL error:NULL];
     if (length < 0 || buffer == NULL) return nil;
     NSData *data = [NSData dataWithBytes:buffer length:(NSUInteger)length];
     [_fileSystem freeFile:buffer error:NULL];
+    return data;
+}
+
+- (BOOL)fileSystemHasPath:(NSString *)path {
+    // "A null buffer will just return the file length without loading."
+    return _fileSystem != nil && [_fileSystem readFile:path buffer:NULL timestamp:NULL error:NULL] >= 0;
+}
+
+/// A file in the file system, or nil.
+- (NSString *)fileSystemTextOfPath:(NSString *)path {
+    NSData *data = [self fileSystemDataOfPath:path];
+    if (data == nil) return nil;
     return [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding]
         ?: [[NSString alloc] initWithData:data encoding:NSISOLatin1StringEncoding];
 }

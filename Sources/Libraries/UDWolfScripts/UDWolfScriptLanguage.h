@@ -16,6 +16,84 @@ typedef NS_ENUM(NSInteger, UDWolfScriptKind) {
     UDWolfScriptKindEntity,     ///< maps/<map>.script: G_Script_ScriptParse
 };
 
+/// What an action's param names.
+typedef NS_ENUM(NSInteger, UDWolfScriptParamKind) {
+    UDWolfScriptParamWord,          ///< one of its words
+    UDWolfScriptParamInt,           ///< a number (atoi)
+    UDWolfScriptParamFloat,         ///< a number (atof)
+    UDWolfScriptParamDuration,      ///< milliseconds (atoi), or one of its words
+    UDWolfScriptParamText,          ///< any text
+    UDWolfScriptParamTag,           ///< a tag of the parent's model
+    UDWolfScriptParamAccum,         ///< an accum buffer's index
+    UDWolfScriptParamCvar,          ///< a cvar's name
+    UDWolfScriptParamAny,           ///< anything
+    UDWolfScriptParamMarker,        ///< an entity's targetname (G_Find)
+    UDWolfScriptParamCast,          ///< an AI character's ainame (AICast_FindEntityForName: case kept)
+    UDWolfScriptParamTarget,        ///< an entity's targetname, else an AI's ainame
+    UDWolfScriptParamScripted,      ///< an AI's ainame, else an entity's scriptname
+    UDWolfScriptParamAttached,      ///< an entity's targetname, else its scriptname
+    UDWolfScriptParamTrigger,       ///< the name of the other's "trigger" event
+    UDWolfScriptParamItem,          ///< an item's classname or pickup name
+    UDWolfScriptParamSound,         ///< a sound script's name, or a .wav
+    UDWolfScriptParamMusic,         ///< a sound file
+    UDWolfScriptParamCamera,        ///< cameras/<name>.camera
+    UDWolfScriptParamAnimation,     ///< an animation of the character's model
+    UDWolfScriptParamAnimValue,     ///< a value of the condition before it
+    UDWolfScriptParamMap,           ///< a map: maps/<name>.bsp
+    UDWolfScriptParamScriptFile,    ///< a map's scripts: maps/<name>.ai, .script
+    UDWolfScriptParamShader,        ///< a shader's name
+    UDWolfScriptParamAttribute,     ///< an AI attribute
+};
+
+/// A param of an action, as its function reads it.
+@interface UDWolfScriptParam : NSObject
+@property (nonatomic, readonly, copy) NSString *name;
+@property (nonatomic, readonly) UDWolfScriptParamKind kind;
+/// The words it may be (compared with case ignored), none for none.
+@property (nonatomic, readonly) NSArray<NSString *> *words;
+/// What the reading says of it, nil for nothing.
+@property (nonatomic, readonly, copy, nullable) NSString *summary;
+@property (nonatomic, readonly, getter=isOptional) BOOL optional;
+/// Whether it is the rest of the line (one value: a name, text; or, a
+/// word param, any number of its words).
+@property (nonatomic, readonly, getter=isRest) BOOL rest;
+/// Whether it is found anywhere after the first token (strstr), not in its place.
+@property (nonatomic, readonly, getter=isAnywhere) BOOL anywhere;
+/// What the game says when it is not there, nil for nothing; whether that stops it (G_Error).
+@property (nonatomic, readonly, copy, nullable) NSString *missingMessage;
+@property (nonatomic, readonly) BOOL missingIsFatal;
+/// What the game says when it names nothing (or is out of range), nil for nothing.
+@property (nonatomic, readonly, copy, nullable) NSString *unknownMessage;
+@property (nonatomic, readonly) BOOL unknownIsFatal;
+/// Whether the game ignores a value that is none of its words.
+@property (nonatomic, readonly, getter=isIgnoredWhenUnknown) BOOL ignoredWhenUnknown;
+/// Its range, nil for no bound.
+@property (nonatomic, readonly, nullable) NSNumber *minimum;
+@property (nonatomic, readonly, nullable) NSNumber *maximum;
+/// The classname the entity it names must have (gotomarker's ai_marker), nil for any.
+@property (nonatomic, readonly, copy, nullable) NSString *classname;
+/// What it is, in words: "an entity's targetname" …
+@property (nonatomic, readonly, copy) NSString *kindDescription;
+/// Whether its kind is a number's (int, float, duration, accum).
+@property (nonatomic, readonly, getter=isNumeric) BOOL numeric;
+/// Whether @a token is one of its words (case ignored).
+- (BOOL)hasWord:(NSString *)token;
+/// Whether @a token can be it: one of its words, a number for a number's
+/// param, anything for a name's or a text's.
+- (BOOL)canBe:(NSString *)token;
+/// Whether @a token reads as a number (atoi, atof: a sign, then a digit or a point).
++ (BOOL)tokenIsNumber:(NSString *)token;
+@end
+
+/// An item of bg_itemlist.
+@interface UDWolfItem : NSObject
+@property (nonatomic, readonly, copy) NSString *classname;
+/// Its pickup_name, "" for none.
+@property (nonatomic, readonly, copy) NSString *pickupName;
+/// Its giType: IT_WEAPON, IT_AMMO …
+@property (nonatomic, readonly, copy) NSString *type;
+@end
+
 /// An event or an action, as its parser's table names it.
 @interface UDWolfScriptWord : NSObject
 @property (nonatomic, readonly, copy) NSString *name;
@@ -26,6 +104,19 @@ typedef NS_ENUM(NSInteger, UDWolfScriptKind) {
 @property (nonatomic, readonly, copy, nullable) NSString *summary;
 /// Its index in its table (an event's eventNum).
 @property (nonatomic, readonly) NSInteger index;
+/// An action's params, in the order its function reads them (none for an event).
+@property (nonatomic, readonly) NSArray<UDWolfScriptParam *> *params;
+/// What the game always stops at when an action runs (spawncast's), nil for none.
+@property (nonatomic, readonly, copy, nullable) NSString *failure;
+/// The param each of an action's @a tokens is, as its function reads them
+/// (an anywhere param's word wherever it is; an optional param passed over
+/// for a token that cannot be it): one per token, NSNull for one it reads
+/// nothing from. A rest param that is one value takes all the tokens left.
+- (NSArray *)paramsOfTokens:(NSArray<NSString *> *)tokens;
+/// The params the token after @a tokens can be, as paramsOfTokens would
+/// read it: the next in order (and those after an optional one, up to the
+/// first required one), a rest param it is in, an anywhere param not given.
+- (NSArray<UDWolfScriptParam *> *)paramsAfterTokens:(NSArray<NSString *> *)tokens;
 @end
 
 @interface UDWolfScriptLanguage : NSObject
@@ -62,6 +153,28 @@ typedef NS_ENUM(NSInteger, UDWolfScriptKind) {
 @property (nonatomic, readonly) NSArray<NSString *> *states;
 /// The statechange event's index (its params are states), -1 for none.
 @property (nonatomic, readonly) NSInteger stateChangeEvent;
+
+/// bg_itemlist's items (index 0, none, left out).
+@property (nonatomic, readonly) NSArray<UDWolfItem *> *items;
+/// The item @a name names, as the script actions find one: by classname,
+/// else pickup name, item by item, case ignored; nil for none.
+- (nullable UDWolfItem *)itemNamed:(NSString *)name;
+/// The AI characters' classnames (g_spawn.c's ai_* spawns).
+@property (nonatomic, readonly) NSArray<NSString *> *characterClasses;
+/// The "skin" (model/skin) a character of @a classname has when its entity
+/// gives none (aiDefaults' default; case counts, as G_CallSpawn finds it),
+/// nil for no character's.
+- (nullable NSString *)defaultSkinOfCharacterClass:(NSString *)classname;
+/// The animation conditions (animConditionsStr).
+@property (nonatomic, readonly) NSArray<NSString *> *animConditions;
+/// The values the condition @a condition takes (case ignored), nil where the
+/// game has none (it crashes reading one) or there is no such condition.
+- (nullable NSArray<NSString *> *)valuesOfAnimCondition:(NSString *)condition;
+
+/// The number of characters of an action's params the parser keeps:
+/// AICast_ScriptParse's params[MAX_QPATH] (63), G_Script_ScriptParse's
+/// params[MAX_INFO_STRING] (1023).
+@property (nonatomic, readonly) NSUInteger maxParamsLength;
 
 /// MAX_SCRIPT_EVENTS: a block's events.
 @property (nonatomic, readonly) int maxEvents;

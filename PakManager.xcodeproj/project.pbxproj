@@ -3210,6 +3210,7 @@
 		D93FA753546AE1FEC5D07291 /* UDEffectSystemTests.m in Sources */ = {isa = PBXBuildFile; fileRef = AA1D041B484C4DE824CFE8C3 /* UDEffectSystemTests.m */; };
 		634079CADE69E25939F32B3F /* UDWolfScriptsRetailTests.m in Sources */ = {isa = PBXBuildFile; fileRef = DE7731F920E9437DAB5682CE /* UDWolfScriptsRetailTests.m */; };
 		7B14818423D9FB9B67223117 /* UDWolfScriptTests.m in Sources */ = {isa = PBXBuildFile; fileRef = DBC6656E0EACCE6A0CB87E2F /* UDWolfScriptTests.m */; };
+		1907E603B95F42963FE4E151 /* UDWolfScriptWorldTests.m in Sources */ = {isa = PBXBuildFile; fileRef = BF7D7380E45525463F3C6403 /* UDWolfScriptWorldTests.m */; };
 		92426018762100081EB38CEB /* UDInfoFileTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 93C4B6F415FB59602D687BB6 /* UDInfoFileTests.m */; };
 		DBB5ABFBB215969B3742C14E /* UDConfigsRetailTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 86B418EE2EC34C903870EA28 /* UDConfigsRetailTests.m */; };
 		CF02F2B60DCB8B1029E2C6C0 /* UDSkinTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 6C981999812C3CF1AC182109 /* UDSkinTests.m */; };
@@ -3445,6 +3446,9 @@
 		BC5B719F7814BC09F2308B13 /* UDGenericParser2.m in Sources */ = {isa = PBXBuildFile; fileRef = 74DFF9E542CB31588FD9BF81 /* UDGenericParser2.m */; };
 		575C1A0F540999CA68C6D3D2 /* UDWolfScript.m in Sources */ = {isa = PBXBuildFile; fileRef = 6706383A9E41F5FAD6420147 /* UDWolfScript.m */; };
 		E6EA137410C960A58DADF160 /* UDWolfScriptLanguage.m in Sources */ = {isa = PBXBuildFile; fileRef = 2B4059ECF976820DE8CD2836 /* UDWolfScriptLanguage.m */; };
+		F181FF17304557CA6465F422 /* UDWolfSoundScripts.m in Sources */ = {isa = PBXBuildFile; fileRef = 348976A81A92F30573EEC481 /* UDWolfSoundScripts.m */; };
+		65537DFFE77B18CDA0CAAC98 /* UDWolfMap.m in Sources */ = {isa = PBXBuildFile; fileRef = 6DD19B8CBE2D1282B421C68C /* UDWolfMap.m */; };
+		E84BEBD07EB6D0666D5D10DA /* UDWolfScriptWorld.m in Sources */ = {isa = PBXBuildFile; fileRef = 3DCFA704BDF6ED92FE27582A /* UDWolfScriptWorld.m */; };
 		5C0F00000000000000000001 /* UDScriptIndex.m in Sources */ = {isa = PBXBuildFile; fileRef = 5C0F00000000000000000005 /* UDScriptIndex.m */; };
 		844981B4E06CCF96FFAEDC3E /* UDScriptDebuggerConnection.m in Sources */ = {isa = PBXBuildFile; fileRef = 34F2735319B75127DA864871 /* UDScriptDebuggerConnection.m */; };
 		31C2B1DB484E31A108658AE4 /* UDDatagramSocket.m in Sources */ = {isa = PBXBuildFile; fileRef = 9BFDE2405B95A698096DEAD3 /* UDDatagramSocket.m */; };
@@ -3475,6 +3479,9 @@
 		959219BA81B5AD80269395FB /* UDGenericParser2.h in Headers */ = {isa = PBXBuildFile; fileRef = FF55DB628838F6E6E9398D6E /* UDGenericParser2.h */; };
 		D192B036ED0EBEE2B1E9BCBC /* UDWolfScript.h in Headers */ = {isa = PBXBuildFile; fileRef = BD563CF3AF88E6BA487F4097 /* UDWolfScript.h */; };
 		CCA5400A6CDEA4F4A4D5CD11 /* UDWolfScriptLanguage.h in Headers */ = {isa = PBXBuildFile; fileRef = 64053C51E35948377468E72A /* UDWolfScriptLanguage.h */; };
+		ADE80B47E3192CFB8F4405E5 /* UDWolfSoundScripts.h in Headers */ = {isa = PBXBuildFile; fileRef = 86E3281F68A999F25F1215E9 /* UDWolfSoundScripts.h */; };
+		E8B6AC70A9BC57C44675FAAC /* UDWolfMap.h in Headers */ = {isa = PBXBuildFile; fileRef = 99FABFFC4B193697903DFD39 /* UDWolfMap.h */; };
+		91BD6F556DA311EA68A6E775 /* UDWolfScriptWorld.h in Headers */ = {isa = PBXBuildFile; fileRef = 7B6F26780074726E01EDEFB0 /* UDWolfScriptWorld.h */; };
 		5C0F00000000000000000002 /* UDScriptIndex.h in Headers */ = {isa = PBXBuildFile; fileRef = 5C0F00000000000000000004 /* UDScriptIndex.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		D77FF4CF9A2DA2B60DEEB635 /* UDScriptDebuggerConnection.h in Headers */ = {isa = PBXBuildFile; fileRef = 041670B1445A8A5B1D544539 /* UDScriptDebuggerConnection.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		C7FC8D8661874A0DAF6154E2 /* UDDatagramSocket.h in Headers */ = {isa = PBXBuildFile; fileRef = EC0BC63E6ED91402FFFE94EF /* UDDatagramSocket.h */; settings = {ATTRIBUTES = (Public, ); }; };
@@ -6169,6 +6176,7 @@
 		AA1D041B484C4DE824CFE8C3 /* UDEffectSystemTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDEffectSystemTests.m; sourceTree = "<group>"; };
 		DE7731F920E9437DAB5682CE /* UDWolfScriptsRetailTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDWolfScriptsRetailTests.m; sourceTree = "<group>"; };
 		DBC6656E0EACCE6A0CB87E2F /* UDWolfScriptTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDWolfScriptTests.m; sourceTree = "<group>"; };
+		BF7D7380E45525463F3C6403 /* UDWolfScriptWorldTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDWolfScriptWorldTests.m; sourceTree = "<group>"; };
 		93C4B6F415FB59602D687BB6 /* UDInfoFileTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDInfoFileTests.m; sourceTree = "<group>"; };
 		86B418EE2EC34C903870EA28 /* UDConfigsRetailTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDConfigsRetailTests.m; sourceTree = "<group>"; };
 		6C981999812C3CF1AC182109 /* UDSkinTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDSkinTests.m; sourceTree = "<group>"; };
@@ -6334,7 +6342,13 @@
 		6706383A9E41F5FAD6420147 /* UDWolfScript.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDWolfScript.m; sourceTree = "<group>"; };
 		BD563CF3AF88E6BA487F4097 /* UDWolfScript.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDWolfScript.h; sourceTree = "<group>"; };
 		2B4059ECF976820DE8CD2836 /* UDWolfScriptLanguage.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDWolfScriptLanguage.m; sourceTree = "<group>"; };
+		348976A81A92F30573EEC481 /* UDWolfSoundScripts.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDWolfSoundScripts.m; sourceTree = "<group>"; };
+		6DD19B8CBE2D1282B421C68C /* UDWolfMap.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDWolfMap.m; sourceTree = "<group>"; };
+		3DCFA704BDF6ED92FE27582A /* UDWolfScriptWorld.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDWolfScriptWorld.m; sourceTree = "<group>"; };
 		64053C51E35948377468E72A /* UDWolfScriptLanguage.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDWolfScriptLanguage.h; sourceTree = "<group>"; };
+		86E3281F68A999F25F1215E9 /* UDWolfSoundScripts.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDWolfSoundScripts.h; sourceTree = "<group>"; };
+		99FABFFC4B193697903DFD39 /* UDWolfMap.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDWolfMap.h; sourceTree = "<group>"; };
+		7B6F26780074726E01EDEFB0 /* UDWolfScriptWorld.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDWolfScriptWorld.h; sourceTree = "<group>"; };
 		275F244C896F02CBB1B4C8C6 /* UDInfoFile.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDInfoFile.m; sourceTree = "<group>"; };
 		6BDD870682FC47A516C0958C /* UDInfoFile.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDInfoFile.h; sourceTree = "<group>"; };
 		79DEA33D17EB0D205B362BF9 /* UDSkin.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDSkin.m; sourceTree = "<group>"; };
@@ -7884,7 +7898,13 @@
 			isa = PBXGroup;
 			children = (
 				64053C51E35948377468E72A /* UDWolfScriptLanguage.h */,
+				86E3281F68A999F25F1215E9 /* UDWolfSoundScripts.h */,
+				99FABFFC4B193697903DFD39 /* UDWolfMap.h */,
+				7B6F26780074726E01EDEFB0 /* UDWolfScriptWorld.h */,
 				2B4059ECF976820DE8CD2836 /* UDWolfScriptLanguage.m */,
+				348976A81A92F30573EEC481 /* UDWolfSoundScripts.m */,
+				6DD19B8CBE2D1282B421C68C /* UDWolfMap.m */,
+				3DCFA704BDF6ED92FE27582A /* UDWolfScriptWorld.m */,
 				BD563CF3AF88E6BA487F4097 /* UDWolfScript.h */,
 				6706383A9E41F5FAD6420147 /* UDWolfScript.m */,
 			);
@@ -8197,6 +8217,7 @@
 			isa = PBXGroup;
 			children = (
 				DBC6656E0EACCE6A0CB87E2F /* UDWolfScriptTests.m */,
+				BF7D7380E45525463F3C6403 /* UDWolfScriptWorldTests.m */,
 				DE7731F920E9437DAB5682CE /* UDWolfScriptsRetailTests.m */,
 			);
 			path = UDWolfScripts;
@@ -8577,6 +8598,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				CCA5400A6CDEA4F4A4D5CD11 /* UDWolfScriptLanguage.h in Headers */,
+				ADE80B47E3192CFB8F4405E5 /* UDWolfSoundScripts.h in Headers */,
+				E8B6AC70A9BC57C44675FAAC /* UDWolfMap.h in Headers */,
+				91BD6F556DA311EA68A6E775 /* UDWolfScriptWorld.h in Headers */,
 				D192B036ED0EBEE2B1E9BCBC /* UDWolfScript.h in Headers */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -10137,6 +10161,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				E6EA137410C960A58DADF160 /* UDWolfScriptLanguage.m in Sources */,
+				F181FF17304557CA6465F422 /* UDWolfSoundScripts.m in Sources */,
+				65537DFFE77B18CDA0CAAC98 /* UDWolfMap.m in Sources */,
+				E84BEBD07EB6D0666D5D10DA /* UDWolfScriptWorld.m in Sources */,
 				575C1A0F540999CA68C6D3D2 /* UDWolfScript.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -10232,6 +10259,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				7B14818423D9FB9B67223117 /* UDWolfScriptTests.m in Sources */,
+				1907E603B95F42963FE4E151 /* UDWolfScriptWorldTests.m in Sources */,
 				634079CADE69E25939F32B3F /* UDWolfScriptsRetailTests.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

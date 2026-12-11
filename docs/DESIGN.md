@@ -289,7 +289,29 @@ added beside it, by the same rules.
 ### RTCW script (`UDWolfScript`, `UDWolfScriptLanguage`)
 - **Knows:** a map script's blocks, events and actions as the AI cast's or
   the entities' parser reads them, where it stops; the events and actions
-  each takes.
+  each takes, each action's params (`UDWolfScriptParam`: its kind, words,
+  range, what the game says when it is missing or names nothing, from
+  `Scripts/wolf-script-actions.json`), the items, the AI characters'
+  default skins, the animation conditions' values.
+- **Decides:** which param each of an action's tokens is, and which the
+  next can be (`-paramsOfTokens:`, `-paramsAfterTokens:`); an action's
+  params as the parser's buffer keeps them (`-paramsTextIn:cut:`).
+- **Does:** says what the game says running its actions in a world
+  (`-problemsInWorld:`).
+- **Collaborates with:** `UDWolfScriptWorld`.
+
+### RTCW world (`UDWolfScriptWorld`, `UDWolfMap`, `UDWolfSoundScripts`, `UDWolfAnimationConfig`)
+- **Knows:** what a map's scripts find when they run: the map's entities
+  as `G_ParseSpawnVars` reads its BSP's entity lump (`UDWolfMap`), the
+  sound scripts as the cgame loads them (`UDWolfSoundScripts`), a model's
+  animations (`UDWolfAnimationConfig`, `wolfanim.cfg`), the game's files
+  (through `UDWolfGameFiles`, which the language server adopts); each part
+  where it is known, nothing checked where it is not.
+- **Decides:** whether a character, an entity's targetname or scriptname,
+  a file or a sound is there, as the game's lookups compare names; whether
+  the game runs a block (its character or entity is in the map); a
+  character's model.
+- **Collaborates with:** `UDWolfScript`, the language server.
 
 ### Project (`UQProject`)
 - **Knows:** its folder's `.qworkspace`, its workspace, the decls' tree, the

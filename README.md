@@ -134,12 +134,24 @@ sits in UDCode, [UDCode](docs/UDCODE.md).
 - **Return to Castle Wolfenstein's scripts.** A map's `.ai` (its AI
   characters') and `.script` (its entities') are read as the game reads
   them, single player's and multiplayer's (`mp_*`) alike, and what the game
-  stops at is in Issues as you type. They are highlighted, their outline
-  lists the blocks and their events, completion offers the events a block
-  takes, the actions an event takes and, after `trigger`, the map's blocks
-  and their trigger events, hover gives an event's or action's syntax, and
-  Jump to Definition goes from `trigger <name> <event>` to that block's
-  event, in the map's `.ai` or `.script`.
+  stops at is in Issues as you type. So is what it says running each
+  action, as its action functions do, with the map (`maps/<map>.bsp`), the
+  sound scripts and the characters' models the project has: a param
+  missing, a word it ignores, a number it reads as 0, a marker, character,
+  entity or item no one has, a sound, music, camera or map that isn't
+  there, an animation the character's model lacks, params past the 63
+  characters an AI script keeps, a block whose character or entity the
+  map lacks. They are highlighted, their outline lists the blocks and
+  their events, completion offers the events a block takes, the actions an
+  event takes, after `trigger` the map's blocks and their trigger events,
+  and for each param what it can be (its words, the map's markers,
+  characters and entities, the items, sounds, cameras, maps, the
+  character's animations, a condition's values). Hover gives an event's or
+  action's syntax, and a param's kind and what it names; Jump to Definition
+  goes from `trigger <name> <event>` to that block's event, from a
+  character or entity to its block, from a sound to its sound script, from
+  an animation to its line in the model's `wolfanim.cfg`, and from a file
+  to the file.
 - **A Jedi Academy effect editor.** An effect file (`effects/*/*.efx`)
   plays as the game plays it, on a floor you can turn around and zoom into,
   using the game's own shaders. Its primitives are lanes on a timeline;

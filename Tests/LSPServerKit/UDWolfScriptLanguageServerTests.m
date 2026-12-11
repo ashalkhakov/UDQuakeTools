@@ -130,8 +130,8 @@ static NSString *const UDTowerScriptText =
     XCTAssertTrue([hover[@"contents"][@"value"] hasPrefix:@"wait <duration/FOREVER>"], @"%@", hover);
     hover = [self request:@"textDocument/hover" params:[self at:@"maps/tower.ai" line:16 character:2]];
     XCTAssertTrue([hover[@"contents"][@"value"] containsString:@"something has triggered us"], @"%@", hover);
-    XCTAssertEqualObjects([self request:@"textDocument/hover" params:[self at:@"maps/tower.ai" line:18 character:7]],
-                          [NSNull null], @"a parameter");
+    hover = [self request:@"textDocument/hover" params:[self at:@"maps/tower.ai" line:18 character:7]];
+    XCTAssertTrue([hover[@"contents"][@"value"] hasPrefix:@"wait <duration>: milliseconds (or forever)"], @"a param: %@", hover);
     XCTAssertEqualObjects([self request:@"textDocument/hover" params:[self at:@"maps/tower.ai" line:13 character:3]],
                           [NSNull null], @"an attribute is no action");
 }
@@ -222,6 +222,132 @@ static NSArray<NSDictionary *> *UDNotifications(FILE *output) {
         @{ @"uri": [UDWolfScriptLanguageServer URIForPath:@"maps/tower.ai"], @"type": @2 } ] }];
     locations = [self request:@"textDocument/definition" params:[self at:@"maps/tower.script" line:4 character:18]];
     XCTAssertEqualObjects(locations[0][@"range"][@"start"], (@{ @"line": @17, @"character": @1 }));
+}
+
+static NSString *const UDKeepAIText =
+    @"player\n"                                           // 0
+    @"{\n"                                                // 1
+    @"\tspawn\n"                                          // 2
+    @"\t{\n"                                              // 3
+    @"\t\tplaysound KeepBell\n"                           // 4
+    @"\t\tstartcam keepintro\n"                           // 5
+    @"\t}\n"                                              // 6
+    @"}\n"                                                // 7
+    @"\n"                                                 // 8
+    @"warden\n"                                           // 9
+    @"{\n"                                                // 10
+    @"\tspawn\n"                                          // 11
+    @"\t{\n"                                              // 12
+    @"\t\tgotomarker keep_spot\n"                         // 13
+    @"\t\tplayanim kneel both\n"                          // 14
+    @"\t\tplaysound KeepNoise\n"                          // 15
+    @"\t\tgotomarker \n"                                  // 16
+    @"\t}\n"                                              // 17
+    @"}\n"                                                // 18
+    @"\n"                                                 // 19
+    @"ghost\n"                                            // 20
+    @"{\n"                                                // 21
+    @"\tspawn\n"                                          // 22
+    @"\t{\n"                                              // 23
+    @"\t}\n"                                              // 24
+    @"}\n";                                               // 25
+
+/// A BSP of @a entities: its header (IBSP, version 47, 17 lumps), then the entity lump.
+static NSData *UDKeepMap(NSString *entities) {
+    NSData *lump = [entities dataUsingEncoding:NSUTF8StringEncoding];
+    NSMutableData *bsp = [NSMutableData dataWithBytes:"IBSP" length:4];
+    int32_t header[1 + 17 * 2] = { 47 };
+    header[1] = (int32_t)(4 + sizeof header);
+    header[2] = (int32_t)lump.length;
+    [bsp appendBytes:header length:sizeof header];
+    [bsp appendData:lump];
+    return bsp;
+}
+
+- (void)startWithTheKeep {
+    self.rootDir = [NSTemporaryDirectory() stringByAppendingPathComponent:[[NSUUID UUID] UUIDString]];
+    NSString *base = [self.rootDir stringByAppendingPathComponent:@"base"];
+    NSDictionary<NSString *, id> *files = @{
+        @"maps/keep.bsp": UDKeepMap(@"{\n\"classname\" \"worldspawn\"\n}\n"
+                                     "{\n\"classname\" \"ai_soldier\"\n\"ainame\" \"warden\"\n}\n"
+                                     "{\n\"classname\" \"ai_marker\"\n\"targetname\" \"keep_spot\"\n}\n"
+                                     "{\n\"classname\" \"info_notnull\"\n\"targetname\" \"keep_gate\"\n}\n"),
+        @"sound/scripts/filelist.txt": @"keep.sounds\n",
+        @"sound/scripts/keep.sounds": @"// the keep\nKeepBell\n{\n\tsound sound/keep/bell.wav\n}\n",
+        @"sound/keep/bell.wav": @"RIFF",
+        @"models/players/infantryss/wolfanim.cfg": @"VERSION 2\nSTARTANIMS\nsalute 0 10 0 20 0\nkneel 10 5 0 15 0\nENDANIMS\n",
+        @"cameras/keepintro.camera": @"camera",
+    };
+    for (NSString *path in files) {
+        NSString *full = [base stringByAppendingPathComponent:path];
+        [[NSFileManager defaultManager] createDirectoryAtPath:full.stringByDeletingLastPathComponent withIntermediateDirectories:YES
+                                                   attributes:nil error:NULL];
+        id contents = files[path];
+        NSData *data = [contents isKindOfClass:[NSData class]] ? contents : [contents dataUsingEncoding:NSUTF8StringEncoding];
+        XCTAssertTrue([data writeToFile:full atomically:YES]);
+    }
+    self.workspace = [[UDGameWorkspace alloc] initWithDictionary:@{ @"fs_basepath": self.rootDir, @"fs_savepath": self.rootDir,
+                                                                    @"fs_cdpath": self.rootDir, @"fs_game": @"base" }
+                                                   rootDirectory:self.rootDir];
+    XCTAssertTrue([self.workspace startup:NULL]);
+    self.server = [[UDWolfScriptLanguageServer alloc] initWithFileSystem:self.workspace.fileSystem];
+    [self request:@"initialize" params:@{}];
+}
+
+- (void)testWhatTheGameSaysRunningItIsADiagnostic {
+    [self startWithTheKeep];
+    FILE *output = tmpfile();
+    self.server.connection.output = output;
+    [self open:@"maps/keep.ai" text:UDKeepAIText];
+    NSArray<NSDictionary *> *messages = UDNotifications(output);
+    XCTAssertEqual(messages.count, 1u);
+    NSArray *diagnostics = messages.lastObject[@"params"][@"diagnostics"];
+    XCTAssertEqualObjects([diagnostics valueForKey:@"message"], (@[
+        @"No sound script has a sound named \"KeepNoise\": nothing plays.",
+        @"When this runs, the game stops: AI Scripting: gotomarker must have an targetname",
+        @"No AI character of the map is named \"ghost\": the game never runs this." ]));
+    XCTAssertEqualObjects([diagnostics valueForKey:@"severity"], (@[ @2, @2, @2 ]), @"warnings: the game reads the script");
+    XCTAssertEqualObjects(diagnostics[0][@"range"][@"start"], (@{ @"line": @15, @"character": @12 }));
+    self.server.connection.output = NULL;
+    fclose(output);
+}
+
+- (void)testCompletionOffersWhatAParamNames {
+    [self startWithTheKeep];
+    [self open:@"maps/keep.ai" text:UDKeepAIText];
+    XCTAssertEqualObjects([self labelsAt:@"maps/keep.ai" line:16 character:13], @[ @"keep_spot" ], @"an ai_marker's targetname");
+    XCTAssertEqualObjects([self labelsAt:@"maps/keep.ai" line:14 character:11], (@[ @"salute", @"kneel" ]),
+                          @"the animations of warden's model (an ai_soldier's: infantryss)");
+    NSArray<NSString *> *bodyparts = [self labelsAt:@"maps/keep.ai" line:14 character:17];
+    XCTAssertEqualObjects(bodyparts, (@[ @"legs", @"torso", @"both" ]));
+    XCTAssertEqualObjects([self labelsAt:@"maps/keep.ai" line:4 character:12], @[ @"KeepBell" ]);
+    XCTAssertEqualObjects([self labelsAt:@"maps/keep.ai" line:5 character:11], @[ @"keepintro" ]);
+    NSDictionary *result = [self request:@"textDocument/completion" params:[self at:@"maps/keep.ai" line:14 character:13]];
+    XCTAssertEqualObjects([result[@"items"] firstObject][@"textEdit"][@"range"],
+                          (@{ @"start": @{ @"line": @14, @"character": @11 }, @"end": @{ @"line": @14, @"character": @13 } }),
+                          @"the word typed so far is replaced");
+}
+
+- (void)testHoverAndDefinitionOfWhatAParamNames {
+    [self startWithTheKeep];
+    [self open:@"maps/keep.ai" text:UDKeepAIText];
+    NSString *bell = [self request:@"textDocument/hover" params:[self at:@"maps/keep.ai" line:4 character:14]][@"contents"][@"value"];
+    XCTAssertTrue([bell hasPrefix:@"playsound <sound>: "], @"%@", bell);
+    XCTAssertTrue([bell containsString:@"KeepBell, in sound/scripts/keep.sounds: sound/keep/bell.wav"], @"%@", bell);
+    NSString *spot = [self request:@"textDocument/hover" params:[self at:@"maps/keep.ai" line:13 character:15]][@"contents"][@"value"];
+    XCTAssertTrue([spot containsString:@"A ai_marker's targetname."], @"%@", spot);
+
+    NSArray *locations = [self request:@"textDocument/definition" params:[self at:@"maps/keep.ai" line:4 character:14]];
+    XCTAssertEqualObjects(locations, (@[ @{ @"uri": @"quarry:/file/sound/scripts/keep.sounds",
+                                             @"range": @{ @"start": @{ @"line": @1, @"character": @0 },
+                                                          @"end": @{ @"line": @1, @"character": @8 } } } ]));
+    locations = [self request:@"textDocument/definition" params:[self at:@"maps/keep.ai" line:14 character:12]];
+    XCTAssertEqualObjects(locations[0][@"uri"], @"quarry:/file/models/players/infantryss/wolfanim.cfg");
+    XCTAssertEqualObjects(locations[0][@"range"][@"start"], (@{ @"line": @3, @"character": @0 }));
+    locations = [self request:@"textDocument/definition" params:[self at:@"maps/keep.ai" line:5 character:13]];
+    XCTAssertEqualObjects(locations[0][@"uri"], @"quarry:/file/cameras/keepintro.camera");
+    XCTAssertEqualObjects([self request:@"textDocument/definition" params:[self at:@"maps/keep.ai" line:13 character:15]], @[],
+                          @"an entity is in the map, no text");
 }
 
 @end

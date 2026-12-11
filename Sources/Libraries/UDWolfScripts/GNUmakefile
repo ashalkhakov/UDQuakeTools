@@ -11,14 +11,20 @@ include $(UDLIBS_DIR)/Libraries.make
 
 UDWolfScripts_OBJC_FILES = \
     UDWolfScriptLanguage.m \
-    UDWolfScript.m
+    UDWolfScript.m \
+    UDWolfMap.m \
+    UDWolfSoundScripts.m \
+    UDWolfScriptWorld.m
 
 UDWolfScripts_INCLUDE_DIRS = $(call ud_own_includes,UDWolfScripts)
 
 UDWolfScripts_HEADER_FILES_DIR = .
 UDWolfScripts_HEADER_FILES = \
     UDWolfScriptLanguage.h \
-    UDWolfScript.h
+    UDWolfScript.h \
+    UDWolfMap.h \
+    UDWolfSoundScripts.h \
+    UDWolfScriptWorld.h
 
 ADDITIONAL_LIB_DIRS += $(call ud_own_lib_dirs,UDWolfScripts)
 UDWolfScripts_LIBRARIES_DEPEND_UPON += $(call ud_own_libs,UDWolfScripts)

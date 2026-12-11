@@ -12,7 +12,8 @@ include $(UDLIBS_DIR)/Libraries.make
 
 UDWolfScriptsTests_OBJC_FILES = \
     UDWolfScriptTests.m \
-    UDWolfScriptsRetailTests.m
+    UDWolfScriptsRetailTests.m \
+    UDWolfScriptWorldTests.m
 
 UDWolfScriptsTests_INCLUDE_DIRS = \
     $(UDLIBS_INCLUDE_DIRS)

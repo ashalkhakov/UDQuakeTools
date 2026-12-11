@@ -71,8 +71,11 @@ in the RTCW Script mode and its other `.script` (`animations/*.script`) plain
 text; elsewhere a `.script` is idScript's. A loose `file:` document goes by
 its extension (a `.script` is idScript's, an `.ai` RTCW's). The RTCW mode's
 server is `udscript-lsp --language rtcw` (`UDWolfScriptLanguageServer`): what
-the game's parser stops at as diagnostics, completion, hover, and `trigger`'s
-definitions; its outline (`outline-wolfscript.scm`) is the blocks and their
+the game's parser stops at and what its actions say running there (the
+map's entities, the sound scripts, the models' animations, the game's
+files: `UDWolfScriptWorld`) as diagnostics, completion of the events,
+actions and each action's params, hover, and the definitions of `trigger`
+and of what a param names; its outline (`outline-wolfscript.scm`) is the blocks and their
 events.
 
 In a Jedi Academy project an `.efx` file is in the Jedi Academy Effect mode

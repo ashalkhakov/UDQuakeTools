@@ -44,6 +44,9 @@ typedef NS_ENUM(NSInteger, UDMenuArgumentKind) {
 @property (nonatomic, readonly) NSUInteger wordCount;
 /// Whether the command does without it (defer's warning menu).
 @property (nonatomic, readonly, getter=isOptional) BOOL optional;
+/// Whether a new word of it is quoted, as the games' files write one (a
+/// text, a console command, a sound file).
+@property (nonatomic, readonly, getter=isWrittenQuoted) BOOL writtenQuoted;
 @end
 
 /// A command a script may say.
@@ -76,6 +79,18 @@ typedef NS_ENUM(NSInteger, UDMenuArgumentKind) {
 @property (nonatomic, readonly) NSRange range;
 /// Whether a ';' follows it.
 @property (nonatomic, readonly) BOOL ended;
+/// Its words from @a start (the first argument's) as @a arguments read
+/// them, at most @a limit of them: each argument's words as strings
+/// (their quotes off), joined by a space; where the words past them start
+/// in @a end.
+- (NSArray<NSString *> *)valuesOfArguments:(NSArray<UDMenuScriptArgument *> *)arguments from:(NSUInteger)start
+                                     limit:(NSUInteger)limit end:(NSUInteger *)end;
+/// Its words with its arguments (from @a start) made @a values (one each
+/// of the first of @a arguments; empty, left out unless one after it is
+/// not: then ""), each written as it was (quoted where it was; a new one
+/// as its argument is written), then @a more's words (those past them).
+- (NSArray<NSString *> *)wordsWithArguments:(NSArray<UDMenuScriptArgument *> *)arguments from:(NSUInteger)start
+                                     values:(NSArray<NSString *> *)values more:(nullable NSString *)more;
 @end
 
 /// A script's value ("{ open main ; close intro }", as the file has it):
@@ -139,6 +154,13 @@ typedef NS_ENUM(NSInteger, UDMenuArgumentKind) {
 /// arguments that are cvars), each with where it is first named: "main,
 /// item video" (its menu, its window).
 - (NSDictionary<NSString *, NSString *> *)cvarsNamedInMenus;
+/// The cvars a cvar may be picked from: those its game registers (each
+/// with its module and default in @a details), then those its menus name
+/// that it does not (where they are named), by name.
+- (NSArray<NSString *> *)cvarNamesWithDetails:(NSMutableArray<NSString *> *)details;
+/// The names of its menus that have one (what a script's menu argument
+/// names), their files' names in @a files.
+- (NSArray<NSString *> *)menuNamesWithFiles:(NSMutableArray<NSString *> *)files;
 
 @end
 

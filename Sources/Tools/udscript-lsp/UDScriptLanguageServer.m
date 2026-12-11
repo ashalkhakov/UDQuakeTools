@@ -7,8 +7,6 @@
 #import "UDScriptIndex.h"
 #import "UDScriptEvents.h"
 
-static NSString *const UDEventsPath = @"script/doom_events.script";
-
 // LSP's CompletionItemKind
 enum { UDCompletionMethod = 2, UDCompletionFunction = 3, UDCompletionField = 5, UDCompletionVariable = 6,
        UDCompletionClass = 7, UDCompletionModule = 9, UDCompletionEvent = 23 };
@@ -39,7 +37,7 @@ enum { UDCompletionMethod = 2, UDCompletionFunction = 3, UDCompletionField = 5, 
     } else {
         [_index removePath:path];
     }
-    if ([path caseInsensitiveCompare:UDEventsPath] == NSOrderedSame) {
+    if ([path caseInsensitiveCompare:[UDScriptEvents path]] == NSOrderedSame) {
         _events = [UDScriptEvents eventsFromText:text ?: @""];
     }
 }
@@ -55,18 +53,18 @@ enum { UDCompletionMethod = 2, UDCompletionFunction = 3, UDCompletionField = 5, 
     };
 }
 
-/// Every script under script/ and maps/.
+/// Every script where the game keeps them (UDScriptIndex's folders).
 - (void)serverWillInitialize {
     [super serverWillInitialize];
-    for (NSString *directory in @[ @"script", @"maps" ]) {
-        for (NSString *path in [self pathsInDirectory:directory extension:@".script"]) {
+    for (NSString *directory in [UDScriptIndex scriptFolders]) {
+        for (NSString *path in [self pathsInDirectory:directory extension:[UDScriptIndex scriptFileExtension]]) {
             [self reindexPath:path];
         }
     }
 }
 
 - (BOOL)readsPath:(NSString *)path {
-    return [path.pathExtension caseInsensitiveCompare:@"script"] == NSOrderedSame;
+    return [UDScriptIndex isScriptPath:path];
 }
 
 - (void)pathDidChange:(NSString *)path {

@@ -7,6 +7,7 @@
 #import "UDGameWorkspace.h"
 #import "UQFileFormat.h"
 #import "UDMenuDisplay.h"
+#import "UDMenuEditing.h"
 #import "UDMenuRenderer.h"
 #import "UDMenuScripting.h"
 #import "UDMenuKeyHandling.h"
@@ -84,52 +85,21 @@ static const NSTimeInterval UDMenuFrameInterval = 1.0 / 60.0;
 
 #pragma mark - Loading
 
-/// A display of @a list's menus, loaded by its module of @a dialect's game.
-- (UDMenuDisplay *)_displayOfList:(UDMenuList *)list dialect:(UDMenuDialect *)dialect {
-    UDMenuDisplay *display = [[UDMenuDisplay alloc] initWithFileSystem:self.workspace.fileSystem module:list.module
-                                                               dialect:dialect];
-    [display executeConfigs];       // Com_Init's, before the UI starts
-    [display loadMenus:list.path reset:YES];
-    return display;
-}
-
-/// The dialects a menu file at @a qpath may be read in: its format's first
-/// (the profile's for the file: RTCW's ui_mp, Jedi Academy's ui/jamp are
-/// multiplayer's), then the profile's other menu formats'; a file it says
-/// nothing of, its engine's.
+/// The dialects a menu file at @a qpath may be read in, as its format and
+/// its workspace's profile say (UDMenuDialect).
 - (NSArray<UDMenuDialect *> *)_dialectsOfFile:(NSString *)qpath {
     UDGameWorkspace *workspace = self.workspace;
-    UDMenuDialect *first = [UDMenuDialect dialectOfFormat:[UQFileFormat formatOfPath:qpath inWorkspace:workspace].name]
-        ?: [UDMenuDialect dialectOfGame:workspace.game path:qpath];
-    NSMutableArray<UDMenuDialect *> *dialects = [NSMutableArray arrayWithObject:first];
-    for (NSString *format in workspace.profile.fileFormats) {
-        UDMenuDialect *dialect = [UDMenuDialect dialectOfFormat:format];
-        if (dialect != nil && ![dialects containsObject:dialect]) [dialects addObject:dialect];
-    }
-    return dialects;
+    return [UDMenuDialect dialectsOfFormat:[UQFileFormat formatOfPath:qpath inWorkspace:workspace].name inProfile:workspace.profile];
 }
 
 - (BOOL)loadText:(NSString *)text path:(NSString *)qpath menu:(NSString *)menuName {
     self.path = qpath;
     self.text = text;
 
-    // the list it is in: the first that loads a menu of it, of the games'
-    // that may read it (the UI's lists, then the cgame's: UI_LoadMenus's
-    // menus.txt at start, ingame.txt in a game; CG_LoadMenus's cg_hudFiles)
-    UDMenuDisplay *display = nil;
-    self.listFile = nil;
-    for (UDMenuDialect *dialect in [self _dialectsOfFile:qpath]) {
-        for (UDMenuList *list in dialect.menuLists) {
-            UDMenuDisplay *candidate = [self _displayOfList:list dialect:dialect];
-            if (display == nil) display = candidate;       // the first list's, for a file in none
-            if ([candidate menusOfFile:qpath].count > 0) {
-                display = candidate;
-                self.listFile = list.path;
-                break;
-            }
-        }
-        if (self.listFile) break;
-    }
+    NSString *listFile = nil;
+    UDMenuDisplay *display = [UDMenuDisplay displayOfFile:qpath dialects:[self _dialectsOfFile:qpath]
+                                               fileSystem:self.workspace.fileSystem list:&listFile];
+    self.listFile = listFile;
     NSUInteger problemsBefore = display.problems.count;
     NSArray<UDMenu *> *menus;
     if (text != nil) {
@@ -141,18 +111,11 @@ static const NSTimeInterval UDMenuFrameInterval = 1.0 / 60.0;
     }
     // what the list's loading said of this file, and what its text said
     NSMutableArray<NSDictionary *> *diagnostics = [NSMutableArray array];
-    for (NSUInteger index = 0; index < display.problems.count; index++) {
-        UDMenuProblem *problem = display.problems[index];
-        BOOL ours = [problem.file caseInsensitiveCompare:qpath] == NSOrderedSame;
-        if (ours && (text == nil || index >= problemsBefore)) {
-            [diagnostics addObject:@{ @"line": @(problem.line), @"message": problem.message, @"error": @(problem.isError) }];
-        }
+    for (UDMenuProblem *problem in [display problemsOfFile:qpath from:text == nil ? 0 : problemsBefore]) {
+        [diagnostics addObject:@{ @"line": @(problem.line), @"message": problem.message, @"error": @(problem.isError) }];
     }
     self.diagnostics = diagnostics;
-    NSMutableArray<NSString *> *names = [NSMutableArray array];
-    for (UDMenu *menu in menus) {
-        if (menu->name.length) [names addObject:menu->name];
-    }
+    NSArray<NSString *> *names = [display menuNamesOfFile:qpath];
     self.menuNames = names;
 
     display.renderer = self.renderer;
@@ -187,11 +150,7 @@ static const NSTimeInterval UDMenuFrameInterval = 1.0 / 60.0;
     self.text = text;
     // its menus' names as the edits left them (menus added, taken out)
     if (self.path == nil) return;
-    NSMutableArray<NSString *> *names = [NSMutableArray array];
-    for (UDMenu *menu in [self.display menusOfFile:self.path]) {
-        if (menu->name.length) [names addObject:menu->name];
-    }
-    self.menuNames = names;
+    self.menuNames = [self.display menuNamesOfFile:self.path];
 }
 
 #pragma mark - Frames

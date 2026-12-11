@@ -108,6 +108,14 @@ static UQFileFormat *UQFormat(NSString *name, NSString *mode, UQSourceKind kind,
     return NO;
 }
 
+- (BOOL)isScriptSource {
+    return _rule == UQPathRuleIcarusSource;
+}
+
+- (BOOL)isCompiledScript {
+    return _rule == UQPathRuleIcarusCompiled;
+}
+
 - (NSString *)description {
     return [NSString stringWithFormat:@"<UQFileFormat %@>", _name];
 }

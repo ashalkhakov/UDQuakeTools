@@ -34,6 +34,10 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) NSArray<UDExtKey *> *keys;
 /// Whether the game takes it (an ext_data block's validity).
 @property (nonatomic, readonly) BOOL isValid;
+/// Of its keys, the one named @a name (case ignored), nil for none.
+- (nullable UDExtKey *)keyNamed:(NSString *)name;
+/// Whether a row of it has the key @a name (case ignored).
+- (BOOL)hasRowOfKeyNamed:(NSString *)name;
 @end
 
 /// What a place in a file is.
@@ -121,6 +125,11 @@ typedef NS_ENUM(NSInteger, UDExtPlaceKind) {
 /// it (the key's own, or its kind's tables', single player's first); empty
 /// for any (a number, a path, a block's name: UDExtBlockIndex's).
 - (NSArray<NSString *> *)namesOfPart:(NSUInteger)part ofKey:(nullable UDExtKey *)key;
+/// Not in the games: the values a new row of @a key is written with, one
+/// a part, of its kind: its first name, a number (a colour's and a
+/// vector's zeros), else (a string, a name the games look up) the key's
+/// name.
+- (NSArray<NSString *> *)defaultValuesOfKey:(UDExtKey *)key;
 
 #pragma mark Edits
 // Each returns the edit it made to the text (nil, none, and why in
@@ -135,8 +144,13 @@ typedef NS_ENUM(NSInteger, UDExtPlaceKind) {
 /// nil where no token holds it (a quote or a line break in it, a lone
 /// brace, or nothing).
 + (nullable NSString *)tokenTextOf:(NSString *)value;
+/// Whether the row's value at @a part (0 for its first) may be written: a
+/// part its key has (a siege key one, a key the games do not know as many
+/// as it has), the parts before it written.
+- (BOOL)takesValuePart:(NSUInteger)part ofRow:(NSUInteger)row inSection:(NSUInteger)section;
 /// The row's value at @a part (0 for its first) made @a value; a value it
-/// lacks (the next after its last) added after it.
+/// lacks (the next after its last) added after it. Refused where its key
+/// does not read it (-[UDExtKey takesValue:part:problem:]).
 - (nullable UDTextEdit *)setValue:(NSString *)value part:(NSUInteger)part ofRow:(NSUInteger)row
                         inSection:(NSUInteger)section problem:(NSString *_Nullable *_Nullable)problem;
 /// The row's key made @a key.

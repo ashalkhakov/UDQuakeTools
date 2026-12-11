@@ -4,16 +4,6 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// The entry a spawn arg's value takes in the inspector.
-typedef NS_ENUM(NSInteger, UDSpawnArgType) {
-    UDSpawnArgText,
-    UDSpawnArgNumber,
-    UDSpawnArgInteger,
-    UDSpawnArgVector,       // "x y z"
-    UDSpawnArgBool,         // "1" or "0"
-    UDSpawnArgColor,        // "r g b", 0 to 1
-    UDSpawnArgReference,    // a name, picked
-};
 
 /**
  * An entityDef's (and a mapDef's) editor, DialogEntityDefEditor's: what it
@@ -55,12 +45,6 @@ typedef NS_ENUM(NSInteger, UDSpawnArgType) {
 /// A typed entry's edit, written as the value's text (one Undo).
 - (IBAction)valueEdited:(nullable id)sender;
 
-/// A pair's type: the editor_* key's that gives its help, else what the
-/// key's name says (the retail defs' conventions: snd_, def_, model,
-/// mtr_, skin, ...), else what its value looks like. @a kind and
-/// @a declType: what a reference's picker lists.
-+ (UDSpawnArgType)typeOfKey:(NSString *)key value:(nullable NSString *)value editorType:(nullable NSString *)editorType
-                       kind:(nullable UDReferenceKind *)kind declType:(nullable int *)declType;
 @property (nonatomic, readonly) UDSpawnArgType selectedType;
 
 /// + adds a pair after the selection, its key to be typed; - takes the

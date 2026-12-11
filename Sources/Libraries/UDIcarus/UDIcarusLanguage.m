@@ -84,6 +84,31 @@ static NSString *UDNonEmpty(const char *string) {
     }
 }
 
+- (BOOL)namesScript {
+    return [_files hasPrefix:@"scripts/"];
+}
+
+- (NSString *)filesFolder {
+    if (_files.length == 0 || self.namesScript) return nil;
+    return _files.stringByDeletingLastPathComponent;
+}
+
+- (NSString *)filesExtension {
+    NSString *extension = _files.pathExtension;
+    return [extension isEqualToString:@"*"] || extension.length == 0 ? @"" : [@"." stringByAppendingString:extension];
+}
+
+- (NSString *)documentation {
+    NSMutableArray<NSString *> *parts = [NSMutableArray array];
+    [parts addObject:[NSString stringWithFormat:@"%@: %@", _name, self.valueDescription]];
+    if (_summary.length) [parts addObject:_summary];
+    if (_defaultValue.length) [parts addObject:[NSString stringWithFormat:@"BehavEd offers \"%@\".", _defaultValue]];
+    if (_games == UDIcarusGameSinglePlayer) [parts addObject:@"Single player only."];
+    else if (_games == UDIcarusGameMultiplayer) [parts addObject:@"Multiplayer only."];
+    else if (_games == 0) [parts addObject:@"Neither game handles it: it sets the variable of that name."];
+    return [parts componentsJoinedByString:@"\n\n"];
+}
+
 @end
 
 #pragma mark - The commands
@@ -254,6 +279,45 @@ static const UDIcarusWordRow UDWordRows[] = {
     return nil;
 }
 
+#pragma mark - Arguments
+
+/// Whether @a command is @a name (case ignored, as the compiler finds it).
+static BOOL UDIs(NSString *command, NSString *name) {
+    return [command caseInsensitiveCompare:name] == NSOrderedSame;
+}
+
+- (NSUInteger)keyArgumentOfCommand:(NSString *)command {
+    if (UDIs(command, @"set")) return 0;
+    if (UDIs(command, @"get")) return 1;
+    return NSNotFound;
+}
+
+- (BOOL)argument:(NSUInteger)index ofCommandNamesScript:(NSString *)command {
+    return UDIs(command, @"run") && index == 0;
+}
+
+- (NSString *)makerOfArgument:(NSUInteger)index ofCommand:(NSString *)command makerArgument:(NSUInteger *)makerArgument {
+    *makerArgument = 0;
+    if ((UDIs(command, @"do") || UDIs(command, @"dowait") || UDIs(command, @"wait")) && index == 0) return @"task";
+    if (UDIs(command, @"waitsignal") && index == 0) return @"signal";
+    if ((UDIs(command, @"set") && index == 0) || (UDIs(command, @"get") && index == 1) || (UDIs(command, @"free") && index == 0)) {
+        *makerArgument = 1;
+        return @"declare";
+    }
+    return nil;
+}
+
+- (BOOL)commandTakesValueFunctions:(NSString *)command {
+    for (NSString *name in @[ @"affect", @"camera", @"sound", @"declare", @"tag" ]) {
+        if (UDIs(command, name)) return NO;
+    }
+    return YES;
+}
+
+- (NSString *)filesFolderOfArgument:(NSUInteger)index ofCommand:(NSString *)command {
+    return UDIs(command, @"sound") && index == 1 ? @"sound" : nil;
+}
+
 #pragma mark - Scripts
 
 /// scripts/ before @a name, unless it starts with it (as the game runs a
@@ -270,6 +334,18 @@ static NSString *UDScriptPath(NSString *name) {
 
 + (NSString *)sourcePathOfScriptNamed:(NSString *)name {
     return [UDScriptPath(name) stringByAppendingString:@".txt"];
+}
+
++ (NSArray<NSString *> *)pathsOfScriptNamed:(NSString *)name {
+    return @[ [self sourcePathOfScriptNamed:name], [self compiledPathOfScriptNamed:name] ];
+}
+
++ (NSString *)scriptsFolder {
+    return @"scripts";
+}
+
++ (NSArray<NSString *> *)scriptFileExtensions {
+    return @[ @".txt", @".IBI", @".ibi" ];
 }
 
 + (NSString *)scriptNameOfPath:(NSString *)path {

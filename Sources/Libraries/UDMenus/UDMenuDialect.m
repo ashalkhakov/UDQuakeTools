@@ -422,11 +422,15 @@ static NSArray<UDMenuList *> *UDLists(NSString *ui, NSString *ingame, NSString *
     return nil;
 }
 
-+ (UDMenuDialect *)dialectOfGame:(UDGameType)game path:(NSString *)path {
-    NSString *lower = path.lowercaseString;
-    if (game == UDGameTypeRTCW && [lower hasPrefix:@"ui_mp/"]) return [self wolfMultiplayer];
-    if (game == UDGameTypeJediAcademy && [lower hasPrefix:@"ui/jamp/"]) return [self jediAcademyMultiplayer];
-    return [self dialectsOfGame:game].firstObject;
++ (NSArray<UDMenuDialect *> *)dialectsOfFormat:(nullable NSString *)format inProfile:(nullable UDGameProfile *)profile {
+    NSMutableArray<UDMenuDialect *> *dialects = [NSMutableArray array];
+    UDMenuDialect *first = format ? [self dialectOfFormat:format] : nil;
+    if (first) [dialects addObject:first];
+    for (NSString *other in profile.fileFormats) {
+        UDMenuDialect *dialect = [self dialectOfFormat:other];
+        if (dialect != nil && ![dialects containsObject:dialect]) [dialects addObject:dialect];
+    }
+    return dialects;
 }
 
 - (BOOL)isOneOf:(UDMenuDialects)dialects {
@@ -466,6 +470,11 @@ static SEL UDLookUp(NSDictionary<NSString *, NSString *> *table, const char *nam
     if ([self isOneOf:UDMenuJA] && type == ITEM_TYPE_TEXTSCROLL) return @"ITEM_TYPE_TEXTSCROLL";
     if ([self isOneOf:UDMenuJAMP] && type == ITEM_TYPE_INTSLIDER) return @"ITEM_TYPE_INTSLIDER";
     return nil;
+}
+
+- (NSString *)shortNameOfItemType:(int)type {
+    NSString *name = [self nameOfItemType:type];
+    return [name hasPrefix:@"ITEM_TYPE_"] ? [name substringFromIndex:@"ITEM_TYPE_".length] : name;
 }
 
 - (BOOL)itemTypeHasEditField:(int)type {

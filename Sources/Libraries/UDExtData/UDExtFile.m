@@ -75,6 +75,32 @@
     return (UDExtValueKind)(part < kinds.count ? kinds[part] : kinds.lastObject).integerValue;
 }
 
++ (BOOL)valueKindIsList:(UDExtValueKind)kind {
+    return kind == UDExtValueNameList || kind == UDExtValueForcePowerLevels || kind == UDExtValueSkins;
+}
+
+- (BOOL)takesValue:(NSString *)value part:(NSUInteger)part problem:(NSString **)problem {
+    switch ([self valueKindOfPart:part]) {
+        case UDExtValueInt:
+        case UDExtValueBool:
+            if (UDConfigIsInteger(value)) return YES;
+            if (problem) *problem = @"The game reads a whole number here.";
+            return NO;
+        case UDExtValueFloat:
+            if (UDConfigIsFloat(value)) return YES;
+            if (problem) *problem = @"The game reads a number here.";
+            return NO;
+        default:
+            return YES;
+    }
+}
+
+- (NSString *)gameNoteAmong:(UDExtGame)games {
+    if (self.games == UDExtGameSinglePlayer) return @"Single player only.";
+    if (self.games == UDExtGameMultiplayer && games == UDExtGameBoth) return @"Multiplayer only.";
+    return nil;
+}
+
 + (NSString *)syntaxOfValueKind:(UDExtValueKind)kind {
     switch (kind) {
         case UDExtValueInt: return @"<integer>";
@@ -140,6 +166,13 @@
 
 - (NSString *)value {
     return self.valueTokens.firstObject.text ?: @"";
+}
+
+- (NSString *)valueOfPart:(NSUInteger)part {
+    if (part >= self.valueTokens.count) return @"";
+    NSString *text = self.valueTokens[part].text;
+    if (text.length >= 2 && [text hasPrefix:@"\""] && [text hasSuffix:@"\""]) return [text substringWithRange:NSMakeRange(1, text.length - 2)];
+    return [text hasPrefix:@"\""] ? [text substringFromIndex:1] : text;
 }
 
 - (NSString *)description {

@@ -2,7 +2,10 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include <limits.h>
+#include <stdlib.h>
 #import "UDArchiveEditor.h"
+#import "UDStagedFileSource.h"
 #import "UDArchive.h"
 #import "UDArchiveEntry.h"
 #import "UDArchiveMutation.h"
@@ -283,6 +286,63 @@ static NSString *UDArchiveNormalizePath(NSString *path) {
     }
     if (![lhs.contentType isEqualToString:rhs.contentType]) {
         return NO;
+    }
+    return YES;
+}
+
+/// @a name's path in @a directory.
+static NSString *UDArchivePathIn(NSString *directory, NSString *name) {
+    return directory.length > 0 ? [directory stringByAppendingFormat:@"/%@", name] : name;
+}
+
+- (BOOL)addFileAtURL:(NSURL *)fileURL inDirectory:(NSString *)directory error:(NSError **)error {
+    UDStagedFileSource *source = [[UDStagedFileSource alloc] initWithFileURL:fileURL];
+    return [self addSource:source atPath:UDArchivePathIn(directory, fileURL.lastPathComponent) error:error];
+}
+
+- (BOOL)addDirectoryAtURL:(NSURL *)directoryURL inDirectory:(NSString *)directory
+                    count:(NSUInteger *)count error:(NSError **)error {
+    NSString *rootPath = UDArchivePathIn(directory, directoryURL.lastPathComponent);
+    // walked as the file system names it (/var is /private/var), so that
+    // each file's path starts with the folder's
+    // (realpath: NSURL's resolving gives /private/var back as /var)
+    char resolved[PATH_MAX];
+    if (realpath(directoryURL.path.fileSystemRepresentation, resolved)) {
+        directoryURL = [NSURL fileURLWithPath:[[NSFileManager defaultManager] stringWithFileSystemRepresentation:resolved length:strlen(resolved)]
+                                  isDirectory:YES];
+    }
+    if (count) {
+        *count = 0;
+    }
+    NSDirectoryEnumerator *enumerator =
+        [[NSFileManager defaultManager] enumeratorAtURL:directoryURL
+                             includingPropertiesForKeys:@[NSURLIsDirectoryKey]
+                                                options:NSDirectoryEnumerationSkipsHiddenFiles
+                                           errorHandler:^BOOL(NSURL *url, NSError *enumerationError) {
+                                               NSLog(@"Warning: failed to enumerate '%@': %@", url.path, enumerationError);
+                                               return YES;
+                                           }];
+    for (NSURL *childURL in enumerator) {
+        NSNumber *isDirValue = nil;
+        [childURL getResourceValue:&isDirValue forKey:NSURLIsDirectoryKey error:NULL];
+        if (isDirValue.boolValue) {
+            continue;
+        }
+        NSString *relative = [childURL.path substringFromIndex:directoryURL.path.length];
+        if ([relative hasPrefix:@"/"]) {
+            relative = [relative substringFromIndex:1];
+        }
+        if (relative.length == 0) {
+            continue;
+        }
+        NSString *archivePath = [[rootPath stringByAppendingFormat:@"/%@", relative] stringByReplacingOccurrencesOfString:@"\\" withString:@"/"];
+        UDStagedFileSource *source = [[UDStagedFileSource alloc] initWithFileURL:childURL];
+        if (![self addSource:source atPath:archivePath error:error]) {
+            return NO;
+        }
+        if (count) {
+            (*count)++;
+        }
     }
     return YES;
 }

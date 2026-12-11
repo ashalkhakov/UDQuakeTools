@@ -358,6 +358,30 @@
     XCTAssertFalse([mp namesEffectsAt:[self placeOf:@"playfx |"]], @"at the top level, nothing's");
 }
 
+- (void)testWhatEitherGameKnowsAtAPlaceOnce {
+    NSArray<UDEffectKnownWord *> *known = [UDEffectDialect knownWordsAt:[self placeOf:@"Particle\n{\n\t|"]];
+    NSMutableSet<NSString *> *names = [NSMutableSet set];
+    UDEffectKnownWord *life = nil, *wind = nil;
+    for (UDEffectKnownWord *word in known) {
+        XCTAssertFalse([names containsObject:word.word.name.lowercaseString], @"%@ twice", word.word.name);
+        [names addObject:word.word.name.lowercaseString];
+        if ([word.word.name isEqualToString:@"life"]) life = word;
+        if ([word.word.name isEqualToString:@"wind"]) wind = word;
+    }
+    XCTAssertEqual(life.dialects.count, 2u, @"both games'");
+    XCTAssertFalse([life.documentation hasSuffix:@" only."]);
+    XCTAssertEqualObjects(wind.dialects, @[[UDEffectDialect multiplayer]]);
+    XCTAssertTrue([wind.documentation hasSuffix:@"\n\nMultiplayer only."], @"%@", wind.documentation);
+}
+
+- (void)testTheFlagsAKeysValueTakes {
+    UDEffectDialect *mp = [UDEffectDialect multiplayer];
+    XCTAssertEqualObjects([mp flagWordsOfKey:@"flags" inValueGroup:nil], mp.flags);
+    XCTAssertEqualObjects([mp flagWordsOfKey:@"SPAWNFLAGS" inValueGroup:nil], mp.spawnFlags);
+    XCTAssertEqualObjects([mp flagWordsOfKey:@"materialImpact" inValueGroup:nil], mp.materialImpacts);
+    XCTAssertEqualObjects([mp flagWordsOfKey:@"flags" inValueGroup:@"alpha"], mp.groupFlags, @"a value group's");
+}
+
 #pragma mark - Edits
 
 /// A group's pairs and groups, as text: names, values and their places.
@@ -529,6 +553,54 @@ static NSString *const UDLanternText =
     XCTAssertEqualObjects([start numbersOfValue:@"1 0.5 0.2" inGroup:@"rgb"], (@[ @"1", @"0.5", @"0.2", @"", @"", @"" ]));
 }
 
+- (void)testAKeysNumberColourAndFlagsAreWrittenAsTheGameReadsThem {
+    UDEffectDialect *mp = [UDEffectDialect multiplayer];
+    UDEffectWord *life = [UDEffectDialect word:@"life" in:mp.primitiveKeys];
+    NSString *written = nil, *problem = nil;
+    XCTAssertTrue([life valueOf:@"500" withNumber:@"900" atPart:1 inGroup:nil written:&written problem:&problem]);
+    XCTAssertEqualObjects(written, @"500 900");
+    XCTAssertTrue([life valueOf:@"500" withNumber:@"" atPart:0 inGroup:nil written:&written problem:NULL]);
+    XCTAssertNil(written, @"none given: none written");
+    XCTAssertFalse([life valueOf:@"500" withNumber:@"soon" atPart:0 inGroup:nil written:&written problem:&problem]);
+    XCTAssertEqualObjects(problem, @"“soon” is not a number.");
+    XCTAssertEqualObjects([life standInNumberAtPart:1 ofValue:@"500" inGroup:nil], @"500", @"a range's max: its min");
+    XCTAssertNil([life standInNumberAtPart:0 ofValue:@"500" inGroup:nil]);
+
+    UDEffectWord *start = [UDEffectDialect word:@"start" in:mp.groupKeys];
+    float rgb[3];
+    XCTAssertTrue([start color:rgb atPart:1 ofValue:@"1 0.5" inGroup:@"rgb"]);
+    XCTAssertEqual(rgb[1], 0.5f);
+    XCTAssertEqual(rgb[2], 1.0f, @"not written: white");
+    const float red[3] = { 1, 0, 0 };
+    XCTAssertEqualObjects([start valueOf:nil withColor:red atPart:0 inGroup:@"rgb"], @"1 0 0 1 1 1");
+    XCTAssertEqualObjects([start valueOf:@"1 1 1" withColor:red atPart:0 inGroup:@"rgb"], @"1 0 0 1 1 1");
+    XCTAssertEqualObjects([start valueOf:@"1 0 0 1 1 1" withColor:red atPart:1 inGroup:@"rgb"], @"1 0 0", @"one colour: three");
+    XCTAssertNil([[UDEffectDialect word:@"life" in:mp.primitiveKeys] valueOf:nil withColor:red atPart:0 inGroup:nil]);
+
+    const float change[3] = { 1, -0.04f, 0 };
+    XCTAssertEqualObjects([UDEffectDialect origin:nil movedBy:change], @"1 0 0");
+    XCTAssertEqualObjects([UDEffectDialect origin:@"1 2 3 4 5 6" movedBy:change], @"2 2 3 5 5 6");
+
+    XCTAssertEqual([mp namesKindOfKey:@"shader"], UDEffectNamesShaders);
+    XCTAssertEqual([mp namesKindOfKey:@"models"], UDEffectNamesModels);
+    XCTAssertEqual([mp namesKindOfKey:@"sounds"], UDEffectNamesSounds);
+    XCTAssertEqual([mp namesKindOfKey:@"playfx"], UDEffectNamesEffects);
+
+    UDEffectFile *file = [self read:@"Particle\n{\n\tflags useAlpha depthHack\n\tshaders\n\t[\n\t\ta\n\t\tb\n\t]\n\trgb\n\t{\n\t\tstart 1\n\t}\n}\n"];
+    UDGPGroup *primitive = file.topLevel.subGroups[0];
+    UDGPValue *flags = [primitive pairNamed:@"flags"];
+    XCTAssertEqualObjects(flags.words, (@[ @"useAlpha", @"depthHack" ]));
+    XCTAssertTrue([flags hasWord:@"USEALPHA"]);
+    XCTAssertEqualObjects([UDGPValue valueOfPair:flags withWord:@"usealpha" on:NO], @"depthHack");
+    XCTAssertEqualObjects([UDGPValue valueOfPair:flags withWord:@"relative" on:YES], @"useAlpha depthHack relative");
+    XCTAssertNil([UDGPValue valueOfPair:nil withWord:@"relative" on:NO]);
+    XCTAssertEqualObjects([primitive pairNamed:@"shaders"].names, (@[ @"a", @"b" ]));
+    XCTAssertEqual(flags.names.count, 1u, @"a value, not a list");
+    UDGPGroup *rgbGroup = [mp valueGroupNamed:@"rgb" inPrimitive:primitive];
+    XCTAssertTrue([rgbGroup holdsOnly:[rgbGroup pairNamed:@"start"]]);
+    XCTAssertFalse([primitive holdsOnly:flags]);
+}
+
 - (void)testAValueIsWrittenOverAndTheRestMovesWithIt {
     UDEffectFile *file = [self read:UDLanternText];
     UDGPGroup *particle = file.topLevel.subGroups[0];
@@ -608,6 +680,16 @@ static NSString *const UDLanternText =
     XCTAssertEqualObjects(UDTextOf(file), before, @"put back as it was");
     XCTAssertEqual(file.multiplayer.primitives.count, 4u);
     [self assertReadAgain:file];
+}
+
+- (void)testWhereEitherGameLooksAndWhatAFileIsNamed {
+    XCTAssertEqualObjects([UDEffectDialect pathsOfEffectNamed:@"env/fire"], @[ @"effects/env/fire.efx" ], @"once where both look");
+    XCTAssertEqualObjects([UDEffectDialect pathsOfEffectNamed:@"effects/env/fire"],
+                          (@[ @"effects/effects/env/fire.efx", @"effects/env/fire.efx" ]));
+    XCTAssertEqualObjects([UDEffectDialect effectNameOfPath:@"effects/env/fire.efx"], @"env/fire");
+    XCTAssertEqualObjects([UDEffectDialect effectNameOfPath:@"Effects/env/fire.efx"], @"env/fire");
+    XCTAssertTrue([UDEffectDialect isEffectPath:@"effects/env/FIRE.EFX"]);
+    XCTAssertFalse([UDEffectDialect isEffectPath:@"effects/env/fire.txt"]);
 }
 
 @end

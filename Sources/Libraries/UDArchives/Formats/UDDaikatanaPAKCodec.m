@@ -244,6 +244,10 @@ static NSData *UDDKReadAllContent(id<UDContentSource> source, NSError **error) {
     return @"com.udquake.daikatana-pak";
 }
 
+- (NSString *)displayName {
+    return @"Daikatana PAK Archive";
+}
+
 - (BOOL)writeArchive:(UDArchive *)archive toURL:(NSURL *)url error:(NSError **)error {
     return [self _writeEntries:archive.entries toURL:url error:error];
 }

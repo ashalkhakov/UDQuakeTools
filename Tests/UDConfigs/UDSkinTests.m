@@ -28,6 +28,7 @@ static NSData *UDData(NSString *text) {
 @implementation UDSkinTests
 
 - (void)assertSkin:(UDSkin *)skin reads:(NSData *)text {
+    XCTAssertEqualObjects(skin.text, text, @"its text, each edit made to it");
     UDSkin *fresh = [UDSkin skinOfText:text name:skin.name];
     XCTAssertEqualObjects([skin.surfaces valueForKey:@"description"], [fresh.surfaces valueForKey:@"description"]);
     for (NSUInteger i = 0; i < skin.surfaces.count && i < fresh.surfaces.count; i++) {
@@ -71,26 +72,26 @@ static NSData *UDData(NSString *text) {
     NSData *text = UDData(UDSkinText);
     UDSkin *skin = [UDSkin skinOfText:text name:@"a.skin"];
     NSString *problem = nil;
-    UDTextEdit *edit = [skin setField:UDSkinFieldShader ofSurface:2 to:@"models/players/ud/glass" inText:text problem:&problem];
+    UDTextEdit *edit = [skin setField:UDSkinFieldShader ofSurface:2 to:@"models/players/ud/glass" problem:&problem];
     XCTAssertNotNil(edit, @"%@", problem);
     text = [edit applyTo:text];
     XCTAssertEqualObjects([[NSString alloc] initWithData:text encoding:NSISOLatin1StringEncoding],
                           [UDSkinText stringByReplacingOccurrencesOfString:@"\"models/players/ud/visor\"" withString:@"models/players/ud/glass"]);
     [self assertSkin:skin reads:text];
 
-    edit = [skin setField:UDSkinFieldSurface ofSurface:1 to:@"h_face" inText:text problem:&problem];
+    edit = [skin setField:UDSkinFieldSurface ofSurface:1 to:@"h_face" problem:&problem];
     text = [edit applyTo:text];
     XCTAssertEqualObjects(skin.surfaces[1].name, @"h_face");
     [self assertSkin:skin reads:text];
 
-    XCTAssertNil([skin setField:UDSkinFieldShader ofSurface:1 to:@"a,b" inText:text problem:&problem], @"a comma ends a name");
-    XCTAssertNil([skin setField:UDSkinFieldShader ofSurface:0 to:@"x" inText:text problem:&problem], @"a tag has no shader");
+    XCTAssertNil([skin setField:UDSkinFieldShader ofSurface:1 to:@"a,b" problem:&problem], @"a comma ends a name");
+    XCTAssertNil([skin setField:UDSkinFieldShader ofSurface:0 to:@"x" problem:&problem], @"a tag has no shader");
 }
 
 - (void)testSurfacesAreAddedTakenOutAndPutBack {
     NSData *text = UDData(UDSkinText);
     UDSkin *skin = [UDSkin skinOfText:text name:@"a.skin"];
-    UDTextEdit *edit = [skin addSurface:@"h_chin" shader:@"models/players/ud/chin" inText:text problem:NULL];
+    UDTextEdit *edit = [skin addSurface:@"h_chin" shader:@"models/players/ud/chin" problem:NULL];
     NSData *added = [edit applyTo:text];
     XCTAssertEqualObjects([[NSString alloc] initWithData:added encoding:NSISOLatin1StringEncoding],
                           [UDSkinText stringByAppendingString:@"h_chin,models/players/ud/chin\n"]
@@ -99,20 +100,20 @@ static NSData *UDData(NSString *text) {
     [self assertSkin:skin reads:added];
     XCTAssertEqual(skin.numSurfaces, 4);
 
-    edit = [skin removeSurface:1 inText:added];
+    edit = [skin removeSurface:1];
     NSString *removed = UDLatin1String(added, edit.range);
     NSData *without = [edit applyTo:added];
     XCTAssertFalse([[[NSString alloc] initWithData:without encoding:NSISOLatin1StringEncoding] containsString:@"H_Head"]);
     [self assertSkin:skin reads:without];
 
-    edit = [skin insertSurfaceText:removed at:edit.range.location index:1 inText:without];
+    edit = [skin insertSurfaceText:removed at:edit.range.location index:1];
     XCTAssertEqualObjects([edit applyTo:without], added);
     [self assertSkin:skin reads:added];
 
     // a file of none
     NSData *empty = [NSData data];
     UDSkin *none = [UDSkin skinOfText:empty name:@"e.skin"];
-    NSData *one = [[none addSurface:@"h_head" shader:@"x" inText:empty problem:NULL] applyTo:empty];
+    NSData *one = [[none addSurface:@"h_head" shader:@"x" problem:NULL] applyTo:empty];
     XCTAssertEqualObjects([[NSString alloc] initWithData:one encoding:NSISOLatin1StringEncoding], @"h_head,x\n");
     XCTAssertEqual(none.numSurfaces, 1);
 }

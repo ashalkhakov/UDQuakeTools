@@ -35,7 +35,7 @@ extern NSString *const UDAnimationConfigSource;
 /// game makes after reading), -1 for none.
 - (NSInteger)rowOfAnimation:(UDAnimNumber)anim;
 
-/// @a anim's @a field made @a value (a whole number), one Undo; NO, and
+/// @a anim's @a field made @a value (a number as the config reads it), one Undo; NO, and
 /// why in @a problem, where it cannot be.
 - (BOOL)setField:(UDAnimationField)field ofAnimation:(UDAnimNumber)anim to:(NSString *)value
          problem:(NSString *_Nullable *_Nullable)problem;

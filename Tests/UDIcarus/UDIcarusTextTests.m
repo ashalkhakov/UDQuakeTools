@@ -117,4 +117,34 @@ static UDIcarusPlace *UDPlace(NSString *marked) {
     XCTAssertNil([UDIcarusLanguage scriptNameOfPath:@"maps/ud.bsp"]);
 }
 
+- (void)testWhatAnArgumentIsIsTheLanguages {
+    UDIcarusLanguage *language = [UDIcarusLanguage language];
+    XCTAssertEqual([language keyArgumentOfCommand:@"SET"], 0u);
+    XCTAssertEqual([language keyArgumentOfCommand:@"get"], 1u);
+    XCTAssertEqual([language keyArgumentOfCommand:@"wait"], (NSUInteger)NSNotFound);
+    NSUInteger made = 9;
+    XCTAssertEqualObjects([language makerOfArgument:0 ofCommand:@"dowait" makerArgument:&made], @"task");
+    XCTAssertEqual(made, 0u);
+    XCTAssertEqualObjects([language makerOfArgument:0 ofCommand:@"free" makerArgument:&made], @"declare");
+    XCTAssertEqual(made, 1u);
+    XCTAssertNil([language makerOfArgument:1 ofCommand:@"free" makerArgument:&made]);
+    XCTAssertFalse([language commandTakesValueFunctions:@"affect"]);
+    XCTAssertTrue([language commandTakesValueFunctions:@"wait"]);
+    XCTAssertEqualObjects([language filesFolderOfArgument:1 ofCommand:@"sound"], @"sound");
+    XCTAssertEqualObjects([UDIcarusLanguage pathsOfScriptNamed:@"ud/intro"], (@[ @"scripts/ud/intro.txt", @"scripts/ud/intro.IBI" ]));
+}
+
+- (void)testAPlacesRoleInItsText {
+    NSString *marked = @"declare ( FLOAT, \"count\" );\nset ( \"count\", 1 );\nrun ( \"ud/in|tro\" );\n";
+    NSRange bar = [marked rangeOfString:@"|"];
+    UDIcarusText *text = [UDIcarusText textOfData:[[marked stringByReplacingCharactersInRange:bar withString:@""]
+                                                   dataUsingEncoding:NSUTF8StringEncoding]];
+    XCTAssertTrue([text namesScriptAt:[text placeAt:bar.location]]);
+    UDIcarusPlace *variable = [text placeAt:[marked rangeOfString:@"\"count\", 1"].location + 2];
+    XCTAssertTrue([text isKeyAt:variable]);
+    XCTAssertNil([text keyAt:variable], @"a variable, no key");
+    XCTAssertEqualObjects([text makerOfNameAt:variable], @"declare");
+    XCTAssertEqualObjects([[text madeNamesAt:variable] valueForKey:@"text"], @[ @"count" ]);
+}
+
 @end

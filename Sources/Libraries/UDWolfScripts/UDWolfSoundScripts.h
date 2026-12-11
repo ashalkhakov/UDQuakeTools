@@ -49,6 +49,13 @@ NS_ASSUME_NONNULL_BEGIN
 - (nullable UDWolfSoundScript *)soundNamed:(NSString *)name;
 /// Whether @a name is a file's (it has ".wav" in it), not a script's.
 + (BOOL)nameIsFile:(NSString *)name;
+/// The files the game looks for, for a sound file named @a name: itself,
+/// or, without an extension, a .wav, else an .ogg (S_CodecOpenStream,
+/// S_CodecLoad).
++ (NSArray<NSString *> *)pathsOfSoundFile:(NSString *)name;
+/// Whether @a path is a sound script's (or their list's): what the sound
+/// scripts are read from.
++ (BOOL)isSoundScriptPath:(NSString *)path;
 
 @end
 

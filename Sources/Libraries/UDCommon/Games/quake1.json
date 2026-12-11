@@ -4,5 +4,10 @@
     "fileSystem": {
         "gamedir": "id1",
         "pakFileExtension": "pak"
+    },
+    "assets": {
+        "image": { "folders": [ "gfx" ], "extensions": [ ".lmp" ] },
+        "model": { "folders": [ "progs" ], "extensions": [ ".mdl" ] },
+        "sound": { "folders": [ "sound" ], "extensions": [ ".wav" ] }
     }
 }

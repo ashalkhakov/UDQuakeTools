@@ -45,6 +45,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// (a map's .ai and .script are named for it, a multiplayer checkpoint
 /// game's <map>_cp.script too); nil for a path not under maps/.
 + (nullable NSString *)mapPathOfScriptPath:(NSString *)path;
+/// The AI script of the map at @a mapPath (maps/<map>.bsp): maps/<map>.ai.
++ (NSString *)AIScriptPathOfMapPath:(NSString *)mapPath;
+/// Whether @a path is a map's (a .bsp).
++ (BOOL)isMapPath:(NSString *)path;
 
 @end
 

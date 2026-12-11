@@ -42,6 +42,8 @@ typedef NS_ENUM(NSInteger, UDSkinField) { UDSkinFieldSurface, UDSkinFieldShader 
 + (instancetype)skinOfText:(NSData *)text name:(NSString *)name;
 
 @property (nonatomic, readonly, copy) NSString *name;
+/// Its text as it is now: the one it was read from, each edit made to it.
+@property (nonatomic, readonly, copy) NSData *text;
 /// Its lines, in order: the surfaces and the tags.
 @property (nonatomic, readonly) NSArray<UDSkinSurface *> *surfaces;
 /// skin->numSurfaces: the surfaces the engine takes.
@@ -54,20 +56,17 @@ typedef NS_ENUM(NSInteger, UDSkinField) { UDSkinFieldSurface, UDSkinFieldShader 
 /// The edit that makes the surface at @a index's @a field @a value, made
 /// to the skin; nil, nothing changed and why in @a problem, where it has
 /// no such name or @a value is not one word without a comma.
-- (nullable UDTextEdit *)setField:(UDSkinField)field ofSurface:(NSUInteger)index to:(NSString *)value
-                           inText:(NSData *)text problem:(NSString *_Nullable *_Nullable)problem;
+- (nullable UDTextEdit *)setField:(UDSkinField)field ofSurface:(NSUInteger)index to:(NSString *)value problem:(NSString *_Nullable *_Nullable)problem;
 /// The edit that adds the line "surface,shader" after the last one (as it
 /// is indented), made to the skin; nil, and why, where a name is not one
 /// word without a comma.
-- (nullable UDTextEdit *)addSurface:(NSString *)surface shader:(NSString *)shader inText:(NSData *)text
-                            problem:(NSString *_Nullable *_Nullable)problem;
+- (nullable UDTextEdit *)addSurface:(NSString *)surface shader:(NSString *)shader problem:(NSString *_Nullable *_Nullable)problem;
 /// The edit that takes the surface at @a index's line out (its names alone
 /// where something else is on it), made to the skin.
-- (nullable UDTextEdit *)removeSurface:(NSUInteger)index inText:(NSData *)text;
+- (nullable UDTextEdit *)removeSurface:(NSUInteger)index;
 /// The edit that puts back @a lines at @a location (what removeSurface:
 /// took out), read as the surface it was, at @a index; made to the skin.
-- (nullable UDTextEdit *)insertSurfaceText:(NSString *)lines at:(NSUInteger)location index:(NSUInteger)index
-                                    inText:(NSData *)text;
+- (nullable UDTextEdit *)insertSurfaceText:(NSString *)lines at:(NSUInteger)location index:(NSUInteger)index;
 
 @end
 

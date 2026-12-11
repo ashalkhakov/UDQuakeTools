@@ -1,4 +1,6 @@
 #import <XCTest/XCTest.h>
+#include <limits.h>
+#include <stdlib.h>
 
 #import "UDArchive.h"
 #import "UDArchiveEditor.h"
@@ -99,6 +101,35 @@
 
     XCTAssertFalse(editor.isDirty, @"fresh editor should not be dirty");
     XCTAssertEqual(editor.currentDiff.count, 0U, @"fresh editor should have empty diff");
+}
+
+- (void)testAFileAndAFolderAreAddedByTheirNames {
+    // the temporary folder unresolved: on a Mac its path runs through a link (/var is /private/var)
+    NSString *root = [NSTemporaryDirectory() stringByAppendingPathComponent:[[NSUUID UUID] UUIDString]];
+    NSFileManager *fm = [NSFileManager defaultManager];
+    XCTAssertTrue([fm createDirectoryAtPath:[root stringByAppendingPathComponent:@"maps/sub"] withIntermediateDirectories:YES attributes:nil error:NULL]);
+    [[@"x" dataUsingEncoding:NSASCIIStringEncoding] writeToFile:[root stringByAppendingPathComponent:@"maps/a.map"] atomically:YES];
+    [[@"yy" dataUsingEncoding:NSASCIIStringEncoding] writeToFile:[root stringByAppendingPathComponent:@"maps/sub/b.map"] atomically:YES];
+    [[@"h" dataUsingEncoding:NSASCIIStringEncoding] writeToFile:[root stringByAppendingPathComponent:@"maps/.hidden"] atomically:YES];
+    [[@"z" dataUsingEncoding:NSASCIIStringEncoding] writeToFile:[root stringByAppendingPathComponent:@"c.cfg"] atomically:YES];
+
+    UDArchiveEditor *editor = [self makeEditor];
+    NSError *error = nil;
+    XCTAssertTrue([editor addFileAtURL:[NSURL fileURLWithPath:[root stringByAppendingPathComponent:@"c.cfg"]] inDirectory:@"dir" error:&error], @"%@", error);
+    XCTAssertNotNil([editor.currentRoot entryAtRelativePath:@"dir/c.cfg"]);
+    NSUInteger count = 0;
+    XCTAssertTrue([editor addDirectoryAtURL:[NSURL fileURLWithPath:[root stringByAppendingPathComponent:@"maps"]] inDirectory:@""
+                                      count:&count error:&error], @"%@", error);
+    XCTAssertEqual(count, 2U, @"its files, the hidden one not");
+    XCTAssertNotNil([editor.currentRoot entryAtRelativePath:@"maps/a.map"]);
+    XCTAssertEqual([editor.currentRoot entryAtRelativePath:@"maps/sub/b.map"].size, 2U);
+    XCTAssertNil([editor.currentRoot entryAtRelativePath:@"maps/.hidden"]);
+
+    XCTAssertFalse([editor addDirectoryAtURL:[NSURL fileURLWithPath:[root stringByAppendingPathComponent:@"maps"]] inDirectory:@""
+                                       count:&count error:&error], @"already there");
+    XCTAssertEqual(count, 0U);
+    XCTAssertNotNil(error);
+    [fm removeItemAtPath:root error:NULL];
 }
 
 - (void)testAddReplaceMoveRemoveFlow {

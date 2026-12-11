@@ -3,14 +3,6 @@
 #import "UDDeclDocument.h"
 #import "UDDeclManagedObjects.h"
 
-/// The diagnostics' source: what the PDA references.
-static UDDiagnosticSource const UDPDAReferencesSource = @"references";
-
-/// The PDA's lists: relationship, decl type, what one is called.
-static NSArray<NSArray<NSString *> *> *UDPDALists(void) {
-    return @[ @[@"emails", @"email", @"Email"], @[@"audios", @"audio", @"Audio log"], @[@"videos", @"video", @"Video"] ];
-}
-
 @interface UDPDAEditorViewController ()
 @end
 
@@ -39,40 +31,13 @@ static NSArray<NSArray<NSString *> *> *UDPDALists(void) {
     [self checkReferences];
 }
 
-/// A child the PDA names but no decl defines: not one added here and not
-/// saved yet, nor one the decl manager has.
-- (void)checkReferences {
-    UDDeclPDA *pda = self.pda;
-    idDeclManager *declManager = self.workspace.declManager;
-    if (pda == nil || declManager == nil || self.diagnosticStore == nil) return;
-
-    NSMutableArray<UDDiagnosticItem *> *items = [NSMutableArray array];
-    [self removeDiagnosticTargets];
-    for (NSArray<NSString *> *list in UDPDALists()) {
-        declType_t type = [declManager declTypeFromName:list[1]];
-        for (UDDeclBase *child in [pda valueForKey:list[0]]) {
-            if (child.objectID.isTemporaryID) continue;
-            // A decl no file defines has no values: its name is in its ID.
-            NSString *name = [(NSIncrementalStore *)child.objectID.persistentStore referenceObjectForObjectID:child.objectID];
-            if (![name isKindOfClass:[NSString class]] || name.length == 0) continue;
-            if ([declManager declByName:name type:type forceParse:NO error:NULL] != nil) continue;
-            UDDiagnosticItem *item = [[UDDiagnosticItem alloc] initWithLine:[self lineOfDeclTextContaining:[NSString stringWithFormat:@"\"%@\"", name]] column:0
-                message:[NSString stringWithFormat:@"%@ \u201C%@\u201D is not defined", list[2], name]
-                severity:UDDiagnosticSeverityError source:UDPDAReferencesSource];
-            [items addObject:item];
-            [self setTarget:@[list[0], child] forDiagnostic:item];
-        }
-    }
-    [self.diagnosticStore setDiagnostics:items forSource:UDPDAReferencesSource];
-}
-
 - (void)revealDiagnostic:(UDDiagnosticItem *)diagnostic {
-    NSArray *target = [self targetForDiagnostic:diagnostic];
-    if (target == nil) return;
-    [self.tabView selectTabViewItemWithIdentifier:target[0]];
-    NSArrayController *controller = [target[0] isEqualToString:@"emails"] ? self.emailArrayController
-        : [target[0] isEqualToString:@"audios"] ? self.audioArrayController : self.videoArrayController;
-    [controller setSelectedObjects:@[target[1]]];
+    UDDeclReferenceProblem *problem = [self targetForDiagnostic:diagnostic];
+    if (problem.list == nil || problem.object == nil) return;
+    [self.tabView selectTabViewItemWithIdentifier:problem.list];
+    NSArrayController *controller = [problem.list isEqualToString:@"emails"] ? self.emailArrayController
+        : [problem.list isEqualToString:@"audios"] ? self.audioArrayController : self.videoArrayController;
+    [controller setSelectedObjects:@[problem.object]];
 }
 
 // Runs a modal child-editor session (a sheet) on a child of the editing
@@ -104,40 +69,7 @@ static NSArray<NSArray<NSString *> *> *UDPDALists(void) {
 }
 
 - (IBAction)generateId:(id)sender {
-    self.pda.ident = [NSString stringWithFormat:@"%d-%02X", 1000+(rand()%8999), (rand()%255)];
-}
-
-/**
- * Inserts a new child decl (email/audio/video) into @a context, a sheet's.
- * The incremental store turns the insert into an idDeclManager
- * createNewDecl once it is saved down to the store. The child starts out in
- * the same source file as the PDA itself.
- */
-- (__kindof UDDeclBase *)createChildDeclWithTypeName:(NSString *)typeName subname:(NSString *)subname
-                                           inContext:(NSManagedObjectContext *)context {
-    UDDeclPDA *pda = self.pda;
-    idDeclManager *declManager = self.workspace.declManager;
-
-    if (!pda) {
-        return nil;
-    }
-
-    NSString *entityName = [UDDeclBase ud_entityNameForDeclTypeName:typeName
-                                                              inModel:context.persistentStoreCoordinator.managedObjectModel];
-    if (entityName == nil) {
-        return nil;
-    }
-
-    // Search for an unused name.
-    declType_t type = [declManager declTypeFromName:typeName];
-    NSString *base = [NSString stringWithFormat:@"%@_%@_", pda.name, subname];
-    NSString *name = [declManager newName:type base:base];
-
-    UDDeclBase *child = [NSEntityDescription insertNewObjectForEntityForName:entityName
-                                                        inManagedObjectContext:context];
-    child.name = name;
-    child.sourceFile = [(UDDeclPDA *)[context objectWithID:pda.objectID] sourceFile];
-    return child;
+    self.pda.ident = [UDDeclPDA ud_newIdent];
 }
 
 /// A new child of @a typeName, edited in its sheet (@a open) and, on OK,
@@ -145,7 +77,7 @@ static NSArray<NSArray<NSString *> *> *UDPDALists(void) {
 - (void)addChildOfType:(NSString *)typeName relationship:(NSString *)relationship
             actionName:(NSString *)actionName open:(NSModalResponse (^)(id child))open {
     [self runModalEditSession:^NSModalResponse(NSManagedObjectContext *sheetContext) {
-        UDDeclBase *child = [self createChildDeclWithTypeName:typeName subname:typeName inContext:sheetContext];
+        UDDeclBase *child = [self.pda ud_newChildOfTypeName:typeName inContext:sheetContext declManager:self.workspace.declManager];
         if (child == nil) {
             return NSModalResponseCancel;
         }
@@ -179,10 +111,7 @@ static NSArray<NSArray<NSString *> *> *UDPDALists(void) {
     if (selected.count == 0) {
         return;
     }
-    NSMutableSet *set = [self.pda mutableSetValueForKey:key];
-    for (id object in selected) {
-        [set removeObject:object];
-    }
+    [self.pda ud_removeChildren:selected fromRelationship:key];
 }
 
 - (IBAction)addOrRemoveAudioLog:(NSSegmentedControl *)sender {

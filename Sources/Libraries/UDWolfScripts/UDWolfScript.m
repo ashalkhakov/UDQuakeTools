@@ -433,3 +433,177 @@ static BOOL UDWolfIs(UDConfigToken *token, unichar c) {
 }
 
 @end
+
+#pragma mark - A place in the text
+
+@interface UDWolfScriptPlace ()
+@property (nonatomic, readwrite) NSInteger depth;
+@property (nonatomic, readwrite) BOOL inStringOrComment;
+@property (nonatomic, readwrite) NSMutableArray<NSString *> *mutableLineWords;
+@property (nonatomic, readwrite, copy) NSString *opener;
+@property (nonatomic, readwrite, copy, nullable) NSString *word;
+@property (nonatomic, readwrite) NSRange wordRange;
+@end
+
+/// The next token, its line break before it noted (as the parser's reading
+/// of an action's params sees one: COM_ParseExt without line breaks gives
+/// none); nil at the end. A quoted string's text is without its quotes.
+static UDConfigToken *UDWolfPlaceToken(UDWolfReader *reader, BOOL *lineBreak) {
+    char token[UD_MAX_TOKEN_CHARS];
+    *lineBreak = NO;
+    UD_COM_ParseExtIn(&reader->session, &reader->p, NO, token);
+    if (reader->session.tokenStart == NULL) {
+        if (reader->p == NULL) return nil;
+        *lineBreak = YES;
+        UD_COM_ParseExtIn(&reader->session, &reader->p, YES, token);
+        if (reader->session.tokenStart == NULL) return nil;
+    }
+    NSUInteger start = (NSUInteger)(reader->session.tokenStart - reader->base);
+    NSUInteger end = reader->p ? MIN((NSUInteger)(reader->p - reader->base), reader->length) : reader->length;
+    NSString *text = [[NSString alloc] initWithCString:token encoding:NSISOLatin1StringEncoding] ?: @"";
+    return [[UDConfigToken alloc] initWithText:text range:NSMakeRange(start, end - start)];
+}
+
+/// Whether @a token (of @a bytes) is a quoted string, and closed.
+static BOOL UDWolfIsString(UDConfigToken *token, const char *bytes) {
+    return bytes[token.range.location] == '"';
+}
+
+static BOOL UDWolfIsClosedString(UDConfigToken *token, const char *bytes) {
+    return token.range.length >= 2 && bytes[NSMaxRange(token.range) - 1] == '"';
+}
+
+@implementation UDWolfScriptPlace
+
++ (instancetype)placeAt:(NSUInteger)location inText:(NSData *)text {
+    location = MIN(location, text.length);
+    UDWolfScriptPlace *place = [[self alloc] init];
+    [place readWordAt:location inText:text];
+    [place readWordsBefore:location inText:text];
+    return place;
+}
+
++ (instancetype)placeOfWordAt:(NSUInteger)location inText:(NSData *)text {
+    location = MIN(location, text.length);
+    UDWolfScriptPlace *place = [[self alloc] init];
+    [place readWordAt:location inText:text];
+    [place readWordsBefore:place.word ? place.wordRange.location : location inText:text];
+    return place;
+}
+
+/// The words before byte @a location: its depth, its line's words, its
+/// opener, whether it is in a string or a comment.
+- (void)readWordsBefore:(NSUInteger)location inText:(NSData *)text {
+    UDWolfScriptPlace *place = self;
+    place.mutableLineWords = [NSMutableArray array];
+    place.opener = @"";
+
+    // the words before it: the text up to it, and a letter of ours there,
+    // so a word it is in (or touches) goes on to it, a string or a comment
+    // it is in is left open, and a word it starts begins with the letter
+    NSMutableData *before = [[text subdataWithRange:NSMakeRange(0, location)] mutableCopy];
+    [before appendBytes:"x" length:1];
+    NSData *bytes = UDConfigTextBytes(before);
+    UDWolfReader reader = { .p = bytes.bytes, .base = bytes.bytes, .length = before.length };
+    UD_COM_BeginParseSession(&reader.session);
+    NSMutableArray<NSString *> *openers = [NSMutableArray array];
+    NSString *statement = @"";      // the first word of the last line with words, at this depth
+    while (1) {
+        BOOL lineBreak = NO;
+        UDConfigToken *token = UDWolfPlaceToken(&reader, &lineBreak);
+        if (token == nil) {
+            place.inStringOrComment = reader.session.endedInComment;
+            break;
+        }
+        if (lineBreak) [place.mutableLineWords removeAllObjects];
+        if (token.range.location >= location) break;       // the letter: what it starts
+        if (UDWolfIsString(token, bytes.bytes)) {
+            if (NSMaxRange(token.range) >= before.length || !UDWolfIsClosedString(token, bytes.bytes)) {
+                place.inStringOrComment = YES;
+                break;
+            }
+        } else if (NSMaxRange(token.range) >= before.length) {
+            break;                                          // the word it is in
+        }
+        if (UDWolfIs(token, '{')) {
+            [openers addObject:statement];
+            statement = @"";
+            place.depth++;
+            [place.mutableLineWords removeAllObjects];
+        } else if (UDWolfIs(token, '}')) {
+            if (openers.count > 0) [openers removeLastObject];
+            if (place.depth > 0) place.depth--;
+            statement = @"";
+            [place.mutableLineWords removeAllObjects];
+        } else {
+            if (place.mutableLineWords.count == 0) statement = token.text;
+            [place.mutableLineWords addObject:token.text];
+        }
+    }
+    place.opener = openers.lastObject ?: @"";
+}
+
+/// The token byte @a location is in or touches, in the whole text.
+- (void)readWordAt:(NSUInteger)location inText:(NSData *)text {
+    UDWolfScriptPlace *place = self;
+    NSData *all = UDConfigTextBytes(text);
+    UDWolfReader whole = { .p = all.bytes, .base = all.bytes, .length = text.length };
+    UD_COM_BeginParseSession(&whole.session);
+    place.wordRange = NSMakeRange(location, 0);
+    while (1) {
+        UDConfigToken *token = UDWolfToken(&whole, YES);
+        if (token == nil && whole.p != NULL && whole.session.tokenStart != NULL) {
+            // an empty string: a token too
+            NSUInteger start = (NSUInteger)(whole.session.tokenStart - whole.base);
+            token = [[UDConfigToken alloc] initWithText:@"" range:NSMakeRange(start, (NSUInteger)(whole.p - whole.base) - start)];
+        }
+        if (token == nil || token.range.location > location) break;
+        if (NSMaxRange(token.range) >= location) {
+            place.word = token.text;
+            place.wordRange = token.range;
+            break;
+        }
+    }
+}
+
+- (NSArray<NSString *> *)lineWords {
+    return self.mutableLineWords;
+}
+
+- (BOOL)isInAttributes {
+    return self.depth == 2 && [self.opener caseInsensitiveCompare:@"attributes"] == NSOrderedSame;
+}
+
+- (BOOL)isAtAttributeName {
+    return self.isInAttributes && self.mutableLineWords.count % 2 == 0;
+}
+
+- (BOOL)isInTrigger {
+    return self.depth == 2 && self.mutableLineWords.count > 0
+        && [self.mutableLineWords[0] caseInsensitiveCompare:@"trigger"] == NSOrderedSame;
+}
+
+- (UDWolfScriptWord *)actionIn:(UDWolfScriptLanguage *)language {
+    if (self.inStringOrComment || self.depth != 2 || self.mutableLineWords.count == 0 || self.isInAttributes) return nil;
+    return [language actionNamed:self.mutableLineWords[0]];
+}
+
+- (NSArray<NSString *> *)paramTokens {
+    if (self.mutableLineWords.count == 0) return @[];
+    return [self.mutableLineWords subarrayWithRange:NSMakeRange(1, self.mutableLineWords.count - 1)];
+}
+
+- (UDWolfScriptParam *)paramOfWordIn:(UDWolfScriptLanguage *)language {
+    UDWolfScriptWord *action = [self actionIn:language];
+    if (action == nil || self.word == nil) return nil;
+    NSArray *params = [action paramsOfTokens:[self.paramTokens arrayByAddingObject:self.word]];
+    UDWolfScriptParam *param = params.lastObject;
+    return param == (id)[NSNull null] ? nil : param;
+}
+
+- (NSString *)description {
+    return [NSString stringWithFormat:@"depth %ld, %@ after %@%@", (long)self.depth, self.opener, self.lineWords,
+            self.inStringOrComment ? @" (in a string or comment)" : @""];
+}
+
+@end

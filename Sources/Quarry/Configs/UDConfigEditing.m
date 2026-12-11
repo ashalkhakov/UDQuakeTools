@@ -30,17 +30,3 @@
 }
 
 @end
-
-BOOL UDConfigIsInteger(NSString *text) {
-    NSScanner *scanner = [NSScanner scannerWithString:text];
-    scanner.charactersToBeSkipped = nil;
-    int value;
-    return [scanner scanInt:&value] && scanner.isAtEnd;
-}
-
-BOOL UDConfigIsFloat(NSString *text) {
-    NSScanner *scanner = [NSScanner scannerWithString:text];
-    scanner.charactersToBeSkipped = nil;
-    float value;
-    return [scanner scanFloat:&value] && scanner.isAtEnd;
-}

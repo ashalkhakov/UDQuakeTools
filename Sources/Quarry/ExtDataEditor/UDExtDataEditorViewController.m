@@ -4,6 +4,7 @@
  */
 
 #import "UDExtDataEditorViewController.h"
+#import "UDEffectDialect.h"
 #import "UDExtBlockIndex.h"
 #import "UDReferencePicker.h"
 #import "UDConfigEditing.h"
@@ -166,8 +167,8 @@ static NSUInteger UDColumnPart(NSTableColumn *column) {
     } else if (key == nil) {
         self.documentationField.stringValue = [NSString stringWithFormat:@"%@: the games do not read this key here.", row.keyToken.text];
     } else {
-        NSString *games = key.games == UDExtGameSinglePlayer ? @"\n\nSingle player only."
-                        : key.games == UDExtGameMultiplayer && self.source.games == UDExtGameBoth ? @"\n\nMultiplayer only." : @"";
+        NSString *note = [key gameNoteAmong:self.source.games];
+        NSString *games = note ? [@"\n\n" stringByAppendingString:note] : @"";
         self.documentationField.stringValue = [NSString stringWithFormat:@"%@ %@\n\n%@%@", key.name, key.syntax,
                                                                          key.summary, games];
     }
@@ -183,9 +184,9 @@ static NSUInteger UDColumnPart(NSTableColumn *column) {
     if ([UDExtSource folder:NULL extension:NULL ofBlocksNamedBy:kind]) return [_index namesOfBlocksNamedBy:kind];
     if (kind == UDExtValueEffect) {
         NSMutableArray<NSString *> *effects = [NSMutableArray array];
-        for (NSString *file in [self pathsInFolder:@"effects" extension:@".efx"]) {
-            NSString *name = [file.lowercaseString hasPrefix:@"effects/"] ? [file substringFromIndex:@"effects/".length] : file;
-            [effects addObject:name.stringByDeletingPathExtension];
+        for (NSString *file in [self pathsInFolder:[UDEffectDialect effectsFolder] extension:[UDEffectDialect effectFileExtension]]) {
+            NSString *name = [UDEffectDialect effectNameOfPath:file];
+            if (name) [effects addObject:name];
         }
         return effects;
     }
@@ -219,12 +220,6 @@ static NSUInteger UDColumnPart(NSTableColumn *column) {
     return (NSInteger)[self _shownSection].rows.count;
 }
 
-/// A value token's text as the game reads it: its quotes off.
-static NSString *UDUnquoted(NSString *text) {
-    if (text.length >= 2 && [text hasPrefix:@"\""] && [text hasSuffix:@"\""]) return [text substringWithRange:NSMakeRange(1, text.length - 2)];
-    return [text hasPrefix:@"\""] ? [text substringFromIndex:1] : text;
-}
-
 - (id)tableView:(NSTableView *)tableView objectValueForTableColumn:(NSTableColumn *)column row:(NSInteger)row {
     if (tableView == self.sectionsTable) {
         if (row < 0 || row >= (NSInteger)_sections.count) return nil;
@@ -239,8 +234,7 @@ static NSString *UDUnquoted(NSString *text) {
     if (row < 0 || row >= (NSInteger)rows.count) return nil;
     UDExtEntry *entry = rows[(NSUInteger)row];
     if ([UDColumnIdentifier(column) isEqualToString:@"key"]) return entry.keyToken.text;
-    NSUInteger part = UDColumnPart(column);
-    return part < entry.valueTokens.count ? UDUnquoted(entry.valueTokens[part].text) : @"";
+    return [entry valueOfPart:UDColumnPart(column)];
 }
 
 - (void)tableView:(NSTableView *)tableView willDisplayCell:(id)cell forTableColumn:(NSTableColumn *)column row:(NSInteger)row {
@@ -266,14 +260,10 @@ static NSString *UDUnquoted(NSString *text) {
 
 /// A value part is edited where the key has it, and the parts before it are written.
 - (BOOL)tableView:(NSTableView *)tableView shouldEditTableColumn:(NSTableColumn *)column row:(NSInteger)row {
-    if (tableView != self.rowsTable) return NO;
-    NSArray<UDExtEntry *> *rows = [self _shownSection].rows;
-    if (row < 0 || row >= (NSInteger)rows.count) return NO;
+    NSInteger section = self.shownSection;
+    if (tableView != self.rowsTable || section < 0 || row < 0 || row >= (NSInteger)[self _shownSection].rows.count) return NO;
     if ([UDColumnIdentifier(column) isEqualToString:@"key"]) return YES;
-    UDExtEntry *entry = rows[(NSUInteger)row];
-    NSUInteger part = UDColumnPart(column);
-    NSUInteger parts = self.source.siege ? 1 : MAX(entry.key.partCount, entry.valueTokens.count);
-    return part < parts && part <= entry.valueTokens.count;
+    return [self.source takesValuePart:UDColumnPart(column) ofRow:(NSUInteger)row inSection:(NSUInteger)section];
 }
 
 - (void)tableViewSelectionDidChange:(NSNotification *)notification {
@@ -294,30 +284,12 @@ static NSString *UDUnquoted(NSString *text) {
 
 #pragma mark - Edits
 
-/// Whether @a value is one a value of @a kind is read as; why not in @a problem.
-static BOOL UDValueFits(NSString *value, UDExtValueKind kind, NSString **problem) {
-    switch (kind) {
-        case UDExtValueInt:
-        case UDExtValueBool:
-            if (UDConfigIsInteger(value)) return YES;
-            if (problem) *problem = @"The game reads a whole number here.";
-            return NO;
-        case UDExtValueFloat:
-            if (UDConfigIsFloat(value)) return YES;
-            if (problem) *problem = @"The game reads a number here.";
-            return NO;
-        default:
-            return YES;
-    }
-}
-
 - (BOOL)setValue:(NSString *)value part:(NSUInteger)part ofRow:(NSUInteger)row problem:(NSString **)problem {
     NSInteger section = self.shownSection;
     NSArray<UDExtEntry *> *rows = [self _shownSection].rows;
     if (section < 0 || row >= rows.count) return NO;
     UDExtEntry *entry = rows[row];
-    if (part < entry.valueTokens.count && [UDUnquoted(entry.valueTokens[part].text) isEqualToString:value]) return YES;
-    if (entry.key && !UDValueFits(value, [entry.key valueKindOfPart:part], problem)) return NO;
+    if (part < entry.valueTokens.count && [[entry valueOfPart:part] isEqualToString:value]) return YES;
     NSData *before = self.currentTextData;
     UDTextEdit *edit = [self.source setValue:value part:part ofRow:row inSection:(NSUInteger)section problem:problem];
     if (edit == nil) return NO;
@@ -360,19 +332,6 @@ static BOOL UDValueFits(NSString *value, UDExtValueKind kind, NSString **problem
     return YES;
 }
 
-/// A value of @a key's kind: its first name, a number, a word.
-- (NSArray<NSString *> *)_defaultValuesOf:(UDExtKey *)key {
-    NSMutableArray<NSString *> *values = [NSMutableArray array];
-    for (NSUInteger part = 0; part < key.partCount; part++) {
-        UDExtValueKind kind = [key valueKindOfPart:part];
-        NSString *name = [self.source namesOfPart:part ofKey:key].firstObject;
-        if (kind == UDExtValueRGBA || kind == UDExtValueTriple) name = @"0";
-        else if (kind == UDExtValueVector) name = @"0 0 0";
-        [values addObject:name ?: (kind == UDExtValueString || kind >= UDExtValueVehicleType ? key.name : @"0")];
-    }
-    return values;
-}
-
 - (IBAction)addKey:(id)sender {
     UDExtSection *section = [self _shownSection];
     NSWindow *window = self.view.window;
@@ -382,8 +341,6 @@ static BOOL UDValueFits(NSString *value, UDExtValueKind kind, NSString **problem
     }
     // the keys, each once, with their syntax and what they do; those the
     // block has said so
-    NSMutableSet<NSString *> *present = [NSMutableSet set];
-    for (UDExtEntry *row in section.rows) [present addObject:row.keyToken.text.lowercaseString];
     NSMutableArray<NSString *> *names = [NSMutableArray array];
     NSMutableArray<NSString *> *details = [NSMutableArray array];
     NSSortDescriptor *byName = [NSSortDescriptor sortDescriptorWithKey:@"name" ascending:YES selector:@selector(caseInsensitiveCompare:)];
@@ -391,7 +348,7 @@ static BOOL UDValueFits(NSString *value, UDExtValueKind kind, NSString **problem
         if ([names containsObject:key.name]) continue;
         [names addObject:key.name];
         NSString *detail = key.summary.length ? [NSString stringWithFormat:@"%@: %@", key.syntax, key.summary] : key.syntax;
-        if ([present containsObject:key.name.lowercaseString]) detail = [@"(set) " stringByAppendingString:detail];
+        if ([section hasRowOfKeyNamed:key.name]) detail = [@"(set) " stringByAppendingString:detail];
         [details addObject:detail];
     }
     NSString *title = [NSString stringWithFormat:@"A key of %@", section.name.length ? section.name : @"the block"];
@@ -408,19 +365,13 @@ static BOOL UDValueFits(NSString *value, UDExtValueKind kind, NSString **problem
 
 - (BOOL)addKeyNamed:(NSString *)name problem:(NSString **)problem {
     NSInteger section = self.shownSection;
-    UDExtKey *key = nil;
-    for (UDExtKey *candidate in [self _shownSection].keys) {
-        if ([candidate.name caseInsensitiveCompare:name] == NSOrderedSame) {
-            key = candidate;
-            break;
-        }
-    }
+    UDExtKey *key = [[self _shownSection] keyNamed:name];
     if (section < 0 || key == nil) {
         if (problem) *problem = [NSString stringWithFormat:@"The games do not read %@ here.", name];
         return NO;
     }
     NSData *before = self.currentTextData;
-    UDTextEdit *edit = [self.source addRow:key.name values:[self _defaultValuesOf:key] toSection:(NSUInteger)section problem:problem];
+    UDTextEdit *edit = [self.source addRow:key.name values:[self.source defaultValuesOfKey:key] toSection:(NSUInteger)section problem:problem];
     if (edit == nil) return NO;
     [self _made:edit before:before section:(NSUInteger)section named:@"Add Key"];
     NSInteger row = self.rowsTable.numberOfRows - 1;

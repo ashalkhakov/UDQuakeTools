@@ -75,17 +75,8 @@ static int UDAtoi(NSTextField *field) {
     if (mDict == nil) return;
     rvGEWorkspace *workspace = self.workspace;
     idDict *state = [rvGEWindowWrapper wrapperOf:workspace.selections[0]].stateDict;
-    if ([self _dict:mDict equals:state]) return;
+    if ([mDict hasSameKeyValuesAs:state]) return;
     [workspace applyItemProperties:[mDict copy]];
-}
-
-- (BOOL)_dict:(idDict *)a equals:(idDict *)b {
-    if ([a numKeyVals] != [b numKeyVals]) return NO;
-    for (int i = 0; i < [a numKeyVals]; i++) {
-        NSString *value = [b getString:[a keyAtIndex:i] defaultString:nil];
-        if (value == nil || ![value isEqualToString:[a valueAtIndex:i]]) return NO;
-    }
-    return YES;
 }
 
 /// The well's color as @a key's value (StringFromVec4); the value as it was

@@ -555,9 +555,9 @@
     for (UDGameProfile *profile in [UDGameProfile builtInProfiles]) {
         UDGame *game = [UDGame gameWithType:profile.engine];
         XCTAssertEqualObjects(game.identifier, profile.identifier, @"a built-in profile is its engine's");
-        XCTAssertEqualObjects(profile.defaultGameDirectory, game.defaultGameDirectory);
-        XCTAssertEqualObjects(profile.pakFileExtension, game.pakFileExtension);
-        XCTAssertEqualObjects(profile.displayName, game.displayName);
+        XCTAssertTrue(profile.defaultGameDirectory.length > 0 && profile.pakFileExtension.length > 0,
+                      @"a built-in profile is where its game's folder and paks are");
+        XCTAssertEqualObjects(profile.displayName, game.displayName, @"the engine's name is its built-in profile's");
         for (NSDictionary *declType in profile.declTypes) {
             XCTAssertTrue([[idDeclManager formatsOfDeclTypeNamed:declType[@"type"]] containsObject:declType[@"format"]], @"%@", declType);
         }
@@ -566,7 +566,62 @@
     XCTAssertEqual(doom3.declTypes.count, 15u, @"idDeclManagerLocal::Init's and idGameLocal::Init's");
     XCTAssertEqual(doom3.declFolders.count, 8u);
     XCTAssertEqual([[UDGameProfile builtInProfileWithIdentifier:@"jka"] dialectOfDeclType:@"shader"], UDGameTypeJediAcademy);
+    XCTAssertEqual([UDGameProfile builtInProfileWithIdentifier:@"rtcw"].shaderDialect, UDGameTypeRTCW);
+    XCTAssertEqual([UDGameProfile builtInProfileWithIdentifier:@"doom3"].shaderDialect, UDGameTypeDoom3, @"no shaders: its engine");
+    XCTAssertEqualObjects([UDGameProfile builtInProfileWithIdentifier:@"quake3"].defaultGameDirectory, @"baseq3");
+    XCTAssertEqualObjects([UDGameProfile builtInProfileWithIdentifier:@"rtcw"].defaultGameDirectory, @"main");
+    XCTAssertEqualObjects([UDGameProfile builtInProfileWithIdentifier:@"jka"].defaultGameDirectory, @"base");
+    XCTAssertEqualObjects([UDGameProfile builtInProfileWithIdentifier:@"doom3"].pakFileExtension, @"pk4");
+    // a profile file without "extends" or "fileSystem": its engine's built-in one's
+    NSError *error = nil;
+    UDGameProfile *bare = [UDGameProfile profileWithDictionary:@{ @"name": @"Bare", @"engine": @"rtcw" } identifier:@"bare.json"
+                                                      inFolder:nil error:&error];
+    XCTAssertNotNil(bare, @"%@", error);
+    XCTAssertEqualObjects(bare.defaultGameDirectory, @"main");
+    XCTAssertEqualObjects(bare.pakFileExtension, @"pk3");
+    XCTAssertEqual(bare.shaderDialect, UDGameTypeRTCW, @"no shader decl type: its engine");
     XCTAssertEqual([UDGameProfile builtInProfileOfGame:UDGameTypeRTCW].engine, UDGameTypeRTCW);
+}
+
+- (void)testAProfilesAssetsSayWhereAKindsFilesAre {
+    UDGameProfile *doom3 = [UDGameProfile builtInProfileWithIdentifier:@"doom3"];
+    XCTAssertTrue([[doom3 assetFoldersOfKind:@"image"] containsObject:@"textures"]);
+    XCTAssertTrue([[doom3 assetExtensionsOfKind:@"image"] containsObject:@".tga"]);
+    XCTAssertEqualObjects([doom3 assetFoldersOfKind:@"program"], @[@"glprogs"]);
+    XCTAssertEqualObjects([doom3 assetExtensionsOfKind:@"video"], @[@".roq"]);
+    XCTAssertEqualObjects([doom3 assetFoldersOfKind:@"none"], @[], @"a kind it does not name: none");
+    XCTAssertTrue([[[UDGameProfile builtInProfileWithIdentifier:@"jka"] assetExtensionsOfKind:@"model"] containsObject:@".glm"]);
+    for (NSString *game in @[@"quake2", @"daikatana"]) {
+        UDGameProfile *profile = [UDGameProfile builtInProfileWithIdentifier:game];
+        XCTAssertEqualObjects([profile assetFoldersOfKind:@"image"], @[@"pics"], @"%@", game);
+        XCTAssertEqualObjects([profile assetExtensionsOfKind:@"image"], (@[@".pcx", @".tga"]), @"%@", game);
+        XCTAssertEqualObjects([profile assetFoldersOfKind:@"sound"], @[@"sound"], @"%@", game);
+    }
+    XCTAssertEqualObjects([[UDGameProfile builtInProfileWithIdentifier:@"quake2"] assetExtensionsOfKind:@"model"], @[@".md2"]);
+    XCTAssertEqualObjects([[UDGameProfile builtInProfileWithIdentifier:@"daikatana"] assetExtensionsOfKind:@"model"], (@[@".dkm", @".md2"]),
+                          @"Daikatana's own models, and Quake 2's");
+    UDGameProfile *quake1 = [UDGameProfile builtInProfileWithIdentifier:@"quake1"];
+    XCTAssertEqualObjects([quake1 assetFoldersOfKind:@"image"], @[@"gfx"]);
+    XCTAssertEqualObjects([quake1 assetExtensionsOfKind:@"image"], @[@".lmp"]);
+    XCTAssertEqualObjects([quake1 assetFoldersOfKind:@"model"], @[@"progs"]);
+    XCTAssertEqualObjects([quake1 assetExtensionsOfKind:@"model"], @[@".mdl"]);
+    XCTAssertEqualObjects([quake1 assetExtensionsOfKind:@"sound"], @[@".wav"]);
+
+    NSError *error = nil;
+    UDGameProfile *bare = [UDGameProfile profileWithDictionary:@{ @"name": @"Bare", @"engine": @"rtcw" } identifier:@"bare.json"
+                                                      inFolder:nil error:&error];
+    XCTAssertEqualObjects([bare assetFoldersOfKind:@"sound"],
+                          [[UDGameProfile builtInProfileWithIdentifier:@"rtcw"] assetFoldersOfKind:@"sound"], @"left out: its engine's");
+    NSDictionary *ownKeys = @{ @"name": @"Own", @"engine": @"quake3",
+                               @"assets": @{ @"sound": @{ @"folders": @[@"sfx"], @"extensions": @[@".wav"] } } };
+    UDGameProfile *own = [UDGameProfile profileWithDictionary:ownKeys identifier:@"own.json" inFolder:nil error:&error];
+    XCTAssertNotNil(own, @"%@", error);
+    XCTAssertEqualObjects([own assetFoldersOfKind:@"sound"], @[@"sfx"]);
+    XCTAssertEqualObjects([own assetFoldersOfKind:@"image"], @[], @"its own replace the engine's whole");
+    error = nil;
+    NSDictionary *bad = @{ @"name": @"Bad", @"engine": @"quake3", @"assets": @{ @"sound": @{ @"folders": @"sfx" } } };
+    XCTAssertNil([UDGameProfile profileWithDictionary:bad identifier:@"bad.json" inFolder:nil error:&error]);
+    XCTAssertTrue([error.localizedDescription containsString:@"assets"], @"%@", error);
 }
 
 /// A workspace of @a settings over the files @a files (paths under a fresh
@@ -612,6 +667,7 @@
     XCTAssertEqualObjects(workspace.dictionaryRepresentation[@"game"], @"profiles/mixed.json", @"saved as it was named");
     XCTAssertNil(workspace.dictionaryRepresentation[@"profileFolder"], @"the project's, not saved");
     XCTAssertEqual(workspace.declManager.shaderDialect, UDGameTypeQuake3);
+    XCTAssertEqual(workspace.declManager.shaderDialect, workspace.profile.shaderDialect, @"the profile's, asked");
     XCTAssertNotNil([self textOfShader:@"textures/ud_test/mixed" in:workspace]);
     XCTAssertNotNil([workspace.declManager findType:DECL_ENTITYDEF name:@"ud_test_mixed" makeDefault:NO error:NULL],
                     @"Doom 3's entity defs beside Quake 3's shaders");

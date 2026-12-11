@@ -43,9 +43,12 @@ extern NSNotificationName const UQProjectDidStartNotification;
 /// The game, once started (nil before, or when it couldn't be).
 @property (nonatomic, readonly, nullable) UDGameWorkspace *workspace;
 @property (nonatomic, readonly, nullable) NSError *startupError;
-/// Its game started and its tree read, on the main queue (now when it is;
-/// at once with the error when it can't be).
-- (void)whenStarted:(void (^)(UDGameWorkspace *_Nullable workspace))block;
+/// Its game started (or failed to: its startupError) and its tree read.
+@property (nonatomic, readonly, getter=isStarted) BOOL started;
+/// @a action (one argument: the project) sent to @a target once its game has
+/// started and its tree is read, on the main queue: now when it has, at once
+/// when it can't be (its workspace nil then). The target is kept until then.
+- (void)whenStartedSendAction:(SEL)action to:(id)target;
 
 /// @a settings (a .qworkspace's) written into its .qworkspace, and its game
 /// started again with them (its tree "Opening…" meanwhile). Open tabs keep

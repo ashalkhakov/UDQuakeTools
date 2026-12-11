@@ -20,11 +20,16 @@ NS_ASSUME_NONNULL_BEGIN
 /// BG_AnimParseAnimConfig reads it.
 @interface UDWolfAnimationConfig : NSObject
 + (instancetype)configOfText:(NSData *)text;
+/// Where the game reads @a model's: models/players/<model>/wolfanim.cfg.
++ (NSString *)pathOfModel:(NSString *)model;
 /// Its "version" (0 for none): a version 2 or later names its animations,
 /// an earlier one has animStrings' (and playanim reads it another way).
 @property (nonatomic, readonly) int version;
 /// Its animations' names, lowercased, in its order.
 @property (nonatomic, readonly) NSArray<NSString *> *names;
+/// Where the animation @a name (case ignored) is named in the text, its
+/// name's first byte (the first of that name); NSNotFound for none.
+- (NSUInteger)locationOfAnimationNamed:(NSString *)name;
 /// What the parse stops at (BG_AnimParseError), nil for nothing.
 @property (nonatomic, readonly, copy, nullable) NSString *problem;
 @end
@@ -63,6 +68,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// Whether the game has the sound @a path (one without an extension a .wav
 /// or an .ogg, as its codecs find it); YES where its files are not known.
 - (BOOL)hasSoundFile:(NSString *)path;
+/// Whether something is named @a value where @a param looks (a character,
+/// an entity's field: UDWolfScriptParam's namesCharacter, entityFields);
+/// YES for a param that names neither, and where they are not known.
+- (BOOL)hasValue:(NSString *)value namedBy:(UDWolfScriptParam *)param;
 
 /// The model the character @a ainame has: its entity's "skin" (else its
 /// class's default) up to its "/"; nil where it is not known.

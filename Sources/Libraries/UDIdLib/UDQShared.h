@@ -19,12 +19,15 @@ NS_ASSUME_NONNULL_BEGIN
 #define UD_MAX_INFO_KEY 1024
 #define UD_MAX_INFO_VALUE 1024
 
-/// COM_BeginParseSession's state: com_lines, com_tokenline; and where the
-/// last token started (its opening quote, for a quoted one), NULL for none.
+/// COM_BeginParseSession's state: com_lines, com_tokenline; and, not in
+/// the engine, where the last token started (its opening quote, for a
+/// quoted one), NULL for none, and whether the last parse ran out of data
+/// inside a comment (what an editor's cursor at the end of the data is in).
 typedef struct UDParseSession {
     int lines;
     int tokenline;
     const char *_Nullable tokenStart;
+    BOOL endedInComment;
 } UDParseSession;
 
 /// COM_BeginParseSession: line 1, no token yet.

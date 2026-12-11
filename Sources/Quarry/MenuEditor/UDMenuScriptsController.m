@@ -89,8 +89,7 @@ static const NSInteger UDArgumentRows = 7;
     self.titleField.stringValue = [NSString stringWithFormat:@"Scripts of %@%@", isMenu ? @"Menu" : @"Item", name];
 
     // its events: those it has, in the dialect's order; the others to add
-    UDMenuDialect *dialect = [self _dialect];
-    NSArray<NSString *> *keywords = isMenu ? dialect.menuScriptKeywords : dialect.itemScriptKeywords;
+    NSArray<NSString *> *keywords = window.scriptKeywords;
     NSMutableArray<NSString *> *events = [NSMutableArray array];
     NSPopUpButton *add = self.addEventPopUp;
     while (add.numberOfItems > 1) [add removeItemAtIndex:1];
@@ -136,16 +135,23 @@ static const NSInteger UDArgumentRows = 7;
         item.toolTip = [NSString stringWithFormat:@"%@: %@", command.syntax, command.summary];
     }
     if (module == UDMenuModuleUI && dialect.gameScriptCommands.count) {
-        [menu addItem:[NSMenuItem separatorItem]];
-        NSMenuItem *games = [menu addItemWithTitle:@"The Game’s" action:NULL keyEquivalent:@""];
-        NSMenu *submenu = [[NSMenu alloc] initWithTitle:@"The Game’s"];
-        for (UDMenuScriptCommand *command in dialect.gameScriptCommands) {
-            NSMenuItem *item = [submenu addItemWithTitle:command.name action:@selector(addStatement:) keyEquivalent:@""];
-            item.target = self;
-            item.representedObject = @[dialect.gameScriptWord, command.name];
-            item.toolTip = [NSString stringWithFormat:@"%@ %@: the game’s own (its UI module’s)", dialect.gameScriptWord, command.syntax];
+        // the XIB's separator and "The Game’s", its command's item copied for each
+        for (NSMenuItem *template in self.gameCommandsMenu.itemArray) {
+            NSMenuItem *copy = [template copy];
+            if (template.submenu) {
+                NSMenu *submenu = [[NSMenu alloc] initWithTitle:template.submenu.title];
+                NSMenuItem *prototype = template.submenu.itemArray.firstObject;
+                for (UDMenuScriptCommand *command in dialect.gameScriptCommands) {
+                    NSMenuItem *item = [prototype copy];
+                    item.title = command.name;
+                    item.representedObject = @[dialect.gameScriptWord, command.name];
+                    item.toolTip = [NSString stringWithFormat:@"%@ %@: the game’s own (its UI module’s)", dialect.gameScriptWord, command.syntax];
+                    [submenu addItem:item];
+                }
+                copy.submenu = submenu;
+            }
+            [menu addItem:copy];
         }
-        games.submenu = submenu;
     }
 }
 
@@ -222,11 +228,6 @@ static BOOL UDIsPicked(UDMenuArgumentKind kind) {
     }
 }
 
-/// Whether a new word of @a kind is quoted (as the games' files write them).
-static BOOL UDIsQuoted(UDMenuArgumentKind kind) {
-    return kind == UDMenuArgumentText || kind == UDMenuArgumentCommand || kind == UDMenuArgumentSound;
-}
-
 - (void)_showRow:(NSInteger)n label:(NSString *)label value:(NSString *)value placeholder:(NSString *)placeholder
             tip:(NSString *)tip picked:(BOOL)picked {
     NSTextField *labelField = [self argumentLabel:n], *field = [self argumentField:n];
@@ -269,13 +270,10 @@ static BOOL UDIsQuoted(UDMenuArgumentKind kind) {
         NSString *who = command.games ? [NSString stringWithFormat:@"%@ ", dialect.gameScriptWord] : @"";
         self.helpField.stringValue = [NSString stringWithFormat:@"%@%@ — %@", who, command.syntax, command.summary];
         UDMenuCvar *cvar = nil;
-        for (UDMenuScriptArgument *argument in command.arguments) {
-            if (n > UDArgumentRows) break;
-            NSMutableArray<NSString *> *own = [NSMutableArray array];
-            for (NSUInteger k = 0; k < argument.wordCount && at < words.count; k++, at++) {
-                [own addObject:[UDMenuScript stringOfWord:words[at]]];
-            }
-            NSString *value = [own componentsJoinedByString:@" "];
+        NSArray<NSString *> *values = [statement valuesOfArguments:command.arguments from:at limit:UDArgumentRows end:&at];
+        for (NSUInteger i = 0; i < values.count; i++) {
+            UDMenuScriptArgument *argument = command.arguments[i];
+            NSString *value = values[i];
             NSString *tip = [NSString stringWithFormat:@"%@: %@%@", argument.name, UDPlaceholderOf(argument),
                              argument.optional ? @" (it does without)" : @""];
             if (argument.kind == UDMenuArgumentCvar) {
@@ -304,43 +302,13 @@ static BOOL UDIsQuoted(UDMenuArgumentKind kind) {
 
 /// The chosen statement's words as its fields have them.
 - (NSArray<NSString *> *)_wordsOfFields {
-    UDMenuScriptStatement *statement = [self _chosenStatement];
-    NSArray<NSString *> *before = statement.words;
-    NSMutableArray<NSString *> *words = [[before subarrayWithRange:NSMakeRange(0, MIN(self.argumentStart, before.count))] mutableCopy];
-    NSUInteger at = self.argumentStart;
-    NSInteger n = 1;
-    NSMutableArray<NSString *> *pending = [NSMutableArray array];     // empty ones, written if one after is not
-    NSCharacterSet *spaces = [NSCharacterSet whitespaceAndNewlineCharacterSet];
-    for (UDMenuScriptArgument *argument in self.command.arguments) {
-        if (n > UDArgumentRows) break;
-        NSString *typed = [[self argumentField:n].stringValue stringByTrimmingCharactersInSet:spaces];
-        NSString *original = at < before.count ? before[at] : nil;
-        at += argument.wordCount;
-        n++;
-        if (typed.length == 0) {
-            [pending addObject:@"\"\""];
-            continue;
-        }
-        [words addObjectsFromArray:pending];
-        [pending removeAllObjects];
-        if (argument.wordCount == 1) {
-            BOOL quoted = original ? [original hasPrefix:@"\""] : UDIsQuoted(argument.kind);
-            [words addObject:[UDMenuScript wordOfString:typed quoted:quoted]];
-        } else {
-            for (NSString *word in [typed componentsSeparatedByCharactersInSet:spaces]) {
-                if (word.length) [words addObject:word];
-            }
-        }
+    NSArray<UDMenuScriptArgument *> *arguments = self.command.arguments ?: @[];
+    NSMutableArray<NSString *> *values = [NSMutableArray array];
+    for (NSInteger n = 1; n <= UDArgumentRows && (NSUInteger)(n - 1) < arguments.count; n++) {
+        [values addObject:[self argumentField:n].stringValue ?: @""];
     }
-    if (self.moreRow > 0) {
-        NSString *rest = [self argumentField:self.moreRow].stringValue;
-        NSArray<NSString *> *more = [UDMenuKeyword wordsOfValue:rest];
-        if (more.count) {
-            [words addObjectsFromArray:pending];
-            [words addObjectsFromArray:more];
-        }
-    }
-    return words;
+    NSString *more = self.moreRow > 0 ? [self argumentField:self.moreRow].stringValue : nil;
+    return [[self _chosenStatement] wordsWithArguments:arguments from:self.argumentStart values:values more:more];
 }
 
 - (IBAction)argumentEdited:(id)sender {
@@ -515,22 +483,6 @@ static NSString *UDWordsFrom(UDMenuScriptStatement *statement, NSUInteger start)
 
 #pragma mark - Pickers
 
-+ (NSArray<NSString *> *)cvarNamesOfDisplay:(UDMenuDisplay *)display details:(NSMutableArray<NSString *> *)details {
-    NSMutableArray<NSString *> *names = [NSMutableArray array];
-    UDMenuDialect *dialect = display.dialect ?: [UDMenuDialect teamArena];
-    for (UDMenuCvar *cvar in dialect.cvars) {
-        [names addObject:cvar.name];
-        [details addObject:[NSString stringWithFormat:@"%@, default “%@”", cvar.module, cvar.defaultValue]];
-    }
-    NSDictionary<NSString *, NSString *> *named = [display cvarsNamedInMenus];
-    for (NSString *name in [named.allKeys sortedArrayUsingSelector:@selector(caseInsensitiveCompare:)]) {
-        if ([dialect cvarNamed:name]) continue;
-        [names addObject:name];
-        [details addObject:[NSString stringWithFormat:@"named in %@", named[name]]];
-    }
-    return names;
-}
-
 /// The menu the window is (or is in).
 - (UDMenu *)_menu {
     UDMenuWindow *window = self.window;
@@ -569,32 +521,16 @@ static NSString *UDWordsFrom(UDMenuScriptStatement *statement, NSUInteger start)
     switch (argument.kind) {
         case UDMenuArgumentItem: {
             title = @"An item, or a group of them";
-            NSMutableSet<NSString *> *seen = [NSMutableSet set];
-            for (UDMenuItem *item in [self _menu].items) {
-                if (item->name.length && ![seen containsObject:item->name.lowercaseString]) {
-                    [seen addObject:item->name.lowercaseString];
-                    [names addObject:item->name];
-                    [details addObject:@"item"];
-                }
-                if (item->group.length && ![seen containsObject:item->group.lowercaseString]) {
-                    [seen addObject:item->group.lowercaseString];
-                    [names addObject:item->group];
-                    [details addObject:@"group"];
-                }
-            }
+            [names addObjectsFromArray:[[self _menu] namesOfItemsAndGroups:details]];
             break;
         }
         case UDMenuArgumentMenu:
             title = @"A menu";
-            for (UDMenu *menu in self.display.menus) {
-                if (menu->name.length == 0) continue;
-                [names addObject:menu->name];
-                [details addObject:menu.fileName.lastPathComponent ?: @""];
-            }
+            [names addObjectsFromArray:[self.display menuNamesWithFiles:details]];
             break;
         case UDMenuArgumentCvar:
             title = @"A cvar";
-            [names addObjectsFromArray:[[self class] cvarNamesOfDisplay:self.display details:details]];
+            [names addObjectsFromArray:[self.display cvarNamesWithDetails:details]];
             break;
         case UDMenuArgumentColorName:
             title = @"Which colour";

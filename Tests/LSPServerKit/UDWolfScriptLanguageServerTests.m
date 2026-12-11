@@ -350,4 +350,15 @@ static NSData *UDKeepMap(NSString *entities) {
                           @"an entity is in the map, no text");
 }
 
+- (void)testAMapsScriptIsCompletedFromItsOwnKind {
+    [self startWithTheKeep];
+    NSString *maps = [self.rootDir stringByAppendingPathComponent:@"base/maps"];
+    for (NSString *file in @[ @"castle.ai", @"tower.script" ]) {
+        [@"" writeToFile:[maps stringByAppendingPathComponent:file] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    }
+    [self open:@"maps/keep.ai" text:@"player\n{\n\tspawn\n\t{\n\t\taiscriptname \n\t\tentityscriptname \n\t}\n}\n"];
+    XCTAssertEqualObjects([self labelsAt:@"maps/keep.ai" line:4 character:15], @[ @"castle" ], @"aiscriptname reads an .ai");
+    XCTAssertEqualObjects([self labelsAt:@"maps/keep.ai" line:5 character:19], @[ @"tower" ], @"entityscriptname a .script");
+}
+
 @end

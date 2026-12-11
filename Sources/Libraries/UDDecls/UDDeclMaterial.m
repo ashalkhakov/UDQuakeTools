@@ -288,4 +288,39 @@ static BOOL UDBlendIsLighting(NSString *blend) {
     return [self ud_problemsParsingText:text name:name declManager:nil];
 }
 
+- (NSUInteger)ud_addStage {
+    NSUInteger count = self.stages.count;
+    [self ud_insertStageText:[NSString stringWithFormat:@"{\n\t\tname\t\"Stage %lu\"\n\t}", (unsigned long)count + 1] atIndex:count];
+    return count;
+}
+
+- (NSUInteger)ud_addLightingStage:(UDMaterialLightingStage)lighting {
+    NSString *text = lighting == UDMaterialLightingBump ? @"bumpmap\t_flat"
+                   : lighting == UDMaterialLightingDiffuse ? @"diffusemap\t_white"
+                   : lighting == UDMaterialLightingSpecular ? @"specularmap\t_black" : nil;
+    if (text == nil) return NSNotFound;
+    NSUInteger count = self.stages.count;
+    [self ud_insertStageText:text atIndex:count];
+    return count;
+}
+
++ (NSArray<NSString *> *)ud_expressionKeys {
+    return @[@"scroll", @"translate", @"scale", @"centerScale", @"shear", @"rotate", @"color", @"red", @"green",
+             @"blue", @"alpha", @"rgb", @"rgba", @"alphaTest", @"condition"];
+}
+
++ (NSString *)ud_expressionKeywordOfKey:(NSString *)key {
+    if (![[self ud_expressionKeys] containsObject:key]) return nil;
+    // each written with its own name, but condition ("if")
+    return [key isEqualToString:@"condition"] ? @"if" : key;
+}
+
++ (NSString *)ud_problemWithExpression:(NSString *)text ofKey:(NSString *)key declManager:(idDeclManager *)declManager {
+    NSString *keyword = [self ud_expressionKeywordOfKey:key];
+    if (keyword == nil || [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]].length == 0) return nil;
+    NSString *material = [NSString stringWithFormat:@"{\n\t{\n\t\tblend add\n\t\tmap _white\n\t\t%@ %@\n\t}\n}\n", keyword, text];
+    UDMaterialParser *parser = [[UDMaterialParser alloc] initWithText:material name:@"_expression" declManager:declManager];
+    return parser.problems.firstObject.message;
+}
+
 @end

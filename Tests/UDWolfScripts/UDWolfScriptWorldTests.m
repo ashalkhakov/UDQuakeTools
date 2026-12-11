@@ -314,4 +314,13 @@ static NSDictionary<NSString *, NSString *> *UDTestFiles(void) {
     XCTAssertTrue([[self said:@"\t\tspawncast udguard udmarker1"].firstObject hasPrefix:@"When this runs, the game stops: "]);
 }
 
+- (void)testAnAnimationsPlaceInItsConfig {
+    NSData *text = [@"version 2\nSTARTANIMS\n  Salute 0 10 0 20 0\nkneel 10 5 0 15 0\nENDANIMS\n" dataUsingEncoding:NSUTF8StringEncoding];
+    UDWolfAnimationConfig *config = [UDWolfAnimationConfig configOfText:text];
+    XCTAssertEqual([config locationOfAnimationNamed:@"salute"], 23u);
+    XCTAssertEqual([config locationOfAnimationNamed:@"KNEEL"], 42u);
+    XCTAssertEqual([config locationOfAnimationNamed:@"none"], (NSUInteger)NSNotFound);
+    XCTAssertEqualObjects([UDWolfAnimationConfig pathOfModel:@"infantryss"], @"models/players/infantryss/wolfanim.cfg");
+}
+
 @end

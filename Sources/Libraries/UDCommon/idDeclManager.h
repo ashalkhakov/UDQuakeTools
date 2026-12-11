@@ -249,8 +249,9 @@ typedef enum {
 /// may be read in ("doom3"; a shader's: "quake3", "rtcw", "jka"), none for
 /// a name that is no decl type's.
 +(NSArray<NSString *> *)formatsOfDeclTypeNamed:(NSString *)name;
-/// (not the engine's) The game whose dialect its shaders are read in: its
-/// profile's shader format, the engine when it has none. Set by -startup:.
+/// (not the engine's) The game whose dialect its shaders are read in, as its
+/// profile says (-[UDGameProfile shaderDialect]) when -startup: registered
+/// them: their lexer flags are that dialect's until the next startup.
 @property (nonatomic, readonly) UDGameType shaderDialect;
 // jsinger: Added to support loading all decls from a single file
 -(void)startLoadingDecls;
@@ -261,6 +262,11 @@ typedef enum {
 // RAVEN END
 
 -(NSString *)defaultFileNameForDeclType:(declType_t)type name:(NSString *)name;
+// Not in the engine: DialogDeclNew::OnBnClickedFile's file for a new decl of
+// @a type named @a name: its registered folder's (as above); for a type none
+// is registered for, materials/<name>.mtr for a table, else def/<name>.def
+// (the dialog's last resort is def/*.decl, which Doom 3 never reads).
+-(NSString *)newDeclFileNameForDeclType:(declType_t)type name:(NSString *)name;
 
 // RAVEN BEGIN
 // jscott: for timing

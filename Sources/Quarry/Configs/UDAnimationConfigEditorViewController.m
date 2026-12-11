@@ -9,9 +9,6 @@
 
 NSString *const UDAnimationConfigSource = @"animation.cfg";
 
-/// The sexes' letters and the footsteps' names, as the popups' tags order them.
-static NSString *const UDGenderLetters[] = { @"m", @"f", @"n" };
-static NSString *const UDFootstepsNames[] = { @"normal", @"boot", @"flesh", @"mech", @"energy" };
 
 /// The table's columns' fields.
 static BOOL UDFieldOfColumn(NSString *identifier, UDAnimationField *field) {
@@ -20,16 +17,6 @@ static BOOL UDFieldOfColumn(NSString *identifier, UDAnimationField *field) {
     if (index == NSNotFound) return NO;
     *field = (UDAnimationField)index;
     return YES;
-}
-
-static NSString *UDFieldName(UDAnimationField field) {
-    switch (field) {
-        case UDAnimationFieldFirstFrame: return @"First Frame";
-        case UDAnimationFieldNumFrames: return @"Frames";
-        case UDAnimationFieldLoopFrames: return @"Looping Frames";
-        case UDAnimationFieldFPS: return @"FPS";
-    }
-    return @"";
 }
 
 @interface UDAnimationConfigEditorViewController ()
@@ -75,30 +62,12 @@ static NSString *UDFieldName(UDAnimationField field) {
 
 #pragma mark - The animations
 
-/// The animations the game makes after reading the file, listed after its own.
-static const int UDMadeAnimations = UDAnim_MAX_TOTALANIMATIONS - UDAnim_MAX_ANIMATIONS - 1;
-
 - (UDAnimNumber)_animationOfRow:(NSInteger)row {
-    NSInteger read = (NSInteger)self.config.entries.count;
-    if (row < 0) return UDAnim_MAX_TOTALANIMATIONS;
-    if (row < read) return self.config.entries[(NSUInteger)row].anim;
-    if (row < read + UDMadeAnimations) return (UDAnimNumber)(UDAnim_MAX_ANIMATIONS + 1 + (row - read));
-    return UDAnim_MAX_TOTALANIMATIONS;
-}
-
-- (nullable UDAnimationEntry *)_entryOf:(UDAnimNumber)anim {
-    for (UDAnimationEntry *entry in self.config.entries) {
-        if (entry.anim == anim) return entry;
-    }
-    return nil;
+    return [self.config listedAnimationAtIndex:row];
 }
 
 - (NSInteger)rowOfAnimation:(UDAnimNumber)anim {
-    NSInteger rows = [self numberOfRowsInTableView:self.animationsTable];
-    for (NSInteger row = 0; row < rows; row++) {
-        if ([self _animationOfRow:row] == anim) return row;
-    }
-    return -1;
+    return self.config ? [self.config indexOfListedAnimation:anim] : -1;
 }
 
 /// What the game plays of @a anim.
@@ -114,31 +83,30 @@ static const int UDMadeAnimations = UDAnim_MAX_TOTALANIMATIONS - UDAnim_MAX_ANIM
     if (animation.loopFrames > 0) [text appendFormat:@", loops %d", animation.loopFrames];
     if (animation.reversed) [text appendString:@", reversed"];
     if (animation.flipflop) [text appendString:@", flip-flop"];
-    UDAnimationEntry *entry = [self _entryOf:anim];
+    UDAnimationEntry *entry = [self.config entryOfAnimation:anim];
     if (entry.isGestures) [text appendString:@" (TORSO_GESTURE's)"];
     return text;
 }
 
 - (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView {
-    if (self.config == nil) return 0;
-    return (NSInteger)self.config.entries.count + UDMadeAnimations;
+    return self.config.listedAnimationCount;
 }
 
 - (id)tableView:(NSTableView *)tableView objectValueForTableColumn:(NSTableColumn *)column row:(NSInteger)row {
     UDAnimNumber anim = [self _animationOfRow:row];
     if (anim >= UDAnim_MAX_TOTALANIMATIONS) return nil;
     NSString *identifier = column.identifier;
-    if ([identifier isEqualToString:@"name"]) return UDAnimationName(anim);
+    if ([identifier isEqualToString:@"name"]) return [UDAnimationConfig nameOfAnimation:anim];
     if ([identifier isEqualToString:@"engine"]) return [self _engineTextOf:anim];
     UDAnimationField field;
     if (!UDFieldOfColumn(identifier, &field)) return nil;
-    return [[self _entryOf:anim] tokenOf:field].text ?: @"";
+    return [[self.config entryOfAnimation:anim] tokenOf:field].text ?: @"";
 }
 
 - (BOOL)tableView:(NSTableView *)tableView shouldEditTableColumn:(NSTableColumn *)column row:(NSInteger)row {
     UDAnimationField field;
     if (!UDFieldOfColumn(column.identifier, &field)) return NO;
-    return [[self _entryOf:[self _animationOfRow:row]] tokenOf:field] != nil;
+    return [[self.config entryOfAnimation:[self _animationOfRow:row]] tokenOf:field] != nil;
 }
 
 - (void)tableView:(NSTableView *)tableView setObjectValue:(id)object forTableColumn:(NSTableColumn *)column row:(NSInteger)row {
@@ -152,26 +120,22 @@ static const int UDMadeAnimations = UDAnim_MAX_TOTALANIMATIONS - UDAnim_MAX_ANIM
 }
 
 - (BOOL)setField:(UDAnimationField)field ofAnimation:(UDAnimNumber)anim to:(NSString *)value problem:(NSString **)problem {
-    if (!UDConfigIsInteger(value)) {
-        if (problem) *problem = [NSString stringWithFormat:@"%@ is a whole number.", UDFieldName(field)];
-        return NO;
-    }
-    UDConfigToken *token = [[self _entryOf:anim] tokenOf:field];
+    if (![UDAnimationConfig isValue:value ofField:field problem:problem]) return NO;
+    UDConfigToken *token = [[self.config entryOfAnimation:anim] tokenOf:field];
     NSString *before = token.text;
     if (before && [before isEqualToString:value]) return YES;
     return [self _setField:field ofAnimation:anim to:value problem:problem];
 }
 
 - (BOOL)_setField:(NSInteger)field ofAnimation:(NSInteger)anim to:(NSString *)value problem:(NSString **)problem {
-    NSString *before = [[self _entryOf:(UDAnimNumber)anim] tokenOf:(UDAnimationField)field].text;
-    UDTextEdit *edit = [self.config setField:(UDAnimationField)field ofAnimation:(UDAnimNumber)anim to:value
-                                      inText:self.currentTextData problem:problem];
+    NSString *before = [[self.config entryOfAnimation:(UDAnimNumber)anim] tokenOf:(UDAnimationField)field].text;
+    UDTextEdit *edit = [self.config setField:(UDAnimationField)field ofAnimation:(UDAnimNumber)anim to:value problem:problem];
     if (edit == nil) return NO;
     [self applyTextEdit:edit];
     NSUndoManager *undoManager = self.editUndoManager;
     [[undoManager prepareWithInvocationTarget:self] _setField:field ofAnimation:anim to:before problem:NULL];
-    [undoManager setActionName:[NSString stringWithFormat:@"%@ of %@", UDFieldName((UDAnimationField)field),
-                                UDAnimationName((UDAnimNumber)anim)]];
+    [undoManager setActionName:[NSString stringWithFormat:@"%@ of %@", [UDAnimationConfig nameOfField:(UDAnimationField)field],
+                                [UDAnimationConfig nameOfAnimation:(UDAnimNumber)anim]]];
     [self _showConfig];
     return YES;
 }
@@ -188,7 +152,7 @@ static const int UDMadeAnimations = UDAnim_MAX_TOTALANIMATIONS - UDAnim_MAX_ANIM
         for (UDConfigToken *token in last.values) [before addObject:token.text];
         if ([before isEqualToArray:values]) return YES;
     }
-    UDTextEdit *edit = [self.config setParameter:keyword values:values inText:self.currentTextData];
+    UDTextEdit *edit = [self.config setParameter:keyword values:values];
     if (edit == nil) return NO;
     [self applyTextEdit:edit];
     NSUndoManager *undoManager = self.editUndoManager;
@@ -204,8 +168,8 @@ static const int UDMadeAnimations = UDAnim_MAX_TOTALANIMATIONS - UDAnim_MAX_ANIM
 
 /// The last line of @a keyword taken out, one Undo named @a name.
 - (BOOL)_removeParameter:(NSString *)keyword named:(NSString *)name {
-    NSData *text = self.currentTextData;
-    UDTextEdit *edit = [self.config removeParameter:keyword inText:text];
+    NSData *text = self.config.text;
+    UDTextEdit *edit = [self.config removeParameter:keyword];
     if (edit == nil) return NO;
     NSString *removed = UDLatin1String(text, edit.range);
     [self applyTextEdit:edit];
@@ -219,7 +183,7 @@ static const int UDMadeAnimations = UDAnim_MAX_TOTALANIMATIONS - UDAnim_MAX_ANIM
 
 /// @a line (what _removeParameter: took out) back at @a location.
 - (BOOL)_insertParameterLine:(NSString *)line at:(NSUInteger)location keyword:(NSString *)keyword named:(NSString *)name {
-    UDTextEdit *edit = [self.config insertParameterLine:line at:location inText:self.currentTextData];
+    UDTextEdit *edit = [self.config insertParameterLine:line at:location];
     if (edit == nil) return NO;
     [self applyTextEdit:edit];
     NSUndoManager *undoManager = self.editUndoManager;
@@ -232,7 +196,7 @@ static const int UDMadeAnimations = UDAnim_MAX_TOTALANIMATIONS - UDAnim_MAX_ANIM
 - (IBAction)setGender:(id)sender {
     NSInteger tag = self.genderPopUp.selectedTag;
     if (tag < 0 || tag > UDGenderNeuter || tag == self.config.gender) return;
-    if (![self _setParameter:@"sex" values:@[ UDGenderLetters[tag] ] named:@"Sex"]) {
+    if (![self _setParameter:@"sex" values:@[ [UDAnimationConfig wordOfGender:(UDGender)tag] ] named:@"Sex"]) {
         [self _showProblem:@"The sex is not set."];
         [self _showConfig];
     }
@@ -241,7 +205,7 @@ static const int UDMadeAnimations = UDAnim_MAX_TOTALANIMATIONS - UDAnim_MAX_ANIM
 - (IBAction)setFootsteps:(id)sender {
     NSInteger tag = self.footstepsPopUp.selectedTag;
     if (tag < 0 || tag > UDFootstepsEnergy || tag == self.config.footsteps) return;
-    if (![self _setParameter:@"footsteps" values:@[ UDFootstepsNames[tag] ] named:@"Footsteps"]) {
+    if (![self _setParameter:@"footsteps" values:@[ [UDAnimationConfig wordOfFootsteps:(UDFootsteps)tag] ] named:@"Footsteps"]) {
         [self _showProblem:@"The footsteps are not set."];
         [self _showConfig];
     }
@@ -280,13 +244,20 @@ static const int UDMadeAnimations = UDAnim_MAX_TOTALANIMATIONS - UDAnim_MAX_ANIM
         [self _setParameter:keyword values:@[] named:name];
         return;
     }
-    // each of its lines: the game takes any one
+    // each of its lines, as the config takes them out
+    NSArray<NSString *> *removed = nil;
+    NSArray<UDTextEdit *> *edits = [self.config removeParameters:keyword removed:&removed];
+    if (edits.count == 0) return;
     NSUndoManager *undoManager = self.editUndoManager;
     [undoManager beginUndoGrouping];
-    while ([self.config parameterNamed:keyword] && [self _removeParameter:keyword named:name]) {
+    for (NSUInteger i = 0; i < edits.count; i++) {
+        [self applyTextEdit:edits[i]];
+        [[undoManager prepareWithInvocationTarget:self] _insertParameterLine:removed[i] at:edits[i].range.location
+                                                                     keyword:keyword named:name];
     }
     [undoManager endUndoGrouping];
     [undoManager setActionName:name];
+    [self _showConfig];
 }
 
 #pragma mark - Team Arena's animations
@@ -297,7 +268,7 @@ static const int UDMadeAnimations = UDAnim_MAX_TOTALANIMATIONS - UDAnim_MAX_ANIM
 
 - (BOOL)_addTeamArenaAnimations {
     UDAnimNumber first = self.config.firstGestures;
-    UDTextEdit *edit = [self.config addTeamArenaAnimationsInText:self.currentTextData];
+    UDTextEdit *edit = [self.config addTeamArenaAnimations];
     if (edit == nil) return NO;
     [self applyTextEdit:edit];
     NSUndoManager *undoManager = self.editUndoManager;
@@ -309,7 +280,7 @@ static const int UDMadeAnimations = UDAnim_MAX_TOTALANIMATIONS - UDAnim_MAX_ANIM
 
 /// Team Arena's animations from @a first taken out (add's Undo).
 - (BOOL)_removeAnimationsFrom:(NSInteger)first {
-    UDTextEdit *edit = [self.config removeAnimationsFrom:(UDAnimNumber)first inText:self.currentTextData];
+    UDTextEdit *edit = [self.config removeAnimationsFrom:(UDAnimNumber)first];
     if (edit == nil) return NO;
     [self applyTextEdit:edit];
     NSUndoManager *undoManager = self.editUndoManager;

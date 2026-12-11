@@ -107,6 +107,15 @@ typedef NS_ENUM(NSInteger, UDExtValueKind) {
 - (UDExtValueKind)valueKindOfPart:(NSUInteger)part;
 /// What a value of @a kind is, as it is written ("<number>", "<saber>" …).
 + (NSString *)syntaxOfValueKind:(UDExtValueKind)kind;
+/// Whether a value of @a kind is a list, its names between '|'s.
++ (BOOL)valueKindIsList:(UDExtValueKind)kind;
+/// Whether @a value is one its value at @a part is read as (a whole
+/// number, a number); why not in @a problem.
+- (BOOL)takesValue:(NSString *)value part:(NSUInteger)part problem:(NSString *_Nullable *_Nullable)problem;
+/// Which game alone reads it, of those that read the file (@a games):
+/// "Single player only.", "Multiplayer only." (where both read the file);
+/// nil where both do.
+- (nullable NSString *)gameNoteAmong:(UDExtGame)games;
 @end
 
 /// A key as a block has it: its token, its values' (as many as were read),
@@ -117,6 +126,9 @@ typedef NS_ENUM(NSInteger, UDExtValueKind) {
 @property (nonatomic, readonly, nullable) UDExtKey *key;
 /// The first value's text, "" for none.
 @property (nonatomic, readonly, copy) NSString *value;
+/// Its value at @a part as the game reads it (a quoted token's text
+/// without its quotes), "" where it has none.
+- (NSString *)valueOfPart:(NSUInteger)part;
 @end
 
 /// A named block as the file has it. weapons.dat's and items.dat's have no

@@ -18,12 +18,8 @@
     }
 
     UDGameWorkspace *source = self.workspace;
-
-    NSMutableDictionary *settings = [(source != nil ? source.dictionaryRepresentation : @{}) mutableCopy];
-    NSString *folder = source.profileFolder ?: self.profileFolder;
-    if (folder) settings[@"profileFolder"] = folder;
-    NSString *rootDir = source.rootDirectory ?: @"";
-    self.scratchWorkspace = [[UDGameWorkspace alloc] initWithDictionary:settings rootDirectory:rootDir];
+    self.scratchWorkspace = [UDGameWorkspace workspaceWithSettings:source.dictionaryRepresentation ?: @{}
+                                                          inFolder:source.profileFolder ?: self.profileFolder];
     self.objectController.content = self.scratchWorkspace;
 }
 
@@ -124,45 +120,12 @@
     if (self.target != nil) [self cancel:nil];
 }
 
+/// Whether the scratch's settings make a workspace, as it says; else why, shown.
 - (BOOL)_validateScratch {
-    UDGameWorkspace *scratch = self.scratchWorkspace;
-    NSString *basepath = scratch.fs_basepath;
-    NSString *game = scratch.fs_game;
-
-    if (scratch.profileError != nil) {
-        [self _showValidationAlert:@"The game profile does not load."
-                              text:scratch.profileError.localizedDescription];
-        return NO;
-    }
-
-    if (basepath.length == 0) {
-        [self _showValidationAlert:@"Game folder required"
-                              text:@"Please select the game's installation directory."];
-        return NO;
-    }
-
-    if (game.length == 0) {
-        [self _showValidationAlert:@"Mod folder required"
-                              text:@"Please select the mod directory (e.g. base)."];
-        return NO;
-    }
-
-    NSString *gamedir = scratch.gamedir.length > 0 ? scratch.gamedir : @"base";
-    NSString *basePathWithGameDir = [basepath stringByAppendingPathComponent:gamedir];
-    if (![[NSFileManager defaultManager] fileExistsAtPath:basePathWithGameDir]) {
-        [self _showValidationAlert:[NSString stringWithFormat:@"The selected folder should contain at least the '%@' directory.", gamedir]
-                              text:@"Please select the game's installation directory."];
-        return NO;
-    }
-
-    if (![game isEqualToString:gamedir] &&
-        ![[NSFileManager defaultManager] fileExistsAtPath:[basepath stringByAppendingPathComponent:game]]) {
-        [self _showValidationAlert:@"The selected folder should contain the mod directory."
-                              text:@"Please select the mod directory."];
-        return NO;
-    }
-
-    return YES;
+    NSError *error = nil;
+    if ([self.scratchWorkspace validateSettings:&error]) return YES;
+    [self _showValidationAlert:error.localizedDescription text:error.localizedRecoverySuggestion ?: @""];
+    return NO;
 }
 
 - (void)_showValidationAlert:(NSString *)message text:(NSString *)informativeText {
@@ -213,9 +176,11 @@
 }
 
 - (IBAction)selectBasePath:(id)sender {
+    UDGameWorkspace *scratch = self.scratchWorkspace;
     [self _chooseDirectoryForSettingKey:@"fs_basepath"
-                                  title:@"Select Doom 3 Folder"
-                                message:@"Choose the main Doom 3 installation directory (the one that contains base/, d3xp/, etc.)"];
+                                  title:[NSString stringWithFormat:@"Select the %@ Folder", scratch.profile.displayName]
+                                message:[NSString stringWithFormat:@"Choose the game's installation directory (the one that contains %@/).",
+                                                                   scratch.profile.defaultGameDirectory]];
 }
 
 - (IBAction)selectSavePath:(id)sender {

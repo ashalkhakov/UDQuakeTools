@@ -76,6 +76,33 @@ typedef NS_ENUM(NSInteger, UDWolfScriptParamKind) {
 @property (nonatomic, readonly, copy) NSString *kindDescription;
 /// Whether its kind is a number's (int, float, duration, accum).
 @property (nonatomic, readonly, getter=isNumeric) BOOL numeric;
+
+// What it names, as its function finds it: the one place each kind's
+// lookups are said (the reading's checks, completion, hover and
+// definition ask here).
+/// Whether it names an AI character by its ainame (cast, target, scripted).
+@property (nonatomic, readonly) BOOL namesCharacter;
+/// The fields of the map's entities it names, in the order its function
+/// looks: targetname (marker, target, attached), scriptname (scripted,
+/// attached); none for another.
+@property (nonatomic, readonly) NSArray<NSString *> *entityFields;
+/// Whether what it names runs a block of the map's scripts of its name (a
+/// character's or a scripted entity's: cast, target, scripted, attached).
+@property (nonatomic, readonly) BOOL namesBlock;
+/// The files the game looks for when it is @a value, in its order: a
+/// sound file (a .wav named; music: one without an extension a .wav, else
+/// an .ogg), cameras/<name>.camera, maps/<name>.bsp, maps/<name>.ai or
+/// .script (aiscriptname's, entityscriptname's); none for a param that
+/// names no file (a sound script's sound among them).
+- (NSArray<NSString *> *)pathsOfValue:(NSString *)value;
+/// Where the files its values name are (music's sound/music, cameras/,
+/// maps/), nil for a param that names none; their extensions ("" for any).
+@property (nonatomic, readonly, copy, nullable) NSString *filesFolder;
+@property (nonatomic, readonly) NSArray<NSString *> *filesExtensions;
+/// The value that names the file at @a path, one of filesFolder's: the
+/// path for music, the name without its folder and extension for the
+/// others.
+- (NSString *)valueOfFile:(NSString *)path;
 /// Whether @a token is one of its words (case ignored).
 - (BOOL)hasWord:(NSString *)token;
 /// Whether @a token can be it: one of its words, a number for a number's
@@ -130,6 +157,10 @@ typedef NS_ENUM(NSInteger, UDWolfScriptParamKind) {
 /// entity script, multiplayer's where its map is (maps/mp_*: the
 /// multiplayer game's maps are named so); nil for any other file.
 + (nullable instancetype)languageOfPath:(NSString *)path;
+/// The scripts whose blocks a script at @a path triggers (trigger's
+/// character or entity): its own first, then the other of its map's .ai
+/// and .script.
++ (NSArray<NSString *> *)triggeredScriptPathsOfPath:(NSString *)path;
 
 @property (nonatomic, readonly) UDWolfScriptKind kind;
 @property (nonatomic, readonly, getter=isMultiplayer) BOOL multiplayer;

@@ -59,7 +59,7 @@
             for (UDAnimationEntry *entry in config.entries) {
                 for (NSUInteger f = 0; f < entry.tokens.count; f++) {
                     NSString *same = UDLatin1String(text, entry.tokens[f].range);
-                    UDTextEdit *edit = [config setField:(UDAnimationField)f ofAnimation:entry.anim to:same inText:text problem:NULL];
+                    UDTextEdit *edit = [config setField:(UDAnimationField)f ofAnimation:entry.anim to:same problem:NULL];
                     XCTAssertEqualObjects([edit applyTo:text], text, @"%@ %@", path, entry.tokens[f]);
                     tokens++;
                 }
@@ -74,7 +74,7 @@
                 if (surface.shader) {
                     NSString *written = UDLatin1String(text, surface.shader.range);
                     if (UDConfigIsWord(written)) {
-                        UDTextEdit *edit = [skin setField:UDSkinFieldShader ofSurface:i to:written inText:text problem:NULL];
+                        UDTextEdit *edit = [skin setField:UDSkinFieldShader ofSurface:i to:written problem:NULL];
                         XCTAssertEqualObjects([edit applyTo:text], text, @"%@ %@", path, surface);
                     }
                 }

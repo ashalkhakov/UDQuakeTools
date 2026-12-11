@@ -78,7 +78,17 @@ compiles them into Quarry after a change.
   the images (a Spearmint mod's is `quake3`).
 - **`fileSystem`**: the defaults of the settings the `.qworkspace` leaves
   out: `"gamedir"` (the base game's folder, `baseq3`) and
-  `"pakFileExtension"` (`pk3`, no dot).
+  `"pakFileExtension"` (`pk3`, no dot). A built-in profile is where its
+  game's are (each has both); a profile file with neither `"extends"` nor
+  one of them has its engine's built-in profile's.
+- **`detect`**: what Pak Manager tells a game's paks by, besides its
+  `"gamedir"`, its `"pakFileExtension"`, its decl folders' files and its
+  `"files"` with a folder: `"gamedirs"`, other folders its own paks are in
+  (a mission pack's, `missionpack`); `"pakPrefixes"`, what its paks' names
+  start with (`mp_pak`); `"pakFormat"`, an archive format only its paks
+  are in; `"files"`, entries as `"files"`' (`"folder"`, `"extension"`,
+  `"name"`) for files only it has (Quake 2's `.wal`). Only the built-in
+  profiles are asked.
 - **`declTypes`**: the decl types the decl manager registers, each a
   `"type"` and the `"format"` it is read in:
 
@@ -104,6 +114,19 @@ compiles them into Quarry after a change.
     from elsewhere (a search, a link, a language server's location).
 
   Names compare case ignored, as the games' file systems do.
+- **`assets`**: where the game keeps each kind of file a field may name,
+  what the reference picker lists: an object of kinds, each
+  `{"folders": [...], "extensions": [...]}` (the files under a folder at
+  any depth, the extensions with their dots). The kinds are `"image"`,
+  `"model"`, `"sound"`, `"video"`, `"gui"` and `"program"` (a program's
+  name is its path under its folder, `interaction.vfp`). A kind left out
+  of a profile's `"assets"` has nothing to pick; a profile file without
+  `"assets"` (and no `"extends"`) has its engine's built-in profile's.
+  ```json
+  "assets": {
+    "sound": { "folders": ["sound", "music"], "extensions": [".wav", ".ogg"] }
+  }
+  ```
 
 ### The file formats
 
@@ -111,7 +134,7 @@ compiles them into Quarry after a change.
 |---|---|
 | `doom3.script` | idScript's mode and language server |
 | `doom3.gui` | the GUI editor |
-| `quake3.menu`, `rtcw.menu`, `rtcw.mpmenu`, `jka.menu`, `jka.mpmenu` | the menu editor, its menus run in that game's dialect (single player's or multiplayer's) |
+| `quake3.menu`, `rtcw.menu`, `rtcw.mpmenu`, `jka.menu`, `jka.mpmenu` | the menu editor, its menus run in that game's dialect (single player's or multiplayer's), its lists looked in first, then those of the profile's other menu formats, in its order; never a dialect the profile does not name |
 | `quake3.animation`, `quake3.skin`, `quake3.arenas` | the animation, skin and arena editors |
 | `rtcw.ai`, `rtcw.script` | RTCW's script mode and language server (`rtcw.script` takes a map's scripts, `maps/…`) |
 | `jka.efx` | the effect editor, its mode and language server |

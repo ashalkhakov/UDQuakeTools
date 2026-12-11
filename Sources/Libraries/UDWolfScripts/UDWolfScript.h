@@ -88,4 +88,46 @@ NS_ASSUME_NONNULL_BEGIN
 
 @end
 
+/// What a script's text says of a place in it (a cursor's), as the
+/// parser's tokens (COM_ParseExt: words, quoted strings, comments none; a
+/// token starting with "{" or "}" a brace) up to it make it: how deep in
+/// braces it is, the words before it on its line at that depth, the first
+/// word of the statement whose braces it is in ("trigger" in an event's,
+/// "attributes" in an AI's attributes), and the word it is in or touches.
+/// Not the engine's: the engine reads a whole script; this is what an
+/// editor or a language server asks of one as it is written.
+@interface UDWolfScriptPlace : NSObject
+/// The place at byte @a location of @a text (where a word is written).
++ (instancetype)placeAt:(NSUInteger)location inText:(NSData *)text;
+/// The place of the word at (or touching) byte @a location of @a text: at
+/// its start (what a word written is); at @a location where none is.
++ (instancetype)placeOfWordAt:(NSUInteger)location inText:(NSData *)text;
+@property (nonatomic, readonly) NSInteger depth;
+/// Whether it is in a quoted string or a comment (where nothing is offered).
+@property (nonatomic, readonly) BOOL inStringOrComment;
+/// The words before it on its line, at its depth (a quoted one without its quotes).
+@property (nonatomic, readonly) NSArray<NSString *> *lineWords;
+/// The first word of the statement whose braces it is in, "" for none.
+@property (nonatomic, readonly, copy) NSString *opener;
+/// The token it is in or touches, as the parser reads it (a quoted one
+/// without its quotes), nil for none; its bytes (a quoted one's with them).
+@property (nonatomic, readonly, copy, nullable) NSString *word;
+@property (nonatomic, readonly) NSRange wordRange;
+
+/// Whether it is in an AI's attributes block; and there, where an
+/// attribute's name goes (the block's words are names and values in turn).
+@property (nonatomic, readonly) BOOL isInAttributes;
+@property (nonatomic, readonly) BOOL isAtAttributeName;
+/// Whether its line is an event "trigger …" (an action's, in an event's braces).
+@property (nonatomic, readonly) BOOL isInTrigger;
+/// The action whose params it is among (its line's first word, in an
+/// event's braces), nil for none.
+- (nullable UDWolfScriptWord *)actionIn:(UDWolfScriptLanguage *)language;
+/// The params its line gives before it (the words after the action's name).
+@property (nonatomic, readonly) NSArray<NSString *> *paramTokens;
+/// The param its word is of its line's action, nil for none (a word the
+/// action reads nothing from).
+- (nullable UDWolfScriptParam *)paramOfWordIn:(UDWolfScriptLanguage *)language;
+@end
+
 NS_ASSUME_NONNULL_END

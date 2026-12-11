@@ -192,7 +192,7 @@ static const int64_t UDGameAnswerTimeout = 2 * NSEC_PER_SEC;
 /// path is relative to (UDGameWorkspace's gameFolders, as Quarry's editors name
 /// scripts), and its file system, where a script in a pak is read from.
 - (void)_useSettings:(NSDictionary *)settings {
-    UDGameWorkspace *workspace = [[UDGameWorkspace alloc] initWithDictionary:settings rootDirectory:settings[@"fs_basepath"] ?: @""];
+    UDGameWorkspace *workspace = [UDGameWorkspace workspaceWithSettings:settings inFolder:nil];
     _roots = workspace.gameFolders;
     if (settings[@"fs_basepath"] == nil) return;
     NSError *error = nil;
@@ -463,7 +463,7 @@ static const int64_t UDGameAnswerTimeout = 2 * NSEC_PER_SEC;
 /// @a request answered when @a task has exited, looked at every tenth of a
 /// second; after @a tries, killed.
 - (void)_respond:(UDDAPRequest *)request whenGone:(NSTask *)task tries:(int)tries {
-    if ([task isRunning] && tries == 0) UDKillTask(task);
+    if ([task isRunning] && tries == 0) [task ud_kill];
     if (![task isRunning] || tries == 0) {
         [request respondWithBody:nil];
         return;

@@ -125,6 +125,10 @@ typedef NS_ENUM(NSInteger, UDDeclKeyKind) {
 - (void)ud_removeStageAtIndex:(NSUInteger)index;
 /// Stages @a index and @a otherIndex, each where the other was.
 - (void)ud_exchangeStageAtIndex:(NSUInteger)index withStageAtIndex:(NSUInteger)otherIndex;
+/// The stage at @a index put before row @a row (as a drop above it puts
+/// it), a place at a time (MaterialDoc's MoveStage); where it is then,
+/// NSNotFound where it does not move.
+- (NSUInteger)ud_moveStageAtIndex:(NSUInteger)index toRow:(NSUInteger)row;
 
 /// A stage's value, and setting it (an edit of the tokens).
 - (nullable id)ud_valueOfStage:(NSUInteger)index forKey:(NSString *)key;

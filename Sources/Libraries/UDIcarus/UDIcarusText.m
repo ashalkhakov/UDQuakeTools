@@ -274,12 +274,48 @@ static BOOL UDInOpenString(NSData *data, NSUInteger location) {
 }
 
 - (UDIcarusSetKey *)setKeyOfCall:(UDIcarusCall *)call {
-    NSUInteger index;
-    if ([call.name caseInsensitiveCompare:@"set"] == NSOrderedSame) index = 0;
-    else if ([call.name caseInsensitiveCompare:@"get"] == NSOrderedSame) index = 1;
-    else return nil;
+    UDIcarusLanguage *language = [UDIcarusLanguage language];
+    NSUInteger index = [language keyArgumentOfCommand:call.name];
+    if (index == NSNotFound) return nil;
     NSString *name = [call stringArgument:index];
-    return name ? [[UDIcarusLanguage language] setKeyNamed:name] : nil;
+    return name ? [language setKeyNamed:name] : nil;
+}
+
+#pragma mark - What a place's argument is
+
+- (BOOL)isKeyAt:(UDIcarusPlace *)place {
+    return place.kind == UDIcarusPlaceArgument && place.call != nil
+        && [[UDIcarusLanguage language] keyArgumentOfCommand:place.call.name] == place.argument;
+}
+
+- (UDIcarusSetKey *)keyAt:(UDIcarusPlace *)place {
+    return [self isKeyAt:place] ? [self setKeyOfCall:place.call] : nil;
+}
+
+- (UDIcarusSetKey *)keyOfValueAt:(UDIcarusPlace *)place {
+    if (place.kind != UDIcarusPlaceArgument || place.call == nil || place.argument != 1
+        || [place.call.name caseInsensitiveCompare:@"set"] != NSOrderedSame) return nil;
+    return [self setKeyOfCall:place.call];
+}
+
+- (BOOL)namesScriptAt:(UDIcarusPlace *)place {
+    if (place.kind != UDIcarusPlaceArgument || place.call == nil) return NO;
+    if ([[UDIcarusLanguage language] argument:place.argument ofCommandNamesScript:place.call.name]) return YES;
+    return [self keyOfValueAt:place].namesScript;
+}
+
+- (NSString *)makerOfNameAt:(UDIcarusPlace *)place {
+    if (place.kind != UDIcarusPlaceArgument || place.call == nil) return nil;
+    NSUInteger argument = 0;
+    return [[UDIcarusLanguage language] makerOfArgument:place.argument ofCommand:place.call.name makerArgument:&argument];
+}
+
+- (NSArray<UDIcarusArgument *> *)madeNamesAt:(UDIcarusPlace *)place {
+    if (place.kind != UDIcarusPlaceArgument || place.call == nil) return @[];
+    NSUInteger argument = 0;
+    NSString *maker = [[UDIcarusLanguage language] makerOfArgument:place.argument ofCommand:place.call.name
+                                                     makerArgument:&argument];
+    return maker ? [self stringArguments:argument ofCalls:maker] : @[];
 }
 
 #pragma mark - Problems

@@ -21,14 +21,6 @@
 NSString *const UDEffectSource = @"efx";
 
 
-/// @a word's index in @a words, case aside (NSNotFound: not there).
-static NSUInteger UDIndexOfWord(NSArray<NSString *> *words, NSString *word) {
-    for (NSUInteger i = 0; i < words.count; i++) {
-        if ([words[i] caseInsensitiveCompare:word] == NSOrderedSame) return i;
-    }
-    return NSNotFound;
-}
-
 @interface UDEffectEditorViewController ()
 @property (nonatomic, readwrite, nullable) UDEffectFile *effectFile;
 @property (nonatomic, readwrite) UDEffectDialect *dialect;
@@ -267,7 +259,7 @@ static NSUInteger UDIndexOfWord(NSArray<NSString *> *words, NSString *word) {
             NSSize offset = stage.dragOffset;
             [self.preview originChange:change ofPrimitive:self.draggedPrimitive forDragX:offset.width y:offset.height
                         inViewOfHeight:NSHeight(stage.bounds)];
-            NSString *value = [UDEffectEditorViewController origin:self.draggedFrom.firstObject movedBy:change];
+            NSString *value = [UDEffectDialect origin:self.draggedFrom.firstObject movedBy:change];
             [self _setValues:@[value] list:NO ofKey:@"origin" inGroupAt:group.indexPath named:@"Move Origin" problem:NULL];
             break;
         }
@@ -288,23 +280,6 @@ static NSUInteger UDIndexOfWord(NSArray<NSString *> *words, NSString *word) {
             break;
         }
     }
-}
-
-/// An origin's value (@a written: "x y z", or a range's six; nil, none)
-/// moved by @a change: each corner, to a tenth.
-+ (NSString *)origin:(nullable NSString *)written movedBy:(const float *)change {
-    NSMutableArray<NSNumber *> *numbers = [NSMutableArray array];
-    for (NSString *part in [written ?: @"" componentsSeparatedByCharactersInSet:[NSCharacterSet whitespaceCharacterSet]]) {
-        if (part.length > 0) [numbers addObject:@(part.floatValue)];
-    }
-    NSUInteger count = numbers.count >= 6 ? 6 : 3;
-    while (numbers.count < count) [numbers addObject:@0];
-    NSMutableArray<NSString *> *values = [NSMutableArray array];
-    for (NSUInteger i = 0; i < count; i++) {
-        float moved = numbers[i].floatValue + change[i % 3];
-        [values addObject:UDNumberText(roundf(moved * 10) / 10 + 0.0f)];       // + 0: no "-0"
-    }
-    return [values componentsJoinedByString:@" "];
 }
 
 #pragma mark - Tables
@@ -445,35 +420,14 @@ static NSUInteger UDIndexOfWord(NSArray<NSString *> *words, NSString *word) {
 }
 
 /// The text of @a pair's value: a list's names, comma-separated.
-+ (NSString *)textOfPair:(UDGPValue *)pair {
-    if (!pair.isWrittenAsList) return pair.topValue ?: @"";
-    NSMutableArray<NSString *> *values = [NSMutableArray array];
-    for (UDConfigToken *value in pair.values) [values addObject:value.text];
-    return [values componentsJoinedByString:@", "];
-}
-
-/// The words of @a pair's value (flags).
-static NSArray<NSString *> *UDWordsOfPair(UDGPValue *pair) {
-    NSMutableArray<NSString *> *words = [NSMutableArray array];
-    for (NSString *word in [pair.topValue ?: @"" componentsSeparatedByCharactersInSet:[NSCharacterSet whitespaceCharacterSet]]) {
-        if (word.length > 0) [words addObject:word];
-    }
-    return words;
-}
-
-/// The words the dialect knows for @a key's value (its flags, spawn flags,
-/// a value group's flags, materialImpact's).
-- (NSArray<UDEffectWord *> *)_flagWordsOfKey:(NSString *)key inValueGroup:(nullable NSString *)groupName {
-    if (groupName != nil) return self.dialect.groupFlags;
-    if ([key caseInsensitiveCompare:@"spawnFlags"] == NSOrderedSame) return self.dialect.spawnFlags;
-    if ([key caseInsensitiveCompare:@"materialImpact"] == NSOrderedSame) return self.dialect.materialImpacts;
-    return self.dialect.flags;
+static NSString *UDTextOfPair(UDGPValue *_Nullable pair) {
+    return [pair.names componentsJoinedByString:@", "] ?: @"";
 }
 
 /// Each control under @a column as its group's value is.
 - (void)_showControlsIn:(nullable NSView *)column {
     if (column == nil) return;
-    for (UDInspectorValueField *field in UDInspectorViewsOfClass(column, [UDInspectorValueField class])) {
+    for (UDInspectorValueField *field in [column ud_viewsOfClass:[UDInspectorValueField class]]) {
         NSString *key = field.row.keyName;
         if (key.length == 0 || field.row.isHidden) continue;
         NSString *groupName = [self _valueGroupNameOfView:field];
@@ -483,58 +437,41 @@ static NSArray<NSString *> *UDWordsOfPair(UDGPValue *pair) {
         NSUInteger count = [word numberCountInGroup:groupName];
         NSString *value = @"", *placeholder = field.basePlaceholder;
         if (count == 0) {
-            value = pair != nil ? [UDEffectEditorViewController textOfPair:pair] : @"";
+            value = UDTextOfPair(pair);
         } else if ((NSUInteger)field.part < count) {
-            NSArray<NSString *> *numbers = [word numbersOfValue:pair.topValue inGroup:groupName];
-            NSUInteger required = [word requiredNumberCountInGroup:groupName];
-            value = numbers[(NSUInteger)field.part];
-            // a range's max, not written: its min stands in for it
-            if ((NSUInteger)field.part >= required && required > 0) {
-                NSString *least = numbers[((NSUInteger)field.part - required) % required];
-                if (least.length > 0) placeholder = least;
-            }
+            value = [word numbersOfValue:pair.topValue inGroup:groupName][(NSUInteger)field.part];
+            placeholder = [word standInNumberAtPart:(NSUInteger)field.part ofValue:pair.topValue inGroup:groupName] ?: placeholder;
         }
         if (![field.stringValue isEqualToString:value]) field.stringValue = value;
         [(NSTextFieldCell *)field.cell setPlaceholderString:placeholder];
     }
-    for (UDInspectorColorWell *well in UDInspectorViewsOfClass(column, [UDInspectorColorWell class])) {
+    for (UDInspectorColorWell *well in [column ud_viewsOfClass:[UDInspectorColorWell class]]) {
         NSString *key = well.row.keyName;
         if (key.length == 0 || well.row.isHidden) continue;
         NSString *groupName = [self _valueGroupNameOfView:well];
         UDGPGroup *group = [self _groupOfView:well];
         UDEffectWord *word = [self _wordOfKey:key forView:well];
-        NSArray<NSString *> *numbers = [word numbersOfValue:group != nil ? [self.dialect pairOfKey:key inGroup:group].topValue : nil
-                                                    inGroup:groupName];
-        if (numbers.count < 6) continue;
-        NSUInteger at = well.part == 1 && numbers[3].length > 0 ? 3 : 0;
-        // a colour not written is white (the template's default)
-        CGFloat rgb[3];
-        for (NSUInteger i = 0; i < 3; i++) rgb[i] = numbers[at + i].length > 0 ? numbers[at + i].doubleValue : 1;
+        float rgb[3];
+        NSString *value = group != nil ? [self.dialect pairOfKey:key inGroup:group].topValue : nil;
+        if (![word color:rgb atPart:(NSUInteger)well.part ofValue:value inGroup:groupName]) continue;
         well.color = [NSColor colorWithCalibratedRed:rgb[0] green:rgb[1] blue:rgb[2] alpha:1];
     }
-    for (UDInspectorFlagButton *button in UDInspectorViewsOfClass(column, [UDInspectorFlagButton class])) {
+    for (UDInspectorFlagButton *button in [column ud_viewsOfClass:[UDInspectorFlagButton class]]) {
         NSString *key = button.row.keyName;
         if (key.length == 0 || button.flagName.length == 0 || button.row.isHidden) continue;
         NSString *groupName = [self _valueGroupNameOfView:button];
         UDGPGroup *group = [self _groupOfView:button];
-        NSArray<NSString *> *words = group != nil ? UDWordsOfPair([self.dialect pairOfKey:key inGroup:group]) : @[];
-        button.state = UDIndexOfWord(words, button.flagName) != NSNotFound ? NSControlStateValueOn : NSControlStateValueOff;
+        BOOL on = group != nil && [[self.dialect pairOfKey:key inGroup:group] hasWord:button.flagName];
+        button.state = on ? NSControlStateValueOn : NSControlStateValueOff;
         // a flag of the other game's: shown, not to be ticked here
-        button.enabled = [UDEffectDialect word:button.flagName in:[self _flagWordsOfKey:key inValueGroup:groupName]] != nil;
+        button.enabled = [UDEffectDialect word:button.flagName in:[self.dialect flagWordsOfKey:key inValueGroup:groupName]] != nil;
     }
-    for (UDInspectorListView *list in UDInspectorViewsOfClass(column, [UDInspectorListView class])) {
+    for (UDInspectorListView *list in [column ud_viewsOfClass:[UDInspectorListView class]]) {
         if (!list.isHidden) [list.table reloadData];
     }
 }
 
 #pragma mark - The inspector: edits
-
-/// Whether @a text is a number as the game's atof would read all of.
-static BOOL UDIsNumber(NSString *text) {
-    NSScanner *scanner = [NSScanner scannerWithString:text];
-    double value = 0;
-    return [scanner scanDouble:&value] && scanner.isAtEnd;
-}
 
 - (IBAction)changeValue:(id)sender {
     if (![sender isKindOfClass:[UDInspectorValueField class]]) return;
@@ -547,20 +484,16 @@ static BOOL UDIsNumber(NSString *text) {
     UDEffectWord *word = [self _wordOfKey:key forView:field];
     NSUInteger count = [word numberCountInGroup:groupName];
     NSString *value = text.length > 0 ? text : nil;
+    NSString *problem = nil;
     if (count > 0) {
-        if (text.length > 0 && !UDIsNumber(text)) {
-            [self _showProblem:[NSString stringWithFormat:@"\u201C%@\u201D is not a number.", text] from:field];
+        NSString *was = group != nil ? [self.dialect pairOfKey:key inGroup:group].topValue : nil;
+        if (![word valueOf:was withNumber:text atPart:(NSUInteger)field.part inGroup:groupName written:&value problem:&problem]) {
+            [self _showProblem:problem from:field];
             [self _showControlsIn:self.effectColumn];
             [self _showControlsIn:self.primitiveColumn];
             return;
         }
-        NSMutableArray<NSString *> *numbers = [[word numbersOfValue:group != nil ? [self.dialect pairOfKey:key inGroup:group].topValue : nil
-                                                            inGroup:groupName] mutableCopy];
-        if ((NSUInteger)field.part >= numbers.count) return;
-        numbers[(NSUInteger)field.part] = text;
-        value = [word valueOfNumbers:numbers inGroup:groupName];
     }
-    NSString *problem = nil;
     BOOL set = self.effectColumn != nil && [field isDescendantOf:self.effectColumn]
         ? [self _setValue:value ofKey:key inGroup:[self _topLevel] problem:&problem]
         : [self setValue:value ofKey:key inValueGroup:groupName problem:&problem];
@@ -575,24 +508,14 @@ static BOOL UDIsNumber(NSString *text) {
     NSString *groupName = [self _valueGroupNameOfView:well];
     UDGPGroup *group = [self _groupOfView:well];
     UDEffectWord *word = [self _wordOfKey:key ?: @"" forView:well];
-    NSMutableArray<NSString *> *numbers = [[word numbersOfValue:group != nil ? [self.dialect pairOfKey:key inGroup:group].topValue : nil
-                                                        inGroup:groupName] mutableCopy];
-    if (key.length == 0 || numbers.count < 6) return;
     NSColor *color = [well.color colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
-    if (color == nil) return;
-    CGFloat rgb[3] = { color.redComponent, color.greenComponent, color.blueComponent };
-    // the least a colour, the greatest the least's when it is not written
-    for (NSUInteger i = 0; i < 3; i++) {
-        if (numbers[i].length == 0) numbers[i] = @"1";
-        if (numbers[3 + i].length == 0) numbers[3 + i] = numbers[i];
-    }
-    NSUInteger at = well.part == 1 ? 3 : 0;
-    for (NSUInteger i = 0; i < 3; i++) numbers[at + i] = UDNumberText(roundf((float)rgb[i] * 1000) / 1000 + 0.0f);
-    // one colour, not a range of one: written as three
-    BOOL same = [[numbers subarrayWithRange:NSMakeRange(0, 3)] isEqualToArray:[numbers subarrayWithRange:NSMakeRange(3, 3)]];
-    if (same) for (NSUInteger i = 3; i < 6; i++) numbers[i] = @"";
+    if (key.length == 0 || color == nil) return;
+    float rgb[3] = { (float)color.redComponent, (float)color.greenComponent, (float)color.blueComponent };
+    NSString *was = group != nil ? [self.dialect pairOfKey:key inGroup:group].topValue : nil;
+    NSString *value = [word valueOf:was withColor:rgb atPart:(NSUInteger)well.part inGroup:groupName];
+    if (value == nil) return;
     NSString *problem = nil;
-    BOOL set = [self setValue:[word valueOfNumbers:numbers inGroup:groupName] ofKey:key inValueGroup:groupName problem:&problem];
+    BOOL set = [self setValue:value ofKey:key inValueGroup:groupName problem:&problem];
     [self _showProblem:set ? nil : problem from:well];
 }
 
@@ -627,7 +550,7 @@ static BOOL UDIsNumber(NSString *text) {
         return set;
     }
     UDGPValue *pair = [self.dialect pairOfKey:key inGroup:group];
-    if (value != nil || pair == nil || group.pairs.count > 1 || group.subGroups.count > 0) {
+    if (value != nil || pair == nil || ![group holdsOnly:pair]) {
         return [self _setValue:value ofKey:key inGroup:group named:name problem:problem];
     }
     // its last key taken out: the group with it
@@ -653,15 +576,9 @@ static BOOL UDIsNumber(NSString *text) {
     UDGPGroup *primitive = self.selectedPrimitive;
     if (primitive == nil) return NO;
     UDGPGroup *group = groupName != nil ? [self.dialect valueGroupNamed:groupName inPrimitive:primitive] : primitive;
-    NSMutableArray<NSString *> *words = [(group != nil ? UDWordsOfPair([self.dialect pairOfKey:key inGroup:group]) : @[]) mutableCopy];
-    NSUInteger index = UDIndexOfWord(words, flag);
-    if (on == (index != NSNotFound)) return YES;
-    if (on) {
-        [words addObject:flag];
-    } else {
-        [words removeObjectAtIndex:index];
-    }
-    NSString *value = words.count > 0 ? [words componentsJoinedByString:@" "] : nil;
+    UDGPValue *pair = group != nil ? [self.dialect pairOfKey:key inGroup:group] : nil;
+    if (on == [pair hasWord:flag]) return YES;
+    NSString *value = [UDGPValue valueOfPair:pair withWord:flag on:on];
     NSString *action = on ? [@"Set " stringByAppendingString:flag] : [@"Clear " stringByAppendingString:flag];
     BOOL set = [self setValue:value ofKey:key inValueGroup:groupName problem:NULL];
     if (set) [self.editUndoManager setActionName:action];
@@ -672,7 +589,7 @@ static BOOL UDIsNumber(NSString *text) {
 
 /// The list row whose table @a tableView is.
 - (nullable UDInspectorListView *)_listOfTable:(NSTableView *)tableView {
-    for (UDInspectorListView *list in UDInspectorViewsOfClass(self.primitiveColumn ?: (NSView *)[NSView new], [UDInspectorListView class])) {
+    for (UDInspectorListView *list in [self.primitiveColumn ud_viewsOfClass:[UDInspectorListView class]]) {
         if (list.table == tableView) return list;
     }
     return nil;
@@ -681,11 +598,7 @@ static BOOL UDIsNumber(NSString *text) {
 - (NSArray<NSString *> *)namesOfList:(NSString *)key {
     UDGPGroup *primitive = self.selectedPrimitive;
     UDGPValue *pair = primitive != nil ? [self.dialect pairOfKey:key inGroup:primitive] : nil;
-    if (pair == nil) return @[];
-    if (!pair.isWrittenAsList) return pair.topValue.length > 0 ? @[pair.topValue] : @[];
-    NSMutableArray<NSString *> *names = [NSMutableArray array];
-    for (UDConfigToken *value in pair.values) [names addObject:value.text];
-    return names;
+    return pair != nil ? pair.names : @[];
 }
 
 - (BOOL)setNames:(NSArray<NSString *> *)names ofList:(NSString *)key {
@@ -704,10 +617,13 @@ static BOOL UDIsNumber(NSString *text) {
 
 /// What a list's names are picked from.
 - (UDReferenceField *)_referenceFieldOfList:(NSString *)key {
-    NSString *canonical = [UDEffectDialect word:key in:self.dialect.primitiveKeys].canonicalName ?: key;
-    UDReferenceKind kind = [canonical isEqualToString:@"shaders"] ? UDReferenceShaders
-                         : [canonical isEqualToString:@"models"] ? UDReferenceModels
-                         : [canonical isEqualToString:@"sounds"] ? UDReferenceSounds : UDReferenceEffects;
+    UDReferenceKind kind = UDReferenceEffects;
+    switch ([self.dialect namesKindOfKey:key]) {
+        case UDEffectNamesShaders: kind = UDReferenceShaders; break;
+        case UDEffectNamesModels: kind = UDReferenceModels; break;
+        case UDEffectNamesSounds: kind = UDReferenceSounds; break;
+        case UDEffectNamesEffects: kind = UDReferenceEffects; break;
+    }
     return [UDReferenceField fieldTitled:[UDEffectDialect word:key in:self.dialect.primitiveKeys].summary ?: key
                                      key:key controller:self kind:kind];
 }
@@ -825,7 +741,7 @@ static BOOL UDIsNumber(NSString *text) {
         }
         values = items;
     }
-    if (pair != nil && [[UDEffectEditorViewController textOfPair:pair] isEqualToString:[values componentsJoinedByString:@", "]]) return YES;
+    if (pair != nil && [UDTextOfPair(pair) isEqualToString:[values componentsJoinedByString:@", "]]) return YES;
     return [self _setValues:values list:pair.isWrittenAsList ofKey:key inGroupAt:group.indexPath named:key problem:problem];
 }
 
@@ -835,12 +751,7 @@ static BOOL UDIsNumber(NSString *text) {
     if (group == nil) return NO;
     // what puts it back
     UDGPValue *before = [group pairNamed:key];
-    NSMutableArray<NSString *> *was = [NSMutableArray array];
-    if (before.isWrittenAsList) {
-        for (UDConfigToken *token in before.values) [was addObject:token.text];
-    } else if (before.topValue != nil) {
-        [was addObject:before.topValue];
-    }
+    NSArray<NSString *> *was = before.names ?: @[];
     UDTextEdit *edit = list ? [self.effectFile setValues:values ofKey:key inGroup:group problem:problem]
                             : [self.effectFile setValue:values.firstObject ?: @"" ofKey:key inGroup:group problem:problem];
     if (edit == nil) return NO;

@@ -159,6 +159,13 @@ static UDConfigToken *UDCommaToken(const char **text_p, const char *base, NSUInt
 	return [[UDConfigToken alloc] initWithText:text range:NSMakeRange(from, to - from)];
 }
 
+@interface UDSkin ()
+- (nullable UDTextEdit *)setField:(UDSkinField)field ofSurface:(NSUInteger)index to:(NSString *)value inText:(NSData *)text problem:(NSString *_Nullable *_Nullable)problem;
+- (nullable UDTextEdit *)addSurface:(NSString *)surface shader:(NSString *)shader inText:(NSData *)text problem:(NSString *_Nullable *_Nullable)problem;
+- (nullable UDTextEdit *)removeSurface:(NSUInteger)index inText:(NSData *)text;
+- (nullable UDTextEdit *)insertSurfaceText:(NSString *)lines at:(NSUInteger)location index:(NSUInteger)index inText:(NSData *)text;
+@end
+
 @implementation UDSkin
 
 + (instancetype)skinOfText:(NSData *)text name:(NSString *)name {
@@ -166,6 +173,7 @@ static UDConfigToken *UDCommaToken(const char **text_p, const char *base, NSUInt
     skin.name = name;
     skin.mutableSurfaces = [NSMutableArray array];
     skin.mutableProblems = [NSMutableArray array];
+    skin->_text = [text copy];
     [skin _read:text];
     return skin;
 }
@@ -345,6 +353,31 @@ static BOOL UDSkinIsName(NSString *value) {
     [self.mutableSurfaces insertObject:surface atIndex:index];
     [self _count];
     return edit;
+}
+
+
+#pragma mark - Its edits, made to its text
+
+/// @a edit (nil: none) made to its text.
+- (nullable UDTextEdit *)_made:(nullable UDTextEdit *)edit {
+    if (edit) _text = [[edit applyTo:_text] copy];
+    return edit;
+}
+
+- (UDTextEdit *)setField:(UDSkinField)field ofSurface:(NSUInteger)index to:(NSString *)value problem:(NSString **)problem {
+    return [self _made:[self setField:field ofSurface:index to:value inText:_text problem:problem]];
+}
+
+- (UDTextEdit *)addSurface:(NSString *)surface shader:(NSString *)shader problem:(NSString **)problem {
+    return [self _made:[self addSurface:surface shader:shader inText:_text problem:problem]];
+}
+
+- (UDTextEdit *)removeSurface:(NSUInteger)index {
+    return [self _made:[self removeSurface:index inText:_text]];
+}
+
+- (UDTextEdit *)insertSurfaceText:(NSString *)lines at:(NSUInteger)location index:(NSUInteger)index {
+    return [self _made:[self insertSurfaceText:lines at:location index:index inText:_text]];
 }
 
 @end

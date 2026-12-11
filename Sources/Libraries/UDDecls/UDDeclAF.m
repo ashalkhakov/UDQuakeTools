@@ -745,6 +745,29 @@ UD_ELEMENT_ARRAY_SETTER(setConstraints, @"constraints")
     self.constraints = [(self.constraints ?: @[]) arrayByAddingObject:constraint];
 }
 
+/// @a stem and the first number after it that no name in @a names is.
++ (NSString *)ud_unusedName:(NSString *)stem among:(NSArray<NSString *> *)names {
+    for (NSUInteger i = 1; ; i++) {
+        NSString *name = [NSString stringWithFormat:@"%@%lu", stem, (unsigned long)i];
+        BOOL used = NO;
+        for (NSString *other in names) {
+            if ([other caseInsensitiveCompare:name] == NSOrderedSame) {
+                used = YES;
+                break;
+            }
+        }
+        if (!used) return name;
+    }
+}
+
+- (void)ud_newBody {
+    [self ud_newBodyNamed:[UDDeclAF ud_unusedName:@"body" among:[self.bodies ?: @[] valueForKey:@"name"]]];
+}
+
+- (void)ud_newConstraint {
+    [self ud_newConstraintNamed:[UDDeclAF ud_unusedName:@"constraint" among:[self.constraints ?: @[] valueForKey:@"name"]]];
+}
+
 - (void)ud_deleteConstraintNamed:(NSString *)name {
     NSMutableArray<UDAFConstraint *> *constraints = [self.constraints mutableCopy];
     for (NSUInteger i = 0; i < constraints.count; i++) {

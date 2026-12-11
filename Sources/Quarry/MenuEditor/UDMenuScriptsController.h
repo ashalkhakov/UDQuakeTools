@@ -63,6 +63,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// Its arguments' rows: a label (tag 100 + n), a field (n), a "…" (200 + n),
 /// n from 1 to 7.
 @property (weak) IBOutlet NSView *argumentsView;
+/// What the add-statement menu has after the menu system's commands, where
+/// the module has the game's: a separator, "The Game’s" with a command's
+/// item (copied for each of the game's commands).
+@property (strong) IBOutlet NSMenu *gameCommandsMenu;
 
 /// An event's script added (an empty one), or the chosen one taken out.
 - (IBAction)addEvent:(nullable id)sender;
@@ -84,11 +88,6 @@ NS_ASSUME_NONNULL_BEGIN
 - (nullable NSTextField *)argumentField:(NSInteger)n;
 - (nullable NSTextField *)argumentLabel:(NSInteger)n;
 - (nullable NSButton *)argumentPick:(NSInteger)n;
-
-/// The cvars a picker offers for @a display: the game's (each one's
-/// detail who registers it and its default), then those its menus name
-/// that the game does not register (where they are named).
-+ (NSArray<NSString *> *)cvarNamesOfDisplay:(UDMenuDisplay *)display details:(NSMutableArray<NSString *> *)details;
 
 @end
 

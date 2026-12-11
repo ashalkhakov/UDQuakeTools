@@ -141,7 +141,7 @@ static NSString *const UDEffectPath = @"effects/udtest/sparks.efx";
 /// The inspector's row of @a key (in the value group @a group; nil, the
 /// primitive's own) in @a column.
 - (UDInspectorRowView *)row:(NSString *)key group:(nullable NSString *)group in:(NSView *)column {
-    for (UDInspectorRowView *row in UDInspectorViewsOfClass(column, [UDInspectorRowView class])) {
+    for (UDInspectorRowView *row in [column ud_viewsOfClass:[UDInspectorRowView class]]) {
         NSString *its = row.group.groupName.length > 0 ? row.group.groupName : nil;
         if ([row.keyName isEqualToString:key] && (its == group || [its isEqualToString:group])) return row;
     }
@@ -150,7 +150,7 @@ static NSString *const UDEffectPath = @"effects/udtest/sparks.efx";
 
 /// Its field of @a part of @a key's numbers.
 - (UDInspectorValueField *)field:(NSString *)key part:(NSInteger)part group:(nullable NSString *)group in:(NSView *)column {
-    for (UDInspectorValueField *field in UDInspectorViewsOfClass([self row:key group:group in:column], [UDInspectorValueField class])) {
+    for (UDInspectorValueField *field in [([self row:key group:group in:column]) ud_viewsOfClass:[UDInspectorValueField class]]) {
         if (field.part == part) return field;
     }
     return nil;
@@ -172,7 +172,7 @@ static NSString *const UDEffectPath = @"effects/udtest/sparks.efx";
 
 /// The flag button of @a flag in @a key's row.
 - (UDInspectorFlagButton *)flag:(NSString *)flag of:(NSString *)key group:(nullable NSString *)group in:(UDEffectEditorViewController *)editor {
-    for (UDInspectorFlagButton *button in UDInspectorViewsOfClass([self row:key group:group in:editor.primitiveColumn], [UDInspectorFlagButton class])) {
+    for (UDInspectorFlagButton *button in [([self row:key group:group in:editor.primitiveColumn]) ud_viewsOfClass:[UDInspectorFlagButton class]]) {
         if ([button.flagName isEqualToString:flag]) return button;
     }
     return nil;
@@ -213,26 +213,26 @@ static NSString *const UDEffectPath = @"effects/udtest/sparks.efx";
     XCTAssertNotNil(editor.primitiveProblemField);
     XCTAssertEqual(editor.primitivesTable.dataSource, (id)editor);
     // each control says what it is of (the XIB's attributes), and sends its edit to the editor
-    NSArray *fields = UDInspectorViewsOfClass(editor.primitiveColumn, [UDInspectorValueField class]);
+    NSArray *fields = [editor.primitiveColumn ud_viewsOfClass:[UDInspectorValueField class]];
     XCTAssertGreaterThan(fields.count, 40u);
-    for (UDInspectorValueField *field in [fields arrayByAddingObjectsFromArray:UDInspectorViewsOfClass(editor.effectColumn, [UDInspectorValueField class])]) {
+    for (UDInspectorValueField *field in [fields arrayByAddingObjectsFromArray:[editor.effectColumn ud_viewsOfClass:[UDInspectorValueField class]]]) {
         XCTAssertGreaterThan(field.row.keyName.length, 0u, @"a field of a key");
         XCTAssertEqual(field.target, (id)editor);
         XCTAssertEqualObjects(NSStringFromSelector(field.action), @"changeValue:");
     }
-    NSArray *wells = UDInspectorViewsOfClass(editor.primitiveColumn, [UDInspectorColorWell class]);
+    NSArray *wells = [editor.primitiveColumn ud_viewsOfClass:[UDInspectorColorWell class]];
     XCTAssertEqual(wells.count, 4u, @"rgb's start and end, each its least and greatest");
     for (UDInspectorColorWell *well in wells) {
         XCTAssertEqualObjects(well.row.group.groupName, @"rgb");
         XCTAssertEqualObjects(NSStringFromSelector(well.action), @"setColorOfWell:");
     }
-    NSArray *flags = UDInspectorViewsOfClass(editor.primitiveColumn, [UDInspectorFlagButton class]);
+    NSArray *flags = [editor.primitiveColumn ud_viewsOfClass:[UDInspectorFlagButton class]];
     XCTAssertEqual(flags.count, 17u + 15u + 5u * 5u + 1u, @"flags, spawn flags, five value groups' flags, shellsound");
     for (UDInspectorFlagButton *button in flags) {
         XCTAssertGreaterThan(button.flagName.length, 0u);
         XCTAssertEqual(button.target, (id)editor);
     }
-    NSArray *lists = UDInspectorViewsOfClass(editor.primitiveColumn, [UDInspectorListView class]);
+    NSArray *lists = [editor.primitiveColumn ud_viewsOfClass:[UDInspectorListView class]];
     XCTAssertEqual(lists.count, 7u, @"shaders, models, sounds, emitfx, impactfx, deathfx, playfx");
     for (UDInspectorListView *list in lists) {
         XCTAssertEqual(list.table.dataSource, (id)editor, @"%@'s table", list.keyName);
@@ -374,7 +374,7 @@ static NSString *const UDEffectPath = @"effects/udtest/sparks.efx";
     UDEffectEditorViewController *editor = [self openEffect];
     if (editor == nil) return;
     [editor selectPrimitiveAtIndex:0];
-    NSArray *wells = UDInspectorViewsOfClass([self row:@"start" group:@"rgb" in:editor.primitiveColumn], [UDInspectorColorWell class]);
+    NSArray *wells = [([self row:@"start" group:@"rgb" in:editor.primitiveColumn]) ud_viewsOfClass:[UDInspectorColorWell class]];
     XCTAssertEqual(wells.count, 2u);
     UDInspectorColorWell *least = [wells[0] part] == 0 ? wells[0] : wells[1];
     UDInspectorColorWell *most = least == wells[0] ? wells[1] : wells[0];

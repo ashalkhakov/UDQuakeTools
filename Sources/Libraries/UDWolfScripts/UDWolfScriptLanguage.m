@@ -4,6 +4,7 @@
  */
 
 #import "UDWolfScriptLanguage.h"
+#import "UDWolfSoundScripts.h"
 #import "UDWolfScriptTables.inc"
 
 #pragma mark - Params
@@ -56,6 +57,8 @@ static BOOL UDTokenFits(NSString *token, UDWolfScriptParam *param);
 @property (nonatomic, readwrite, nullable) NSNumber *maximum;
 @property (nonatomic, readwrite, copy, nullable) NSString *classname;
 @property (nonatomic, readwrite, copy) NSString *kindDescription;
+/// The action it is of (aiscriptname's file is an .ai, entityscriptname's a .script).
+@property (nonatomic, copy) NSString *actionName;
 @end
 
 @implementation UDWolfScriptParam
@@ -91,6 +94,83 @@ static BOOL UDTokenFits(NSString *token, UDWolfScriptParam *param);
     return [NSString stringWithFormat:self.optional ? @"[%@]" : @"<%@>", self.name];
 }
 
+#pragma mark What it names
+
+- (BOOL)namesCharacter {
+    // AICast_FindEntityForName: a cast's; a target's after G_Find's
+    // targetname, a scripted's before G_Find's scriptname
+    UDWolfScriptParamKind kind = self.kind;
+    return kind == UDWolfScriptParamCast || kind == UDWolfScriptParamTarget || kind == UDWolfScriptParamScripted;
+}
+
+- (NSArray<NSString *> *)entityFields {
+    switch (self.kind) {
+        case UDWolfScriptParamMarker:
+        case UDWolfScriptParamTarget:
+            return @[ @"targetname" ];
+        case UDWolfScriptParamScripted:
+            return @[ @"scriptname" ];
+        case UDWolfScriptParamAttached:
+            return @[ @"targetname", @"scriptname" ];
+        default:
+            return @[];
+    }
+}
+
+- (BOOL)namesBlock {
+    UDWolfScriptParamKind kind = self.kind;
+    return kind == UDWolfScriptParamCast || kind == UDWolfScriptParamTarget || kind == UDWolfScriptParamScripted
+        || kind == UDWolfScriptParamAttached;
+}
+
+/// The extension of the map's script a scriptfile param names.
+- (NSString *)scriptFileExtension {
+    return [self.actionName isEqualToString:@"aiscriptname"] ? @"ai" : @"script";
+}
+
+- (NSArray<NSString *> *)pathsOfValue:(NSString *)value {
+    switch (self.kind) {
+        case UDWolfScriptParamSound:
+            return [UDWolfSoundScripts nameIsFile:value] ? @[ value ] : @[];
+        case UDWolfScriptParamMusic:
+            return [UDWolfSoundScripts pathsOfSoundFile:value];
+        case UDWolfScriptParamCamera:
+            // CG_StartCamera: cameras/<name, its extension stripped>.camera
+            return @[ [NSString stringWithFormat:@"cameras/%@.camera", value.stringByDeletingPathExtension] ];
+        case UDWolfScriptParamMap:
+            return @[ [NSString stringWithFormat:@"maps/%@.bsp", value] ];
+        case UDWolfScriptParamScriptFile:
+            return @[ [NSString stringWithFormat:@"maps/%@.%@", value, self.scriptFileExtension] ];
+        default:
+            return @[];
+    }
+}
+
+- (NSString *)filesFolder {
+    switch (self.kind) {
+        case UDWolfScriptParamMusic: return @"sound/music";
+        case UDWolfScriptParamCamera: return @"cameras";
+        case UDWolfScriptParamMap:
+        case UDWolfScriptParamScriptFile: return @"maps";
+        default: return nil;
+    }
+}
+
+- (NSArray<NSString *> *)filesExtensions {
+    switch (self.kind) {
+        case UDWolfScriptParamMusic: return @[ @"" ];
+        case UDWolfScriptParamCamera: return @[ @".camera" ];
+        case UDWolfScriptParamMap: return @[ @".bsp" ];
+        case UDWolfScriptParamScriptFile: return @[ [@"." stringByAppendingString:self.scriptFileExtension] ];
+        default: return @[];
+    }
+}
+
+- (NSString *)valueOfFile:(NSString *)path {
+    if (self.kind == UDWolfScriptParamMusic) return path;
+    return path.lastPathComponent.stringByDeletingPathExtension;
+}
+
 @end
 
 /// Whether @a token can be read as a number (atoi, atof: a sign, a digit, a point).
@@ -118,6 +198,7 @@ static NSArray<UDWolfScriptParam *> *UDParamsOf(NSString *action, const UDWolfPa
         if (![row->action isEqualToString:action]) continue;
         UDWolfScriptParam *param = [[UDWolfScriptParam alloc] init];
         param.name = row->name;
+        param.actionName = action;
         for (size_t k = 0; k < sizeof UDWolfParamKinds / sizeof UDWolfParamKinds[0]; k++) {
             if (strcmp(row->kind.UTF8String, UDWolfParamKinds[k].name) == 0) {
                 param.kind = UDWolfParamKinds[k].kind;
@@ -343,6 +424,13 @@ static UDWolfScriptWord *UDWordNamed(NSArray<UDWolfScriptWord *> *words, NSStrin
     NSArray<NSString *> *parts = path.lowercaseString.pathComponents;
     if (parts.count < 2 || ![parts.firstObject isEqualToString:@"maps"]) return nil;
     return [self entityScriptsOfMultiplayer:[parts.lastObject hasPrefix:@"mp_"]];
+}
+
++ (NSArray<NSString *> *)triggeredScriptPathsOfPath:(NSString *)path {
+    NSString *base = path.stringByDeletingPathExtension;
+    NSString *other = [path.pathExtension caseInsensitiveCompare:@"ai"] == NSOrderedSame
+        ? [base stringByAppendingPathExtension:@"script"] : [base stringByAppendingPathExtension:@"ai"];
+    return @[ path, other ];
 }
 
 - (UDWolfScriptWord *)eventNamed:(NSString *)name {

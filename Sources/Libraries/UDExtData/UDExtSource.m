@@ -49,6 +49,20 @@
     return [NSString stringWithFormat:@"<section '%@' %lu rows>", _name, (unsigned long)_rows.count];
 }
 
+- (UDExtKey *)keyNamed:(NSString *)name {
+    for (UDExtKey *key in _keys) {
+        if ([key.name caseInsensitiveCompare:name] == NSOrderedSame) return key;
+    }
+    return nil;
+}
+
+- (BOOL)hasRowOfKeyNamed:(NSString *)name {
+    for (UDExtEntry *row in _rows) {
+        if ([row.keyToken.text caseInsensitiveCompare:name] == NSOrderedSame) return YES;
+    }
+    return NO;
+}
+
 @end
 
 @implementation UDExtSource {
@@ -399,6 +413,18 @@ static UDSiegeGroup *UDSiegeGroupNamedAt(UDSiegeGroup *group, NSUInteger locatio
 }
 
 
+- (NSArray<NSString *> *)defaultValuesOfKey:(UDExtKey *)key {
+    NSMutableArray<NSString *> *values = [NSMutableArray array];
+    for (NSUInteger part = 0; part < key.partCount; part++) {
+        UDExtValueKind kind = [key valueKindOfPart:part];
+        NSString *name = [self namesOfPart:part ofKey:key].firstObject;
+        if (kind == UDExtValueRGBA || kind == UDExtValueTriple) name = @"0";
+        else if (kind == UDExtValueVector) name = @"0 0 0";
+        [values addObject:name ?: (kind == UDExtValueString || kind >= UDExtValueVehicleType ? key.name : @"0")];
+    }
+    return values;
+}
+
 - (NSArray<NSString *> *)namesOfPart:(NSUInteger)part ofKey:(UDExtKey *)key {
     if (key == nil) return @[];
     if (_kind == UDExtKindNone) return key.names ?: @[];
@@ -560,6 +586,14 @@ static NSUInteger UDIndexOfBlockAt(UDExtFile *file, NSUInteger location) {
     return block ? block.nameToken.range.location : NSNotFound;
 }
 
+- (BOOL)takesValuePart:(NSUInteger)part ofRow:(NSUInteger)rowIndex inSection:(NSUInteger)section {
+    NSArray<UDExtEntry *> *rows = nil;
+    if (![self _section:section block:NULL group:NULL rows:&rows open:NULL close:NULL] || rowIndex >= rows.count) return NO;
+    UDExtEntry *row = rows[rowIndex];
+    NSUInteger parts = _siege != nil ? 1 : MAX(row.key.partCount, row.valueTokens.count);
+    return part < parts && part <= row.valueTokens.count;
+}
+
 - (UDTextEdit *)setValue:(NSString *)value part:(NSUInteger)part ofRow:(NSUInteger)rowIndex
                inSection:(NSUInteger)section problem:(NSString **)problem {
     UDExtBlock *block = nil;
@@ -575,6 +609,7 @@ static NSUInteger UDIndexOfBlockAt(UDExtFile *file, NSUInteger location) {
     }
     UDExtEntry *row = rows[rowIndex];
     NSArray<UDConfigToken *> *values = row.valueTokens;
+    if (row.key && ![row.key takesValue:value part:part problem:problem]) return nil;
     if (_siege != nil && part > 0) {
         if (problem) *problem = @"A siege key has one value.";
         return nil;

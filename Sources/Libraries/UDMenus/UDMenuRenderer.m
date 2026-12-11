@@ -20,6 +20,8 @@
 @property (nonatomic, strong, nullable) idDeclManager *declManager;
 @property (nonatomic, strong, nullable) id<idFileSystemReading> fileSystem;
 @property (nonatomic, readonly) UDGameType game;
+/// The game whose dialect its shaders are read in: its profile's.
+@property (nonatomic, readonly) UDGameType shaderDialect;
 @property (nonatomic, strong) UDShaderRenderer *shaderRenderer;
 /// R_FindShader's hash table: a stripped name's (lower-cased) shader, or
 /// NSNull for one that defaulted (handle 0).
@@ -43,10 +45,11 @@
         _fileSystem = fileSystem ?: declManager.fileSystem;
         idFileSystem *gameFileSystem = [(NSObject *)_fileSystem isKindOfClass:[idFileSystem class]] ? (idFileSystem *)_fileSystem : nil;
         _game = gameFileSystem != nil ? gameFileSystem.settings.game : UDGameTypeQuake3;
+        _shaderDialect = gameFileSystem != nil ? gameFileSystem.settings.profile.shaderDialect : UDGameTypeQuake3;
         _shaderRenderer = [[UDShaderRenderer alloc] initWithGame:_game fileSystem:gameFileSystem];
         _shaders = [NSMutableDictionary dictionary];
         _defaultShader = [[UDShaderParser alloc] initWithText:nil name:@"" lightmapIndex:UDShaderLightmapNone
-                                                  mipRawImage:YES game:_game fileSystem:_fileSystem];
+                                                  mipRawImage:YES game:_shaderDialect fileSystem:_fileSystem];
         _registeredFonts = [NSMutableArray array];
 _jaFonts = [NSMutableDictionary dictionary];
         _mutableWarnings = [NSMutableArray array];
@@ -85,7 +88,7 @@ _jaFonts = [NSMutableDictionary dictionary];
     if (known == nil) {
         UDShaderParser *shader = [[UDShaderParser alloc] initWithText:[self shaderTextNamed:name.stringByDeletingPathExtension]
                                                                  name:name lightmapIndex:UDShaderLightmap2D mipRawImage:NO
-                                                                 game:self.game fileSystem:self.fileSystem];
+                                                                 game:self.shaderDialect fileSystem:self.fileSystem];
         known = shader;
         self.shaders[key] = known;
     }

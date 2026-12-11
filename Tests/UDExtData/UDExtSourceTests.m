@@ -168,6 +168,16 @@ static NSString *const UDTestNPC =
     XCTAssertEqual(source.problems.firstObject.location, [self at:@"\"UD Nobody" in:team offset:0]);
 }
 
+- (void)testANewRowsValuesAreOfItsKeysKind {
+    UDExtSource *source = [self source:UDTestNPC path:@"ext_data/npcs/ud.npc"];
+    UDExtKey *health = [UDExtFile keyNamed:@"health" ofKind:UDExtKindNPC game:UDExtGameSinglePlayer];
+    XCTAssertEqualObjects([source defaultValuesOfKey:health], @[ @"0" ], @"a number");
+    UDExtKey *rank = [UDExtFile keyNamed:@"rank" ofKind:UDExtKindNPC game:UDExtGameSinglePlayer];
+    NSArray<NSString *> *names = [source namesOfPart:0 ofKey:rank];
+    XCTAssertTrue(names.count > 0);
+    XCTAssertEqualObjects([source defaultValuesOfKey:rank], @[ names.firstObject ], @"its first name");
+}
+
 - (void)testWhereTheNamedBlocksAre {
     NSString *folder = nil, *extension = nil;
     XCTAssertTrue([UDExtSource folder:&folder extension:&extension ofBlocksNamedBy:UDExtValueSaber]);
@@ -207,6 +217,29 @@ static NSString *const UDTestNPC =
     XCTAssertTrue([[self textOf:source] containsString:@"\tplayerModel\t\"ud guard\"\n"]);
     XCTAssertNil([source setValue:@"a\"b" part:0 ofRow:model inSection:0 problem:&problem]);
     XCTAssertNotNil(problem);
+}
+
+- (void)testARowsValueIsCheckedAndReadAsTheGameReadsIt {
+    UDExtSource *source = [self source:UDTestNPC path:@"ext_data/npcs/ud.npc"];
+    UDExtSection *section = source.sections[0];
+    NSUInteger health = [[section.rows valueForKeyPath:@"keyToken.text"] indexOfObject:@"health"];
+    NSString *problem = nil;
+    XCTAssertNil([source setValue:@"lots" part:0 ofRow:health inSection:0 problem:&problem], @"health is a whole number");
+    XCTAssertNotNil(problem);
+    XCTAssertTrue([source takesValuePart:0 ofRow:health inSection:0]);
+    XCTAssertFalse([source takesValuePart:1 ofRow:health inSection:0], @"health has one value");
+    XCTAssertFalse([source takesValuePart:0 ofRow:section.rows.count inSection:0]);
+
+    NSUInteger model = [[section.rows valueForKeyPath:@"keyToken.text"] indexOfObject:@"playerModel"];
+    XCTAssertNotNil([source setValue:@"ud guard" part:0 ofRow:model inSection:0 problem:NULL]);
+    UDExtEntry *row = source.sections[0].rows[model];
+    XCTAssertEqualObjects([row valueOfPart:0], @"ud guard", @"its quotes off");
+    XCTAssertEqualObjects([row valueOfPart:1], @"");
+
+    XCTAssertEqualObjects([source.sections[0] keyNamed:@"HEALTH"].name, @"health");
+    XCTAssertNil([source.sections[0] keyNamed:@"wings"]);
+    XCTAssertTrue([source.sections[0] hasRowOfKeyNamed:@"Health"]);
+    XCTAssertFalse([source.sections[0] hasRowOfKeyNamed:@"rank"]);
 }
 
 - (void)testRowsAreAddedTakenOutAndPutBack {

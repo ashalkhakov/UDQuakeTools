@@ -46,9 +46,25 @@ static NSString *UDGamePath(NSString *path) {
 
 @end
 
-@implementation UDGameProfile
+@implementation UDGameProfile {
+    NSArray<NSString *> *_otherGameDirectories;     // "detect"'s "gamedirs"
+    NSArray<NSString *> *_pakPrefixes;              // its "pakPrefixes"
+    NSString *_pakFormat;                           // its "pakFormat"
+    NSArray<UDGameFileEntry *> *_pakMarks;          // its "files"
+    NSDictionary<NSString *, NSDictionary *> *_assets;  // "assets": a kind's "folders" and "extensions"
+}
 
 static BOOL UDIsString(id value) { return [value isKindOfClass:[NSString class]] && [value length] > 0; }
+
+/// Whether @a value is left out, or an array of names.
+static BOOL UDIsNames(id value) {
+    if (value == nil) return YES;
+    if (![value isKindOfClass:[NSArray class]]) return NO;
+    for (id name in value) {
+        if (!UDIsString(name)) return NO;
+    }
+    return YES;
+}
 
 /// Whether @a value is an array of objects, each with a string at every
 /// key of @a keys; else why not, in @a error.
@@ -76,6 +92,29 @@ static BOOL UDCheckObjects(id value, NSString *key, NSArray<NSString *> *keys, N
     return YES;
 }
 
+typedef struct {
+    const char *identifier;
+    const char *json;
+} UDBuiltInProfile;
+
+static const UDBuiltInProfile UDBuiltInProfiles[] = {
+#include "UDGameProfiles.inc"
+};
+
+/// The object at @a key ("fileSystem", "assets") of the built-in profile
+/// @a identifier, read from its JSON alone (a profile is being made: the
+/// built-in ones may be too).
+static NSDictionary *UDBuiltInObject(NSString *identifier, NSString *key) {
+    for (size_t i = 0; i < sizeof(UDBuiltInProfiles) / sizeof(UDBuiltInProfiles[0]); i++) {
+        if (![identifier isEqualToString:@(UDBuiltInProfiles[i].identifier)]) continue;
+        NSData *json = [NSData dataWithBytes:UDBuiltInProfiles[i].json length:strlen(UDBuiltInProfiles[i].json)];
+        NSDictionary *dictionary = [NSJSONSerialization JSONObjectWithData:json options:0 error:NULL];
+        id object = [dictionary isKindOfClass:[NSDictionary class]] ? dictionary[key] : nil;
+        return [object isKindOfClass:[NSDictionary class]] ? object : nil;
+    }
+    return nil;
+}
+
 - (nullable instancetype)initWithDictionary:(NSDictionary *)dictionary identifier:(NSString *)identifier error:(NSError **)error {
     if (!(self = [super init])) return nil;
     _identifier = [identifier copy];
@@ -99,8 +138,30 @@ static BOOL UDCheckObjects(id value, NSString *key, NSArray<NSString *> *keys, N
         if (error) *error = UDProfileError(identifier, @"\"fileSystem\" is no object.");
         return nil;
     }
-    _defaultGameDirectory = [UDIsString(fileSystem[@"gamedir"]) ? fileSystem[@"gamedir"] : engine.defaultGameDirectory copy];
-    _pakFileExtension = [UDIsString(fileSystem[@"pakFileExtension"]) ? fileSystem[@"pakFileExtension"] : engine.pakFileExtension copy];
+    // what it leaves out, its engine's built-in profile's (one built in has both)
+    NSDictionary *engineFileSystem = UDIsString(fileSystem[@"gamedir"]) && UDIsString(fileSystem[@"pakFileExtension"])
+        ? nil : UDBuiltInObject(engine.identifier, @"fileSystem");
+    _defaultGameDirectory = [UDIsString(fileSystem[@"gamedir"]) ? fileSystem[@"gamedir"] : engineFileSystem[@"gamedir"] ?: @"" copy];
+    _pakFileExtension = [UDIsString(fileSystem[@"pakFileExtension"]) ? fileSystem[@"pakFileExtension"]
+                                                                     : engineFileSystem[@"pakFileExtension"] ?: @"" copy];
+    id detect = dictionary[@"detect"];
+    if (detect != nil && ![detect isKindOfClass:[NSDictionary class]]) {
+        if (error) *error = UDProfileError(identifier, @"\"detect\" is no object.");
+        return nil;
+    }
+    for (NSString *key in @[ @"gamedirs", @"pakPrefixes" ]) {
+        if (!UDIsNames(detect[key])) {
+            if (error) *error = UDProfileError(identifier, [NSString stringWithFormat:@"\"detect\"'s \"%@\" is no array of names.", key]);
+            return nil;
+        }
+    }
+    if (!UDCheckObjects(detect[@"files"], @"detect.files", @[], identifier, error)) return nil;
+    _otherGameDirectories = [detect[@"gamedirs"] copy] ?: @[];
+    _pakPrefixes = [detect[@"pakPrefixes"] copy] ?: @[];
+    _pakFormat = UDIsString(detect[@"pakFormat"]) ? [detect[@"pakFormat"] copy] : nil;
+    NSMutableArray<UDGameFileEntry *> *marks = [NSMutableArray array];
+    for (NSDictionary *mark in detect[@"files"]) [marks addObject:[[UDGameFileEntry alloc] initWithDictionary:mark]];
+    _pakMarks = marks;
 
     if (!UDCheckObjects(dictionary[@"declTypes"], @"declTypes", @[ @"type", @"format" ], identifier, error)
         || !UDCheckObjects(dictionary[@"declFolders"], @"declFolders", @[ @"folder", @"extension", @"type" ], identifier, error)
@@ -127,21 +188,28 @@ static BOOL UDCheckObjects(id value, NSString *key, NSArray<NSString *> *keys, N
         [files addObject:entry];
     }
     _files = files;
+
+    id assets = dictionary[@"assets"];
+    if (assets != nil && ![assets isKindOfClass:[NSDictionary class]]) {
+        if (error) *error = UDProfileError(identifier, @"\"assets\" is no object.");
+        return nil;
+    }
+    for (NSString *kind in assets) {
+        NSDictionary *asset = assets[kind];
+        if (![asset isKindOfClass:[NSDictionary class]] || !UDIsNames(asset[@"folders"]) || !UDIsNames(asset[@"extensions"])) {
+            if (error) *error = UDProfileError(identifier, [NSString stringWithFormat:
+                                                  @"\"assets\"' \"%@\" is no object of \"folders\" and \"extensions\", arrays of names.", kind]);
+            return nil;
+        }
+    }
+    // left out, its engine's built-in profile's
+    _assets = [assets ?: UDBuiltInObject(engine.identifier, @"assets") ?: @{} copy];
     return self;
 }
 
 // ---------------------------------------------------------------------------
 // MARK: - The built-in profiles
 // ---------------------------------------------------------------------------
-
-typedef struct {
-    const char *identifier;
-    const char *json;
-} UDBuiltInProfile;
-
-static const UDBuiltInProfile UDBuiltInProfiles[] = {
-#include "UDGameProfiles.inc"
-};
 
 + (NSArray<UDGameProfile *> *)builtInProfiles {
     static NSArray<UDGameProfile *> *profiles = nil;
@@ -261,6 +329,10 @@ static const UDBuiltInProfile UDBuiltInProfiles[] = {
     return game != nil && game.type != UDGameTypeUnknown ? game.type : _engine;
 }
 
+- (UDGameType)shaderDialect {
+    return [self dialectOfDeclType:@"shader"];
+}
+
 - (NSArray<UDGameFileEntry *> *)fileEntriesOfPath:(NSString *)path {
     NSMutableArray *entries = [NSMutableArray array];
     for (UDGameFileEntry *entry in _files) {
@@ -273,6 +345,64 @@ static const UDBuiltInProfile UDBuiltInProfiles[] = {
     NSMutableOrderedSet *formats = [NSMutableOrderedSet orderedSet];
     for (UDGameFileEntry *entry in _files) [formats addObject:entry.format];
     return formats.array;
+}
+
+- (NSArray<NSString *> *)assetFoldersOfKind:(NSString *)kind {
+    NSArray *folders = _assets[kind][@"folders"];
+    return [folders isKindOfClass:[NSArray class]] ? folders : @[];
+}
+
+- (NSArray<NSString *> *)assetExtensionsOfKind:(NSString *)kind {
+    NSArray *extensions = _assets[kind][@"extensions"];
+    return [extensions isKindOfClass:[NSArray class]] ? extensions : @[];
+}
+
+// ---------------------------------------------------------------------------
+// MARK: - Its paks (Pak Manager's detection)
+// ---------------------------------------------------------------------------
+
+- (BOOL)hasGameFolderNamed:(NSString *)folder {
+    if (folder.length == 0) return NO;
+    if ([_defaultGameDirectory caseInsensitiveCompare:folder] == NSOrderedSame) return YES;
+    for (NSString *other in _otherGameDirectories) {
+        if ([other caseInsensitiveCompare:folder] == NSOrderedSame) return YES;
+    }
+    return NO;
+}
+
+- (BOOL)hasPakExtension:(NSString *)extension {
+    return extension.length > 0 && [_pakFileExtension caseInsensitiveCompare:extension] == NSOrderedSame;
+}
+
+- (BOOL)namesPak:(NSString *)fileName {
+    NSString *lower = fileName.lowercaseString;
+    for (NSString *prefix in _pakPrefixes) {
+        if ([lower hasPrefix:prefix.lowercaseString]) return YES;
+    }
+    return NO;
+}
+
+- (BOOL)hasPakPrefixes {
+    return _pakPrefixes.count > 0;
+}
+
+- (BOOL)isPakFormat:(NSString *)format {
+    return format.length > 0 && [_pakFormat isEqualToString:format];
+}
+
+- (BOOL)marksPath:(NSString *)path {
+    NSString *lower = UDGamePath(path).lowercaseString;
+    for (NSDictionary *folder in _declFolders) {
+        NSString *prefix = [[folder[@"folder"] lowercaseString] stringByAppendingString:@"/"];
+        if ([lower hasPrefix:prefix] && [lower hasSuffix:[folder[@"extension"] lowercaseString]]) return YES;
+    }
+    for (UDGameFileEntry *entry in _files) {
+        if (entry.folder.length > 0 && [entry matchesPath:path]) return YES;
+    }
+    for (UDGameFileEntry *mark in _pakMarks) {
+        if ([mark matchesPath:path]) return YES;
+    }
+    return NO;
 }
 
 - (NSString *)description {

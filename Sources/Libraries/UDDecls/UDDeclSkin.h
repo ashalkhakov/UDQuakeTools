@@ -12,12 +12,18 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy) NSString *from;
 @property (nonatomic, copy) NSString *to;
 + (instancetype)mappingFrom:(NSString *)from to:(NSString *)to;
+/// Not in the engine: a mapping added in an editor, the engine's default
+/// skin's ("*" to "_default"), to be edited.
++ (instancetype)mappingToBeEdited;
 @end
 
 /// One of the models a skin goes with.
 @interface UDSkinModel : UDDeclElement
 @property (nonatomic, copy) NSString *path;
 + (instancetype)modelWithPath:(NSString *)path;
+/// Not in the engine: a model added in an editor, its path to be typed
+/// under the models' folder ("models/").
++ (instancetype)modelToBeTyped;
 @end
 
 @interface UDDeclSkin : UDDeclBase

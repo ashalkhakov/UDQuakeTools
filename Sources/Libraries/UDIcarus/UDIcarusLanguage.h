@@ -52,6 +52,17 @@ typedef NS_OPTIONS(NSUInteger, UDIcarusGame) {
 @property (nonatomic, readonly, nullable) NSArray<NSString *> *valueNames;
 /// What its value is, in words: "a string", "true or false (BOOL_TYPES)" …
 @property (nonatomic, readonly, copy) NSString *valueDescription;
+/// Whether its value is a script's name (its files are scripts/'s: the
+/// game runs it).
+@property (nonatomic, readonly) BOOL namesScript;
+/// Where the files its value names are, as BehavEd browsed them (the
+/// folder of "sound/*.*"), and their extension ("" for any); nil for a
+/// key that names no file, or a script (namesScript).
+@property (nonatomic, readonly, copy, nullable) NSString *filesFolder;
+@property (nonatomic, readonly, copy) NSString *filesExtension;
+/// What it is, in words: its value, what it does, BehavEd's value, which
+/// game alone handles it (or that neither does).
+@property (nonatomic, readonly, copy) NSString *documentation;
 @end
 
 @interface UDIcarusLanguage : NSObject
@@ -79,10 +90,36 @@ typedef NS_OPTIONS(NSUInteger, UDIcarusGame) {
 /// What @a word, one of an argument's, does; nil for nothing said.
 - (nullable NSString *)summaryOfWord:(NSString *)word ofCommand:(NSString *)command;
 
+// What an argument is, by its command and place (case ignored)
+/// The argument of @a command that is a set key (set's first, get's
+/// second); NSNotFound for a command of none.
+- (NSUInteger)keyArgumentOfCommand:(NSString *)command;
+/// Whether @a command's argument @a index is a script's name (run's).
+- (BOOL)argument:(NSUInteger)index ofCommandNamesScript:(NSString *)command;
+/// The command whose string argument makes what @a command's argument
+/// @a index names, and which of its arguments (in @a makerArgument): a
+/// task's (do's, dowait's, wait's first: task's first), a variable's
+/// (set's and free's first, get's second: declare's second), a signal's
+/// (waitsignal's first: signal's first); nil for none.
+- (nullable NSString *)makerOfArgument:(NSUInteger)index ofCommand:(NSString *)command
+                         makerArgument:(NSUInteger *)makerArgument;
+/// Whether a value's function (get, random, tag) may be @a command's
+/// argument: not affect's, camera's, sound's, declare's, tag's.
+- (BOOL)commandTakesValueFunctions:(NSString *)command;
+/// Where the files @a command's argument @a index names are (sound's
+/// second: sound/), any extension; nil for none.
+- (nullable NSString *)filesFolderOfArgument:(NSUInteger)index ofCommand:(NSString *)command;
+
 /// Where the game looks for the script @a name names (run's, a
 /// SET_…SCRIPT's): scripts/<name>.IBI; its source beside it, .txt.
 + (NSString *)compiledPathOfScriptNamed:(NSString *)name;
 + (NSString *)sourcePathOfScriptNamed:(NSString *)name;
+/// Both: its source, then its compiled script.
++ (NSArray<NSString *> *)pathsOfScriptNamed:(NSString *)name;
+/// Where the scripts are (scripts/), and their files' extensions (their
+/// sources' and compiled scripts', each case a listing finds).
++ (NSString *)scriptsFolder;
++ (NSArray<NSString *> *)scriptFileExtensions;
 /// The name a script at @a path is run by: its path under scripts/,
 /// without its extension; nil where it is not under scripts/.
 + (nullable NSString *)scriptNameOfPath:(NSString *)path;

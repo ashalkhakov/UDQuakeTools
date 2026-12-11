@@ -5,12 +5,16 @@
 
 #import "UDInspectorViews.h"
 
-NSArray *UDInspectorViewsOfClass(NSView *view, Class viewClass) {
+@implementation NSView (UDInspectorViews)
+
+- (NSArray *)ud_viewsOfClass:(Class)viewClass {
     NSMutableArray *found = [NSMutableArray array];
-    if ([view isKindOfClass:viewClass]) [found addObject:view];
-    for (NSView *subview in view.subviews) [found addObjectsFromArray:UDInspectorViewsOfClass(subview, viewClass)];
+    if ([self isKindOfClass:viewClass]) [found addObject:self];
+    for (NSView *subview in self.subviews) [found addObjectsFromArray:[subview ud_viewsOfClass:viewClass]];
     return found;
 }
+
+@end
 
 /// The nearest view holding @a view of @a viewClass.
 static id UDInspectorEnclosing(NSView *view, Class viewClass) {

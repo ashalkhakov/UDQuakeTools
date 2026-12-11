@@ -11,91 +11,6 @@
 enum { UDCompletionFunction = 3, UDCompletionVariable = 6, UDCompletionProperty = 10, UDCompletionClass = 7,
        UDCompletionValue = 12, UDCompletionFile = 17, UDCompletionEnumMember = 20, UDCompletionEvent = 23 };
 
-#pragma mark - Where the cursor is
-
-/// What a script's words say about a place in it, as the parser reads
-/// words (COM_ParseExt: separated by white space, a quoted string one word,
-/// comments none; "{" and "}" words of their own): how deep in braces it
-/// is, the words before it on its line at that depth, and the first word
-/// of the statement whose braces it is in ("trigger" in an event's,
-/// "attributes" in an AI's attributes).
-@interface UDWolfScriptPlace : NSObject
-@property (nonatomic) NSInteger depth;
-@property (nonatomic) BOOL inStringOrComment;
-@property (nonatomic, strong) NSMutableArray<NSString *> *lineWords;
-@property (nonatomic, copy) NSString *opener;
-/// The words up to @a index in @a text.
-+ (instancetype)placeAt:(NSUInteger)index inText:(NSString *)text;
-@end
-
-@implementation UDWolfScriptPlace
-
-static BOOL UDIsSpace(unichar c) {
-    return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c < ' ';
-}
-
-+ (instancetype)placeAt:(NSUInteger)index inText:(NSString *)text {
-    UDWolfScriptPlace *place = [[self alloc] init];
-    place.lineWords = [NSMutableArray array];
-    place.opener = @"";
-    NSMutableArray<NSString *> *openers = [NSMutableArray array];
-    NSString *statement = @"";      // the first word of the last line with words, at this depth
-    NSUInteger i = 0;
-    while (i < index) {
-        unichar c = [text characterAtIndex:i];
-        if (c == '\n') {
-            [place.lineWords removeAllObjects];
-            i++;
-        } else if (UDIsSpace(c)) {
-            i++;
-        } else if (c == '/' && i + 1 < text.length && [text characterAtIndex:i + 1] == '/') {
-            while (i < index && [text characterAtIndex:i] != '\n') i++;
-            if (i >= index) { place.inStringOrComment = YES; break; }
-        } else if (c == '/' && i + 1 < text.length && [text characterAtIndex:i + 1] == '*') {
-            NSRange end = [text rangeOfString:@"*/" options:0 range:NSMakeRange(i + 2, text.length - i - 2)];
-            if (end.location == NSNotFound || NSMaxRange(end) > index) { place.inStringOrComment = YES; break; }
-            i = NSMaxRange(end);
-        } else if (c == '"') {
-            NSUInteger close = i + 1;
-            while (close < text.length && [text characterAtIndex:close] != '"') close++;
-            if (close >= index) { place.inStringOrComment = YES; break; }
-            if (place.lineWords.count == 0) statement = [text substringWithRange:NSMakeRange(i + 1, close - i - 1)];
-            [place.lineWords addObject:[text substringWithRange:NSMakeRange(i + 1, close - i - 1)]];
-            i = close + 1;
-        } else {
-            NSUInteger end = i;
-            while (end < text.length && !UDIsSpace([text characterAtIndex:end])) end++;
-            if (end >= index) break;            // the word the cursor is in
-            NSString *word = [text substringWithRange:NSMakeRange(i, end - i)];
-            if ([word isEqualToString:@"{"]) {
-                [openers addObject:statement];
-                statement = @"";
-                place.depth++;
-                [place.lineWords removeAllObjects];
-            } else if ([word isEqualToString:@"}"]) {
-                if (openers.count > 0) [openers removeLastObject];
-                if (place.depth > 0) place.depth--;
-                statement = @"";
-                [place.lineWords removeAllObjects];
-            } else {
-                if (place.lineWords.count == 0) statement = word;
-                [place.lineWords addObject:word];
-            }
-            i = end;
-        }
-    }
-    place.opener = openers.lastObject ?: @"";
-    return place;
-}
-
-/// Whether the words on the line are "trigger …".
-- (BOOL)isInTrigger {
-    return self.depth == 2 && self.lineWords.count > 0
-        && [self.lineWords[0] caseInsensitiveCompare:@"trigger"] == NSOrderedSame;
-}
-
-@end
-
 #pragma mark - The server
 
 @interface UDWolfScriptLanguageServer () <UDWolfGameFiles>
@@ -146,22 +61,12 @@ static BOOL UDIsSpace(unichar c) {
     return script;
 }
 
-/// The map's scripts @a path's "trigger" reaches: its own first, then the
-/// other of the map's .ai and .script.
-- (NSArray<NSString *> *)triggerPathsFromPath:(NSString *)path {
-    NSString *base = path.stringByDeletingPathExtension;
-    NSString *other = [path.pathExtension caseInsensitiveCompare:@"ai"] == NSOrderedSame
-        ? [base stringByAppendingPathExtension:@"script"] : [base stringByAppendingPathExtension:@"ai"];
-    return @[ path, other ];
-}
-
 - (void)pathDidChange:(NSString *)path {
     [_scripts removeObjectForKey:path.lowercaseString];
     // what a world found may have changed with it: its scripts, sounds, models, maps
     [_worlds removeAllObjects];
-    NSString *lower = path.lowercaseString;
-    if ([lower hasPrefix:@"sound/scripts/"]) _soundScripts = nil;
-    if ([lower hasSuffix:@".bsp"]) [_maps removeObjectForKey:lower];
+    if ([UDWolfSoundScripts isSoundScriptPath:path]) _soundScripts = nil;
+    if ([UDWolfMap isMapPath:path]) [_maps removeObjectForKey:path.lowercaseString];
     if (![self readsPath:path]) return;
     UDWolfScript *script = [self openTextOfDocument:[[self class] URIForPath:path]] ? [self scriptOfPath:path] : nil;
     [self publishProblems:script ? [self problemsOfScript:script path:path] : @[] ofPath:path
@@ -212,7 +117,7 @@ static BOOL UDIsSpace(unichar c) {
     NSString *key = (mapPath ?: path).lowercaseString;
     UDWolfScriptWorld *world = _worlds[key];
     if (world) return world;
-    NSString *aiPath = mapPath ? [mapPath.stringByDeletingPathExtension stringByAppendingPathExtension:@"ai"] : nil;
+    NSString *aiPath = mapPath ? [UDWolfMap AIScriptPathOfMapPath:mapPath] : nil;
     world = [[UDWolfScriptWorld alloc] initWithFiles:self.fileSystem ? self : nil
                                                  map:mapPath ? [self mapOfPath:mapPath] : nil
                                         soundScripts:self.soundScripts
@@ -231,32 +136,11 @@ static BOOL UDIsSpace(unichar c) {
                                character:[start[@"character"] integerValue] length:(NSInteger)token.text.length];
 }
 
-/// The word (a run of what is not white space) at @a index: its range.
-static NSRange UDWordRangeAt(NSString *text, NSUInteger index) {
-    NSUInteger from = index, to = index;
-    while (from > 0 && !UDIsSpace([text characterAtIndex:from - 1])) from--;
-    while (to < text.length && !UDIsSpace([text characterAtIndex:to])) to++;
-    return NSMakeRange(from, to - from);
-}
-
 #pragma mark - Requests
-
-/// The action whose params the place is in, nil for none.
-static UDWolfScriptWord *UDActionOfPlace(UDWolfScriptPlace *place, UDWolfScriptLanguage *language) {
-    if (place.inStringOrComment || place.depth != 2 || place.lineWords.count == 0
-        || [place.opener caseInsensitiveCompare:@"attributes"] == NSOrderedSame) return nil;
-    return [language actionNamed:place.lineWords[0]];
-}
 
 /// The UTF-8 offset of @a index in @a text: where a token of a script read from it is.
 static NSUInteger UDByteOfIndex(NSString *text, NSUInteger index) {
     return [[text substringToIndex:MIN(index, text.length)] lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
-}
-
-/// @a word without the quotes the parser takes away.
-static NSString *UDUnquoted(NSString *word) {
-    if (word.length >= 2 && [word hasPrefix:@"\""] && [word hasSuffix:@"\""]) return [word substringWithRange:NSMakeRange(1, word.length - 2)];
-    return word;
 }
 
 /// A completion item, once for its label: @a label put in @a range.
@@ -270,36 +154,32 @@ static void UDAddName(NSMutableArray *items, NSMutableSet<NSString *> *seen, NSD
     [items addObject:item];
 }
 
-/// The names under @a directory with @a extension: their paths' last parts, without the extension.
-- (NSArray<NSString *> *)namesInDirectory:(NSString *)directory extension:(NSString *)extension {
-    NSMutableArray<NSString *> *names = [NSMutableArray array];
-    for (NSString *file in [self pathsInDirectory:directory extension:extension]) {
-        [names addObject:file.lastPathComponent.stringByDeletingPathExtension];
-    }
-    return names;
-}
-
 /// What @a param can be, as completion items: its words, then the names of what it names.
 - (void)addNamesOfParam:(UDWolfScriptParam *)param previous:(NSString *)previous block:(NSString *)block
                   world:(UDWolfScriptWorld *)world language:(UDWolfScriptLanguage *)language
                      to:(NSMutableArray *)items seen:(NSMutableSet<NSString *> *)seen range:(NSDictionary *)range {
     for (NSString *word in param.words) UDAddName(items, seen, range, word, UDCompletionEnumMember, param.name);
-    UDWolfScriptParamKind kind = param.kind;
-    BOOL targetnames = kind == UDWolfScriptParamMarker || kind == UDWolfScriptParamTarget || kind == UDWolfScriptParamAttached;
-    BOOL casts = kind == UDWolfScriptParamCast || kind == UDWolfScriptParamTarget || kind == UDWolfScriptParamScripted;
-    BOOL scriptnames = kind == UDWolfScriptParamScripted || kind == UDWolfScriptParamAttached;
-    if (casts) {
+    if (param.namesCharacter) {
         for (NSString *name in world.castNames ?: @[]) UDAddName(items, seen, range, name, UDCompletionClass, @"AI character");
     }
-    for (UDWolfMapEntity *entity in world.map.entities) {
-        NSString *targetname = targetnames ? [entity valueOfField:@"targetname"] : nil;
-        if (targetname && (param.classname == nil || [entity.classname isEqualToString:param.classname])) {
-            UDAddName(items, seen, range, targetname, UDCompletionVariable, entity.classname);
+    NSArray<NSString *> *fields = param.entityFields;
+    if (fields.count > 0) {
+        for (UDWolfMapEntity *entity in world.map.entities) {
+            if (param.classname != nil && ![entity.classname isEqualToString:param.classname]) continue;
+            for (NSString *field in fields) {
+                NSString *name = [entity valueOfField:field];
+                if (name) UDAddName(items, seen, range, name, UDCompletionVariable, entity.classname);
+            }
         }
-        NSString *scriptname = scriptnames ? [entity valueOfField:@"scriptname"] : nil;
-        if (scriptname) UDAddName(items, seen, range, scriptname, UDCompletionVariable, entity.classname);
     }
-    switch (kind) {
+    if (param.filesFolder) {
+        for (NSString *extension in param.filesExtensions) {
+            for (NSString *file in [self pathsInDirectory:param.filesFolder extension:extension]) {
+                UDAddName(items, seen, range, [param valueOfFile:file], UDCompletionFile, nil);
+            }
+        }
+    }
+    switch (param.kind) {
         case UDWolfScriptParamItem:
             for (UDWolfItem *item in language.items) UDAddName(items, seen, range, item.classname, UDCompletionValue, item.pickupName);
             break;
@@ -307,19 +187,6 @@ static void UDAddName(NSMutableArray *items, NSMutableSet<NSString *> *seen, NSD
             for (UDWolfSoundScript *sound in world.soundScripts.sounds) {
                 UDAddName(items, seen, range, sound.name, UDCompletionValue, [sound.files componentsJoinedByString:@", "]);
             }
-            break;
-        case UDWolfScriptParamMusic:
-            for (NSString *file in [self pathsInDirectory:@"sound/music" extension:@""]) UDAddName(items, seen, range, file, UDCompletionFile, nil);
-            break;
-        case UDWolfScriptParamCamera:
-            for (NSString *name in [self namesInDirectory:@"cameras" extension:@".camera"]) UDAddName(items, seen, range, name, UDCompletionFile, nil);
-            break;
-        case UDWolfScriptParamMap:
-            for (NSString *name in [self namesInDirectory:@"maps" extension:@".bsp"]) UDAddName(items, seen, range, name, UDCompletionFile, nil);
-            break;
-        case UDWolfScriptParamScriptFile:
-            for (NSString *name in [self namesInDirectory:@"maps" extension:@".ai"]) UDAddName(items, seen, range, name, UDCompletionFile, nil);
-            for (NSString *name in [self namesInDirectory:@"maps" extension:@".script"]) UDAddName(items, seen, range, name, UDCompletionFile, nil);
             break;
         case UDWolfScriptParamAnimation: {
             NSString *model = block ? [world modelOfCast:block language:language] : nil;
@@ -360,23 +227,17 @@ static void UDAddName(NSMutableArray *items, NSMutableSet<NSString *> *seen, NSD
         }
         case UDWolfScriptParamAnimation: {
             NSString *model = block ? [world modelOfCast:block language:language] : nil;
-            if (model) [lines addObject:[NSString stringWithFormat:@"%@'s model: %@ (models/players/%@/wolfanim.cfg)", block, model, model]];
+            if (model) [lines addObject:[NSString stringWithFormat:@"%@'s model: %@ (%@)", block, model, [UDWolfAnimationConfig pathOfModel:model]]];
             break;
         }
         default:
             break;
     }
-    if (param.kind == UDWolfScriptParamCast || param.kind == UDWolfScriptParamTarget || param.kind == UDWolfScriptParamScripted) {
-        if ([world.castNames containsObject:value]) {
-            NSString *model = [world modelOfCast:value language:language];
-            [lines addObject:model ? [NSString stringWithFormat:@"An AI character, model %@.", model] : @"An AI character."];
-        }
+    if (param.namesCharacter && [world.castNames containsObject:value]) {
+        NSString *model = [world modelOfCast:value language:language];
+        [lines addObject:model ? [NSString stringWithFormat:@"An AI character, model %@.", model] : @"An AI character."];
     }
-    for (NSString *field in @[ @"targetname", @"scriptname" ]) {
-        BOOL names = [field isEqualToString:@"targetname"]
-            ? (param.kind == UDWolfScriptParamMarker || param.kind == UDWolfScriptParamTarget || param.kind == UDWolfScriptParamAttached)
-            : (param.kind == UDWolfScriptParamScripted || param.kind == UDWolfScriptParamAttached);
-        if (!names) continue;
+    for (NSString *field in param.entityFields) {
         for (UDWolfMapEntity *entity in [world.map entitiesWithField:field named:value]) {
             NSString *origin = [entity valueOfField:@"origin"];
             [lines addObject:[NSString stringWithFormat:@"A %@'s %@%@.", entity.classname, field,
@@ -398,16 +259,32 @@ static NSDictionary *UDNameItem(NSString *name, NSInteger kind) {
     return @{ @"label": name, @"kind": @(kind) };
 }
 
-- (id)completion:(NSDictionary *)params {
+/// The script text of @a params' document, its path, its language, and the
+/// byte its position is at; nil where it is no script.
+- (NSData *)scriptTextOfParams:(NSDictionary *)params path:(NSString **)path language:(UDWolfScriptLanguage **)language
+                          byte:(NSUInteger *)byte {
     NSString *uri = nil;
     NSUInteger index = 0;
     NSString *text = [self textOfPositionParams:params uri:&uri index:&index];
-    NSString *path = [[self class] pathForURI:uri];
-    UDWolfScriptLanguage *language = path ? [UDWolfScriptLanguage languageOfPath:path] : nil;
-    if (text == nil || language == nil) return [NSNull null];
-    UDWolfScriptPlace *place = [UDWolfScriptPlace placeAt:index inText:text];
+    NSString *read = [[self class] pathForURI:uri];
+    UDWolfScriptLanguage *of = read ? [UDWolfScriptLanguage languageOfPath:read] : nil;
+    if (text == nil || of == nil) return nil;
+    *path = read;
+    *language = of;
+    *byte = UDByteOfIndex(text, index);
+    return [text dataUsingEncoding:NSUTF8StringEncoding];
+}
+
+- (id)completion:(NSDictionary *)params {
+    NSString *path = nil;
+    UDWolfScriptLanguage *language = nil;
+    NSUInteger byte = 0;
+    NSData *data = [self scriptTextOfParams:params path:&path language:&language byte:&byte];
+    if (data == nil) return [NSNull null];
+    UDWolfScriptPlace *place = [UDWolfScriptPlace placeAt:byte inText:data];
 
     NSMutableArray *items = [NSMutableArray array];
+    UDWolfScriptWord *action = [place actionIn:language];
     if (place.inStringOrComment) {
         // nothing
     } else if (place.depth == 1 && place.lineWords.count == 0) {               // an event
@@ -416,16 +293,15 @@ static NSDictionary *UDNameItem(NSString *name, NSInteger kind) {
     } else if (place.depth == 1 && language.stateChangeEvent >= 0
                && [language eventNamed:place.lineWords[0]].index == language.stateChangeEvent) {
         for (NSString *state in language.states) [items addObject:UDNameItem(state, UDCompletionEnumMember)];
-    } else if (place.depth == 2 && language.kind == UDWolfScriptKindAI
-               && [place.opener caseInsensitiveCompare:@"attributes"] == NSOrderedSame) {
-        if (place.lineWords.count % 2 == 0) {
+    } else if (language.kind == UDWolfScriptKindAI && place.isInAttributes) {
+        if (place.isAtAttributeName) {
             for (NSString *attribute in language.attributes) [items addObject:UDNameItem(attribute, UDCompletionProperty)];
         }
     } else if (place.depth == 2 && place.lineWords.count == 0) {               // an action
         for (UDWolfScriptWord *word in language.actions) [items addObject:UDItem(word, UDCompletionFunction)];
     } else if (place.isInTrigger && place.lineWords.count <= 2) {              // trigger <name> <event>
         NSMutableSet<NSString *> *seen = [NSMutableSet set];
-        for (NSString *other in [self triggerPathsFromPath:path]) {
+        for (NSString *other in [UDWolfScriptLanguage triggeredScriptPathsOfPath:path]) {
             UDWolfScript *script = [self scriptOfPath:other];
             for (UDWolfScriptBlock *block in script.blocks) {
                 if (place.lineWords.count == 1) {
@@ -442,15 +318,13 @@ static NSDictionary *UDNameItem(NSString *name, NSInteger kind) {
                 }
             }
         }
-    } else if (UDActionOfPlace(place, language)) {                              // an action's params
-        UDWolfScriptWord *action = UDActionOfPlace(place, language);
-        NSArray<NSString *> *tokens = [place.lineWords subarrayWithRange:NSMakeRange(1, place.lineWords.count - 1)];
-        NSRange word = UDWordRangeAt(text, index);
-        NSUInteger start = MIN(word.location, index);
-        NSDictionary *range = @{ @"start": [[self class] positionOfIndex:start inText:text],
-                                 @"end": [[self class] positionOfIndex:index inText:text] };
+    } else if (action) {                                                        // an action's params
+        NSArray<NSString *> *tokens = place.paramTokens;
+        NSUInteger start = place.word ? MIN(place.wordRange.location, byte) : byte;
+        NSDictionary *range = @{ @"start": [[self class] positionOfByte:start inData:data],
+                                 @"end": [[self class] positionOfByte:byte inData:data] };
         UDWolfScript *script = [self scriptOfPath:path];
-        NSString *block = [script blockAt:UDByteOfIndex(text, index)].name.text;
+        NSString *block = [script blockAt:byte].name.text;
         UDWolfScriptWorld *world = [self worldOfPath:path];
         NSMutableSet<NSString *> *seen = [NSMutableSet set];
         for (UDWolfScriptParam *param in [action paramsAfterTokens:tokens]) {
@@ -462,22 +336,18 @@ static NSDictionary *UDNameItem(NSString *name, NSInteger kind) {
 }
 
 - (id)hover:(NSDictionary *)params {
-    NSString *uri = nil;
-    NSUInteger index = 0;
-    NSString *text = [self textOfPositionParams:params uri:&uri index:&index];
-    NSString *path = [[self class] pathForURI:uri];
-    UDWolfScriptLanguage *language = path ? [UDWolfScriptLanguage languageOfPath:path] : nil;
-    if (text == nil || language == nil) return [NSNull null];
-    NSRange range = UDWordRangeAt(text, index);
-    if (range.length == 0) return [NSNull null];
-    UDWolfScriptPlace *place = [UDWolfScriptPlace placeAt:range.location inText:text];
-    if (place.inStringOrComment) return [NSNull null];
-    if (place.lineWords.count > 0) return [self hoverOnParam:UDUnquoted([text substringWithRange:range]) place:place
-                                                        text:text index:index path:path language:language];
+    NSString *path = nil;
+    UDWolfScriptLanguage *language = nil;
+    NSUInteger byte = 0;
+    NSData *data = [self scriptTextOfParams:params path:&path language:&language byte:&byte];
+    if (data == nil) return [NSNull null];
+    UDWolfScriptPlace *place = [UDWolfScriptPlace placeOfWordAt:byte inText:data];
+    if (place.word == nil || place.inStringOrComment) return [NSNull null];
+    if (place.lineWords.count > 0) return [self hoverOnParamAt:place byte:byte path:path language:language];
 
-    NSString *name = [text substringWithRange:range];
+    NSString *name = place.word;
     UDWolfScriptWord *word = place.depth == 1 ? [language eventNamed:name]
-        : place.depth == 2 && [place.opener caseInsensitiveCompare:@"attributes"] != NSOrderedSame ? [language actionNamed:name]
+        : place.depth == 2 && !place.isInAttributes ? [language actionNamed:name]
         : nil;
     if (word == nil) return [NSNull null];
     NSString *value = word.syntax.length > 0 ? word.syntax : word.name;
@@ -485,21 +355,18 @@ static NSDictionary *UDNameItem(NSString *name, NSInteger kind) {
     return @{ @"contents": @{ @"kind": @"plaintext", @"value": value } };
 }
 
-/// The param @a word is of its action's: what it is, what it can be, what it names.
-- (id)hoverOnParam:(NSString *)word place:(UDWolfScriptPlace *)place text:(NSString *)text index:(NSUInteger)index
-              path:(NSString *)path language:(UDWolfScriptLanguage *)language {
-    UDWolfScriptWord *action = UDActionOfPlace(place, language);
-    if (action == nil) return [NSNull null];
-    NSMutableArray<NSString *> *tokens = [[place.lineWords subarrayWithRange:NSMakeRange(1, place.lineWords.count - 1)] mutableCopy];
-    [tokens addObject:word];
-    UDWolfScriptParam *param = [action paramsOfTokens:tokens].lastObject;
-    if (param == (id)[NSNull null]) return [NSNull null];
+/// The param @a place's word is of its action's: what it is, what it can be, what it names.
+- (id)hoverOnParamAt:(UDWolfScriptPlace *)place byte:(NSUInteger)byte path:(NSString *)path
+            language:(UDWolfScriptLanguage *)language {
+    UDWolfScriptWord *action = [place actionIn:language];
+    UDWolfScriptParam *param = [place paramOfWordIn:language];
+    if (action == nil || param == nil) return [NSNull null];
+    NSString *word = place.word;
     NSMutableArray<NSString *> *lines = [NSMutableArray array];
     [lines addObject:[NSString stringWithFormat:@"%@ %@: %@%@", action.name, param.description, param.kindDescription,
                       param.words.count ? [NSString stringWithFormat:@" (or %@)", [param.words componentsJoinedByString:@", "]] : @""]];
     if (param.summary.length) [lines addObject:param.summary];
-    UDWolfScript *script = [self scriptOfPath:path];
-    NSString *block = [script blockAt:UDByteOfIndex(text, index)].name.text;
+    NSString *block = [[self scriptOfPath:path] blockAt:byte].name.text;
     NSString *what = [param hasWord:word] ? nil
         : [self describeValue:word param:param block:block world:[self worldOfPath:path] language:language];
     if (what) [lines addObject:what];
@@ -509,23 +376,21 @@ static NSDictionary *UDNameItem(NSString *name, NSInteger kind) {
 /// "trigger <name> <event>": the block of that name, in the map's .ai and
 /// .script; on its event, that block's "trigger <event>".
 - (id)definition:(NSDictionary *)params {
-    NSString *uri = nil;
-    NSUInteger index = 0;
-    NSString *text = [self textOfPositionParams:params uri:&uri index:&index];
-    NSString *path = [[self class] pathForURI:uri];
-    if (text == nil || path == nil || ![self readsPath:path]) return [NSNull null];
-    NSRange range = UDWordRangeAt(text, index);
-    if (range.length == 0) return [NSNull null];
-    UDWolfScriptPlace *place = [UDWolfScriptPlace placeAt:range.location inText:text];
-    if (place.inStringOrComment) return [NSNull null];
+    NSString *path = nil;
+    UDWolfScriptLanguage *language = nil;
+    NSUInteger byte = 0;
+    NSData *data = [self scriptTextOfParams:params path:&path language:&language byte:&byte];
+    if (data == nil) return [NSNull null];
+    UDWolfScriptPlace *place = [UDWolfScriptPlace placeOfWordAt:byte inText:data];
+    if (place.word == nil || place.inStringOrComment) return [NSNull null];
     if (!place.isInTrigger || place.lineWords.count > 2) {
-        return [self definitionOfParam:UDUnquoted([text substringWithRange:range]) place:place text:text index:index path:path];
+        return [self definitionOfParamAt:place byte:byte path:path language:language];
     }
 
-    NSString *word = [text substringWithRange:range];
+    NSString *word = place.word;
     NSString *name = place.lineWords.count == 1 ? word : place.lineWords[1];
     NSMutableArray *locations = [NSMutableArray array];
-    for (NSString *other in [self triggerPathsFromPath:path]) {
+    for (NSString *other in [UDWolfScriptLanguage triggeredScriptPathsOfPath:path]) {
         UDWolfScript *script = [self scriptOfPath:other];
         UDWolfScriptBlock *block = [script blockNamed:name];
         if (block == nil) continue;
@@ -545,90 +410,51 @@ static NSDictionary *UDNameItem(NSString *name, NSInteger kind) {
     return [[self class] locationWithURI:[[self class] URIForPath:path] line:0 character:0 length:0];
 }
 
-/// Where what @a word (a param of the line's action) names is: a character's
-/// or an entity's block, a sound script's sound, an animation's line in its
-/// model's wolfanim.cfg, a file.
-- (id)definitionOfParam:(NSString *)word place:(UDWolfScriptPlace *)place text:(NSString *)text index:(NSUInteger)index
-                   path:(NSString *)path {
-    UDWolfScriptLanguage *language = [UDWolfScriptLanguage languageOfPath:path];
-    UDWolfScriptWord *action = UDActionOfPlace(place, language);
-    if (action == nil || place.lineWords.count == 0) return [NSNull null];
-    NSMutableArray<NSString *> *tokens = [[place.lineWords subarrayWithRange:NSMakeRange(1, place.lineWords.count - 1)] mutableCopy];
-    [tokens addObject:word];
-    UDWolfScriptParam *param = [action paramsOfTokens:tokens].lastObject;
-    if (param == (id)[NSNull null] || [param hasWord:word]) return [NSNull null];
+/// A location of @a length at byte @a location of the file @a path.
+- (NSDictionary *)locationOfByte:(NSUInteger)location length:(NSUInteger)length inFile:(NSString *)path data:(NSData *)data {
+    NSDictionary *start = [[self class] positionOfByte:location inData:data];
+    return [[self class] locationWithURI:[[self class] URIForPath:path] line:[start[@"line"] integerValue]
+                               character:[start[@"character"] integerValue] length:(NSInteger)length];
+}
+
+/// Where what @a place's word (a param of the line's action) names is: a
+/// character's or an entity's block, a sound script's sound, an animation
+/// in its model's wolfanim.cfg, a file.
+- (id)definitionOfParamAt:(UDWolfScriptPlace *)place byte:(NSUInteger)byte path:(NSString *)path
+                 language:(UDWolfScriptLanguage *)language {
+    UDWolfScriptParam *param = [place paramOfWordIn:language];
+    NSString *word = place.word;
+    if (param == nil || [param hasWord:word]) return [NSNull null];
     UDWolfScriptWorld *world = [self worldOfPath:path];
     NSMutableArray *locations = [NSMutableArray array];
-    switch (param.kind) {
-        case UDWolfScriptParamCast:
-        case UDWolfScriptParamTarget:
-        case UDWolfScriptParamScripted:
-        case UDWolfScriptParamAttached:
-            // the block the game runs for that character or entity, in the map's .ai or .script
-            for (NSString *other in [self triggerPathsFromPath:path]) {
-                UDWolfScriptBlock *block = [[self scriptOfPath:other] blockNamed:word];
-                if (block) [locations addObject:[self locationOfToken:block.name inPath:other]];
-            }
-            break;
-        case UDWolfScriptParamSound: {
-            if ([UDWolfSoundScripts nameIsFile:word]) {
-                NSDictionary *file = [self locationOfFile:word];
-                if (file) [locations addObject:file];
-                break;
-            }
-            UDWolfSoundScript *sound = [world.soundScripts soundNamed:word];
-            NSData *data = sound ? [self wolfContentsOfFile:sound.path] : nil;
-            if (data) {
-                NSDictionary *start = [[self class] positionOfByte:sound.location inData:data];
-                [locations addObject:[[self class] locationWithURI:[[self class] URIForPath:sound.path] line:[start[@"line"] integerValue]
-                                                         character:[start[@"character"] integerValue] length:(NSInteger)sound.name.length]];
-            }
+    if (param.namesBlock) {
+        // the block the game runs for that character or entity, in the map's .ai or .script
+        for (NSString *other in [UDWolfScriptLanguage triggeredScriptPathsOfPath:path]) {
+            UDWolfScriptBlock *block = [[self scriptOfPath:other] blockNamed:word];
+            if (block) [locations addObject:[self locationOfToken:block.name inPath:other]];
+        }
+        return locations;
+    }
+    // the file the game looks for: the first there is
+    for (NSString *file in [param pathsOfValue:word]) {
+        NSDictionary *location = [self locationOfFile:file];
+        if (location) {
+            [locations addObject:location];
             break;
         }
-        case UDWolfScriptParamAnimation: {
-            NSString *block = [[self scriptOfPath:path] blockAt:UDByteOfIndex(text, index)].name.text;
-            NSString *model = block ? [world modelOfCast:block language:language] : nil;
-            NSString *cfg = model ? [NSString stringWithFormat:@"models/players/%@/wolfanim.cfg", model] : nil;
-            NSString *config = cfg ? [[NSString alloc] initWithData:[self wolfContentsOfFile:cfg] ?: [NSData data] encoding:NSISOLatin1StringEncoding] : nil;
-            NSInteger found = -1, line = 0;
-            for (NSString *one in [config componentsSeparatedByString:@"\n"]) {
-                NSString *first = [[one stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet]
-                                   componentsSeparatedByCharactersInSet:NSCharacterSet.whitespaceCharacterSet].firstObject;
-                if ([first caseInsensitiveCompare:word] == NSOrderedSame) {
-                    found = line;
-                    break;
-                }
-                line++;
-            }
-            if (found >= 0) {
-                [locations addObject:[[self class] locationWithURI:[[self class] URIForPath:cfg] line:found character:0 length:(NSInteger)word.length]];
-            }
-            break;
-        }
-        case UDWolfScriptParamMusic: {
-            NSDictionary *file = word.pathExtension.length ? [self locationOfFile:word]
-                : [self locationOfFile:[word stringByAppendingString:@".wav"]] ?: [self locationOfFile:[word stringByAppendingString:@".ogg"]];
-            if (file) [locations addObject:file];
-            break;
-        }
-        case UDWolfScriptParamCamera: {
-            NSDictionary *file = [self locationOfFile:[NSString stringWithFormat:@"cameras/%@.camera", word.stringByDeletingPathExtension]];
-            if (file) [locations addObject:file];
-            break;
-        }
-        case UDWolfScriptParamMap: {
-            NSDictionary *file = [self locationOfFile:[NSString stringWithFormat:@"maps/%@.bsp", word]];
-            if (file) [locations addObject:file];
-            break;
-        }
-        case UDWolfScriptParamScriptFile: {
-            NSString *extension = [action.name isEqualToString:@"aiscriptname"] ? @"ai" : @"script";
-            NSDictionary *file = [self locationOfFile:[NSString stringWithFormat:@"maps/%@.%@", word, extension]];
-            if (file) [locations addObject:file];
-            break;
-        }
-        default:
-            break;
+    }
+    if (param.kind == UDWolfScriptParamSound && ![UDWolfSoundScripts nameIsFile:word]) {
+        UDWolfSoundScript *sound = [world.soundScripts soundNamed:word];
+        NSData *data = sound ? [self wolfContentsOfFile:sound.path] : nil;
+        if (data) [locations addObject:[self locationOfByte:sound.location length:sound.name.length inFile:sound.path data:data]];
+    } else if (param.kind == UDWolfScriptParamAnimation) {
+        NSString *block = [[self scriptOfPath:path] blockAt:byte].name.text;
+        NSString *model = block ? [world modelOfCast:block language:language] : nil;
+        UDWolfAnimationConfig *config = model ? [world animationsOfModel:model] : nil;
+        NSUInteger location = config ? [config locationOfAnimationNamed:word] : NSNotFound;
+        NSString *cfg = model ? [UDWolfAnimationConfig pathOfModel:model] : nil;
+        NSData *data = location != NSNotFound ? [self wolfContentsOfFile:cfg] : nil;
+        if (data) [locations addObject:[self locationOfByte:location length:word.length inFile:cfg data:data]];
     }
     return locations;
 }

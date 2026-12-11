@@ -34,6 +34,104 @@ NSNotificationName const UDWorkspaceToolSettingsDidChangeNotification = @"UDWork
     return self;
 }
 
+#pragma mark - A project's workspace
+
+static NSError *UDWorkspaceError(NSInteger code, NSString *message, NSString *suggestion) {
+    NSMutableDictionary *info = [NSMutableDictionary dictionaryWithObject:message forKey:NSLocalizedDescriptionKey];
+    if (suggestion) info[NSLocalizedRecoverySuggestionErrorKey] = suggestion;
+    return [NSError errorWithDomain:@"UDGameWorkspace" code:code userInfo:info];
+}
+
++ (instancetype)workspaceWithSettings:(NSDictionary *)settings inFolder:(NSString *)folder {
+    NSMutableDictionary *withFolder = [settings mutableCopy];
+    if (folder) withFolder[@"profileFolder"] = folder;
+    NSString *basePath = [settings[@"fs_basepath"] isKindOfClass:[NSString class]] ? settings[@"fs_basepath"] : @"";
+    return [[self alloc] initWithDictionary:withFolder rootDirectory:basePath];
+}
+
++ (NSString *)settingsPathInFolder:(NSString *)folder {
+    NSArray *names = [[[NSFileManager defaultManager] contentsOfDirectoryAtPath:folder error:NULL]
+                         sortedArrayUsingSelector:@selector(compare:)];
+    for (NSString *name in names) {
+        if ([name.pathExtension isEqualToString:@"qworkspace"]) return [folder stringByAppendingPathComponent:name];
+    }
+    return nil;
+}
+
++ (NSDictionary *)settingsInFolder:(NSString *)folder error:(NSError **)error {
+    NSString *path = [self settingsPathInFolder:folder];
+    if (path == nil) {
+        if (error) *error = UDWorkspaceError(2, @"The folder has no .qworkspace.", nil);
+        return nil;
+    }
+    NSError *failure = nil;
+    NSData *data = [NSData dataWithContentsOfFile:path options:0 error:&failure];
+    id settings = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:&failure] : nil;
+    if (![settings isKindOfClass:[NSDictionary class]]) {
+        if (error) *error = failure ?: UDWorkspaceError(3, @"Its .qworkspace isn't a Quarry workspace's settings.", nil);
+        return nil;
+    }
+    return settings;
+}
+
++ (instancetype)workspaceInFolder:(NSString *)folder error:(NSError **)error {
+    NSDictionary *settings = [self settingsInFolder:folder error:error];
+    return settings ? [self workspaceWithSettings:settings inFolder:folder] : nil;
+}
+
++ (BOOL)writeNewSettings:(NSDictionary *)settings inFolder:(NSString *)folder error:(NSError **)error {
+    if ([self settingsPathInFolder:folder] != nil) {
+        if (error) *error = UDWorkspaceError(4, @"The folder has a Quarry workspace already.", nil);
+        return NO;
+    }
+    NSData *data = [NSJSONSerialization dataWithJSONObject:settings options:NSJSONWritingPrettyPrinted error:error];
+    NSString *path = [folder stringByAppendingPathComponent:[folder.lastPathComponent stringByAppendingPathExtension:@"qworkspace"]];
+    return data && [data writeToFile:path options:NSDataWritingAtomic error:error];
+}
+
+- (NSDictionary *)dictionaryRepresentationForTools {
+    NSMutableDictionary *dictionary = [self.dictionaryRepresentation mutableCopy];
+    if (self.profileFolder) dictionary[@"profileFolder"] = self.profileFolder;
+    return dictionary;
+}
+
+/// The game's own folder (BASEGAME): gamedir, or the profile's when it is empty.
+- (NSString *)_gameDirectory {
+    return self.gamedir.length > 0 ? self.gamedir : self.profile.defaultGameDirectory ?: @"";
+}
+
+- (BOOL)validateSettings:(NSError **)error {
+    NSString *basepath = self.fs_basepath;
+    NSString *game = self.fs_game;
+    NSFileManager *files = [NSFileManager defaultManager];
+    if (self.profileError != nil) {
+        if (error) *error = UDWorkspaceError(5, @"The game profile does not load.", self.profileError.localizedDescription);
+        return NO;
+    }
+    if (basepath.length == 0) {
+        if (error) *error = UDWorkspaceError(6, @"Game folder required", @"Please select the game's installation directory.");
+        return NO;
+    }
+    if (game.length == 0) {
+        if (error) *error = UDWorkspaceError(7, @"Mod folder required",
+                                             [NSString stringWithFormat:@"Please select the mod directory (e.g. %@).", [self _gameDirectory]]);
+        return NO;
+    }
+    NSString *gamedir = [self _gameDirectory];
+    if (![files fileExistsAtPath:[basepath stringByAppendingPathComponent:gamedir]]) {
+        if (error) *error = UDWorkspaceError(8, [NSString stringWithFormat:@"The selected folder should contain at least the '%@' directory.", gamedir],
+                                             @"Please select the game's installation directory.");
+        return NO;
+    }
+    if (![game isEqualToString:gamedir] && ![files fileExistsAtPath:[basepath stringByAppendingPathComponent:game]]) {
+        if (error) *error = UDWorkspaceError(9, @"The selected folder should contain the mod directory.", @"Please select the mod directory.");
+        return NO;
+    }
+    return YES;
+}
+
+#pragma mark - The tools' settings
+
 - (nullable NSDictionary *)settingsForTool:(NSString *)tool {
     return _toolSettings[tool];
 }
@@ -266,7 +364,8 @@ NSNotificationName const UDWorkspaceToolSettingsDidChangeNotification = @"UDWork
     for (NSString *game in @[self.fs_game ?: @"", self.fs_game_base ?: @""]) {
         if (game.length > 0 && ![games containsObject:game]) [games addObject:game];
     }
-    if (![games containsObject:@"base"]) [games addObject:@"base"];
+    NSString *gamedir = [self _gameDirectory];
+    if (gamedir.length > 0 && ![games containsObject:gamedir]) [games addObject:gamedir];
     NSMutableArray<NSString *> *folders = [NSMutableArray array];
     for (NSString *base in @[self.fs_savepath ?: @"", self.fs_basepath ?: @"", self.fs_cdpath ?: @""]) {
         if (base.length == 0) continue;

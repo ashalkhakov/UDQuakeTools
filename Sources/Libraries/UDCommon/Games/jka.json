@@ -2,6 +2,7 @@
     "name": "Jedi Academy",
     "engine": "jka",
     "fileSystem": { "gamedir": "base", "pakFileExtension": "pk3" },
+    "detect": { "pakPrefixes": [ "assets" ] },
     "declTypes": [
         { "type": "shader", "format": "jka" }
     ],
@@ -27,5 +28,14 @@
         { "extension": ".efx", "format": "jka.efx", "list": false },
         { "format": "jka.extdata", "list": false },
         { "extension": ".ibi", "format": "jka.ibi", "list": false }
-    ]
+    ],
+    "assets": {
+        "image": { "folders": [ "textures", "models", "gfx", "guis", "lights", "particles", "env", "fonts" ],
+                   "extensions": [ ".tga", ".dds", ".jpg", ".png" ] },
+        "model": { "folders": [ "models" ], "extensions": [ ".lwo", ".ase", ".ma", ".flt", ".md5mesh", ".md3", ".glm" ] },
+        "sound": { "folders": [ "sound" ], "extensions": [ ".wav", ".ogg", ".mp3" ] },
+        "video": { "folders": [ "video" ], "extensions": [ ".roq" ] },
+        "gui": { "folders": [ "guis" ], "extensions": [ ".gui" ] },
+        "program": { "folders": [ "glprogs" ], "extensions": [ ".vfp", ".vp", ".fp" ] }
+    }
 }

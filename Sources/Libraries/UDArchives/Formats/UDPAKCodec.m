@@ -59,6 +59,18 @@ static NSData *UDReadAllContent(id<UDContentSource> source, NSError **error) {
     return @"com.udquake.pak";
 }
 
+- (NSString *)displayName {
+    return @"Quake PAK Archive";
+}
+
+- (NSString *)fileExtension {
+    return @"pak";
+}
+
+- (NSArray<NSString *> *)typeNames {
+    return @[ self.formatIdentifier, self.displayName ];
+}
+
 - (BOOL)canReadURL:(NSURL *)url {
     if (!url) {
         return NO;

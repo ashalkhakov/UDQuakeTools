@@ -2,6 +2,7 @@
     "name": "Doom 3",
     "engine": "doom3",
     "fileSystem": { "gamedir": "base", "pakFileExtension": "pk4" },
+    "detect": { "gamedirs": [ "d3xp" ] },
     "declTypes": [
         { "type": "table", "format": "doom3" },
         { "type": "material", "format": "doom3" },
@@ -34,5 +35,14 @@
         { "folder": "guis", "extension": ".gui", "format": "doom3.gui" },
         { "extension": ".script", "format": "doom3.script", "list": false },
         { "extension": ".gui", "format": "doom3.gui", "list": false }
-    ]
+    ],
+    "assets": {
+        "image": { "folders": [ "textures", "models", "gfx", "guis", "lights", "particles", "env", "fonts" ],
+                   "extensions": [ ".tga", ".dds", ".jpg", ".png" ] },
+        "model": { "folders": [ "models" ], "extensions": [ ".lwo", ".ase", ".ma", ".flt", ".md5mesh", ".md3", ".glm" ] },
+        "sound": { "folders": [ "sound" ], "extensions": [ ".wav", ".ogg", ".mp3" ] },
+        "video": { "folders": [ "video" ], "extensions": [ ".roq" ] },
+        "gui": { "folders": [ "guis" ], "extensions": [ ".gui" ] },
+        "program": { "folders": [ "glprogs" ], "extensions": [ ".vfp", ".vp", ".fp" ] }
+    }
 }

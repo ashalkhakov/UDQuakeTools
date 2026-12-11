@@ -75,16 +75,6 @@ enum { UDCompletionProperty = 10, UDCompletionValue = 12, UDCompletionFile = 17,
     return [[self textOfPath:path] dataUsingEncoding:NSUTF8StringEncoding];
 }
 
-/// The effect files @a name leads to (each game's), as either game looks.
-static NSArray<NSString *> *UDPathsOfEffect(NSString *name) {
-    NSMutableArray<NSString *> *paths = [NSMutableArray array];
-    for (UDEffectDialect *dialect in [UDEffectDialect allDialects]) {
-        NSString *path = [dialect pathOfEffectNamed:name];
-        if (![paths containsObject:path]) [paths addObject:path];
-    }
-    return paths;
-}
-
 #pragma mark - Places
 
 /// The source of @a params' document and the place its position is at.
@@ -110,14 +100,9 @@ static NSArray<NSString *> *UDPathsOfEffect(NSString *name) {
 /// A key's syntax and what it does, and which game alone reads it.
 static NSString *UDKeyDocumentation(UDExtKey *key) {
     NSString *summary = key.summary.length ? key.summary : @"";
-    if (key.games == UDExtGameSinglePlayer) summary = [summary stringByAppendingString:@"\n\nSingle player only."];
-    else if (key.games == UDExtGameMultiplayer) summary = [summary stringByAppendingString:@"\n\nMultiplayer only."];
+    NSString *note = [key gameNoteAmong:UDExtGameBoth];
+    if (note) summary = [NSString stringWithFormat:@"%@\n\n%@", summary, note];
     return [summary stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-}
-
-/// Whether a value of @a kind is a list, its names between '|'s.
-static BOOL UDIsList(UDExtValueKind kind) {
-    return kind == UDExtValueNameList || kind == UDExtValueForcePowerLevels || kind == UDExtValueSkins;
 }
 
 #pragma mark - Requests
@@ -135,7 +120,7 @@ static BOOL UDIsList(UDExtValueKind kind) {
     NSUInteger cursor = [[text substringToIndex:index] lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
     NSUInteger start = MIN(place.range.location, cursor);
     const char *bytes = source.text.bytes;
-    if (place.kind == UDExtPlaceValue && UDIsList(place.valueKind)) {
+    if (place.kind == UDExtPlaceValue && [UDExtKey valueKindIsList:place.valueKind]) {
         for (NSUInteger i = start; i < cursor && i < source.text.length; i++) {
             if (bytes[i] == '|' || bytes[i] == '"') start = i + 1;
         }
@@ -154,10 +139,9 @@ static BOOL UDIsList(UDExtValueKind kind) {
         return @{ @"isIncomplete": @NO, @"items": items };
     }
     if (place.valueKind == UDExtValueEffect) {
-        for (NSString *file in [self pathsInDirectory:@"effects" extension:@".efx"]) {
-            NSString *name = [file.lowercaseString hasPrefix:@"effects/"] ? [file substringFromIndex:@"effects/".length] : file;
-            name = name.stringByDeletingPathExtension;
-            if (name.length == 0) continue;
+        for (NSString *file in [self pathsInDirectory:[UDEffectDialect effectsFolder] extension:[UDEffectDialect effectFileExtension]]) {
+            NSString *name = [UDEffectDialect effectNameOfPath:file];
+            if (name == nil) continue;
             [items addObject:@{ @"label": name, @"kind": @(UDCompletionFile), @"detail": file,
                                 @"textEdit": @{ @"range": range, @"newText": name } }];
         }
@@ -194,7 +178,7 @@ static BOOL UDIsList(UDExtValueKind kind) {
         value = documentation.length ? [NSString stringWithFormat:@"%@\n\n%@", syntax, documentation] : syntax;
     } else if (place.kind == UDExtPlaceValue && place.valueKind == UDExtValueEffect && place.text.length) {
         NSMutableArray *lines = [NSMutableArray array];
-        for (NSString *file in UDPathsOfEffect(place.text)) {
+        for (NSString *file in [UDEffectDialect pathsOfEffectNamed:place.text]) {
             BOOL there = self.fileSystem == nil || [self textOfPath:file] != nil;
             [lines addObject:there ? file : [file stringByAppendingString:@" (not found)"]];
         }
@@ -229,7 +213,7 @@ static BOOL UDIsList(UDExtValueKind kind) {
     if (place == nil || place.kind != UDExtPlaceValue || place.text.length == 0) return [NSNull null];
     NSMutableArray *locations = [NSMutableArray array];
     if (place.valueKind == UDExtValueEffect) {
-        for (NSString *file in UDPathsOfEffect(place.text)) {
+        for (NSString *file in [UDEffectDialect pathsOfEffectNamed:place.text]) {
             if ([self textOfPath:file] == nil) continue;
             [locations addObject:[[self class] locationWithURI:[[self class] URIForPath:file] line:0 character:0 length:0]];
         }

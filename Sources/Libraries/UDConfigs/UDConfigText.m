@@ -105,6 +105,20 @@ NSData *UDConfigTextBytes(NSData *text) {
     return bytes;
 }
 
+BOOL UDConfigIsInteger(NSString *text) {
+    NSScanner *scanner = [NSScanner scannerWithString:text];
+    scanner.charactersToBeSkipped = nil;
+    int value;
+    return [scanner scanInt:&value] && scanner.isAtEnd;
+}
+
+BOOL UDConfigIsFloat(NSString *text) {
+    NSScanner *scanner = [NSScanner scannerWithString:text];
+    scanner.charactersToBeSkipped = nil;
+    float value;
+    return [scanner scanFloat:&value] && scanner.isAtEnd;
+}
+
 BOOL UDConfigIsWord(NSString *value) {
     NSData *bytes = UDLatin1Data(value);
     const unsigned char *c = bytes.bytes;

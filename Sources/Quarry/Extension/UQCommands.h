@@ -35,10 +35,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, strong, nullable) IBOutlet NSMenu *menu;
 @property (nonatomic, strong, nullable) IBOutlet NSMenu *folderMenu;
 
-/// @a settings (a .qworkspace's) written into the folder, as
-/// <folder's name>.qworkspace; NO and why (it has one already).
-- (BOOL)writeNewWorkspaceWithSettings:(NSDictionary *)settings error:(NSError *_Nullable *_Nullable)error;
-/// Quarry's settings for a new workspace; on OK written into the folder.
+/// Quarry's settings for a new workspace; on OK written into the folder
+/// (+[UDGameWorkspace writeNewSettings:inFolder:error:]).
 - (IBAction)newWorkspace:(nullable id)sender;
 
 /// A decl of @a typeName named @a name in @a fileName (nil: where the store

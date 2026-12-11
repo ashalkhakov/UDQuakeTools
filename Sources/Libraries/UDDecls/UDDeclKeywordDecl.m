@@ -504,7 +504,7 @@ static const void *UDStructureKey = &UDStructureKey;
 /// The game whose dialect a codec's file system's shaders are in (its profile's).
 static UDGameType UDGameOfFileSystem(id fileSystem) {
     return [fileSystem isKindOfClass:[idFileSystem class]]
-        ? [((idFileSystem *)fileSystem).settings.profile dialectOfDeclType:@"shader"] : UDGameTypeUnknown;
+        ? ((idFileSystem *)fileSystem).settings.profile.shaderDialect : UDGameTypeUnknown;
 }
 
 + (NSString *)ud_keywordLeading {
@@ -728,6 +728,17 @@ static UDGameType UDGameOfFileSystem(id fileSystem) {
     // The decl's text ends with its close brace.
     text = [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     return [text dataUsingEncoding:NSUTF8StringEncoding];
+}
+
+- (NSUInteger)ud_moveStageAtIndex:(NSUInteger)index toRow:(NSUInteger)row {
+    NSUInteger count = self.stages.count;
+    if (index >= count || row > count) return NSNotFound;
+    NSUInteger to = row > index ? row - 1 : row;
+    if (to == index) return NSNotFound;
+    for (NSUInteger at = index; at != to; at = to > at ? at + 1 : at - 1) {
+        [self ud_exchangeStageAtIndex:at withStageAtIndex:to > at ? at + 1 : at - 1];
+    }
+    return to;
 }
 
 @end

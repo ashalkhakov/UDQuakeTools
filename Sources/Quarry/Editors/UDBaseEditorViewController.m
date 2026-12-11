@@ -1,4 +1,5 @@
 #import "UDBaseEditorViewController.h"
+#import "UDTabBadge.h"
 #import "UDBaseDocument.h"
 #import "UDFileItem.h"
 #import "UDDeclItem.h"
@@ -154,6 +155,10 @@
     pane->_blue = blue;
     pane->_view = view;
     return pane;
+}
+
+- (NSImage *)badge {
+    return [NSImage ud_badgeWithLetters:_letters red:_red green:_green blue:_blue];
 }
 
 @end

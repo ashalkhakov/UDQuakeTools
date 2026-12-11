@@ -12,6 +12,7 @@
 #import "UDMenuDisplay.h"
 #import "UDMenuEditing.h"
 #import "UDMenuScripting.h"
+#import "UDMenuScriptCommands.h"
 #import "UDMenuTestFiles.h"
 
 static NSString *const UDMenuEditDefs =
@@ -247,6 +248,204 @@ static NSString *const UDMenuEditFile =
     items = [_display itemsOfEdit:edit inText:[edit applyTo:_text] menu:menu];
     XCTAssertEqual(items.firstObject.itemType, ITEM_TYPE_BUTTON, @"its type's name, the file's macro");
     XCTAssertEqualObjects(items.firstObject.itemText, @"item3");
+}
+
+#pragma mark - What the windows and the display know of their text
+
+- (void)testAWindowsKeywordsValuesAndRect {
+    UDMenu *menu = [self load];
+    UDMenuItem *a = menu.items[0];
+    XCTAssertEqualObjects(a.windowDialect, [UDMenuDialect teamArena]);
+    XCTAssertTrue([a takesKeyword:@"RECT"]);
+    XCTAssertTrue([a takesKeyword:@"cvarStrList"]);
+    XCTAssertFalse([a takesKeyword:@"onOpen"], @"a menu's");
+    XCTAssertTrue([menu takesKeyword:@"onOpen"]);
+    XCTAssertFalse([a takesKeyword:@""]);
+    XCTAssertEqualObjects([a valueOfKeyword:@"text" inText:_text], @"\"A\"");
+    XCTAssertNil([a valueOfKeyword:@"forecolor" inText:_text]);
+    XCTAssertEqualObjects(a.rectValue, @"10 10 100 20");
+    XCTAssertEqualObjects([a lastKeywordOf:(@[@"text", @"name"])], @"text", @"the one it has last");
+    XCTAssertNil([a lastKeywordOf:[UDMenuItem conditionKeywords]]);
+    XCTAssertEqualObjects(menu.scriptKeywords, [UDMenuDialect teamArena].menuScriptKeywords);
+    XCTAssertEqualObjects(a.scriptKeywords, [UDMenuDialect teamArena].itemScriptKeywords);
+    XCTAssertEqualObjects(a.typeName, @"text");
+}
+
+- (void)testAValuesWordMadeMovedAndColoured {
+    UDMenu *menu = [self load];
+    UDMenuItem *a = menu.items[0];
+    XCTAssertEqualObjects([a valueOfKeyword:@"rect" withWord:@"5" atPart:0 count:4 color:NO inText:_text], @"5 10 100 20");
+    XCTAssertEqualObjects([a valueOfKeyword:@"forecolor" withWord:@".5" atPart:1 count:4 color:YES inText:_text],
+                          @"0 .5 0 1", @"those it lacks 0, a colour's alpha 1");
+    XCTAssertNil([a valueOfKeyword:@"forecolor" withWord:@"" atPart:1 count:4 color:YES inText:_text], @"all empty: out");
+    XCTAssertEqualObjects([a valueOfKeyword:@"rect" movingPart:0 by:-15 count:4 color:NO inText:_text], @"-5 10 100 20");
+    XCTAssertEqualObjects([a valueOfKeyword:@"rect" movingPart:2 by:-200 count:4 color:NO inText:_text], @"10 10 0 20",
+                          @"a size never below 0");
+    XCTAssertEqualObjects([a valueOfColorKeyword:@"forecolor" red:1 green:0.25 blue:0.12345 inText:_text], @"1 0.25 0.123 1");
+}
+
+- (void)testSeveralWindowsRectsMoveByAsMuchAsTheFirsts {
+    UDMenu *menu = [self load];
+    UDMenuItem *a = menu.items[0], *b = menu.items[1];
+    XCTAssertEqualObjects(([UDMenuWindow valuesOfKeyword:@"rect" withWord:@"15" atPart:1 count:4 color:NO ofWindows:@[ a, b ] inText:_text]),
+                          (@[ @"10 15 100 20", @"10 45 100 20" ]), @"their places to one another kept");
+    XCTAssertEqualObjects(([UDMenuWindow valuesOfKeyword:@"rect" withWord:@"15" atPart:1 count:4 color:NO ofWindows:@[ b ] inText:_text]),
+                          (@[ @"10 15 100 20" ]), @"one: the word");
+    XCTAssertEqualObjects(([UDMenuWindow valuesOfKeyword:@"rect" withWord:@"X" atPart:1 count:4 color:NO ofWindows:@[ a, b ] inText:_text]),
+                          (@[ @"10 X 100 20", @"10 X 100 20" ]), @"no number: the word");
+    XCTAssertEqualObjects(([UDMenuWindow valuesOfKeyword:@"forecolor" withWord:@"" atPart:1 count:4 color:YES ofWindows:@[ a, b ] inText:_text]),
+                          (@[ [NSNull null], [NSNull null] ]), @"all empty: out");
+}
+
+- (void)testAColoursNumbersAndWhetherAFlagIsOn {
+    double red = -1, green = -1, blue = -1;
+    [UDMenuKeyword getRed:&red green:&green blue:&blue ofValue:@".5 1 MACRO 0.2"];
+    XCTAssertEqual(red, 0.5);
+    XCTAssertEqual(green, 1);
+    XCTAssertEqual(blue, 0, @"a macro's name: no number");
+    [UDMenuKeyword getRed:&red green:&green blue:&blue ofValue:nil];
+    XCTAssertEqual(red + green + blue, 0);
+    XCTAssertTrue([UDMenuKeyword isFlagOnInValue:@"" presence:YES], @"written");
+    XCTAssertFalse([UDMenuKeyword isFlagOnInValue:nil presence:YES]);
+    XCTAssertTrue([UDMenuKeyword isFlagOnInValue:@"1" presence:NO]);
+    XCTAssertFalse([UDMenuKeyword isFlagOnInValue:@"0" presence:NO]);
+    XCTAssertFalse([UDMenuKeyword isFlagOnInValue:@"" presence:NO]);
+    XCTAssertFalse([UDMenuKeyword isFlagOnInValue:nil presence:NO]);
+}
+
+- (void)testTheDisplaySetsAKeywordAsAWhole {
+    UDMenu *menu = [self load];
+    UDMenuItem *a = menu.items[0], *b = menu.items[1];
+    UDTextEdit *edit = nil;
+    UDMenuWindow *replacement = nil;
+    NSString *problem = nil;
+    XCTAssertTrue([_display setKeyword:@"rect" ofWindow:a toValue:@"20 15 120 24" inText:_text edit:&edit
+                           replacement:&replacement problem:&problem], @"%@", problem);
+    XCTAssertNotNil(edit);
+    XCTAssertNil(replacement);
+    _text = [edit applyTo:_text];
+    XCTAssertEqual(a->rect.x, 120.0f, @"read into the item");
+    XCTAssertEqual(b->rect.y, 90.0f, @"the item after it in its place");
+    XCTAssertEqualObjects([b valueOfKeyword:@"text" inText:_text], @"\"B\"", @"its places moved");
+
+    XCTAssertTrue([_display setKeyword:@"rect" ofWindow:a toValue:@"20 15 120 24" inText:_text edit:&edit
+                           replacement:&replacement problem:NULL]);
+    XCTAssertNil(edit, @"the value as it is: nothing changes");
+    XCTAssertTrue([_display setKeyword:@"forecolor" ofWindow:a toValue:nil inText:_text edit:&edit
+                           replacement:&replacement problem:NULL]);
+    XCTAssertNil(edit, @"taking out one it has none of");
+
+    XCTAssertFalse([_display setKeyword:@"rect" ofWindow:a toValue:@"10 10" inText:_text edit:&edit
+                            replacement:&replacement problem:&problem]);
+    XCTAssertTrue(problem.length > 0);
+
+    NSData *before = _text;
+    XCTAssertTrue([_display setKeyword:@"rect" ofWindow:b toValue:nil inText:_text edit:&edit
+                           replacement:&replacement problem:NULL]);
+    XCTAssertNotNil(edit);
+    XCTAssertNotNil(replacement, @"read again");
+    XCTAssertEqual(menu.items[1], replacement);
+    XCTAssertFalse([edit applyTo:before].length == before.length);
+}
+
+- (void)testAnItemAddedTakenOutAndPutBack {
+    UDMenu *menu = [self load];
+    NSString *itemText = [menu textOfNewItemOfType:ITEM_TYPE_BUTTON inText:_text display:_display];
+    XCTAssertTrue([itemText containsString:@"\ttype ITEM_TYPE_BUTTON\n"], @"the file defines it: %@", itemText);
+    NSArray<UDMenuItem *> *items = nil;
+    UDTextEdit *edit = [_display addItemText:itemText toMenu:menu inText:_text items:&items];
+    XCTAssertNotNil(edit);
+    XCTAssertEqual(items.count, 1u);
+    XCTAssertEqual(menu.items.lastObject, items.firstObject);
+    _text = [edit applyTo:_text];
+    XCTAssertNil([_display addItemText:@"itemDef {" toMenu:menu inText:_text items:NULL], @"not an item: nothing");
+    XCTAssertEqual(menu.items.count, 3u);
+
+    UDMenuItem *b = menu.items[1];
+    NSUInteger offset = b.sourceRange.location;
+    edit = [_display removeWindow:b inText:_text];
+    XCTAssertNotNil(edit);
+    NSString *lines = UDLatin1String(_text, edit.range);
+    offset -= edit.range.location;
+    _text = [edit applyTo:_text];
+    XCTAssertEqual(menu.items.count, 2u);
+    XCTAssertFalse([[self textString] containsString:@"name b"]);
+
+    UDMenuItem *back = nil;
+    edit = [_display insertItemLines:lines at:edit.range.location keywordOffset:offset intoMenu:menu atIndex:1
+                              inText:_text item:&back];
+    XCTAssertNotNil(edit);
+    _text = [edit applyTo:_text];
+    XCTAssertEqual(menu.items[1], back);
+    XCTAssertEqualObjects(back.windowName, @"b");
+    XCTAssertEqualObjects([back valueOfKeyword:@"text" inText:_text], @"\"B\"");
+}
+
+- (void)testAMenuAddedTakenOutAndPutBack {
+    UDMenu *menu = [self load];
+    UDMenu *added = nil;
+    UDTextEdit *edit = [_display addMenuToFile:@"ui/ud.menu" inText:_text menu:&added];
+    XCTAssertNotNil(added);
+    _text = [edit applyTo:_text];
+    XCTAssertEqualObjects([_display menuNamesOfFile:@"ui/ud.menu"], (@[@"ud", @"menu2"]));
+
+    NSUInteger offset = added.sourceRange.location;
+    edit = [_display removeWindow:added inText:_text];
+    NSString *lines = UDLatin1String(_text, edit.range);
+    offset -= edit.range.location;
+    _text = [edit applyTo:_text];
+    XCTAssertEqualObjects([self textString], UDMenuEditFile);
+    XCTAssertEqualObjects([_display menuNamesOfFile:@"ui/ud.menu"], @[@"ud"]);
+
+    UDMenu *back = nil;
+    edit = [_display insertMenuLines:lines at:edit.range.location keywordOffset:offset atIndex:1 ofFile:@"ui/ud.menu"
+                              inText:_text menu:&back];
+    XCTAssertNotNil(back);
+    _text = [edit applyTo:_text];
+    XCTAssertEqualObjects([_display menusOfFile:@"ui/ud.menu"], (@[menu, back]));
+    XCTAssertEqualObjects(back.windowName, @"menu2");
+    XCTAssertEqualObjects([_display problemsOfFile:@"ui/ud.menu" from:0], @[]);
+}
+
+- (void)testAWordChosenByNameIsWrittenAsTheFileReadsIt {
+    UDMenu *menu = [self load];
+    XCTAssertEqualObjects([_display wordOfName:@"ITEM_TYPE_BUTTON" number:ITEM_TYPE_BUTTON forKeyword:@"type"
+                                     ofWindows:menu.items inText:_text], @"ITEM_TYPE_BUTTON", @"menudef.h defines it");
+    XCTAssertEqualObjects([_display wordOfName:@"ITEM_TYPE_LISTBOX" number:ITEM_TYPE_LISTBOX forKeyword:@"type"
+                                     ofWindows:menu.items inText:_text], @"6", @"it does not");
+}
+
+- (void)testAnItemsNamesGroupsAndLists {
+    UDMenu *menu = [self load];
+    NSArray<UDMenuItem *> *items = nil;
+    [_display addItemText:@"itemDef {\n\tname c\n\tgroup g\n\tcvarStrList { \"Low\" low ; \"High\" \"high\" }\n"
+                          @"\tshowCvar { a ; b }\n}" toMenu:menu inText:_text items:&items];
+    UDMenuItem *c = items.firstObject;
+    XCTAssertNotNil(c);
+    NSMutableArray<NSString *> *kinds = [NSMutableArray array];
+    XCTAssertEqualObjects([menu namesOfItemsAndGroups:kinds], (@[@"a", @"b", @"c", @"g"]));
+    XCTAssertEqualObjects(kinds, (@[@"item", @"item", @"item", @"group"]));
+}
+
+- (void)testAListsValueReadAndWritten {
+    UDMenuTestFiles *files = [[UDMenuTestFiles alloc] init];
+    _display = [[UDMenuDisplay alloc] initWithFileSystem:files module:UDMenuModuleUI];
+    _text = UDLatin1Data(@"{ menuDef { name m itemDef { name c\n"
+                         @"    cvarStrList {\n      \"Low\" low ;\n      \"High\" \"high\"\n    }\n"
+                         @"    showCvar { a ; b } } } }");
+    [_display parseMenuText:_text name:@"ui/ud.menu"];
+    UDMenuItem *c = [_display menuNamed:@"m"].items.firstObject;
+    NSMutableArray *choices = [c listOfKeyword:@"cvarStrList" inText:_text];
+    XCTAssertEqualObjects(choices, (@[@[@"Low", @"low"], @[@"High", @"high"]]));
+    XCTAssertEqualObjects([c listOfKeyword:@"showCvar" inText:_text], (@[@"a", @"b"]));
+    [choices addObject:[@[@"@MENUS_MAX", @"max"] mutableCopy]];
+    XCTAssertEqualObjects([c valueOfList:choices forKeyword:@"cvarStrList" inText:_text],
+                          @"{\n    \t\"Low\" \"low\"\n    \t\"High\" \"high\"\n    \t@MENUS_MAX \"max\"\n    }",
+                          @"a choice a line, its closing brace's indent and a tab; a StringEd key not quoted");
+    XCTAssertEqualObjects(([c valueOfList:@[@"a", @"c"] forKeyword:@"showCvar" inText:_text]), @"{ \"a\" \"c\" }");
+    XCTAssertEqualObjects([c valueOfList:@[] forKeyword:@"hideCvar" inText:_text], @"{ }");
+    XCTAssertEqualObjects(([c valueOfList:@[@[@"One", @"1"]] forKeyword:@"cvarFloatList" inText:_text]),
+                          @"{ \"One\" 1 }", @"a float list's values not quoted");
 }
 
 @end

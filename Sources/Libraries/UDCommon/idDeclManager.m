@@ -1071,16 +1071,15 @@ static BOOL DeclManager_WriteProgramImagesEnabled(void) {
         return NO;
     }
     BOOL doom3Decls = NO;
-    _shaderDialect = profile.engine;
+    // (not the engine's) shaders are the renderer's in idTech 3, read as
+    // COM_ParseExt reads them, in the dialect its profile says
+    _shaderDialect = profile.shaderDialect;
     for (NSDictionary *declType in profile.declTypes) {
         declType_t type = DECL_MAX_TYPES;
         if (![idDeclManager _declType:&type named:declType[@"type"] format:declType[@"format"] error:error]) {
             return NO;
         }
         if (type == DECL_SHADER) {
-            // (not the engine's) shaders are the renderer's in idTech 3, read
-            // as COM_ParseExt reads them, in their game's dialect
-            _shaderDialect = [UDGame gameWithIdentifier:declType[@"format"]].type;
             [self registerDeclType:DECL_SHADER typeName:@"shader"
                         lexerFlags:[idDeclManager shaderLexerFlagsForGame:_shaderDialect] bracedSectionsSkipComments:YES];
         } else {
@@ -1617,6 +1616,15 @@ static const struct {
         }
     }
     return @"";
+}
+
+-(NSString *)newDeclFileNameForDeclType:(declType_t)type name:(NSString *)name {
+    NSString *registered = [self defaultFileNameForDeclType:type name:name];
+    if (registered.length > 0) return registered;
+    switch (type) {
+        case DECL_TABLE:    return [NSString stringWithFormat:@"materials/%@.mtr", name];
+        default:            return [NSString stringWithFormat:@"def/%@.def", name];
+    }
 }
 
 -(BOOL)registerDeclFolder:(NSString *)folder extension:(NSString *)extension declType:(declType_t)defaultType error:(NSError **)error {

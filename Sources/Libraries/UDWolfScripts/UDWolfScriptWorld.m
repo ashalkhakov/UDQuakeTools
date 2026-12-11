@@ -24,6 +24,8 @@ static NSString *UDWolfString(const char *bytes) {
 @interface UDWolfAnimationConfig ()
 @property (nonatomic, readwrite) int version;
 @property (nonatomic, readwrite) NSMutableArray<NSString *> *mutableNames;
+/// Each name's first byte, by its name (the first of a name).
+@property (nonatomic) NSMutableDictionary<NSString *, NSNumber *> *nameLocations;
 @property (nonatomic, readwrite, copy, nullable) NSString *problem;
 @end
 
@@ -33,9 +35,19 @@ static NSString *UDWolfString(const char *bytes) {
     return self.mutableNames;
 }
 
++ (NSString *)pathOfModel:(NSString *)model {
+    return [NSString stringWithFormat:@"models/players/%@/wolfanim.cfg", model];
+}
+
+- (NSUInteger)locationOfAnimationNamed:(NSString *)name {
+    NSNumber *location = self.nameLocations[name.lowercaseString];
+    return location ? location.unsignedIntegerValue : NSNotFound;
+}
+
 + (instancetype)configOfText:(NSData *)text {
     UDWolfAnimationConfig *config = [[UDWolfAnimationConfig alloc] init];
     config.mutableNames = [NSMutableArray array];
+    config.nameLocations = [NSMutableDictionary dictionary];
     NSMutableData *terminated = [text mutableCopy];
     [terminated appendBytes:"" length:1];
     const char *text_p = terminated.bytes;
@@ -117,6 +129,9 @@ static NSString *UDWolfString(const char *bytes) {
         snprintf( name, sizeof( name ), "%s", token );    // Q_strncpyz
         for ( char *c = name; *c; c++ ) *c = (char)tolower( (unsigned char)*c );
         [config.mutableNames addObject:UDWolfString(name)];
+        if ( !config.nameLocations[UDWolfString(name)] && session.tokenStart ) {
+            config.nameLocations[UDWolfString(name)] = @( (NSUInteger)( session.tokenStart - (const char *)terminated.bytes ) );
+        }
         for ( int field = 0; field < 5; field++ ) {
             UD_COM_ParseExtIn( &session, &text_p, NO, token );
             if ( !token[0] ) {
@@ -231,9 +246,20 @@ static NSString *UDWolfString(const char *bytes) {
 }
 
 - (BOOL)hasSoundFile:(NSString *)path {
-    // a name without an extension is the codecs' (S_CodecOpenStream, S_CodecLoad): .wav, else .ogg
-    if (path.pathExtension.length) return [self hasFile:path];
-    return [self hasFile:[path stringByAppendingString:@".wav"]] || [self hasFile:[path stringByAppendingString:@".ogg"]];
+    for (NSString *file in [UDWolfSoundScripts pathsOfSoundFile:path]) {
+        if ([self hasFile:file]) return YES;
+    }
+    return NO;
+}
+
+- (BOOL)hasValue:(NSString *)value namedBy:(UDWolfScriptParam *)param {
+    NSArray<NSString *> *fields = param.entityFields;
+    if (!param.namesCharacter && fields.count == 0) return YES;
+    if (param.namesCharacter && [self hasCastNamed:value]) return YES;
+    for (NSString *field in fields) {
+        if ([self hasEntityWithField:field named:value classname:param.classname]) return YES;
+    }
+    return NO;
 }
 
 - (NSString *)modelOfCast:(NSString *)ainame language:(UDWolfScriptLanguage *)language {
@@ -256,7 +282,7 @@ static NSString *UDWolfString(const char *bytes) {
     NSString *key = model.lowercaseString;
     id config = self.animationConfigs[key];
     if (config == nil) {
-        NSData *text = [self.files wolfContentsOfFile:[NSString stringWithFormat:@"models/players/%@/wolfanim.cfg", model]];
+        NSData *text = [self.files wolfContentsOfFile:[UDWolfAnimationConfig pathOfModel:model]];
         config = text ? [UDWolfAnimationConfig configOfText:text] : [NSNull null];
         self.animationConfigs[key] = config;
     }
@@ -485,32 +511,23 @@ static NSString *UDWolfFilled(NSString *message, NSString *value, NSString *othe
             return;
         }
         case UDWolfScriptParamMarker:
-            if (![world hasEntityWithField:@"targetname" named:value classname:param.classname]) {
-                [self unknown:param value:value at:location ours:[NSString stringWithFormat:@"No entity's targetname is \"%@\".", value]];
-            }
-            return;
         case UDWolfScriptParamCast:
-            if (![world hasCastNamed:value]) {
-                [self unknown:param value:value at:location ours:[NSString stringWithFormat:@"No AI character's ainame is \"%@\" (case counts).", value]];
-            }
-            return;
         case UDWolfScriptParamTarget:
-            if (![world hasEntityWithField:@"targetname" named:value classname:nil] && ![world hasCastNamed:value]) {
-                [self unknown:param value:value at:location ours:[NSString stringWithFormat:@"No entity's targetname or AI character's ainame is \"%@\".", value]];
-            }
-            return;
         case UDWolfScriptParamScripted:
-            if (![world hasCastNamed:value] && ![world hasEntityWithField:@"scriptname" named:value classname:nil]) {
-                // AICast_ScriptAction_Trigger prints the whole params, not the name
-                if (language.kind == UDWolfScriptKindAI) value = [self.action paramsTextIn:language cut:NULL];
-                [self unknown:param value:value at:location ours:[NSString stringWithFormat:@"No AI character's ainame or entity's scriptname is \"%@\".", value]];
+        case UDWolfScriptParamAttached: {
+            if ([world hasValue:value namedBy:param]) return;
+            NSString *ours = param.kind == UDWolfScriptParamMarker ? @"No entity's targetname is \"%@\"."
+                : param.kind == UDWolfScriptParamCast ? @"No AI character's ainame is \"%@\" (case counts)."
+                : param.kind == UDWolfScriptParamTarget ? @"No entity's targetname or AI character's ainame is \"%@\"."
+                : param.kind == UDWolfScriptParamScripted ? @"No AI character's ainame or entity's scriptname is \"%@\"."
+                : @"No entity's targetname or scriptname is \"%@\".";
+            // AICast_ScriptAction_Trigger prints the whole params, not the name
+            if (param.kind == UDWolfScriptParamScripted && language.kind == UDWolfScriptKindAI) {
+                value = [self.action paramsTextIn:language cut:NULL];
             }
+            [self unknown:param value:value at:location ours:[NSString stringWithFormat:ours, value]];
             return;
-        case UDWolfScriptParamAttached:
-            if (![world hasEntityWithField:@"targetname" named:value classname:nil] && ![world hasEntityWithField:@"scriptname" named:value classname:nil]) {
-                [self unknown:param value:value at:location ours:[NSString stringWithFormat:@"No entity's targetname or scriptname is \"%@\".", value]];
-            }
-            return;
+        }
         case UDWolfScriptParamTrigger:
             [self checkTrigger:value of:previous at:location];
             return;
@@ -530,9 +547,9 @@ static NSString *UDWolfFilled(NSString *message, NSString *value, NSString *othe
             if (![world hasSoundFile:value]) [self say:[NSString stringWithFormat:@"The game has no file \"%@\": nothing plays.", value] at:location];
             return;
         case UDWolfScriptParamCamera: {
-            // CG_StartCamera: cameras/<name, its extension stripped>.camera
-            NSString *name = [[value stringByDeletingPathExtension] stringByAppendingPathExtension:@"camera"];
-            if (![world hasFile:[@"cameras/" stringByAppendingString:name]]) {
+            NSString *path = [param pathsOfValue:value].firstObject;
+            if (![world hasFile:path]) {
+                NSString *name = [path substringFromIndex:@"cameras/".length];
                 [self say:[NSString stringWithFormat:@"When this runs, the game prints: Unable to load camera %@", name] at:location];
             }
             return;
@@ -562,16 +579,14 @@ static NSString *UDWolfFilled(NSString *message, NSString *value, NSString *othe
             }
             [self say:[NSString stringWithFormat:@"The game ignores \"%@\": no attribute has this name.", value] at:location];
             return;
-        case UDWolfScriptParamMap:
-            if (![world hasFile:[NSString stringWithFormat:@"maps/%@.bsp", value]]) {
-                [self say:[NSString stringWithFormat:@"The game has no map maps/%@.bsp.", value] at:location];
-            }
+        case UDWolfScriptParamMap: {
+            NSString *path = [param pathsOfValue:value].firstObject;
+            if (![world hasFile:path]) [self say:[NSString stringWithFormat:@"The game has no map %@.", path] at:location];
             return;
+        }
         case UDWolfScriptParamScriptFile: {
-            NSString *extension = [self.action.word.name isEqualToString:@"aiscriptname"] ? @"ai" : @"script";
-            if (![world hasFile:[NSString stringWithFormat:@"maps/%@.%@", value, extension]]) {
-                [self say:[NSString stringWithFormat:@"The game has no maps/%@.%@.", value, extension] at:location];
-            }
+            NSString *path = [param pathsOfValue:value].firstObject;
+            if (![world hasFile:path]) [self say:[NSString stringWithFormat:@"The game has no %@.", path] at:location];
             return;
         }
         default:

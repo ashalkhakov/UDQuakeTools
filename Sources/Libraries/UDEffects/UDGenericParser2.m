@@ -120,6 +120,41 @@ static UDConfigToken *UDGPReadToken(UDGPReader *reader, BOOL valueMode) {
     return _open != nil;
 }
 
+- (NSArray<NSString *> *)names {
+    if (!self.isWrittenAsList) return self.topValue.length > 0 ? @[self.topValue] : @[];
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    for (UDConfigToken *value in _mutableValues) [names addObject:value.text];
+    return names;
+}
+
+- (NSArray<NSString *> *)words {
+    NSMutableArray<NSString *> *words = [NSMutableArray array];
+    for (NSString *word in [self.topValue ?: @"" componentsSeparatedByCharactersInSet:[NSCharacterSet whitespaceCharacterSet]]) {
+        if (word.length > 0) [words addObject:word];
+    }
+    return words;
+}
+
+/// @a word's index in @a words, case aside (NSNotFound: not there).
+static NSUInteger UDIndexOfWord(NSArray<NSString *> *words, NSString *word) {
+    for (NSUInteger i = 0; i < words.count; i++) {
+        if ([words[i] caseInsensitiveCompare:word] == NSOrderedSame) return i;
+    }
+    return NSNotFound;
+}
+
+- (BOOL)hasWord:(NSString *)word {
+    return UDIndexOfWord(self.words, word) != NSNotFound;
+}
+
++ (NSString *)valueOfPair:(UDGPValue *)pair withWord:(NSString *)word on:(BOOL)on {
+    NSMutableArray<NSString *> *words = [(pair ? pair.words : @[]) mutableCopy];
+    NSUInteger index = UDIndexOfWord(words, word);
+    if (on && index == NSNotFound) [words addObject:word];
+    if (!on && index != NSNotFound) [words removeObjectAtIndex:index];
+    return words.count > 0 ? [words componentsJoinedByString:@" "] : nil;
+}
+
 - (void)followEdit:(UDTextEdit *)edit {
     [_name followEdit:edit];
     for (UDConfigToken *value in _mutableValues) [value followEdit:edit];
@@ -203,6 +238,10 @@ static UDConfigToken *UDGPReadToken(UDGPReader *reader, BOOL valueMode) {
     if (!_name) return NSMakeRange(0, _textEnd);
     NSUInteger end = _close ? NSMaxRange(_close.range) : _textEnd;
     return NSMakeRange(_name.range.location, end - _name.range.location);
+}
+
+- (BOOL)holdsOnly:(UDGPValue *)pair {
+    return self.subGroups.count == 0 && self.pairs.count == 1 && self.pairs.firstObject == pair;
 }
 
 - (UDGPValue *)pairNamed:(NSString *)name {

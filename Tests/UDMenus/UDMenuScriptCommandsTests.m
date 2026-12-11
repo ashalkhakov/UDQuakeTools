@@ -177,4 +177,39 @@
     XCTAssertEqualObjects(cvars[@"ud_b"], @"m, item a");
 }
 
+- (void)testWhichArgumentsAreWrittenQuoted {
+    UDMenuScriptCommand *setcvar = [[UDMenuDialect teamArena] menuScriptCommandNamed:@"setcvar"];
+    XCTAssertFalse(setcvar.arguments[0].writtenQuoted, @"a cvar's name");
+    UDMenuScriptCommand *play = [[UDMenuDialect teamArena] menuScriptCommandNamed:@"play"];
+    XCTAssertTrue(play.arguments[0].writtenQuoted, @"a sound file");
+}
+
+- (void)testAStatementsArgumentsAreReadAndWrittenAsTheyWere {
+    UDMenuDialect *ta = [UDMenuDialect teamArena];
+    UDMenuScript *script = [self script:@"{ setcvar ud_a \"x y\" ; transition box 0 0 10 10 }"];
+    NSUInteger start = 0, end = 0;
+    UDMenuScriptCommand *setcvar = [ta commandOfStatement:script.statements[0] argumentStart:&start];
+    UDMenuScriptStatement *statement = script.statements[0];
+    XCTAssertEqualObjects([statement valuesOfArguments:setcvar.arguments from:start limit:NSUIntegerMax end:&end],
+                          (@[@"ud_a", @"x y"]), @"their quotes off");
+    XCTAssertEqual(end, 3u);
+    XCTAssertEqualObjects([statement valuesOfArguments:setcvar.arguments from:start limit:1 end:&end], @[@"ud_a"]);
+    XCTAssertEqual(end, 2u);
+    XCTAssertEqualObjects([statement wordsWithArguments:setcvar.arguments from:start values:(@[@"ud_b", @"z"]) more:nil],
+                          (@[@"setcvar", @"ud_b", @"\"z\""]), @"quoted where it was");
+    XCTAssertEqualObjects([statement wordsWithArguments:setcvar.arguments from:start values:(@[@"", @"1"]) more:nil],
+                          (@[@"setcvar", @"\"\"", @"\"1\""]), @"an empty one before one that is not: \"\"");
+    XCTAssertEqualObjects([statement wordsWithArguments:setcvar.arguments from:start values:(@[@"ud_b", @""]) more:nil],
+                          (@[@"setcvar", @"ud_b"]), @"an empty last one left out");
+    XCTAssertEqualObjects([statement wordsWithArguments:setcvar.arguments from:start values:(@[@"ud_b", @""]) more:@"extra"],
+                          (@[@"setcvar", @"ud_b", @"\"\"", @"extra"]), @"the words past them kept");
+
+    UDMenuScriptCommand *transition = [ta commandOfStatement:script.statements[1] argumentStart:&start];
+    XCTAssertEqualObjects([script.statements[1] valuesOfArguments:transition.arguments from:start limit:2 end:&end],
+                          (@[@"box", @"0 0 10 10"]), @"an argument of four words, one value");
+    XCTAssertEqualObjects([script.statements[1] wordsWithArguments:transition.arguments from:start
+                                                             values:(@[@"box", @"1 2  3 4"]) more:nil],
+                          (@[@"transition", @"box", @"1", @"2", @"3", @"4"]));
+}
+
 @end

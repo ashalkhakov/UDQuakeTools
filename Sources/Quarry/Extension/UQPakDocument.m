@@ -6,34 +6,15 @@
 #import "UDArchiveDocument.h"
 #import "UDArchiveEditor.h"
 #import "UDCodecRegistry.h"
-#import "UDPAKCodec.h"
-#import "UDPAK2Codec.h"
-#import "UDDaikatanaPAKCodec.h"
-#import "UDPK3Codec.h"
-#import "UDPK4Codec.h"
-
-/// The formats Pak Manager reads and writes, once (its app delegate did it as it launched).
-static void UQRegisterCodecs(void) {
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        UDCodecRegistry *registry = [UDCodecRegistry sharedRegistry];
-        [registry registerCodec:[[UDPAKCodec alloc] init]];
-        [registry registerCodec:[[UDPAK2Codec alloc] init]];
-        [registry registerCodec:[[UDDaikatanaPAKCodec alloc] init]];
-        [registry registerCodec:[[UDPK3Codec alloc] init]];
-        [registry registerCodec:[[UDPK4Codec alloc] init]];
-    });
-}
 
 @implementation UQPakDocument
 
 + (BOOL)isPakURL:(NSURL *)url {
-    return url.isFileURL && [@[ @"pak", @"pk3", @"pk4" ] containsObject:url.pathExtension.lowercaseString];
+    return url.isFileURL && [[UDCodecRegistry sharedRegistry] hasCodecForFileExtension:url.pathExtension];
 }
 
 - (instancetype)initWithURL:(NSURL *)url error:(NSError **)error {
     if (!(self = [super init])) return nil;
-    UQRegisterCodecs();
     _URL = [url copy];
     _archiveDocument = [[UDArchiveDocument alloc] init];
     if (![_archiveDocument readFromURL:url ofType:@"" error:error]) return nil;

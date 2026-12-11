@@ -21,30 +21,21 @@
         _typeNames = [names copy];
         _typeName = [names containsObject:typeName] ? [typeName copy] : names.firstObject ?: @"";
         _declName = @"";
-        _fileName = [[self class] defaultFileNameForTypeName:_typeName name:@"" declManager:declManager];
+        _fileName = [self _defaultFileNameForTypeName:_typeName name:@""];
     }
     return self;
 }
 
-// DialogDeclNew::OnBnClickedFile's folders, for the types no folder of the
-// game's is registered for; the ones that are go where the decl manager
-// reads them. Its last resort is def/*.decl, which Doom 3 never reads:
-// def/*.def it is.
-+ (NSString *)defaultFileNameForTypeName:(NSString *)typeName name:(NSString *)name declManager:(idDeclManager *)declManager {
-    declType_t type = [declManager declTypeFromName:typeName];
-    NSString *fileName = name.length > 0 ? name : @"<name>";
-    NSString *registered = [declManager defaultFileNameForDeclType:type name:fileName];
-    if (registered.length > 0) return registered;
-    switch (type) {
-        case DECL_TABLE:    return [NSString stringWithFormat:@"materials/%@.mtr", fileName];
-        default:            return [NSString stringWithFormat:@"def/%@.def", fileName];
-    }
+/// The file a decl of @a typeName named @a name goes in by default ("<name>"
+/// for no name yet): the decl manager's.
+- (NSString *)_defaultFileNameForTypeName:(NSString *)typeName name:(NSString *)name {
+    return [_declManager newDeclFileNameForDeclType:[_declManager declTypeFromName:typeName] name:name.length > 0 ? name : @"<name>"];
 }
 
 - (void)_updateDefaultFileName {
     if (_fileNameTyped) return;
     [self willChangeValueForKey:@"fileName"];
-    _fileName = [[self class] defaultFileNameForTypeName:self.typeName name:self.declName declManager:_declManager];
+    _fileName = [self _defaultFileNameForTypeName:self.typeName name:self.declName];
     [self didChangeValueForKey:@"fileName"];
 }
 

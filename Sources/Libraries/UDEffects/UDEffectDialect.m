@@ -8,6 +8,8 @@
 #import "UDEffectDialect.h"
 #import "UDEffectData.h"
 #import "UDGenericParser2.h"
+#import "UDTextEdit.h"
+#include <math.h>
 
 @implementation UDEffectWord
 - (NSString *)description {
@@ -117,6 +119,55 @@
     }
     return [written componentsJoinedByString:@" "];
 }
+
+- (NSString *)standInNumberAtPart:(NSUInteger)part ofValue:(NSString *)value inGroup:(NSString *)group {
+    NSArray<NSString *> *numbers = [self numbersOfValue:value inGroup:group];
+    NSUInteger required = [self requiredNumberCountInGroup:group];
+    if (part >= numbers.count || part < required || required == 0) return nil;
+    NSString *least = numbers[(part - required) % required];
+    return least.length > 0 ? least : nil;
+}
+
+- (BOOL)valueOf:(NSString *)value withNumber:(NSString *)number atPart:(NSUInteger)part inGroup:(NSString *)group
+        written:(NSString **)written problem:(NSString **)problem {
+    if (number.length > 0 && !UDConfigIsFloat(number)) {
+        if (problem) *problem = [NSString stringWithFormat:@"\u201C%@\u201D is not a number.", number];
+        return NO;
+    }
+    NSMutableArray<NSString *> *numbers = [[self numbersOfValue:value inGroup:group] mutableCopy];
+    if (part >= numbers.count) {
+        if (problem) *problem = [NSString stringWithFormat:@"%@ has no such number.", self.name];
+        return NO;
+    }
+    numbers[part] = number;
+    *written = [self valueOfNumbers:numbers inGroup:group];
+    return YES;
+}
+
+- (BOOL)color:(float *)rgb atPart:(NSUInteger)part ofValue:(NSString *)value inGroup:(NSString *)group {
+    NSArray<NSString *> *numbers = [self numbersOfValue:value inGroup:group];
+    if (numbers.count < 6) return NO;
+    NSUInteger at = part == 1 && numbers[3].length > 0 ? 3 : 0;
+    // a colour not written is white (the template's default)
+    for (NSUInteger i = 0; i < 3; i++) rgb[i] = numbers[at + i].length > 0 ? numbers[at + i].floatValue : 1;
+    return YES;
+}
+
+- (NSString *)valueOf:(NSString *)value withColor:(const float *)rgb atPart:(NSUInteger)part inGroup:(NSString *)group {
+    NSMutableArray<NSString *> *numbers = [[self numbersOfValue:value inGroup:group] mutableCopy];
+    if (numbers.count < 6) return nil;
+    // the least a colour, the greatest the least's when it is not written
+    for (NSUInteger i = 0; i < 3; i++) {
+        if (numbers[i].length == 0) numbers[i] = @"1";
+        if (numbers[3 + i].length == 0) numbers[3 + i] = numbers[i];
+    }
+    NSUInteger at = part == 1 ? 3 : 0;
+    for (NSUInteger i = 0; i < 3; i++) numbers[at + i] = UDNumberText(roundf(rgb[i] * 1000) / 1000 + 0.0f);
+    // one colour, not a range of one: written as three
+    BOOL same = [[numbers subarrayWithRange:NSMakeRange(0, 3)] isEqualToArray:[numbers subarrayWithRange:NSMakeRange(3, 3)]];
+    if (same) for (NSUInteger i = 3; i < 6; i++) numbers[i] = @"";
+    return [self valueOfNumbers:numbers inGroup:group];
+}
 @end
 
 #include "UDEffectWords.inc"
@@ -152,6 +203,27 @@ static NSArray<UDEffectWord *> *UDWords(const UDEffectRow *rows, size_t count, i
 @property (nonatomic, strong) NSArray<UDEffectWord *> *spawnFlags;
 @property (nonatomic, strong) NSArray<UDEffectWord *> *groupFlags;
 @property (nonatomic, strong) NSArray<UDEffectWord *> *materialImpacts;
+@end
+
+@interface UDEffectKnownWord ()
+@property (nonatomic, readwrite) UDEffectWord *word;
+@property (nonatomic) NSMutableArray<UDEffectDialect *> *knownBy;
+@end
+
+@implementation UDEffectKnownWord
+
+- (NSArray<UDEffectDialect *> *)dialects {
+    return [self.knownBy copy];
+}
+
+- (NSString *)documentation {
+    NSString *summary = self.word.summary;
+    if (self.knownBy.count == 1) {
+        summary = [NSString stringWithFormat:@"%@\n\n%@ only.", summary, self.knownBy[0].displayName];
+    }
+    return summary;
+}
+
 @end
 
 @implementation UDEffectDialect
@@ -216,6 +288,13 @@ static NSArray<UDEffectWord *> *UDWords(const UDEffectRow *rows, size_t count, i
     }
     if (group.parent.parent == nil) return [self.primitiveKeys arrayByAddingObjectsFromArray:self.primitiveGroups];
     return self.groupKeys;
+}
+
+- (NSArray<UDEffectWord *> *)flagWordsOfKey:(NSString *)key inValueGroup:(NSString *)groupName {
+    if (groupName != nil) return self.groupFlags;
+    if ([key caseInsensitiveCompare:@"spawnFlags"] == NSOrderedSame) return self.spawnFlags;
+    if ([key caseInsensitiveCompare:@"materialImpact"] == NSOrderedSame) return self.materialImpacts;
+    return self.flags;
 }
 
 - (NSArray<UDEffectWord *> *)wordsAt:(UDGPPlace *)place {
@@ -345,6 +424,29 @@ static NSArray<UDEffectWord *> *UDWords(const UDEffectRow *rows, size_t count, i
     return @"there is no effect file %@";
 }
 
+- (UDEffectNamesKind)namesKindOfKey:(NSString *)key {
+    NSString *canonical = [UDEffectDialect word:key in:self.primitiveKeys].canonicalName ?: key;
+    if ([canonical isEqualToString:@"shaders"]) return UDEffectNamesShaders;
+    if ([canonical isEqualToString:@"models"]) return UDEffectNamesModels;
+    if ([canonical isEqualToString:@"sounds"]) return UDEffectNamesSounds;
+    return UDEffectNamesEffects;
+}
+
++ (NSString *)origin:(NSString *)value movedBy:(const float *)change {
+    NSMutableArray<NSNumber *> *numbers = [NSMutableArray array];
+    for (NSString *part in [value ?: @"" componentsSeparatedByCharactersInSet:[NSCharacterSet whitespaceCharacterSet]]) {
+        if (part.length > 0) [numbers addObject:@(part.floatValue)];
+    }
+    NSUInteger count = numbers.count >= 6 ? 6 : 3;
+    while (numbers.count < count) [numbers addObject:@0];
+    NSMutableArray<NSString *> *values = [NSMutableArray array];
+    for (NSUInteger i = 0; i < count; i++) {
+        float moved = numbers[i].floatValue + change[i % 3];
+        [values addObject:UDNumberText(roundf(moved * 10) / 10 + 0.0f)];       // + 0: no "-0"
+    }
+    return [values componentsJoinedByString:@" "];
+}
+
 - (NSString *)pathOfEffectNamed:(NSString *)name {
     if (!_multiplayer) {
         // the extension off (a dot after the last slash, and what follows), then always the folder
@@ -358,6 +460,60 @@ static NSArray<UDEffectWord *> *UDWords(const UDEffectRow *rows, size_t count, i
     NSString *path = [name rangeOfString:@"."].location == NSNotFound ? [name stringByAppendingString:UDFxEffectsExtension] : name;
     if (![path hasPrefix:UDFxEffectsMPPrefix]) path = [UDFxEffectsFolder stringByAppendingString:path];
     return path;
+}
+
++ (NSArray<NSString *> *)pathsOfEffectNamed:(NSString *)name {
+    NSMutableArray<NSString *> *paths = [NSMutableArray array];
+    for (UDEffectDialect *dialect in [self allDialects]) {
+        NSString *path = [dialect pathOfEffectNamed:name];
+        if (![paths containsObject:path]) [paths addObject:path];
+    }
+    return paths;
+}
+
++ (BOOL)namesEffectsAt:(UDGPPlace *)place {
+    for (UDEffectDialect *dialect in [self allDialects]) {
+        if ([dialect namesEffectsAt:place]) return YES;
+    }
+    return NO;
+}
+
++ (NSString *)effectsFolder {
+    return UDFxEffectsMPPrefix;
+}
+
++ (NSString *)effectFileExtension {
+    return UDFxEffectsExtension;
+}
+
++ (BOOL)isEffectPath:(NSString *)path {
+    return [path.pathExtension caseInsensitiveCompare:[UDFxEffectsExtension substringFromIndex:1]] == NSOrderedSame;
+}
+
++ (NSString *)effectNameOfPath:(NSString *)path {
+    NSString *name = [path.lowercaseString hasPrefix:UDFxEffectsFolder] ? [path substringFromIndex:UDFxEffectsFolder.length] : path;
+    name = name.stringByDeletingPathExtension;
+    return name.length ? name : nil;
+}
+
++ (NSArray<UDEffectKnownWord *> *)knownWordsAt:(UDGPPlace *)place {
+    NSMutableArray<UDEffectKnownWord *> *words = [NSMutableArray array];
+    NSMutableDictionary<NSString *, UDEffectKnownWord *> *seen = [NSMutableDictionary dictionary];
+    for (UDEffectDialect *dialect in [UDEffectDialect allDialects]) {
+        for (UDEffectWord *word in [dialect wordsAt:place]) {
+            NSString *key = word.name.lowercaseString;
+            UDEffectKnownWord *known = seen[key];
+            if (known == nil) {
+                known = [[UDEffectKnownWord alloc] init];
+                known.word = word;
+                known.knownBy = [NSMutableArray array];
+                seen[key] = known;
+                [words addObject:known];
+            }
+            [known.knownBy addObject:dialect];
+        }
+    }
+    return words;
 }
 
 @end

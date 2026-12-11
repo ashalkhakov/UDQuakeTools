@@ -102,7 +102,7 @@ static NSString *const UDNewShader = @"*default";
 
 - (BOOL)_setField:(NSInteger)field ofSurface:(NSUInteger)index to:(NSString *)value problem:(NSString **)problem {
     NSString *before = [self _tokenOf:(UDSkinField)field ofSurface:index].text;
-    UDTextEdit *edit = [self.skin setField:(UDSkinField)field ofSurface:index to:value inText:self.currentTextData problem:problem];
+    UDTextEdit *edit = [self.skin setField:(UDSkinField)field ofSurface:index to:value problem:problem];
     if (edit == nil) return NO;
     [self applyTextEdit:edit];
     NSUndoManager *undoManager = self.editUndoManager;
@@ -126,7 +126,7 @@ static NSString *const UDNewShader = @"*default";
 }
 
 - (BOOL)_addSurface:(NSString *)surface shader:(NSString *)shader problem:(NSString **)problem {
-    UDTextEdit *edit = [self.skin addSurface:surface shader:shader inText:self.currentTextData problem:problem];
+    UDTextEdit *edit = [self.skin addSurface:surface shader:shader problem:problem];
     if (edit == nil) return NO;
     [self applyTextEdit:edit];
     NSUndoManager *undoManager = self.editUndoManager;
@@ -155,8 +155,8 @@ static NSString *const UDNewShader = @"*default";
 }
 
 - (BOOL)_removeSurface:(NSUInteger)index named:(NSString *)name {
-    NSData *text = self.currentTextData;
-    UDTextEdit *edit = [self.skin removeSurface:index inText:text];
+    NSData *text = self.skin.text;
+    UDTextEdit *edit = [self.skin removeSurface:index];
     if (edit == nil) return NO;
     NSString *removed = UDLatin1String(text, edit.range);
     [self applyTextEdit:edit];
@@ -169,7 +169,7 @@ static NSString *const UDNewShader = @"*default";
 
 /// @a lines (what _removeSurface: took out) back at @a location.
 - (BOOL)_insertSurfaceText:(NSString *)lines at:(NSUInteger)location index:(NSUInteger)index named:(NSString *)name {
-    UDTextEdit *edit = [self.skin insertSurfaceText:lines at:location index:index inText:self.currentTextData];
+    UDTextEdit *edit = [self.skin insertSurfaceText:lines at:location index:index];
     if (edit == nil) return NO;
     [self applyTextEdit:edit];
     NSUndoManager *undoManager = self.editUndoManager;

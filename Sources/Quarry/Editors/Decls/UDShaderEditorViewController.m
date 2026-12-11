@@ -16,6 +16,7 @@
 #import "UDImageAppKit.h"
 #import "UDIdTech3Images.h"
 #import "UDTransportController.h"
+#import "UDInspectorViews.h"
 #import <objc/runtime.h>
 
 static UDDiagnosticSource const UDShaderParseSource = @"parse";
@@ -84,16 +85,7 @@ static NSPasteboardType const UDShaderStageRowType = @"org.udquaketools.shader-s
     UDGameType game = [self.shader ud_game];
     self.surfaceParmNames = [self.shader ud_surfaceParmNames];
     [self.surfaceParmsTable reloadData];
-    [self removeGroups:@[game == UDGameTypeRTCW ? [NSNull null] : self.rtcwShaderGroup ?: [NSNull null],
-                         game == UDGameTypeJediAcademy ? [NSNull null] : self.jkaShaderGroup ?: [NSNull null]]];
-    [self removeGroups:@[game == UDGameTypeRTCW ? [NSNull null] : self.rtcwStageGroup ?: [NSNull null],
-                         game == UDGameTypeJediAcademy ? [NSNull null] : self.jkaStageGroup ?: [NSNull null]]];
-    // each column from its top
-    for (NSScrollView *scroll in @[self.shaderScroll ?: [NSNull null], self.stageScroll ?: [NSNull null]]) {
-        if (![scroll isKindOfClass:[NSScrollView class]]) continue;
-        NSView *document = scroll.documentView;
-        [document scrollPoint:NSMakePoint(0, NSMaxY(document.bounds))];
-    }
+    [self showGroupsOfDialect:[self.shader ud_dialectName]];
     // the shader playing, its time controls under it
     if (self.shaderPreviewView != nil && self.preview == nil) {
         self.preview = [[UDShaderPreview alloc] initWithImageView:self.shaderPreviewView workspace:self.workspace game:game];
@@ -105,24 +97,17 @@ static NSPasteboardType const UDShaderStageRowType = @"org.udquaketools.shader-s
     [self reparse];
 }
 
-/// Another game's keywords out of their column: each group's rows (the
-/// views its frame holds) taken out, what is above it moved down into its
-/// place, the column that much shorter.
-- (void)removeGroups:(NSArray *)groups {
-    for (NSView *group in groups) {
-        if (![group isKindOfClass:[NSView class]] || group.superview == nil) continue;
-        NSView *column = group.superview;
-        NSRect frame = group.frame;
-        for (NSView *view in [column.subviews copy]) {
-            if (view == group || NSContainsRect(frame, view.frame)) [view removeFromSuperview];
+/// Each column's groups of keywords shown where they are its dialect's (the
+/// XIB's shownFor), the column tiled, each from its top.
+- (void)showGroupsOfDialect:(NSString *)dialect {
+    for (NSScrollView *scroll in @[self.shaderScroll ?: [NSNull null], self.stageScroll ?: [NSNull null]]) {
+        if (![scroll isKindOfClass:[NSScrollView class]]) continue;
+        NSView *column = scroll.documentView;
+        for (UDInspectorGroupView *group in [column ud_viewsOfClass:[UDInspectorGroupView class]]) {
+            group.hidden = ![group isShownFor:dialect];
         }
-        BOOL autoresizes = column.autoresizesSubviews;
-        column.autoresizesSubviews = NO;
-        for (NSView *view in column.subviews) {
-            if (NSMinY(view.frame) >= NSMaxY(frame)) [view setFrameOrigin:NSMakePoint(NSMinX(view.frame), NSMinY(view.frame) - NSHeight(frame))];
-        }
-        [column setFrameSize:NSMakeSize(NSWidth(column.frame), NSHeight(column.frame) - NSHeight(frame))];
-        column.autoresizesSubviews = autoresizes;
+        if ([column isKindOfClass:[UDInspectorColumnView class]]) [(UDInspectorColumnView *)column tile];
+        [column scrollPoint:NSMakePoint(0, column.isFlipped ? 0 : NSMaxY(column.bounds))];
     }
 }
 
@@ -303,13 +288,8 @@ static NSPasteboardType const UDShaderStageRowType = @"org.udquaketools.shader-s
 }
 
 - (BOOL)moveStageAtIndex:(NSUInteger)index toRow:(NSUInteger)row {
-    NSUInteger count = self.shader.stages.count;
-    if (index >= count || row > count) return NO;
-    NSUInteger to = row > index ? row - 1 : row;
-    if (to == index) return NO;
-    for (NSUInteger at = index; at != to; at = to > at ? at + 1 : at - 1) {
-        [self.shader ud_exchangeStageAtIndex:at withStageAtIndex:to > at ? at + 1 : at - 1];
-    }
+    NSUInteger to = [self.shader ud_moveStageAtIndex:index toRow:row];
+    if (to == NSNotFound) return NO;
     [self.stagesController setSelectionIndex:to];
     return YES;
 }

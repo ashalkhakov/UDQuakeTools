@@ -53,6 +53,10 @@ NS_ASSUME_NONNULL_BEGIN
 + (NSString *)ud_surfaceParmKeyForName:(NSString *)name;
 /// The surfaceparms its game knows, in its table's order.
 - (NSArray<NSString *> *)ud_surfaceParmNames;
+/// The name of the dialect it is read in (its profile's shader format,
+/// "quake3", "rtcw", "jka"): whose keywords it may have, what an editor
+/// shows the rows of.
+- (NSString *)ud_dialectName;
 @end
 
 NS_ASSUME_NONNULL_END

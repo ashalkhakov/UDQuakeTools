@@ -80,9 +80,10 @@ enum { UDSeverityError = 1, UDSeverityWarning = 2 };
 /// The project's file system, when it was not given one.
 - (void)serverWillInitialize {
     NSString *root = self.initializeParams[@"rootUri"];
-    if (_fileSystem == nil && _fileSystemOfFolder && [root isKindOfClass:[NSString class]]) {
+    id<UDGameLanguageServerProjects> projects = self.projects;
+    if (_fileSystem == nil && projects != nil && [root isKindOfClass:[NSString class]]) {
         NSURL *folder = [NSURL URLWithString:root];
-        if (folder.isFileURL) _fileSystem = _fileSystemOfFolder(folder.path);
+        if (folder.isFileURL) _fileSystem = [projects fileSystemOfProjectInFolder:folder.path];
     }
 }
 

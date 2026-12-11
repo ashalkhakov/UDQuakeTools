@@ -37,6 +37,12 @@ NS_ASSUME_NONNULL_BEGIN
                          contentSource:(nullable id<UDContentSource>)contentSource
                             modifiedAt:(NSDate *)modifiedAt;
 
+/// Whether a file at @a path holding @a data is plain text, as Pak Manager
+/// previews it: one of the games' text files by its extension (.cfg, .mtr,
+/// .script …), or its first 512 bytes free of control characters but tab
+/// and line ends (empty: text).
++ (BOOL)isPlainTextAtPath:(NSString *)path data:(NSData *)data;
+
 @end
 
 NS_ASSUME_NONNULL_END

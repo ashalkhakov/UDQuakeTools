@@ -196,4 +196,13 @@ static NSString *UDWolfSoundString(const char *token) {
     return [name rangeOfString:@".wav"].location != NSNotFound;
 }
 
++ (NSArray<NSString *> *)pathsOfSoundFile:(NSString *)name {
+    if (name.pathExtension.length) return @[ name ];
+    return @[ [name stringByAppendingString:@".wav"], [name stringByAppendingString:@".ogg"] ];
+}
+
++ (BOOL)isSoundScriptPath:(NSString *)path {
+    return [path.lowercaseString hasPrefix:@"sound/scripts/"];
+}
+
 @end

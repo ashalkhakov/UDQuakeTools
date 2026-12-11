@@ -90,6 +90,21 @@ typedef NS_ENUM(NSInteger, UDIcarusPlaceKind) {
 /// The set key @a call (a set's, a get's) names; nil for none or a variable.
 - (nullable UDIcarusSetKey *)setKeyOfCall:(UDIcarusCall *)call;
 
+// What a place's argument is (UDIcarusLanguage's roles)
+/// Whether @a place is where a set key goes (set's first, get's second).
+- (BOOL)isKeyAt:(UDIcarusPlace *)place;
+/// The key at @a place (isKeyAt:), nil for none or a variable.
+- (nullable UDIcarusSetKey *)keyAt:(UDIcarusPlace *)place;
+/// The key whose value @a place is (set's second), nil for none.
+- (nullable UDIcarusSetKey *)keyOfValueAt:(UDIcarusPlace *)place;
+/// Whether @a place is where a script's name goes: run's, or the value of
+/// a key whose value is a script.
+- (BOOL)namesScriptAt:(UDIcarusPlace *)place;
+/// What makes the name at @a place ("task", "declare", "signal": the
+/// command), nil for none; and the strings in the text that make one.
+- (nullable NSString *)makerOfNameAt:(UDIcarusPlace *)place;
+- (NSArray<UDIcarusArgument *> *)madeNamesAt:(UDIcarusPlace *)place;
+
 @end
 
 NS_ASSUME_NONNULL_END

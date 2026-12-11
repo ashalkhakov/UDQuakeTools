@@ -27,13 +27,19 @@
     return [display.problems valueForKey:@"message"];
 }
 
-- (void)testEachGameHasItsDialectsAndAFilesFolderPicksOne {
+- (void)testEachGameHasItsDialectsAndAFilesFormatPicksOne {
     XCTAssertEqualObjects([UDMenuDialect dialectsOfGame:UDGameTypeQuake3], @[ [UDMenuDialect teamArena] ]);
-    XCTAssertEqual([UDMenuDialect dialectOfGame:UDGameTypeRTCW path:@"ui/main.menu"], [UDMenuDialect wolfSinglePlayer]);
-    XCTAssertEqual([UDMenuDialect dialectOfGame:UDGameTypeRTCW path:@"UI_MP/main.menu"], [UDMenuDialect wolfMultiplayer]);
-    XCTAssertEqual([UDMenuDialect dialectOfGame:UDGameTypeJediAcademy path:@"ui/main.menu"], [UDMenuDialect jediAcademySinglePlayer]);
-    XCTAssertEqual([UDMenuDialect dialectOfGame:UDGameTypeJediAcademy path:@"ui/jamp/main.menu"],
-                   [UDMenuDialect jediAcademyMultiplayer]);
+    UDGameProfile *rtcw = [UDGameProfile builtInProfileWithIdentifier:@"rtcw"];
+    UDGameProfile *jka = [UDGameProfile builtInProfileWithIdentifier:@"jka"];
+    XCTAssertEqualObjects([UDMenuDialect dialectsOfFormat:@"rtcw.menu" inProfile:rtcw],
+                          (@[ [UDMenuDialect wolfSinglePlayer], [UDMenuDialect wolfMultiplayer] ]));
+    XCTAssertEqualObjects([UDMenuDialect dialectsOfFormat:@"rtcw.mpmenu" inProfile:rtcw],
+                          (@[ [UDMenuDialect wolfMultiplayer], [UDMenuDialect wolfSinglePlayer] ]), @"its format's first");
+    XCTAssertEqual([UDMenuDialect dialectsOfFormat:@"jka.mpmenu" inProfile:jka].firstObject, [UDMenuDialect jediAcademyMultiplayer]);
+    XCTAssertEqualObjects([UDMenuDialect dialectsOfFormat:nil inProfile:jka].firstObject, [UDMenuDialect jediAcademyMultiplayer],
+                          @"a file no format takes: the profile's menu formats, in its order");
+    XCTAssertEqualObjects([UDMenuDialect dialectsOfFormat:nil inProfile:[UDGameProfile builtInProfileWithIdentifier:@"doom3"]], @[],
+                          @"no menus in a profile that names none: no guess by the game or the path");
     XCTAssertEqualObjects([[UDMenuDialect jediAcademyMultiplayer].menuLists valueForKey:@"path"],
                           (@[ @"ui/jampmenus.txt", @"ui/jampingame.txt", @"ui/jahud.txt" ]));
 }
@@ -216,6 +222,12 @@
     for (UDMenuDialect *dialect in @[ [UDMenuDialect teamArena], [UDMenuDialect wolfSinglePlayer], [UDMenuDialect jediAcademyMultiplayer] ]) {
         XCTAssertFalse([dialect readsValueByNameOfKeyword:@"style"], @"%@: a number, or a define", dialect.name);
     }
+}
+
+- (void)testAnItemTypesShortName {
+    XCTAssertEqualObjects([[UDMenuDialect teamArena] shortNameOfItemType:1], @"BUTTON");
+    XCTAssertEqualObjects([[UDMenuDialect jediAcademyMultiplayer] shortNameOfItemType:14], @"TEXTSCROLL");
+    XCTAssertNil([[UDMenuDialect teamArena] shortNameOfItemType:14]);
 }
 
 @end

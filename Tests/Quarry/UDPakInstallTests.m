@@ -342,7 +342,7 @@ static NSString *const UDEventsScript =
     // and a folder that has one already gets no other
     [@"{}" writeToFile:[folder stringByAppendingPathComponent:@"mine.qworkspace"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
     NSError *error = nil;
-    XCTAssertFalse([commands writeNewWorkspaceWithSettings:@{} error:&error]);
+    XCTAssertFalse([UDGameWorkspace writeNewSettings:@{} inFolder:folder error:&error]);
     XCTAssertNotNil(error);
 }
 

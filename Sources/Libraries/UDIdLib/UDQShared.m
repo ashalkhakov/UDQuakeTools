@@ -12,6 +12,7 @@ void UD_COM_BeginParseSession( UDParseSession *session )
 	session->lines = 1;
 	session->tokenline = 0;
 	session->tokenStart = NULL;
+	session->endedInComment = NO;
 }
 
 int UD_COM_GetCurrentParseLine( const UDParseSession *session )
@@ -53,6 +54,7 @@ const char *UD_COM_ParseExtIn( UDParseSession *session, const char **data_p, BOO
 	if ( session ) {
 		session->tokenline = 0;
 		session->tokenStart = NULL;
+		session->endedInComment = NO;
 	}
 
 	// make sure incoming data is valid
@@ -86,6 +88,9 @@ const char *UD_COM_ParseExtIn( UDParseSession *session, const char **data_p, BOO
 			while (*data && *data != '\n') {
 				data++;
 			}
+			if ( !*data && session ) {
+				session->endedInComment = YES;
+			}
 		}
 		// skip /* */ comments
 		else if ( c=='/' && data[1] == '*' )
@@ -102,6 +107,10 @@ const char *UD_COM_ParseExtIn( UDParseSession *session, const char **data_p, BOO
 			if ( *data )
 			{
 				data += 2;
+			}
+			else if ( session )
+			{
+				session->endedInComment = YES;
 			}
 		}
 		else

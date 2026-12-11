@@ -98,7 +98,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly, nullable) UDInspectorRowView *row;
 @end
 
-/// The views under @a view (itself among them) of @a viewClass, in order.
-NSArray *UDInspectorViewsOfClass(NSView *view, Class viewClass);
+@interface NSView (UDInspectorViews)
+/// The views under it (itself among them) of @a viewClass, in order.
+- (NSArray *)ud_viewsOfClass:(Class)viewClass;
+@end
 
 NS_ASSUME_NONNULL_END

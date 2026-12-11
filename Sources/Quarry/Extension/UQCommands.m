@@ -112,18 +112,19 @@ static UDDiagnosticSource const UQDiagnosticSourceCompile = @"compile";
 }
 
 - (IBAction)newPDA:(id)sender {
-    [self _newDeclOfTypeName:@"pda" title:@"New PDA" fileName:@"newpdas/<name>.pda"];
+    [self _newDeclOfTypeName:@"pda" title:@"New PDA"];
 }
 
 - (IBAction)newSkin:(id)sender {
-    [self _newDeclOfTypeName:@"skin" title:@"New Skin" fileName:@"skins/<name>.skin"];
+    [self _newDeclOfTypeName:@"skin" title:@"New Skin"];
 }
 
 /// A decl of its own name, in a file of its own (the type's folder, where
 /// the store puts a new decl).
-- (void)_newDeclOfTypeName:(NSString *)typeName title:(NSString *)title fileName:(NSString *)fileName {
+- (void)_newDeclOfTypeName:(NSString *)typeName title:(NSString *)title {
     idDeclManager *declManager = self._workspace.declManager;
     declType_t type = [declManager declTypeFromName:typeName];
+    NSString *fileName = [declManager defaultFileNameForDeclType:type name:@"<name>"];
     NSString *value = [declManager newName:type base:[typeName stringByAppendingString:@"_"]];
     while (YES) {
         NSString *entered = [UDTextPromptPanel runModalPromptWithTitle:title
@@ -223,8 +224,8 @@ static UDDiagnosticSource const UQDiagnosticSourceCompile = @"compile";
     UDCodeDocument *document = _project.workbench.selectedDocument;
     NSString *gamePath = nil;
     if (![UQProject parseURL:document.URL typeName:NULL name:NULL path:&gamePath] || !gamePath) return nil;
-    NSString *format = [UQFileFormat formatOfPath:gamePath inWorkspace:self._workspace].name;
-    if (!([format isEqualToString:@"jka.icarus"] || [format isEqualToString:@"jka.ibi"])) return nil;
+    UQFileFormat *format = [UQFileFormat formatOfPath:gamePath inWorkspace:self._workspace];
+    if (!(format.isScriptSource || format.isCompiledScript)) return nil;
     if (path) *path = gamePath;
     return document;
 }
@@ -235,7 +236,7 @@ static UDDiagnosticSource const UQDiagnosticSourceCompile = @"compile";
     NSString *text = [document.textModel getValue] ?: @"";
     NSData *source = [text dataUsingEncoding:NSISOLatin1StringEncoding allowLossyConversion:YES];
     UDIcarusCompilation *compilation = nil;
-    if ([UDIcarusScript isCompiledPath:path]) {
+    if ([UQFileFormat formatOfPath:path inWorkspace:self._workspace].isCompiledScript) {
         // a compiled script's text: the document saved where it compiles,
         // which writes its .IBI (the project's) and leaves it unmodified
         compilation = [UDIcarusScript compileText:source];
@@ -305,18 +306,6 @@ static UDDiagnosticSource const UQDiagnosticSourceCompile = @"compile";
 // MARK: - New Quarry Workspace (a folder's)
 // ---------------------------------------------------------------------------
 
-- (BOOL)writeNewWorkspaceWithSettings:(NSDictionary *)settings error:(NSError **)error {
-    NSArray *names = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:_folder.path error:NULL];
-    if ([[names valueForKey:@"pathExtension"] containsObject:@"qworkspace"]) {
-        if (error) *error = [NSError errorWithDomain:@"UQCommandsErrorDomain" code:2 userInfo:@{
-            NSLocalizedDescriptionKey: @"The folder has a Quarry workspace already." }];
-        return NO;
-    }
-    NSData *data = [NSJSONSerialization dataWithJSONObject:settings options:NSJSONWritingPrettyPrinted error:error];
-    NSURL *file = [_folder URLByAppendingPathComponent:[_folder.lastPathComponent stringByAppendingPathExtension:@"qworkspace"]];
-    return data && [data writeToURL:file options:NSDataWritingAtomic error:error];
-}
-
 - (IBAction)newWorkspace:(id)sender {
     if (_settings) {
         [_settings showWindow:nil];
@@ -337,7 +326,7 @@ static UDDiagnosticSource const UQDiagnosticSourceCompile = @"compile";
     _settings = nil;
     if (settings.result != NSModalResponseOK) return;
     NSError *error = nil;
-    if (![self writeNewWorkspaceWithSettings:settings.scratchWorkspace.dictionaryRepresentation error:&error]) {
+    if (![UDGameWorkspace writeNewSettings:settings.scratchWorkspace.dictionaryRepresentation inFolder:_folder.path error:&error]) {
         [self _present:error];
         return;
     }

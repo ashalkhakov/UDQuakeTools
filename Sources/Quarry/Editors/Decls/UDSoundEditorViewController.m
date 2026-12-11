@@ -4,8 +4,6 @@
 #import "idDeclManager.h"
 #import "idFileSystem.h"
 
-static UDDiagnosticSource const UDSoundReferencesSource = @"references";
-
 @implementation UDSoundEditorViewController
 
 - (instancetype)init {
@@ -30,7 +28,7 @@ static UDDiagnosticSource const UDSoundReferencesSource = @"references";
     NSUInteger selected = controller.selectionIndex;
     if (segment == 0) {
         NSUInteger at = selected != NSNotFound && selected < samples.count ? selected + 1 : samples.count;
-        [samples insertObject:[UDSoundSample sampleWithPath:@"sound/"] atIndex:at];
+        [samples insertObject:[UDSoundSample sampleToBeTyped] atIndex:at];
         [self.sound setValue:samples forKey:key];
         [controller setSelectionIndex:at];
         [table editColumn:0 row:(NSInteger)at withEvent:nil select:YES];
@@ -54,59 +52,12 @@ static UDDiagnosticSource const UDSoundReferencesSource = @"references";
 
 #pragma mark - References
 
-/// idSoundSample::GetNewTimeStamp: the sample, or the .ogg of its name.
-- (BOOL)_sampleExists:(NSString *)path {
-    idFileSystem *fileSystem = self.workspace.fileSystem;
-    if (path.pathExtension.length > 0 && [fileSystem readFile:path buffer:NULL timestamp:NULL error:NULL] >= 0) return YES;
-    NSString *ogg = [path.stringByDeletingPathExtension stringByAppendingPathExtension:@"ogg"];
-    return [fileSystem readFile:ogg buffer:NULL timestamp:NULL error:NULL] >= 0;
-}
-
-- (void)_checkSamples:(NSArray<UDSoundSample *> *)samples controller:(NSArrayController *)controller
-                 into:(NSMutableArray<UDDiagnosticItem *> *)items {
-    for (NSUInteger row = 0; row < samples.count; row++) {
-        NSString *path = samples[row].path ?: @"";
-        if ([self _sampleExists:path]) continue;
-        // idSoundSample::Load's MakeDefault.
-        UDDiagnosticItem *item = [[UDDiagnosticItem alloc] initWithLine:[self lineOfDeclTextContaining:path] column:0
-            message:[NSString stringWithFormat:@"Couldn't load sound '%@' using default", path]
-            severity:UDDiagnosticSeverityWarning source:UDSoundReferencesSource];
-        [items addObject:item];
-        [self setTarget:@[controller, @(row)] forDiagnostic:item];
-    }
-}
-
-- (void)checkReferences {
-    UDDeclSound *sound = self.sound;
-    if (sound == nil || self.diagnosticStore == nil) return;
-    NSMutableArray<UDDiagnosticItem *> *items = [NSMutableArray array];
-    [self removeDiagnosticTargets];
-
-    [self _checkSamples:sound.samples controller:self.samplesController into:items];
-    [self _checkSamples:sound.leadins controller:self.leadinsController into:items];
-    // SOUND_MAX_LIST_WAVS: ParseShader keeps no more.
-    if (sound.samples.count > 32) {
-        [items addObject:[[UDDiagnosticItem alloc] initWithLine:1 column:0
-            message:[NSString stringWithFormat:@"%lu samples: the engine plays the first 32", (unsigned long)sound.samples.count]
-            severity:UDDiagnosticSeverityWarning source:UDSoundReferencesSource]];
-    }
-    // FindSound makes a shader of a name no decl defines: its .wav.
-    NSString *alt = sound.altSound;
-    if (alt.length > 0 && [self.workspace.declManager findDeclWithoutParsing:DECL_SOUND name:alt makeDefault:NO] == nil) {
-        UDDiagnosticItem *item = [[UDDiagnosticItem alloc] initWithLine:[self lineOfDeclTextContaining:alt] column:0
-            message:[NSString stringWithFormat:@"No sound shader '%@': the engine makes one of %@.wav", alt, alt]
-            severity:UDDiagnosticSeverityWarning source:UDSoundReferencesSource];
-        [items addObject:item];
-        [self setTarget:@"altSound" forDiagnostic:item];
-    }
-    [self.diagnosticStore setDiagnostics:items forSource:UDSoundReferencesSource];
-}
-
 - (void)revealDiagnostic:(UDDiagnosticItem *)diagnostic {
-    id target = [self targetForDiagnostic:diagnostic];
-    if (![target isKindOfClass:[NSArray class]]) return;
-    NSArrayController *controller = target[0];
-    NSUInteger index = [target[1] unsignedIntegerValue];
+    UDDeclReferenceProblem *problem = [self targetForDiagnostic:diagnostic];
+    BOOL samples = [problem.list isEqualToString:@"samples"];
+    if (!samples && ![problem.list isEqualToString:@"leadins"]) return;
+    NSArrayController *controller = samples ? self.samplesController : self.leadinsController;
+    NSUInteger index = problem.row;
     if (index >= [[controller arrangedObjects] count]) return;
     [controller setSelectionIndex:index];
     NSTableView *table = controller == self.samplesController ? self.samplesTable : self.leadinsTable;

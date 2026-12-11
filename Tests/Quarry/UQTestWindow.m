@@ -37,10 +37,8 @@
 
 + (instancetype)windowOfFolder:(NSString *)folder extension:(UQExtension *)extension timeout:(NSTimeInterval)timeout error:(NSError **)error {
     UQTestWindow *window = [[self alloc] initWithFolder:folder extension:extension];
-    __block BOOL started = NO;
-    [window.quarry whenStarted:^(UDGameWorkspace *workspace) { started = YES; }];
     NSDate *until = [NSDate dateWithTimeIntervalSinceNow:timeout];
-    while (!started && [until timeIntervalSinceNow] > 0) {
+    while (!window.quarry.started && [until timeIntervalSinceNow] > 0) {
         [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
     }
     if (!window.quarry.workspace) {

@@ -14,6 +14,7 @@
 #import "UDImageProgram.h"
 #import "UDImageAppKit.h"
 #import "UDGameWorkspace.h"
+#import "UDGameProfile.h"
 #import "idFileSystem.h"
 #import "idDeclManager.h"
 #include <math.h>
@@ -193,6 +194,7 @@ static UDRefEntity UDRefEntityOfEffectEntity( const UDEffectEntity *entity ) {
 @implementation UDEffectPreview {
     /// The effect's axes: forward (up from the floor), right, up.
     float _axis[3][3];
+    UDGameType _shaderGame;     // the dialect its shaders are read in
 }
 
 - (instancetype)initWithImageView:(NSImageView *)imageView workspace:(UDGameWorkspace *)workspace {
@@ -220,7 +222,10 @@ static UDRefEntity UDRefEntityOfEffectEntity( const UDEffectEntity *entity ) {
         _axis[2][1] = -1;
         _simulated = -1;
         _stale = YES;
-        _renderer = [[UDShaderRenderer alloc] initWithGame:UDGameTypeJediAcademy fileSystem:workspace.fileSystem];
+        // the shaders read in the dialect the workspace's profile says (an
+        // effect's are Jedi Academy's where there is no workspace)
+        _shaderGame = workspace ? workspace.profile.shaderDialect : UDGameTypeJediAcademy;
+        _renderer = [[UDShaderRenderer alloc] initWithGame:_shaderGame fileSystem:workspace.fileSystem];
         _floor = [[UDEffectFloor alloc] initWithHeight:0 extent:UDEffectGridExtent * 2];
         _system = [[UDEffectSystem alloc] initWithDialect:_dialect media:self];
         _system.world = _floor;
@@ -228,11 +233,11 @@ static UDRefEntity UDRefEntityOfEffectEntity( const UDEffectEntity *entity ) {
         _quietScene.scene = self;
         // the floor's grid: its vertices' colours; a light's dot: its colour, added
         _floorShader = [[UDShaderParser alloc] initWithText:@"{\n\t{\n\t\tmap *white\n\t\trgbGen vertex\n\t}\n}\n"
-                                                       name:@"preview/floor" game:UDGameTypeJediAcademy fileSystem:nil];
+                                                       name:@"preview/floor" game:_shaderGame fileSystem:nil];
         _lightShader = [[UDShaderParser alloc] initWithText:@"{\n\t{\n\t\tmap *white\n\t\tblendFunc GL_ONE GL_ONE\n\t\trgbGen entity\n\t}\n}\n"
-                                                       name:@"preview/light" game:UDGameTypeJediAcademy fileSystem:nil];
+                                                       name:@"preview/light" game:_shaderGame fileSystem:nil];
         _markerShader = [[UDShaderParser alloc] initWithText:@"{\n\tnopicmip\n\t{\n\t\tmap *white\n\t\trgbGen vertex\n\t}\n}\n"
-                                                        name:@"preview/marker" game:UDGameTypeJediAcademy fileSystem:nil];
+                                                        name:@"preview/marker" game:_shaderGame fileSystem:nil];
         _playing = YES;
         _start = [NSDate date];
         // GL over the image view, where there is GL
@@ -670,7 +675,7 @@ static void UDMiddleOfOrigin(UDPrimitiveTemplate *primitive, float *middle) {
     if (known == nil) {
         UDShaderParser *shader = [[UDShaderParser alloc] initWithText:[self _shaderTextNamed:name.stringByDeletingPathExtension]
                                                                  name:name lightmapIndex:UDShaderLightmapNone mipRawImage:YES
-                                                                 game:UDGameTypeJediAcademy fileSystem:self.workspace.fileSystem];
+                                                                 game:_shaderGame fileSystem:self.workspace.fileSystem];
         known = shader.defaulted ? (id)[NSNull null] : shader;
         self.shaders[key] = known;
     }

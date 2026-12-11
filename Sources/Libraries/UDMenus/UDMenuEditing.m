@@ -5,6 +5,8 @@
 
 #import "UDMenuEditing.h"
 #import "UDMenuScripting.h"
+#import "UDMenuScriptCommands.h"
+#import "UDMenuConsole.h"
 #include <strings.h>
 
 static BOOL UDIsBlank(char c) {
@@ -79,6 +81,22 @@ static BOOL UDIsBlank(char c) {
         trimmed = [trimmed substringWithRange:NSMakeRange(1, trimmed.length - 2)];
     }
     return [trimmed stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+}
+
++ (void)getRed:(double *)red green:(double *)green blue:(double *)blue ofValue:(NSString *)value {
+    NSArray<NSString *> *words = value ? [self wordsOfValue:value] : @[];
+    double rgb[3] = { 0, 0, 0 };
+    for (NSUInteger i = 0; i < 3 && i < words.count; i++) rgb[i] = words[i].doubleValue;
+    *red = rgb[0];
+    *green = rgb[1];
+    *blue = rgb[2];
+}
+
++ (BOOL)isFlagOnInValue:(NSString *)value presence:(BOOL)presence {
+    if (value == nil) return NO;
+    if (presence) return YES;
+    NSArray<NSString *> *words = [self wordsOfValue:value];
+    return words.count > 0 && words[0].doubleValue != 0;
 }
 
 @end
@@ -157,6 +175,114 @@ static NSString *UDIndentAt(NSData *text, NSUInteger position) {
                                     tokenStart:NSNotFound];
 }
 
+
+- (UDMenuDialect *)windowDialect {
+    return [UDMenuDialect teamArena];
+}
+
+- (BOOL)takesKeyword:(NSString *)keyword {
+    if (keyword.length == 0) return NO;
+    return [[self class] parserForKeyword:keyword.UTF8String dialect:self.windowDialect] != NULL;
+}
+
+- (NSString *)valueOfKeyword:(NSString *)keyword inText:(NSData *)text {
+    UDMenuKeyword *record = [self keywordNamed:keyword];
+    return record ? [record valueInText:text] : nil;
+}
+
+- (NSArray<NSString *> *)scriptKeywords {
+    return self.windowDialect.itemScriptKeywords;
+}
+
+- (NSString *)lastKeywordOf:(NSArray<NSString *> *)keywords {
+    for (UDMenuKeyword *record in self.keywords.reverseObjectEnumerator) {
+        for (NSString *keyword in keywords) {
+            if ([record.keyword caseInsensitiveCompare:keyword] == NSOrderedSame) return keyword;
+        }
+    }
+    return nil;
+}
+
+- (NSString *)rectValue {
+    UDMenuRect r = self.keywordRect;
+    return [NSString stringWithFormat:@"%@ %@ %@ %@", UDNumberText(r.x), UDNumberText(r.y), UDNumberText(r.w), UDNumberText(r.h)];
+}
+
+/// @a words (made @a count long, part + 1 at least) written as a value: an
+/// empty word 0 (a colour's alpha 1); nil where all are empty.
+static NSString *UDValueOfWords(NSMutableArray<NSString *> *words, NSUInteger count, BOOL color) {
+    BOOL empty = YES;
+    for (NSString *word in words) empty = empty && word.length == 0;
+    if (empty) return nil;
+    for (NSUInteger i = 0; i < words.count; i++) {
+        if (words[i].length == 0) words[i] = color && i == 3 ? @"1" : @"0";
+    }
+    return [words componentsJoinedByString:@" "];
+}
+
+- (NSMutableArray<NSString *> *)_wordsOfKeyword:(NSString *)keyword count:(NSUInteger)count inText:(NSData *)text {
+    NSString *own = [self valueOfKeyword:keyword inText:text];
+    NSMutableArray<NSString *> *words = [(own ? [UDMenuKeyword wordsOfValue:own] : @[]) mutableCopy];
+    while (words.count < count) [words addObject:@""];
+    return words;
+}
+
+- (NSString *)valueOfKeyword:(NSString *)keyword withWord:(NSString *)word atPart:(NSUInteger)part
+                       count:(NSUInteger)count color:(BOOL)color inText:(NSData *)text {
+    NSMutableArray<NSString *> *words = [self _wordsOfKeyword:keyword count:MAX(count, part + 1) inText:text];
+    // a quoted word (cvarFloat's cvar) stays quoted
+    words[part] = [words[part] hasPrefix:@"\""] ? [UDMenuScript wordOfString:word quoted:YES] : word;
+    return UDValueOfWords(words, count, color);
+}
+
+/// Whether all of @a word reads as a number, as atof reads it (UDConfigs'
+/// UDConfigIsFloat, which this library does not see).
+static BOOL UDMenuWordIsNumber(NSString *word) {
+    NSScanner *scanner = [NSScanner scannerWithString:word];
+    scanner.charactersToBeSkipped = nil;
+    float number;
+    return [scanner scanFloat:&number] && scanner.isAtEnd;
+}
+
++ (NSArray *)valuesOfKeyword:(NSString *)keyword withWord:(NSString *)word atPart:(NSUInteger)part
+                       count:(NSUInteger)count color:(BOOL)color ofWindows:(NSArray<UDMenuWindow *> *)windows
+                      inText:(NSData *)text {
+    BOOL byAsMuch = windows.count > 1 && [keyword caseInsensitiveCompare:@"rect"] == NSOrderedSame && UDMenuWordIsNumber(word);
+    double delta = 0;
+    if (byAsMuch) {
+        NSString *first = [windows.firstObject valueOfKeyword:keyword inText:text];
+        NSArray<NSString *> *firstWords = first ? [UDMenuKeyword wordsOfValue:first] : @[];
+        NSString *shown = part < firstWords.count ? [UDMenuScript stringOfWord:firstWords[part]] : @"";
+        delta = word.doubleValue - shown.doubleValue;
+    }
+    NSMutableArray *values = [NSMutableArray array];
+    for (UDMenuWindow *window in windows) {
+        NSString *value = byAsMuch
+            ? [window valueOfKeyword:keyword movingPart:part by:delta count:count color:color inText:text]
+            : [window valueOfKeyword:keyword withWord:word atPart:part count:count color:color inText:text];
+        [values addObject:value ?: [NSNull null]];
+    }
+    return values;
+}
+
+- (NSString *)valueOfKeyword:(NSString *)keyword movingPart:(NSUInteger)part by:(double)delta
+                       count:(NSUInteger)count color:(BOOL)color inText:(NSData *)text {
+    NSMutableArray<NSString *> *words = [self _wordsOfKeyword:keyword count:MAX(count, part + 1) inText:text];
+    double value = words[part].doubleValue + delta;
+    if (part >= 2) value = MAX(0, value);
+    words[part] = UDNumberText((float)value);
+    return UDValueOfWords(words, count, color);
+}
+
+- (NSString *)valueOfColorKeyword:(NSString *)keyword red:(double)red green:(double)green blue:(double)blue
+                           inText:(NSData *)text {
+    NSString *own = [self valueOfKeyword:keyword inText:text];
+    NSArray<NSString *> *words = own ? [UDMenuKeyword wordsOfValue:own] : @[];
+    NSString *alpha = words.count > 3 ? words[3] : @"1";
+    return [NSString stringWithFormat:@"%@ %@ %@ %@", UDNumberText(roundf((float)red * 1000) / 1000 + 0.0f),
+            UDNumberText(roundf((float)green * 1000) / 1000 + 0.0f),
+            UDNumberText(roundf((float)blue * 1000) / 1000 + 0.0f), alpha];
+}
 
 - (UDMenuKeyword *)keywordNamed:(NSString *)keyword {
     for (UDMenuKeyword *record in self.keywords.reverseObjectEnumerator) {
@@ -377,6 +503,39 @@ static BOOL UDReadEdit(UDMenuWindow *window, UDTextEdit *edit, NSData *text, UDM
     return lines;
 }
 
+- (NSString *)textOfNewItemOfType:(int)itemType inText:(NSData *)text display:(UDMenuDisplay *)display {
+    UDMenuDialect *dialect = display.dialect;
+    NSString *typeName = [dialect nameOfItemType:itemType];
+    NSString *number = [NSString stringWithFormat:@"%d", itemType];
+    if (typeName == nil) return [self textOfNewItemOfType:itemType word:number];
+    NSString *named = [self textOfNewItemOfType:itemType word:typeName];
+    if ([dialect readsValueByNameOfKeyword:@"type"]) return named;
+    if (dialect.readsWithPrecompiler) {
+        UDTextEdit *edit = [self editAddingItemText:named inText:text];
+        NSArray<UDMenuItem *> *items = [display itemsOfEdit:edit inText:[edit applyTo:text] menu:self];
+        if (items.count == 1 && items[0].itemType == itemType) return named;
+    }
+    return [self textOfNewItemOfType:itemType word:number];
+}
+
+- (NSArray<NSString *> *)namesOfItemsAndGroups:(NSMutableArray<NSString *> *)kinds {
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    NSMutableSet<NSString *> *seen = [NSMutableSet set];
+    for (UDMenuItem *item in self.items) {
+        if (item->name.length && ![seen containsObject:item->name.lowercaseString]) {
+            [seen addObject:item->name.lowercaseString];
+            [names addObject:item->name];
+            [kinds addObject:@"item"];
+        }
+        if (item->group.length && ![seen containsObject:item->group.lowercaseString]) {
+            [seen addObject:item->group.lowercaseString];
+            [names addObject:item->group];
+            [kinds addObject:@"group"];
+        }
+    }
+    return names;
+}
+
 - (NSString *)textOfNewItem {
     NSString *itemName = nil;
     for (NSUInteger n = self.items.count + 1; itemName == nil; n++) {
@@ -396,6 +555,67 @@ static BOOL UDReadEdit(UDMenuWindow *window, UDTextEdit *edit, NSData *text, UDM
 
 @implementation UDMenuItem (UDMenuItemEditing)
 
+- (NSString *)typeName {
+    NSString *shortName = [self.dialect shortNameOfItemType:type];
+    return shortName ? shortName.lowercaseString : [NSString stringWithFormat:@"%d", type];
+}
+
++ (NSArray<NSString *> *)conditionKeywords {
+    return @[ @"enableCvar", @"disableCvar", @"showCvar", @"hideCvar" ];
+}
+
++ (NSArray<NSString *> *)choicesKeywords {
+    return @[ @"cvarStrList", @"cvarFloatList" ];
+}
+
+/// Whether @a keyword is one of @a keywords, case ignored.
+static BOOL UDIsKeywordOf(NSString *keyword, NSArray<NSString *> *keywords) {
+    for (NSString *one in keywords) {
+        if ([one caseInsensitiveCompare:keyword] == NSOrderedSame) return YES;
+    }
+    return NO;
+}
+
+- (NSMutableArray *)listOfKeyword:(NSString *)keyword inText:(NSData *)text {
+    NSString *value = [self valueOfKeyword:keyword inText:text];
+    NSMutableArray<NSString *> *strings = [NSMutableArray array];
+    for (NSString *word in [UDMenuKeyword wordsOfValue:[UDMenuKeyword blockOfValue:value ?: @""]]) {
+        if ([word isEqualToString:@","] || [word isEqualToString:@";"]) continue;
+        [strings addObject:[UDMenuScript stringOfWord:word]];
+    }
+    if (!UDIsKeywordOf(keyword, [UDMenuItem choicesKeywords])) return strings;
+    NSMutableArray *pairs = [NSMutableArray array];
+    for (NSUInteger i = 0; i < strings.count; i += 2) {
+        [pairs addObject:[@[strings[i], i + 1 < strings.count ? strings[i + 1] : @""] mutableCopy]];
+    }
+    return pairs;
+}
+
+- (NSString *)valueOfList:(NSArray *)list forKeyword:(NSString *)keyword inText:(NSData *)text {
+    NSString *before = [self valueOfKeyword:keyword inText:text];
+    BOOL numbers = [keyword caseInsensitiveCompare:@"cvarFloatList"] == NSOrderedSame;
+    NSMutableArray<NSString *> *lines = [NSMutableArray array];
+    for (id value in list) {
+        if ([value isKindOfClass:[NSArray class]]) {
+            NSString *choice = [UDMenuScript wordOfString:value[0] quoted:![value[0] hasPrefix:@"@"]];
+            NSString *number = numbers && [value[1] length] ? value[1] : [UDMenuScript wordOfString:value[1] quoted:YES];
+            [lines addObject:[NSString stringWithFormat:@"%@ %@", choice, number]];
+        } else {
+            [lines addObject:[UDMenuScript wordOfString:value quoted:YES]];
+        }
+    }
+    // (nil before: no block yet, written on a line; a nil string's range is {0, 0})
+    NSRange close = before ? [before rangeOfString:@"}" options:NSBackwardsSearch] : NSMakeRange(NSNotFound, 0);
+    NSRange newline = close.location != NSNotFound ? [before rangeOfString:@"\n" options:NSBackwardsSearch
+                                                                     range:NSMakeRange(0, close.location)] : NSMakeRange(NSNotFound, 0);
+    if (newline.location != NSNotFound && lines.count) {
+        NSString *indent = [before substringWithRange:NSMakeRange(NSMaxRange(newline), close.location - NSMaxRange(newline))];
+        NSString *inner = [lines componentsJoinedByString:[NSString stringWithFormat:@"\n%@\t", indent]];
+        return [NSString stringWithFormat:@"{\n%@\t%@\n%@}", indent, inner, indent];
+    }
+    return lines.count ? [NSString stringWithFormat:@"{ %@ }", [lines componentsJoinedByString:@" "]] : @"{ }";
+}
+
 - (int)itemType {
     return type;
 }
@@ -411,6 +631,14 @@ static BOOL UDReadEdit(UDMenuWindow *window, UDTextEdit *edit, NSData *text, UDM
 @end
 
 @implementation UDMenu (UDMenuEditingKinds)
+
+- (UDMenuDialect *)windowDialect {
+    return self.dialect;
+}
+
+- (NSArray<NSString *> *)scriptKeywords {
+    return self.dialect.menuScriptKeywords;
+}
 
 - (UDMenuWindow *)_scratchWindowIn:(UDMenuDisplay *)display {
     return [[UDMenu alloc] initWithAssets:self.assets dialect:display.dialect];
@@ -432,6 +660,10 @@ static BOOL UDReadEdit(UDMenuWindow *window, UDTextEdit *edit, NSData *text, UDM
 @end
 
 @implementation UDMenuItem (UDMenuEditingKinds)
+
+- (UDMenuDialect *)windowDialect {
+    return self.dialect;
+}
 
 - (UDMenuWindow *)_scratchWindowIn:(UDMenuDisplay *)display {
     UDMenuItem *item = [[UDMenuItem alloc] init];
@@ -669,6 +901,147 @@ static BOOL UDReadEdit(UDMenuWindow *window, UDTextEdit *edit, NSData *text, UDM
     if (path.count == 1) return menu;
     NSUInteger i = path[1].unsignedIntegerValue;
     return i < menu.items.count ? menu.items[i] : nil;
+}
+
+#pragma mark - Edits as a whole
+
+- (BOOL)setKeyword:(NSString *)keyword ofWindow:(UDMenuWindow *)window toValue:(NSString *)value
+            inText:(NSData *)text edit:(UDTextEdit **)edit
+       replacement:(UDMenuWindow **)replacement problem:(NSString **)problem {
+    *edit = nil;
+    if (replacement) *replacement = nil;
+    NSString *before = [window valueOfKeyword:keyword inText:text];
+    if ((value == nil && before == nil) || (value && before && [value isEqualToString:before])) return YES;    // as it is
+    NSString *file = window.fileName ?: @"";
+    if (value) {
+        UDTextEdit *setting = [window editSettingKeyword:keyword value:value inText:text];
+        NSData *after = [setting applyTo:text];
+        if (![window canReadEdit:setting inText:after display:self problem:problem]) return NO;
+        [self followEdit:setting ofFile:file];
+        [window readEdit:setting inText:after display:self];
+        *edit = setting;
+        return YES;
+    }
+    UDTextEdit *removing = [window editRemovingKeyword:keyword inText:text];
+    if (removing == nil) return YES;
+    NSData *after = [removing applyTo:text];
+    [self followEdit:removing ofFile:file];
+    UDMenuWindow *reread = [self rereadWindow:window fromText:after];
+    if (replacement) *replacement = reread;
+    *edit = removing;
+    return YES;
+}
+
+- (NSString *)wordOfName:(NSString *)wordName number:(NSInteger)number forKeyword:(NSString *)keyword
+               ofWindows:(NSArray<UDMenuWindow *> *)windows inText:(NSData *)text {
+    UDMenuDialect *dialect = self.dialect;
+    if ([dialect readsValueByNameOfKeyword:keyword]) return wordName;
+    if (dialect.readsWithPrecompiler) {
+        BOOL readsName = YES;
+        for (UDMenuWindow *window in windows) {
+            UDTextEdit *edit = [window editSettingKeyword:keyword value:wordName inText:text];
+            readsName = readsName && [window canReadEdit:edit inText:[edit applyTo:text] display:self problem:NULL];
+        }
+        if (readsName) return wordName;
+    }
+    return [NSString stringWithFormat:@"%ld", (long)number];
+}
+
+- (UDTextEdit *)addItemText:(NSString *)itemText toMenu:(UDMenu *)menu inText:(NSData *)text items:(NSArray<UDMenuItem *> **)itemsOut {
+    UDTextEdit *edit = [menu editAddingItemText:itemText inText:text];
+    NSArray<UDMenuItem *> *items = [self itemsOfEdit:edit inText:[edit applyTo:text] menu:menu];
+    if (items == nil) return nil;
+    [self followEdit:edit ofFile:menu.fileName ?: @""];
+    NSUInteger index = menu.items.count;
+    for (UDMenuItem *item in items) [self insertItem:item intoMenu:menu atIndex:index++];
+    if (itemsOut) *itemsOut = items;
+    return edit;
+}
+
+- (UDTextEdit *)removeWindow:(UDMenuWindow *)window inText:(NSData *)text {
+    UDTextEdit *edit = [window editRemovingInText:text];
+    if (edit == nil) return nil;
+    NSString *file = window.fileName ?: @"";
+    // out of its menu first: its record found where the text still has it
+    if ([window isKindOfClass:[UDMenuItem class]]) {
+        [self removeItem:(UDMenuItem *)window];
+    } else {
+        [self removeMenu:(UDMenu *)window];
+    }
+    [self followEdit:edit ofFile:file];
+    return edit;
+}
+
+- (UDTextEdit *)insertItemLines:(NSString *)lines at:(NSUInteger)location keywordOffset:(NSUInteger)offset
+                       intoMenu:(UDMenu *)menu atIndex:(NSUInteger)index inText:(NSData *)text item:(UDMenuItem **)itemOut {
+    UDTextEdit *edit = [[UDTextEdit alloc] initWithRange:NSMakeRange(location, 0) replacement:lines tokenStart:location + offset];
+    NSArray<UDMenuItem *> *items = [self itemsOfEdit:edit inText:[edit applyTo:text] menu:menu];
+    if (items.count != 1) return nil;
+    [self followEdit:edit ofFile:menu.fileName ?: @""];
+    [self insertItem:items[0] intoMenu:menu atIndex:index];
+    if (itemOut) *itemOut = items[0];
+    return edit;
+}
+
+- (UDTextEdit *)addMenuToFile:(NSString *)file inText:(NSData *)text menu:(UDMenu **)menuOut {
+    UDTextEdit *edit = [self editAddingMenuText:[self textOfNewMenu] toFile:file inText:text];
+    UDMenu *menu = [self menuOfEdit:edit inText:[edit applyTo:text] file:file];
+    if (menu == nil) return nil;
+    NSUInteger index = [self menusOfFile:file].count;
+    [self followEdit:edit ofFile:file];
+    [self insertMenu:menu atIndex:index ofFile:file];
+    if (menuOut) *menuOut = menu;
+    return edit;
+}
+
+- (UDTextEdit *)insertMenuLines:(NSString *)lines at:(NSUInteger)location keywordOffset:(NSUInteger)offset
+                        atIndex:(NSUInteger)index ofFile:(NSString *)file inText:(NSData *)text menu:(UDMenu **)menuOut {
+    UDTextEdit *edit = [[UDTextEdit alloc] initWithRange:NSMakeRange(location, 0) replacement:lines tokenStart:location + offset];
+    UDMenu *menu = [self menuOfEdit:edit inText:[edit applyTo:text] file:file];
+    if (menu == nil) return nil;
+    [self followEdit:edit ofFile:file];
+    [self insertMenu:menu atIndex:index ofFile:file];
+    if (menuOut) *menuOut = menu;
+    return edit;
+}
+
+- (NSArray<NSString *> *)menuNamesOfFile:(NSString *)file {
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    for (UDMenu *menu in [self menusOfFile:file]) {
+        if (menu->name.length) [names addObject:menu->name];
+    }
+    return names;
+}
+
+- (NSArray<UDMenuProblem *> *)problemsOfFile:(NSString *)file from:(NSUInteger)index {
+    NSMutableArray<UDMenuProblem *> *problems = [NSMutableArray array];
+    for (NSUInteger i = index; i < self.problems.count; i++) {
+        UDMenuProblem *problem = self.problems[i];
+        if ([problem.file caseInsensitiveCompare:file] == NSOrderedSame) [problems addObject:problem];
+    }
+    return problems;
+}
+
++ (UDMenuDisplay *)displayOfFile:(NSString *)file dialects:(NSArray<UDMenuDialect *> *)dialects
+                      fileSystem:(id<idFileSystemReading>)fileSystem list:(NSString **)listOut {
+    // the list it is in: the first that loads a menu of it, of the games'
+    // that may read it (the UI's lists, then the cgame's: UI_LoadMenus's
+    // menus.txt at start, ingame.txt in a game; CG_LoadMenus's cg_hudFiles)
+    UDMenuDisplay *display = nil;
+    if (listOut) *listOut = nil;
+    for (UDMenuDialect *dialect in dialects) {
+        for (UDMenuList *list in dialect.menuLists) {
+            UDMenuDisplay *candidate = [[UDMenuDisplay alloc] initWithFileSystem:fileSystem module:list.module dialect:dialect];
+            [candidate executeConfigs];       // Com_Init's, before the UI starts
+            [candidate loadMenus:list.path reset:YES];
+            if (display == nil) display = candidate;       // the first list's, for a file in none
+            if ([candidate menusOfFile:file].count > 0) {
+                if (listOut) *listOut = list.path;
+                return candidate;
+            }
+        }
+    }
+    return display;
 }
 
 @end

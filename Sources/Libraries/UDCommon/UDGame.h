@@ -1,6 +1,8 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * UDGame.h — Domain model representing a game profile.
+ * UDGame.h — an engine: whose file system, renderer and images a game
+ * profile (UDGameProfile) has. What a game is made of, its folders and
+ * paks included, is its built-in profile's (Games/<identifier>.json).
  */
 
 #import <Foundation/Foundation.h>
@@ -20,26 +22,17 @@ typedef NS_ENUM(NSInteger, UDGameType) {
 
 @interface UDGame : NSObject {
     UDGameType _type;
-    NSString *_displayName;
     NSString *_identifier;
-    NSString *_defaultGameDirectory;
-    NSString *_pakFileExtension;
 }
 
 @property (nonatomic, readonly) UDGameType type;
-@property (nonatomic, readonly, copy) NSString *displayName;
+/// The engine's name ("quake3"): a profile's "engine", and its built-in
+/// profile's identifier.
 @property (nonatomic, readonly, copy) NSString *identifier;
-/// The folder the game's own files are in under its base path, as its
-/// engine names it (BASEGAME: "baseq3", "main", "base"); empty when unknown.
-@property (nonatomic, readonly, copy) NSString *defaultGameDirectory;
-/// The extension of the game's paks, without its dot ("pk3", "pk4").
-@property (nonatomic, readonly, copy) NSString *pakFileExtension;
+/// Its built-in profile's name ("Quake 3"); "Auto Detect" for the unknown one.
+@property (nonatomic, readonly, copy) NSString *displayName;
 
-- (instancetype)initWithType:(UDGameType)type
-                 displayName:(NSString *)displayName
-                  identifier:(NSString *)identifier
-        defaultGameDirectory:(NSString *)defaultGameDirectory
-            pakFileExtension:(NSString *)pakFileExtension NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithType:(UDGameType)type identifier:(NSString *)identifier NS_DESIGNATED_INITIALIZER;
 
 // Spelled out: GNUstep's NS_UNAVAILABLE is empty.
 - (instancetype)init __attribute__((unavailable));

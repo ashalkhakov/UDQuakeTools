@@ -46,6 +46,11 @@ NS_ASSUME_NONNULL_BEGIN
 /// @a text's bytes and a 0 after them: the engine's buffer.
 NSData *UDConfigTextBytes(NSData *text);
 
+/// Whether @a text is a whole number (an optional sign, digits), as atoi
+/// reads it all; a number as atof reads it all.
+BOOL UDConfigIsInteger(NSString *text);
+BOOL UDConfigIsFloat(NSString *text);
+
 /// Whether @a value is written as one token (COM_Parse's word: something,
 /// no blank, quote or comment in it), as an edit must write it.
 BOOL UDConfigIsWord(NSString *value);

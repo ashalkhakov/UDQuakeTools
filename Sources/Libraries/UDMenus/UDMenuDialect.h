@@ -15,6 +15,7 @@
 
 #import <Foundation/Foundation.h>
 #import "UDGame.h"
+#import "UDGameProfile.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -53,13 +54,15 @@ typedef NS_ENUM(NSInteger, UDMenuModule) {
 /// The dialects of @a game's menus, single player's first (Quake 3's and
 /// any other game's: Team Arena's alone).
 + (NSArray<UDMenuDialect *> *)dialectsOfGame:(UDGameType)game;
-/// The dialect of @a game that reads @a path where its folder says
-/// (RTCW's ui_mp/, Jedi Academy's ui/jamp/: multiplayer's), else the
-/// game's first.
-+ (UDMenuDialect *)dialectOfGame:(UDGameType)game path:(nullable NSString *)path;
 /// The dialect a game profile's menu format names ("quake3.menu": Team
 /// Arena's; "rtcw.menu", "rtcw.mpmenu", "jka.menu", "jka.mpmenu"), or nil.
 + (nullable UDMenuDialect *)dialectOfFormat:(NSString *)format;
+/// The dialects a menu file in @a format (its profile's for it: RTCW's
+/// ui_mp, Jedi Academy's ui/jamp are multiplayer's) may be read in: that
+/// format's first, then those of @a profile's other menu formats, each
+/// once. Empty when neither names a menu format: the profile is the only
+/// source.
++ (NSArray<UDMenuDialect *> *)dialectsOfFormat:(nullable NSString *)format inProfile:(nullable UDGameProfile *)profile;
 
 /// Its bit, and whether it is one of @a dialects.
 @property (nonatomic, readonly) UDMenuDialects bit;
@@ -130,6 +133,8 @@ typedef NS_ENUM(NSInteger, UDMenuModule) {
 
 /// The type's name (menudef.h's), nil for one it does not have.
 - (nullable NSString *)nameOfItemType:(int)type;
+/// Its short name, without "ITEM_TYPE_" ("BUTTON"), nil for one it does not have.
+- (nullable NSString *)shortNameOfItemType:(int)type;
 /// Item_ValidateTypeData's: the types an edit field's data is made for, and
 /// those given MAX_EDITFIELD to paint.
 - (BOOL)itemTypeHasEditField:(int)type;

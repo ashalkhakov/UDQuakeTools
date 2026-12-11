@@ -5,7 +5,11 @@
 
 #import "../UDKillTask.h"
 
-void UDKillTask(NSTask *task) {
+@implementation NSTask (UDKillTask)
+
+- (void)ud_kill {
     // TerminateProcess, which no process can refuse
-    [task terminate];
+    [self terminate];
 }
+
+@end

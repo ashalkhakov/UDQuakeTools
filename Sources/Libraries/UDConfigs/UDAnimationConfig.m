@@ -28,10 +28,6 @@ static NSString *const UDAnimNames[UDAnim_MAX_TOTALANIMATIONS] = {
     @"LEGS_BACKCR", @"LEGS_BACKWALK", @"FLAG_RUN", @"FLAG_STAND", @"FLAG_STAND2RUN",
 };
 
-NSString *UDAnimationName(UDAnimNumber anim) {
-    return anim >= 0 && anim < UDAnim_MAX_TOTALANIMATIONS ? UDAnimNames[anim] : @"";
-}
-
 #pragma mark - The file's records
 
 @interface UDAnimationParameter ()
@@ -91,6 +87,15 @@ static int UDParameterValueCount(const char *keyword) {
     return -1;
 }
 
+@interface UDAnimationConfig ()
+- (nullable UDTextEdit *)setField:(UDAnimationField)field ofAnimation:(UDAnimNumber)anim to:(NSString *)value inText:(NSData *)text problem:(NSString *_Nullable *_Nullable)problem;
+- (nullable UDTextEdit *)setParameter:(NSString *)keyword values:(NSArray<NSString *> *)values inText:(NSData *)text;
+- (nullable UDTextEdit *)removeParameter:(NSString *)keyword inText:(NSData *)text;
+- (nullable UDTextEdit *)insertParameterLine:(NSString *)line at:(NSUInteger)location inText:(NSData *)text;
+- (nullable UDTextEdit *)addTeamArenaAnimationsInText:(NSData *)text;
+- (nullable UDTextEdit *)removeAnimationsFrom:(UDAnimNumber)first inText:(NSData *)text;
+@end
+
 @implementation UDAnimationConfig
 
 + (instancetype)configOfText:(NSData *)text name:(NSString *)name {
@@ -100,8 +105,27 @@ static int UDParameterValueCount(const char *keyword) {
     config.parameterProblems = [NSMutableArray array];
     config.mutableParameters = [NSMutableArray array];
     config.mutableEntries = [NSMutableArray array];
+    config->_text = [text copy];
     [config _read:text];
     return config;
+}
+
++ (NSString *)wordOfGender:(UDGender)gender {
+    switch (gender) {
+        case UDGenderFemale: return @"f";
+        case UDGenderNeuter: return @"n";
+        default: return @"m";
+    }
+}
+
++ (NSString *)wordOfFootsteps:(UDFootsteps)footsteps {
+    switch (footsteps) {
+        case UDFootstepsBoot: return @"boot";
+        case UDFootstepsFlesh: return @"flesh";
+        case UDFootstepsMech: return @"mech";
+        case UDFootstepsEnergy: return @"energy";
+        default: return @"normal";
+    }
 }
 
 - (NSArray<UDConfigProblem *> *)problems {
@@ -304,6 +328,64 @@ models/players/visor/animation.cfg, etc
     return nil;
 }
 
+#pragma mark - The animations listed
+
+/// The animations the game makes after reading the file, listed after its own.
+static const NSInteger UDMadeAnimations = UDAnim_MAX_TOTALANIMATIONS - UDAnim_MAX_ANIMATIONS - 1;
+
+- (NSInteger)listedAnimationCount {
+    return (NSInteger)self.mutableEntries.count + UDMadeAnimations;
+}
+
+- (UDAnimNumber)listedAnimationAtIndex:(NSInteger)index {
+    NSInteger read = (NSInteger)self.mutableEntries.count;
+    if (index < 0) return UDAnim_MAX_TOTALANIMATIONS;
+    if (index < read) return self.mutableEntries[(NSUInteger)index].anim;
+    if (index < read + UDMadeAnimations) return (UDAnimNumber)(UDAnim_MAX_ANIMATIONS + 1 + (index - read));
+    return UDAnim_MAX_TOTALANIMATIONS;
+}
+
+- (NSInteger)indexOfListedAnimation:(UDAnimNumber)anim {
+    NSInteger count = self.listedAnimationCount;
+    for (NSInteger index = 0; index < count; index++) {
+        if ([self listedAnimationAtIndex:index] == anim) return index;
+    }
+    return -1;
+}
+
+- (UDAnimationEntry *)entryOfAnimation:(UDAnimNumber)anim {
+    for (UDAnimationEntry *entry in self.mutableEntries) {
+        if (entry.anim == anim) return entry;
+    }
+    return nil;
+}
+
++ (NSString *)nameOfAnimation:(UDAnimNumber)anim {
+    return anim >= 0 && anim < UDAnim_MAX_TOTALANIMATIONS ? UDAnimNames[anim] : @"";
+}
+
++ (NSString *)nameOfField:(UDAnimationField)field {
+    switch (field) {
+        case UDAnimationFieldFirstFrame: return @"First Frame";
+        case UDAnimationFieldNumFrames: return @"Frames";
+        case UDAnimationFieldLoopFrames: return @"Looping Frames";
+        case UDAnimationFieldFPS: return @"FPS";
+    }
+    return @"";
+}
+
++ (BOOL)isValue:(NSString *)value ofField:(UDAnimationField)field problem:(NSString **)problem {
+    // the frames are atoi's, the frames per second atof's
+    if (field == UDAnimationFieldFPS) {
+        if (UDConfigIsFloat(value)) return YES;
+        if (problem) *problem = [NSString stringWithFormat:@"%@ is a number.", [self nameOfField:field]];
+        return NO;
+    }
+    if (UDConfigIsInteger(value)) return YES;
+    if (problem) *problem = [NSString stringWithFormat:@"%@ is a whole number.", [self nameOfField:field]];
+    return NO;
+}
+
 #pragma mark - The engine's animations
 
 static int UDTokenInt(UDConfigToken *token) {
@@ -440,7 +522,7 @@ static NSArray<UDConfigToken *> *UDTokensAt(NSData *text, NSUInteger location, N
     UDAnimationEntry *entry = anim >= 0 && (NSUInteger)anim < self.mutableEntries.count ? self.mutableEntries[(NSUInteger)anim] : nil;
     UDConfigToken *token = [entry tokenOf:field];
     if (token == nil) {
-        if (problem) *problem = [NSString stringWithFormat:@"The file has no such value of %@.", UDAnimationName(anim)];
+        if (problem) *problem = [NSString stringWithFormat:@"The file has no such value of %@.", [UDAnimationConfig nameOfAnimation:anim]];
         return nil;
     }
     if (!UDConfigIsWord(value)) {
@@ -569,7 +651,7 @@ static NSArray<UDConfigToken *> *UDTokensAt(NSData *text, NSUInteger location, N
             [lines appendString:token.text];
             [ranges addObject:[NSValue valueWithRange:NSMakeRange(start, UDLatin1Data(token.text).length)]];
         }
-        [lines appendFormat:@"\t\t// %@", UDAnimationName((UDAnimNumber)i)];
+        [lines appendFormat:@"\t\t// %@", [UDAnimationConfig nameOfAnimation:(UDAnimNumber)i]];
         [places addObject:ranges];
     }
     UDTextEdit *edit = [[UDTextEdit alloc] initWithRange:NSMakeRange(at, 0) replacement:lines tokenStart:at + 1];
@@ -603,6 +685,53 @@ static NSArray<UDConfigToken *> *UDTokensAt(NSData *text, NSUInteger location, N
     }
     [self _followEdit:edit except:@[]];
     return edit;
+}
+
+
+#pragma mark - Its edits, made to its text
+
+/// @a edit (nil: none) made to its text.
+- (nullable UDTextEdit *)_made:(nullable UDTextEdit *)edit {
+    if (edit) _text = [[edit applyTo:_text] copy];
+    return edit;
+}
+
+- (UDTextEdit *)setField:(UDAnimationField)field ofAnimation:(UDAnimNumber)anim to:(NSString *)value problem:(NSString **)problem {
+    return [self _made:[self setField:field ofAnimation:anim to:value inText:_text problem:problem]];
+}
+
+- (UDTextEdit *)setParameter:(NSString *)keyword values:(NSArray<NSString *> *)values {
+    return [self _made:[self setParameter:keyword values:values inText:_text]];
+}
+
+- (UDTextEdit *)removeParameter:(NSString *)keyword {
+    return [self _made:[self removeParameter:keyword inText:_text]];
+}
+
+- (NSArray<UDTextEdit *> *)removeParameters:(NSString *)keyword removed:(NSArray<NSString *> **)removed {
+    NSMutableArray<UDTextEdit *> *edits = [NSMutableArray array];
+    NSMutableArray<NSString *> *texts = [NSMutableArray array];
+    while ([self parameterNamed:keyword]) {
+        NSData *before = _text;
+        UDTextEdit *edit = [self removeParameter:keyword];
+        if (edit == nil) break;
+        [edits addObject:edit];
+        [texts addObject:UDLatin1String(before, edit.range)];
+    }
+    if (removed) *removed = texts;
+    return edits;
+}
+
+- (UDTextEdit *)insertParameterLine:(NSString *)line at:(NSUInteger)location {
+    return [self _made:[self insertParameterLine:line at:location inText:_text]];
+}
+
+- (UDTextEdit *)addTeamArenaAnimations {
+    return [self _made:[self addTeamArenaAnimationsInText:_text]];
+}
+
+- (UDTextEdit *)removeAnimationsFrom:(UDAnimNumber)first {
+    return [self _made:[self removeAnimationsFrom:first inText:_text]];
 }
 
 @end

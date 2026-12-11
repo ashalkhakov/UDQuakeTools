@@ -384,4 +384,19 @@
                           (@[@"{", @"}", @"{"]));
 }
 
+- (void)testWhatAKeyTakesAndWhichGameAloneReadsIt {
+    UDExtKey *tint = [UDExtFile keyNamed:@"customRGBA" ofKind:UDExtKindNPC game:UDExtGameSinglePlayer];
+    NSString *problem = nil;
+    XCTAssertTrue([tint takesValue:@"255" part:1 problem:&problem]);
+    XCTAssertFalse([tint takesValue:@"red" part:1 problem:&problem]);
+    XCTAssertEqualObjects(problem, @"The game reads a whole number here.");
+    XCTAssertTrue([tint takesValue:@"random" part:0 problem:NULL], @"its first a name of random tints too");
+    XCTAssertNil([tint gameNoteAmong:UDExtGameBoth]);
+
+    UDExtKey *armor = [UDExtFile keyNamed:@"armorLowFX" ofKind:UDExtKindVehicle game:UDExtGameSinglePlayer];
+    if (armor.games == UDExtGameSinglePlayer) XCTAssertEqualObjects([armor gameNoteAmong:UDExtGameSinglePlayer], @"Single player only.");
+    XCTAssertTrue([UDExtKey valueKindIsList:UDExtValueSkins]);
+    XCTAssertFalse([UDExtKey valueKindIsList:UDExtValueNPC]);
+}
+
 @end

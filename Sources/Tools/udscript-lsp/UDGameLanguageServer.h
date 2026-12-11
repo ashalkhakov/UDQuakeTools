@@ -18,15 +18,23 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+/// What gives a server without a file system the project's: udscript-lsp's
+/// workspace of the folder "initialize" names.
+@protocol UDGameLanguageServerProjects <NSObject>
+/// The file system of the project in @a folder (its .qworkspace's, its
+/// workspace started); nil, none.
+- (nullable idFileSystem *)fileSystemOfProjectInFolder:(NSString *)folder;
+@end
+
 @interface UDGameLanguageServer : UDLanguageServer
 
 /// A server over @a fileSystem's files, or over the open documents alone.
 - (instancetype)initWithName:(NSString *)name fileSystem:(nullable idFileSystem *)fileSystem;
 
-/// Without a file system: the one of the project whose folder "initialize"
-/// names (its rootUri), asked of this as it comes; nil, the open documents'
-/// alone.
-@property (nonatomic, copy, nullable) idFileSystem *_Nullable (^fileSystemOfFolder)(NSString *folder);
+/// Without a file system: what it asks for the one of the project whose
+/// folder "initialize" names (its rootUri), as it comes; nil, the open
+/// documents' alone.
+@property (nonatomic, weak, nullable) id<UDGameLanguageServerProjects> projects;
 /// The file system, once "initialize" has found it; nil, none.
 @property (nonatomic, readonly, nullable) idFileSystem *fileSystem;
 

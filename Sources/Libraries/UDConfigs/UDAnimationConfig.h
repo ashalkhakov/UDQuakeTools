@@ -62,9 +62,6 @@ typedef NS_ENUM(NSInteger, UDAnimationField) {
     UDAnimationFieldFirstFrame, UDAnimationFieldNumFrames, UDAnimationFieldLoopFrames, UDAnimationFieldFPS,
 };
 
-/// animNumber_t's name of @a anim ("LEGS_WALK").
-NSString *UDAnimationName(UDAnimNumber anim);
-
 /// A parameter as the file has it: its keyword's token and its values'.
 @interface UDAnimationParameter : NSObject
 @property (nonatomic, readonly) UDConfigToken *keyword;
@@ -89,6 +86,8 @@ NSString *UDAnimationName(UDAnimNumber anim);
 + (instancetype)configOfText:(NSData *)text name:(NSString *)name;
 
 @property (nonatomic, readonly, copy) NSString *name;
+/// Its text as it is now: the one it was read from, each edit made to it.
+@property (nonatomic, readonly, copy) NSData *text;
 /// Whether the engine takes it (CG_ParseAnimationFile's qtrue): each of
 /// the animations read, the file no longer than its buffer.
 @property (nonatomic, readonly) BOOL isValid;
@@ -103,11 +102,35 @@ NSString *UDAnimationName(UDAnimNumber anim);
 @property (nonatomic, readonly) UDGender gender;
 @property (nonatomic, readonly) float headOffsetX, headOffsetY, headOffsetZ;
 @property (nonatomic, readonly) BOOL fixedLegs, fixedTorso;
+/// The word a parameter writes @a gender as ("sex": m, f, n) and
+/// @a footsteps as ("footsteps": normal, boot, flesh, mech, energy), as
+/// CG_ParseAnimationFile reads them.
++ (NSString *)wordOfGender:(UDGender)gender;
++ (NSString *)wordOfFootsteps:(UDFootsteps)footsteps;
 /// The last parameter of @a keyword's name (case ignored), nil for none.
 - (nullable UDAnimationParameter *)parameterNamed:(NSString *)keyword;
 
 /// The animations read, in order (up to MAX_ANIMATIONS).
 @property (nonatomic, readonly) NSArray<UDAnimationEntry *> *entries;
+/// The animations an editor lists: the file's own, in order, then those
+/// the game makes after reading it (LEGS_BACKCR to FLAG_STAND2RUN).
+@property (nonatomic, readonly) NSInteger listedAnimationCount;
+/// The listed animation at @a index, UDAnim_MAX_TOTALANIMATIONS for none.
+- (UDAnimNumber)listedAnimationAtIndex:(NSInteger)index;
+/// Where @a anim is listed, -1 for nowhere.
+- (NSInteger)indexOfListedAnimation:(UDAnimNumber)anim;
+/// @a anim's line as the file has it, nil where it has none.
+- (nullable UDAnimationEntry *)entryOfAnimation:(UDAnimNumber)anim;
+
+/// animNumber_t's name of @a anim ("LEGS_WALK"); empty for none.
++ (NSString *)nameOfAnimation:(UDAnimNumber)anim;
+/// @a field's name as a person knows it ("First Frame", "FPS").
++ (NSString *)nameOfField:(UDAnimationField)field;
+/// Whether CG_ParseAnimationFile reads all of @a value as @a field: a
+/// whole number (atoi), the frames per second a number (atof); why not in
+/// @a problem.
++ (BOOL)isValue:(NSString *)value ofField:(UDAnimationField)field problem:(NSString *_Nullable *_Nullable)problem;
+
 /// The engine's animation_t of @a anim (one up to MAX_TOTALANIMATIONS: the
 /// ones it makes after reading too), the file's values made it as
 /// CG_ParseAnimationFile makes them: the legs' first frames less the torso's
@@ -117,21 +140,25 @@ NSString *UDAnimationName(UDAnimNumber anim);
 /// The edit that makes @a anim's @a field @a value (its token's text), made
 /// to the config; nil, nothing changed and why in @a problem, where the
 /// file has no such token or @a value is not one word.
-- (nullable UDTextEdit *)setField:(UDAnimationField)field ofAnimation:(UDAnimNumber)anim to:(NSString *)value
-                           inText:(NSData *)text problem:(NSString *_Nullable *_Nullable)problem;
+- (nullable UDTextEdit *)setField:(UDAnimationField)field ofAnimation:(UDAnimNumber)anim to:(NSString *)value problem:(NSString *_Nullable *_Nullable)problem;
 
 /// The edit that makes the parameter @a keyword's values @a values: its
 /// last one's tokens replaced; where it has none (or not as many values), a
 /// line of it after the last parameter (or before the animations), as
 /// that line is indented. Made to the config; nil where a value is not one
 /// word.
-- (nullable UDTextEdit *)setParameter:(NSString *)keyword values:(NSArray<NSString *> *)values inText:(NSData *)text;
+- (nullable UDTextEdit *)setParameter:(NSString *)keyword values:(NSArray<NSString *> *)values;
 /// The edit that takes the last parameter of @a keyword's line out, made
 /// to the config; nil where it has none.
-- (nullable UDTextEdit *)removeParameter:(NSString *)keyword inText:(NSData *)text;
+- (nullable UDTextEdit *)removeParameter:(NSString *)keyword;
+/// The edits that take each line of @a keyword out (the game takes any
+/// one: fixedlegs, fixedtorso), the last first, each made to the config in
+/// turn; @a removed gets each one's text, to put back with
+/// insertParameterLine:at: (the last edit's first). None where it has none.
+- (NSArray<UDTextEdit *> *)removeParameters:(NSString *)keyword removed:(NSArray<NSString *> *_Nullable *_Nullable)removed;
 /// The edit that adds @a line (a parameter's: its keyword, its values)
 /// at @a location, as removeParameter: took it out: its own line again.
-- (nullable UDTextEdit *)insertParameterLine:(NSString *)line at:(NSUInteger)location inText:(NSData *)text;
+- (nullable UDTextEdit *)insertParameterLine:(NSString *)line at:(NSUInteger)location;
 
 /// The first of Team Arena's six animations the file stops before
 /// (TORSO_GESTURE's), UDAnim_MAX_ANIMATIONS where it has them all.
@@ -139,11 +166,11 @@ NSString *UDAnimationName(UDAnimNumber anim);
 /// Lines of TORSO_GESTURE's values for those, after the last animation
 /// (each named in a comment), made to the config; nil where it has them
 /// all, or the file is not one the engine takes.
-- (nullable UDTextEdit *)addTeamArenaAnimationsInText:(NSData *)text;
+- (nullable UDTextEdit *)addTeamArenaAnimations;
 /// The lines of Team Arena's animations from @a first (one of the six) to
 /// the last taken out, those TORSO_GESTURE's again; nil where the file has
 /// none of them.
-- (nullable UDTextEdit *)removeAnimationsFrom:(UDAnimNumber)first inText:(NSData *)text;
+- (nullable UDTextEdit *)removeAnimationsFrom:(UDAnimNumber)first;
 
 @end
 

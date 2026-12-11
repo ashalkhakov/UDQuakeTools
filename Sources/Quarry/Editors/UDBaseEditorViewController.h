@@ -82,6 +82,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, readonly) NSString *letters;
 @property (nonatomic, readonly) CGFloat red, green, blue;
 @property (nonatomic, strong, readonly) NSView *view;
+/// Its tab's icon: its letters on a badge of its colour.
+@property (nonatomic, readonly) NSImage *badge;
 @end
 
 /// An editor with tabs in the right pane while it is the selected one.

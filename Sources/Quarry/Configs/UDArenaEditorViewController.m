@@ -18,7 +18,7 @@ static NSString *const UDNewValue = @"value";
 
 @interface UDArenaEditorViewController ()
 @property (nonatomic, readwrite, nullable) UDInfoFile *infoFile;
-/// The map whose levelshot is shown ("" for none).
+/// The levelshot shown ("" for none).
 @property (nonatomic, copy, nullable) NSString *levelshotMap;
 @end
 
@@ -81,16 +81,15 @@ static NSString *const UDNewValue = @"value";
     if (problem) NSBeep();
 }
 
-/// The shown arena's map's levelshot, as the game's UI finds it
-/// ("levelshots/<map>").
+/// The shown arena's map's levelshot, as the game's UI finds it (UDInfo's).
 - (void)_showLevelshot {
-    NSString *map = [[self _shownInfo] infoValueForKey:@"map"] ?: @"";
-    if (self.levelshotMap && [self.levelshotMap isEqualToString:map]) return;
-    self.levelshotMap = map;
+    NSString *levelshot = [self _shownInfo].levelshotName ?: @"";
+    if (self.levelshotMap && [self.levelshotMap isEqualToString:levelshot]) return;
+    self.levelshotMap = levelshot;
     UDImage *image = nil;
     UDGameWorkspace *workspace = self.workspace;
-    if (map.length && workspace.fileSystem) {
-        image = [UDImage ud_idTech3ImageNamed:[@"levelshots/" stringByAppendingString:map] game:workspace.game
+    if (levelshot.length && workspace.fileSystem) {
+        image = [UDImage ud_idTech3ImageNamed:levelshot game:workspace.game
                                    fileSystem:workspace.fileSystem problem:NULL];
     }
     self.levelshotView.image = image ? [UDGuiPlayer imageOf:image] : nil;
@@ -149,8 +148,7 @@ static NSString *const UDNewValue = @"value";
     UDInfoPair *record = self.infoFile.infos[arena].pairs[pair];
     UDConfigToken *token = field == UDInfoFieldKey ? record.key : record.value;
     NSString *before = token.text;
-    UDTextEdit *edit = [self.infoFile setField:(UDInfoField)field ofPair:pair info:arena to:value
-                                        inText:self.currentTextData problem:problem];
+    UDTextEdit *edit = [self.infoFile setField:(UDInfoField)field ofPair:pair info:arena to:value problem:problem];
     if (edit == nil) return NO;
     [self applyTextEdit:edit];
     [self _showArena:arena];
@@ -169,7 +167,7 @@ static NSString *const UDNewValue = @"value";
 /// The value a line lacked, which _setField: added, taken out again; Redo
 /// sets @a value.
 - (BOOL)_removeValueOfPair:(NSUInteger)pair info:(NSUInteger)arena value:(NSString *)value {
-    UDTextEdit *edit = [self.infoFile removeValueOfPair:pair info:arena inText:self.currentTextData];
+    UDTextEdit *edit = [self.infoFile removeValueOfPair:pair info:arena];
     if (edit == nil) return NO;
     [self applyTextEdit:edit];
     [self _showArena:arena];
@@ -199,7 +197,7 @@ static NSString *const UDNewValue = @"value";
 }
 
 - (BOOL)_addPair:(NSString *)key value:(NSString *)value info:(NSUInteger)arena problem:(NSString **)problem {
-    UDTextEdit *edit = [self.infoFile addPair:key value:value toInfo:arena inText:self.currentTextData problem:problem];
+    UDTextEdit *edit = [self.infoFile addPair:key value:value toInfo:arena problem:problem];
     if (edit == nil) return NO;
     [self applyTextEdit:edit];
     [self _showArena:arena];
@@ -220,8 +218,8 @@ static NSString *const UDNewValue = @"value";
 }
 
 - (BOOL)_removePair:(NSUInteger)pair ofInfo:(NSUInteger)arena named:(NSString *)name {
-    NSData *text = self.currentTextData;
-    UDTextEdit *edit = [self.infoFile removePair:pair ofInfo:arena inText:text];
+    NSData *text = self.infoFile.text;
+    UDTextEdit *edit = [self.infoFile removePair:pair ofInfo:arena];
     if (edit == nil) return NO;
     NSString *removed = UDLatin1String(text, edit.range);
     [self applyTextEdit:edit];
@@ -236,7 +234,7 @@ static NSString *const UDNewValue = @"value";
 
 - (BOOL)_insertPairText:(NSString *)lines at:(NSUInteger)location pair:(NSUInteger)pair info:(NSUInteger)arena
                   named:(NSString *)name {
-    UDTextEdit *edit = [self.infoFile insertPairText:lines at:location pair:pair info:arena inText:self.currentTextData];
+    UDTextEdit *edit = [self.infoFile insertPairText:lines at:location pair:pair info:arena];
     if (edit == nil) return NO;
     [self applyTextEdit:edit];
     [self _showArena:arena];
@@ -250,9 +248,8 @@ static NSString *const UDNewValue = @"value";
 #pragma mark - The arenas' edits
 
 - (IBAction)addArena:(id)sender {
-    NSArray *pairs = @[ @[ @"map", @"mapname" ], @[ @"longname", @"New Arena" ], @[ @"type", @"ffa" ] ];
     NSString *problem = nil;
-    if (![self _addInfoWithPairs:pairs problem:&problem]) {
+    if (![self _addInfoWithPairs:[UDInfoFile pairsOfNewArena] problem:&problem]) {
         [self _showProblem:problem];
         return;
     }
@@ -260,7 +257,7 @@ static NSString *const UDNewValue = @"value";
 }
 
 - (BOOL)_addInfoWithPairs:(NSArray<NSArray<NSString *> *> *)pairs problem:(NSString **)problem {
-    UDTextEdit *edit = [self.infoFile addInfoWithPairs:pairs inText:self.currentTextData problem:problem];
+    UDTextEdit *edit = [self.infoFile addInfoWithPairs:pairs problem:problem];
     if (edit == nil) return NO;
     [self applyTextEdit:edit];
     [self.arenasTable reloadData];
@@ -282,8 +279,8 @@ static NSString *const UDNewValue = @"value";
 }
 
 - (BOOL)_removeInfo:(NSUInteger)arena named:(NSString *)name {
-    NSData *text = self.currentTextData;
-    UDTextEdit *edit = [self.infoFile removeInfo:arena inText:text];
+    NSData *text = self.infoFile.text;
+    UDTextEdit *edit = [self.infoFile removeInfo:arena];
     if (edit == nil) return NO;
     NSString *removed = UDLatin1String(text, edit.range);
     [self applyTextEdit:edit];
@@ -296,7 +293,7 @@ static NSString *const UDNewValue = @"value";
 }
 
 - (BOOL)_insertInfoText:(NSString *)lines at:(NSUInteger)location info:(NSUInteger)arena named:(NSString *)name {
-    UDTextEdit *edit = [self.infoFile insertInfoText:lines at:location info:arena inText:self.currentTextData];
+    UDTextEdit *edit = [self.infoFile insertInfoText:lines at:location info:arena];
     if (edit == nil) return NO;
     [self applyTextEdit:edit];
     [self.arenasTable reloadData];

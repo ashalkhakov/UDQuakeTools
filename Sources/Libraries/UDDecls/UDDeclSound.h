@@ -11,6 +11,9 @@ NS_ASSUME_NONNULL_BEGIN
 @interface UDSoundSample : UDDeclElement
 @property (nonatomic, copy) NSString *path;
 + (instancetype)sampleWithPath:(NSString *)path;
+/// Not in the engine: a sample added in an editor, its path to be typed
+/// under the sounds' folder ("sound/").
++ (instancetype)sampleToBeTyped;
 @end
 
 /// A sound shader, as idSoundShader::ParseShader reads it. A parameter it

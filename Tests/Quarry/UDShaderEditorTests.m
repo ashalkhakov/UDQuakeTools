@@ -16,6 +16,7 @@
 #import "UDShaderPreview.h"
 #import "UDShaderRenderer.h"
 #import "UDGuiGLView.h"
+#import "UDInspectorViews.h"
 
 // Shaders of the tests' own, in Quake 3's layout.
 static NSString *const UDShaderEditorFixture =
@@ -173,11 +174,16 @@ static NSString *const UDShaderEditorJKAFixture =
     XCTAssertEqualObjects(parms[@"nomarks"], @YES);
     XCTAssertEqualObjects(parms[@"nodraw"], @NO);
     // another game's keywords are not there
-    XCTAssertNil(editor.rtcwShaderGroup.superview, @"RTCW's keywords are not a Quake 3 shader's");
-    XCTAssertNil(editor.jkaShaderGroup.superview);
-    XCTAssertNil([self viewBoundTo:@"sunShader" inView:editor.documentInspectorView]);
-    XCTAssertNil([self viewBoundTo:@"material" inView:editor.documentInspectorView]);
-    XCTAssertNotNil([self viewBoundTo:@"q3mapSun" inView:editor.documentInspectorView], @"what is below them moved up");
+    XCTAssertTrue(editor.rtcwShaderGroup.isHidden, @"RTCW's keywords are not a Quake 3 shader's");
+    XCTAssertTrue(editor.jkaShaderGroup.isHidden);
+    XCTAssertTrue([self viewBoundTo:@"sunShader" inView:editor.documentInspectorView].isHiddenOrHasHiddenAncestor);
+    XCTAssertTrue([self viewBoundTo:@"material" inView:editor.documentInspectorView].isHiddenOrHasHiddenAncestor);
+    NSView *sun = [self viewBoundTo:@"q3mapSun" inView:editor.documentInspectorView];
+    XCTAssertFalse(sun.isHiddenOrHasHiddenAncestor);
+    NSView *column = editor.shaderScroll.documentView;
+    CGFloat shown = 0;
+    for (NSView *view in column.subviews) if (!view.isHidden) shown += NSHeight(view.frame);
+    XCTAssertEqual(NSHeight(column.frame), shown, @"the column as tall as what it shows: the hidden groups take no room");
 
     // the stages, by what they draw
     XCTAssertEqual(editor.stagesTable.numberOfRows, 2);
@@ -295,20 +301,43 @@ static NSString *const UDShaderEditorJKAFixture =
          "}\n");
 }
 
+/// The inspector's columns as the XIB lays them out: tiled columns, each
+/// game's keywords a group shown for its dialect, connected.
+- (void)testTheInspectorsGroupsLoadAndAreConnected {
+    UDShaderEditorViewController *editor = [[UDShaderEditorViewController alloc] init];
+    XCTAssertNotNil(editor.view);
+    for (NSScrollView *scroll in @[editor.shaderScroll, editor.stageScroll]) {
+        XCTAssertTrue([scroll.documentView isKindOfClass:[UDInspectorColumnView class]], @"%@", scroll.documentView);
+    }
+    NSDictionary<NSString *, NSView *> *groups = @{ @"rtcw": editor.rtcwShaderGroup, @"jka": editor.jkaShaderGroup };
+    NSDictionary<NSString *, NSView *> *stageGroups = @{ @"rtcw": editor.rtcwStageGroup, @"jka": editor.jkaStageGroup };
+    for (NSDictionary<NSString *, NSView *> *each in @[groups, stageGroups]) {
+        for (NSString *dialect in each) {
+            UDInspectorGroupView *group = (UDInspectorGroupView *)each[dialect];
+            XCTAssertTrue([group isKindOfClass:[UDInspectorGroupView class]], @"%@", group);
+            XCTAssertTrue([group isShownFor:dialect]);
+            XCTAssertFalse([group isShownFor:@"quake3"]);
+            XCTAssertTrue([group.superview isKindOfClass:[UDInspectorColumnView class]]);
+            XCTAssertGreaterThan([(NSView *)group.subviews.firstObject subviews].count, 0u, @"its keywords' rows");
+        }
+    }
+}
+
 - (void)testAJediAcademyShaderHasItsGamesKeywords {
     UQTestWindow *controller = [self openGame:@"jka" files:@{@"base/shaders/ud_test.shader": UDShaderEditorJKAFixture,
                                                              @"base/textures/ud_test/wall.jpg": @"(an image)"}];
     UDShaderEditorViewController *editor = [self openShader:@"textures/ud_test/forcefield" in:controller];
     if (editor == nil) return;
-    XCTAssertNil(editor.rtcwShaderGroup.superview);
-    XCTAssertNotNil(editor.jkaShaderGroup.superview, @"Jedi Academy's keywords");
+    XCTAssertTrue(editor.rtcwShaderGroup.isHidden);
+    XCTAssertFalse(editor.jkaShaderGroup.isHidden, @"Jedi Academy's keywords");
     XCTAssertNotNil([self viewBoundTo:@"material" inView:editor.documentInspectorView]);
     NSDictionary<NSString *, NSNumber *> *parms = [self surfaceParmsOf:editor];
     XCTAssertEqual(parms.count, [UDShaderParser surfaceParmNamesForGame:UDGameTypeJediAcademy].count, @"its game's surfaceparms");
     XCTAssertEqualObjects(parms[@"forcefield"], @YES);
     [editor.stagesController setSelectionIndex:0];
     XCTAssertEqual(((NSButton *)[self viewBoundTo:@"glow" inView:editor.inspectorView]).state, NSOnState);
-    XCTAssertNil(editor.rtcwStageGroup.superview);
+    XCTAssertTrue(editor.rtcwStageGroup.isHidden);
+    XCTAssertFalse(editor.jkaStageGroup.isHidden);
     XCTAssertEqualObjects(editor.previewLabel.stringValue, @"textures/ud_test/wall");
 }
 

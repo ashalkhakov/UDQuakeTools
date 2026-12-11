@@ -28,7 +28,7 @@ static NSString *UDAnimationText(int count) {
         @"fixedtorso\n"
         @"\n"];
     for (int i = 0; i < count; i++) {
-        [text appendFormat:@"%d\t%d\t0\t15\t\t// %@\n", i * 10, i == UDAnim_BOTH_DEAD1 ? -5 : 5, UDAnimationName((UDAnimNumber)i)];
+        [text appendFormat:@"%d\t%d\t0\t15\t\t// %@\n", i * 10, i == UDAnim_BOTH_DEAD1 ? -5 : 5, [UDAnimationConfig nameOfAnimation:(UDAnimNumber)i]];
     }
     return text;
 }
@@ -39,6 +39,7 @@ static NSData *UDData(NSString *text) {
 
 /// @a config as a fresh read of @a text has it: each token's text and place.
 - (void)assertConfig:(UDAnimationConfig *)config reads:(NSData *)text {
+    XCTAssertEqualObjects(config.text, text, @"its text, each edit made to it");
     UDAnimationConfig *fresh = [UDAnimationConfig configOfText:text name:config.name];
     XCTAssertEqual(config.isValid, fresh.isValid);
     XCTAssertEqualObjects([config.parameters valueForKey:@"description"], [fresh.parameters valueForKey:@"description"]);
@@ -48,9 +49,9 @@ static NSData *UDData(NSString *text) {
     }
     XCTAssertEqual(config.entries.count, fresh.entries.count);
     for (NSUInteger i = 0; i < config.entries.count && i < fresh.entries.count; i++) {
-        XCTAssertEqual(config.entries[i].isGestures, fresh.entries[i].isGestures, @"%@", UDAnimationName((UDAnimNumber)i));
+        XCTAssertEqual(config.entries[i].isGestures, fresh.entries[i].isGestures, @"%@", [UDAnimationConfig nameOfAnimation:(UDAnimNumber)i]);
         XCTAssertEqualObjects([config.entries[i].tokens valueForKey:@"description"], [fresh.entries[i].tokens valueForKey:@"description"],
-                              @"%@", UDAnimationName((UDAnimNumber)i));
+                              @"%@", [UDAnimationConfig nameOfAnimation:(UDAnimNumber)i]);
     }
     XCTAssertEqual(config.gender, fresh.gender);
     XCTAssertEqual(config.footsteps, fresh.footsteps);
@@ -121,7 +122,7 @@ static NSData *UDData(NSString *text) {
     NSData *text = UDData(UDAnimationText(UDAnim_MAX_ANIMATIONS));
     UDAnimationConfig *config = [UDAnimationConfig configOfText:text name:@"a.cfg"];
     NSString *problem = nil;
-    UDTextEdit *edit = [config setField:UDAnimationFieldFirstFrame ofAnimation:UDAnim_TORSO_GESTURE to:@"1000" inText:text problem:&problem];
+    UDTextEdit *edit = [config setField:UDAnimationFieldFirstFrame ofAnimation:UDAnim_TORSO_GESTURE to:@"1000" problem:&problem];
     XCTAssertNotNil(edit, @"%@", problem);
     NSData *after = [edit applyTo:text];
     NSString *expected = [UDAnimationText(UDAnim_MAX_ANIMATIONS) stringByReplacingOccurrencesOfString:@"60\t5\t0\t15\t\t// TORSO_GESTURE"
@@ -130,40 +131,40 @@ static NSData *UDData(NSString *text) {
     [self assertConfig:config reads:after];
     XCTAssertEqual([config animation:UDAnim_LEGS_WALK].firstFrame, 140 - (130 - 1000), @"the legs follow the torso's frames");
 
-    XCTAssertNil([config setField:UDAnimationFieldFPS ofAnimation:UDAnim_LEGS_RUN to:@"1 5" inText:after problem:&problem], @"two words");
+    XCTAssertNil([config setField:UDAnimationFieldFPS ofAnimation:UDAnim_LEGS_RUN to:@"1 5" problem:&problem], @"two words");
     XCTAssertNotNil(problem);
-    XCTAssertNil([config setField:UDAnimationFieldFPS ofAnimation:UDAnim_MAX_ANIMATIONS to:@"5" inText:after problem:NULL]);
+    XCTAssertNil([config setField:UDAnimationFieldFPS ofAnimation:UDAnim_MAX_ANIMATIONS to:@"5" problem:NULL]);
 }
 
 - (void)testParametersAreSetAddedAndTakenOut {
     NSData *text = UDData(UDAnimationText(UDAnim_MAX_ANIMATIONS));
     UDAnimationConfig *config = [UDAnimationConfig configOfText:text name:@"a.cfg"];
 
-    UDTextEdit *edit = [config setParameter:@"headoffset" values:@[@"1", @"2", @"3"] inText:text];
+    UDTextEdit *edit = [config setParameter:@"headoffset" values:@[@"1", @"2", @"3"]];
     text = [edit applyTo:text];
     XCTAssertTrue([[[NSString alloc] initWithData:text encoding:NSISOLatin1StringEncoding] containsString:@"\nheadoffset 1 2 3\nfixedtorso\n"]);
     XCTAssertEqual(config.headOffsetZ, 3.0f);
     [self assertConfig:config reads:text];
 
-    edit = [config setParameter:@"fixedlegs" values:@[] inText:text];
+    edit = [config setParameter:@"fixedlegs" values:@[]];
     text = [edit applyTo:text];
     XCTAssertTrue([[[NSString alloc] initWithData:text encoding:NSISOLatin1StringEncoding] containsString:@"\nfixedtorso\nfixedlegs\n\n0\t5"],
                   @"after the last parameter");
     XCTAssertTrue(config.fixedLegs);
     [self assertConfig:config reads:text];
-    XCTAssertNil([config setParameter:@"fixedlegs" values:@[] inText:text], @"it has it");
+    XCTAssertNil([config setParameter:@"fixedlegs" values:@[]], @"it has it");
 
     // taken out, and put back as it was
     NSData *before = text;
     UDAnimationParameter *sex = [config parameterNamed:@"sex"];
     XCTAssertNotNil(sex);
-    edit = [config removeParameter:@"sex" inText:text];
+    edit = [config removeParameter:@"sex"];
     NSString *removed = UDLatin1String(text, edit.range);
     text = [edit applyTo:text];
     XCTAssertFalse([[[NSString alloc] initWithData:text encoding:NSISOLatin1StringEncoding] containsString:@"sex"]);
     XCTAssertEqual(config.gender, UDGenderMale, @"its default");
     [self assertConfig:config reads:text];
-    edit = [config insertParameterLine:removed at:edit.range.location inText:text];
+    edit = [config insertParameterLine:removed at:edit.range.location];
     text = [edit applyTo:text];
     XCTAssertEqualObjects(text, before);
     XCTAssertEqual(config.gender, UDGenderFemale);
@@ -172,7 +173,7 @@ static NSData *UDData(NSString *text) {
     // a file with none: before the animations
     NSData *bare = UDData(@"0 1 0 10\n");
     UDAnimationConfig *plain = [UDAnimationConfig configOfText:bare name:@"c.cfg"];
-    NSData *withSex = [[plain setParameter:@"sex" values:@[@"n"] inText:bare] applyTo:bare];
+    NSData *withSex = [[plain setParameter:@"sex" values:@[@"n"]] applyTo:bare];
     XCTAssertEqualObjects([[NSString alloc] initWithData:withSex encoding:NSISOLatin1StringEncoding], @"sex n\n0 1 0 10\n");
     XCTAssertEqual(plain.gender, UDGenderNeuter);
 }
@@ -180,7 +181,7 @@ static NSData *UDData(NSString *text) {
 - (void)testTeamArenasAnimationsAreAddedAndTakenOut {
     NSData *text = UDData(UDAnimationText(UDAnim_TORSO_GETFLAG));
     UDAnimationConfig *config = [UDAnimationConfig configOfText:text name:@"a.cfg"];
-    UDTextEdit *edit = [config addTeamArenaAnimationsInText:text];
+    UDTextEdit *edit = [config addTeamArenaAnimations];
     XCTAssertNotNil(edit);
     NSData *after = [edit applyTo:text];
     NSString *afterText = [[NSString alloc] initWithData:after encoding:NSISOLatin1StringEncoding];
@@ -189,12 +190,68 @@ static NSData *UDData(NSString *text) {
                    @"60\t5\t0\t15\t\t// TORSO_NEGATIVE\n"], @"%@", afterText);
     XCTAssertEqual(config.firstGestures, UDAnim_MAX_ANIMATIONS);
     [self assertConfig:config reads:after];
-    XCTAssertNil([config addTeamArenaAnimationsInText:after], @"it has them");
+    XCTAssertNil([config addTeamArenaAnimations], @"it has them");
 
-    edit = [config removeAnimationsFrom:UDAnim_TORSO_GETFLAG inText:after];
+    edit = [config removeAnimationsFrom:UDAnim_TORSO_GETFLAG];
     XCTAssertEqualObjects([edit applyTo:after], text);
     XCTAssertEqual(config.firstGestures, UDAnim_TORSO_GETFLAG);
     [self assertConfig:config reads:text];
+}
+
+- (void)testTheWordsOfAGenderAndFootsteps {
+    XCTAssertEqualObjects([UDAnimationConfig wordOfGender:UDGenderMale], @"m");
+    XCTAssertEqualObjects([UDAnimationConfig wordOfGender:UDGenderFemale], @"f");
+    XCTAssertEqualObjects([UDAnimationConfig wordOfGender:UDGenderNeuter], @"n");
+    XCTAssertEqualObjects([UDAnimationConfig wordOfFootsteps:UDFootstepsNormal], @"normal");
+    XCTAssertEqualObjects([UDAnimationConfig wordOfFootsteps:UDFootstepsBoot], @"boot");
+    XCTAssertEqualObjects([UDAnimationConfig wordOfFootsteps:UDFootstepsEnergy], @"energy");
+}
+
+- (void)testTheAnimationsListedAreTheFilesThenTheGames {
+    UDAnimationConfig *config = [UDAnimationConfig configOfText:UDData(UDAnimationText(UDAnim_TORSO_GETFLAG)) name:@"a.cfg"];
+    XCTAssertEqual(config.listedAnimationCount, (NSInteger)config.entries.count + (UDAnim_MAX_TOTALANIMATIONS - UDAnim_MAX_ANIMATIONS - 1));
+    XCTAssertEqual([config listedAnimationAtIndex:0], UDAnim_BOTH_DEATH1);
+    XCTAssertEqual([config listedAnimationAtIndex:(NSInteger)config.entries.count], UDAnim_LEGS_BACKCR, @"the game's after the file's");
+    XCTAssertEqual([config listedAnimationAtIndex:config.listedAnimationCount], UDAnim_MAX_TOTALANIMATIONS);
+    XCTAssertEqual([config listedAnimationAtIndex:-1], UDAnim_MAX_TOTALANIMATIONS);
+    XCTAssertEqual([config indexOfListedAnimation:UDAnim_FLAG_STAND2RUN], config.listedAnimationCount - 1);
+    XCTAssertEqual([config indexOfListedAnimation:UDAnim_MAX_ANIMATIONS], -1);
+    XCTAssertEqual([config entryOfAnimation:UDAnim_LEGS_WALK].anim, UDAnim_LEGS_WALK);
+    XCTAssertTrue([config entryOfAnimation:UDAnim_TORSO_PATROL].isGestures);
+    XCTAssertNil([config entryOfAnimation:UDAnim_FLAG_RUN]);
+}
+
+- (void)testAFieldsValueIsReadAsTheGameReadsIt {
+    NSString *problem = nil;
+    XCTAssertTrue([UDAnimationConfig isValue:@"-5" ofField:UDAnimationFieldNumFrames problem:&problem]);
+    XCTAssertFalse([UDAnimationConfig isValue:@"1.5" ofField:UDAnimationFieldFirstFrame problem:&problem], @"atoi's");
+    XCTAssertEqualObjects(problem, @"First Frame is a whole number.");
+    XCTAssertTrue([UDAnimationConfig isValue:@"12.5" ofField:UDAnimationFieldFPS problem:NULL], @"atof's");
+    XCTAssertFalse([UDAnimationConfig isValue:@"fast" ofField:UDAnimationFieldFPS problem:&problem]);
+    XCTAssertEqualObjects(problem, @"FPS is a number.");
+}
+
+- (void)testEachLineOfAParameterIsTakenOut {
+    NSData *text = UDData([UDAnimationText(UDAnim_MAX_ANIMATIONS) stringByReplacingOccurrencesOfString:@"sex f\n"
+                                                                                           withString:@"fixedlegs\nsex f\nfixedlegs\n"]);
+    UDAnimationConfig *config = [UDAnimationConfig configOfText:text name:@"a.cfg"];
+    XCTAssertTrue(config.fixedLegs);
+    NSArray<NSString *> *removed = nil;
+    NSArray<UDTextEdit *> *edits = [config removeParameters:@"fixedlegs" removed:&removed];
+    XCTAssertEqual(edits.count, 2u);
+    XCTAssertEqual(removed.count, 2u);
+    NSData *after = text;
+    for (UDTextEdit *edit in edits) after = [edit applyTo:after];
+    XCTAssertEqualObjects(after, UDData(UDAnimationText(UDAnim_MAX_ANIMATIONS)));
+    XCTAssertFalse(config.fixedLegs);
+    [self assertConfig:config reads:after];
+    // put back, the last edit's first
+    for (NSInteger i = (NSInteger)edits.count - 1; i >= 0; i--) {
+        after = [[config insertParameterLine:removed[(NSUInteger)i] at:edits[(NSUInteger)i].range.location] applyTo:after];
+    }
+    XCTAssertEqualObjects(after, text);
+    XCTAssertTrue(config.fixedLegs);
+    XCTAssertEqual([config removeParameters:@"wings" removed:NULL].count, 0u);
 }
 
 @end

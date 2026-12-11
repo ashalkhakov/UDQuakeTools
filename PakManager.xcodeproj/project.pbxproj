@@ -3171,6 +3171,7 @@
 		CE113D4C2FEE7FBC000188A5 /* UDArchiveEntryTests.m in Sources */ = {isa = PBXBuildFile; fileRef = CE113D462FEE7FBC000188A5 /* UDArchiveEntryTests.m */; };
 		CE113D4D2FEE7FBC000188A5 /* UDGameDetectionTests.m in Sources */ = {isa = PBXBuildFile; fileRef = CE113D472FEE7FBC000188A5 /* UDGameDetectionTests.m */; };
 		A31C632448F0B3426B634F15 /* UDWorkspaceToolSettingsTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 67072381EB19BD3609ABBE73 /* UDWorkspaceToolSettingsTests.m */; };
+		0C6EE7C96449F810ED7FD17E /* UDGameWorkspaceTests.m in Sources */ = {isa = PBXBuildFile; fileRef = E4956A490A0D7B3305985338 /* UDGameWorkspaceTests.m */; };
 		CE3FA369300172100048F206 /* idParser.h in Headers */ = {isa = PBXBuildFile; fileRef = CE3FA3683001720E0048F206 /* idParser.h */; };
 		CE3FA36B3001746A0048F206 /* idParser.m in Sources */ = {isa = PBXBuildFile; fileRef = CE3FA36A300174680048F206 /* idParser.m */; };
 		CE3FA36D3004FBF60048F206 /* idFileSystem.h in Headers */ = {isa = PBXBuildFile; fileRef = CE3FA36C3004FBF30048F206 /* idFileSystem.h */; };
@@ -3418,6 +3419,7 @@
 		478984B19C51DFCAC7360BE3 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AA00060000000000000000AA /* Cocoa.framework */; };
 		751BB298D173634C751D4633 /* idDeclFileWriteTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 8514F8F5574904DBA607004B /* idDeclFileWriteTests.m */; };
 		D480F402CEA9040802A2A778 /* UDDeclTextChecker.m in Sources */ = {isa = PBXBuildFile; fileRef = 76ABD94098D66E589C8D3462 /* UDDeclTextChecker.m */; };
+		A2465A730D3052F977A22A33 /* UDDeclReferences.m in Sources */ = {isa = PBXBuildFile; fileRef = A91D97927C1EF9B9DE07AAAF /* UDDeclReferences.m */; };
 		5C0E00000000000000000001 /* UDScriptEvents.m in Sources */ = {isa = PBXBuildFile; fileRef = 5C0E00000000000000000005 /* UDScriptEvents.m */; };
 		7119148B7AC40810635BB036 /* UDInfoFile.m in Sources */ = {isa = PBXBuildFile; fileRef = 275F244C896F02CBB1B4C8C6 /* UDInfoFile.m */; };
 		73D64A40C7EE1836C1329645 /* UDSkin.m in Sources */ = {isa = PBXBuildFile; fileRef = 79DEA33D17EB0D205B362BF9 /* UDSkin.m */; };
@@ -3457,6 +3459,7 @@
 		844981B4E06CCF96FFAEDC3E /* UDScriptDebuggerConnection.m in Sources */ = {isa = PBXBuildFile; fileRef = 34F2735319B75127DA864871 /* UDScriptDebuggerConnection.m */; };
 		31C2B1DB484E31A108658AE4 /* UDDatagramSocket.m in Sources */ = {isa = PBXBuildFile; fileRef = 9BFDE2405B95A698096DEAD3 /* UDDatagramSocket.m */; };
 		93C7736A839A2C42A87FE296 /* UDDeclTextChecker.h in Headers */ = {isa = PBXBuildFile; fileRef = DEDC20CFEF5529929C9C840F /* UDDeclTextChecker.h */; settings = {ATTRIBUTES = (Public, ); }; };
+		4AEA746153BCAFC4FCA4AB72 /* UDDeclReferences.h in Headers */ = {isa = PBXBuildFile; fileRef = 02D85F43D655C768016B34D7 /* UDDeclReferences.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		5C0E00000000000000000002 /* UDScriptEvents.h in Headers */ = {isa = PBXBuildFile; fileRef = 5C0E00000000000000000004 /* UDScriptEvents.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		C4FD824285E763480370DCB0 /* UDInfoFile.h in Headers */ = {isa = PBXBuildFile; fileRef = 6BDD870682FC47A516C0958C /* UDInfoFile.h */; };
 		1E46BDA8382F2F81FB9DC714 /* UDSkin.h in Headers */ = {isa = PBXBuildFile; fileRef = 1D7F4D575B760DF8579EA26C /* UDSkin.h */; };
@@ -4276,8 +4279,10 @@
 		C21B060EF5A260CC6D2B81C5 /* UQEditorMenus.xib in Resources */ = {isa = PBXBuildFile; fileRef = 0AE14AC479529844889F43D3 /* UQEditorMenus.xib */; };
 		9A53C453F426C205081386C8 /* UQFind.xib in Resources */ = {isa = PBXBuildFile; fileRef = 405B8FE54AF10FED11F97E9B /* UQFind.xib */; };
 		63622BA62D2E4AF48455AC41 /* UDNewDecl.xib in Resources */ = {isa = PBXBuildFile; fileRef = 2D95130CF5CADE32857620EB /* UDNewDecl.xib */; };
+		88487B7B29209CFA78B5BD25 /* UDTextPrompt.xib in Resources */ = {isa = PBXBuildFile; fileRef = 132FF24040A508988628679E /* UDTextPrompt.xib */; };
 		92353088F4B1473A7E408550 /* UDWorkspaceSettings.xib in Resources */ = {isa = PBXBuildFile; fileRef = CE1CDC8B301E4C3E0037DBA5 /* UDWorkspaceSettings.xib */; };
 		79A47B1CB7248B1FA791BB29 /* UDArchiveBrowser.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4B8BE031E6A2DF1AC39B31EA /* UDArchiveBrowser.xib */; };
+		D43ACAB8A96513DFC164FFE4 /* UDTextPreview.xib in Resources */ = {isa = PBXBuildFile; fileRef = 72769E923E028859C23B4F7A /* UDTextPreview.xib */; };
 		5C7C05E949BA0B9D120C067A /* UDPDAEditorView.xib in Resources */ = {isa = PBXBuildFile; fileRef = CE56D7A0302355B300099DF4 /* UDPDAEditorView.xib */; };
 		A1FAFBD35D9891F033949572 /* UDTableEditorView.xib in Resources */ = {isa = PBXBuildFile; fileRef = 2DF878A1B735291A17CBFA4E /* UDTableEditorView.xib */; };
 		AB75A8112117B3CA38D698C7 /* UDSkinEditorView.xib in Resources */ = {isa = PBXBuildFile; fileRef = 3C681834FB290A5F297E6DDF /* UDSkinEditorView.xib */; };
@@ -4421,8 +4426,10 @@
 		3CAB70EA477C3BD1F956EDE9 /* UQEditorMenus.xib in Resources */ = {isa = PBXBuildFile; fileRef = 0AE14AC479529844889F43D3 /* UQEditorMenus.xib */; };
 		44D6254A9AB13215A0155CA7 /* UQFind.xib in Resources */ = {isa = PBXBuildFile; fileRef = 405B8FE54AF10FED11F97E9B /* UQFind.xib */; };
 		326DC838A66185CB1DAEABB1 /* UDNewDecl.xib in Resources */ = {isa = PBXBuildFile; fileRef = 2D95130CF5CADE32857620EB /* UDNewDecl.xib */; };
+		6AA826D9780EF12C1EB02DA5 /* UDTextPrompt.xib in Resources */ = {isa = PBXBuildFile; fileRef = 132FF24040A508988628679E /* UDTextPrompt.xib */; };
 		E0861BCDEC43C434DBADABD5 /* UDWorkspaceSettings.xib in Resources */ = {isa = PBXBuildFile; fileRef = CE1CDC8B301E4C3E0037DBA5 /* UDWorkspaceSettings.xib */; };
 		C606163048B598D0C6E6C378 /* UDArchiveBrowser.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4B8BE031E6A2DF1AC39B31EA /* UDArchiveBrowser.xib */; };
+		B76905112208C2A3DECC0B7D /* UDTextPreview.xib in Resources */ = {isa = PBXBuildFile; fileRef = 72769E923E028859C23B4F7A /* UDTextPreview.xib */; };
 		378CB7A2C272BFC19A0F10B6 /* UDPDAEditorView.xib in Resources */ = {isa = PBXBuildFile; fileRef = CE56D7A0302355B300099DF4 /* UDPDAEditorView.xib */; };
 		265310E1164D4289C5352FBC /* UDTableEditorView.xib in Resources */ = {isa = PBXBuildFile; fileRef = 2DF878A1B735291A17CBFA4E /* UDTableEditorView.xib */; };
 		DFDFC157104BD61B73E89D19 /* UDSkinEditorView.xib in Resources */ = {isa = PBXBuildFile; fileRef = 3C681834FB290A5F297E6DDF /* UDSkinEditorView.xib */; };
@@ -6061,6 +6068,7 @@
 		CE113D462FEE7FBC000188A5 /* UDArchiveEntryTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDArchiveEntryTests.m; sourceTree = "<group>"; };
 		CE113D472FEE7FBC000188A5 /* UDGameDetectionTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDGameDetectionTests.m; sourceTree = "<group>"; };
 		67072381EB19BD3609ABBE73 /* UDWorkspaceToolSettingsTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDWorkspaceToolSettingsTests.m; sourceTree = "<group>"; };
+		E4956A490A0D7B3305985338 /* UDGameWorkspaceTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDGameWorkspaceTests.m; sourceTree = "<group>"; };
 		CE113D482FEE7FBC000188A5 /* UDPAKCodecTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDPAKCodecTests.m; sourceTree = "<group>"; };
 		CE113D492FEE7FBC000188A5 /* UDPK3CodecTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDPK3CodecTests.m; sourceTree = "<group>"; };
 		CE1151602FEE7744005C6DA3 /* UDFileActionService.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDFileActionService.h; sourceTree = "<group>"; };
@@ -6077,6 +6085,7 @@
 		17B05C33979061F9E2F779F3 /* UDNewDeclWindowController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDNewDeclWindowController.m; sourceTree = "<group>"; };
 		CE1CDC8B301E4C3E0037DBA5 /* UDWorkspaceSettings.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = UDWorkspaceSettings.xib; sourceTree = "<group>"; };
 		2D95130CF5CADE32857620EB /* UDNewDecl.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = UDNewDecl.xib; sourceTree = "<group>"; };
+		132FF24040A508988628679E /* UDTextPrompt.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = UDTextPrompt.xib; sourceTree = "<group>"; };
 		CE1CDC8D301E7E250037DBA5 /* UDPathTree.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDPathTree.h; sourceTree = "<group>"; };
 		CE1CDC8E301E7E690037DBA5 /* UDPathTree.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDPathTree.m; sourceTree = "<group>"; };
 		CE3FA3683001720E0048F206 /* idParser.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = idParser.h; sourceTree = "<group>"; };
@@ -6531,11 +6540,13 @@
 		F20A1B93CCF0013DB3174D0F /* UDExtDataEditorTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDExtDataEditorTests.m; sourceTree = "<group>"; };
 		8514F8F5574904DBA607004B /* idDeclFileWriteTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = idDeclFileWriteTests.m; sourceTree = "<group>"; };
 		DEDC20CFEF5529929C9C840F /* UDDeclTextChecker.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDDeclTextChecker.h; sourceTree = "<group>"; };
+		02D85F43D655C768016B34D7 /* UDDeclReferences.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDDeclReferences.h; sourceTree = "<group>"; };
 		5C0E00000000000000000004 /* UDScriptEvents.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDScriptEvents.h; sourceTree = "<group>"; };
 		5C0F00000000000000000004 /* UDScriptIndex.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDScriptIndex.h; sourceTree = "<group>"; };
 		041670B1445A8A5B1D544539 /* UDScriptDebuggerConnection.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDScriptDebuggerConnection.h; sourceTree = "<group>"; };
 		EC0BC63E6ED91402FFFE94EF /* UDDatagramSocket.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDDatagramSocket.h; sourceTree = "<group>"; };
 		76ABD94098D66E589C8D3462 /* UDDeclTextChecker.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDDeclTextChecker.m; sourceTree = "<group>"; };
+		A91D97927C1EF9B9DE07AAAF /* UDDeclReferences.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDDeclReferences.m; sourceTree = "<group>"; };
 		5C0E00000000000000000005 /* UDScriptEvents.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDScriptEvents.m; sourceTree = "<group>"; };
 		5C0F00000000000000000005 /* UDScriptIndex.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDScriptIndex.m; sourceTree = "<group>"; };
 		34F2735319B75127DA864871 /* UDScriptDebuggerConnection.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDScriptDebuggerConnection.m; sourceTree = "<group>"; };
@@ -6610,6 +6621,7 @@
 		0AE14AC479529844889F43D3 /* UQEditorMenus.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = UQEditorMenus.xib; path = Sources/Quarry/Resources/UQEditorMenus.xib; sourceTree = SOURCE_ROOT; };
 		405B8FE54AF10FED11F97E9B /* UQFind.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = UQFind.xib; path = Sources/Quarry/Resources/UQFind.xib; sourceTree = SOURCE_ROOT; };
 		4B8BE031E6A2DF1AC39B31EA /* UDArchiveBrowser.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = UDArchiveBrowser.xib; path = Sources/PakManager/UDArchiveBrowser.xib; sourceTree = SOURCE_ROOT; };
+		72769E923E028859C23B4F7A /* UDTextPreview.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = UDTextPreview.xib; path = Sources/PakManager/UDTextPreview.xib; sourceTree = SOURCE_ROOT; };
 		58C5EC4A8559163055779207 /* LanguageInfo.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = LanguageInfo.plist; path = UDCodeExtension/Resources/LanguageInfo.plist; sourceTree = SOURCE_ROOT; };
 		01B322296BF5179EF07CB3D7 /* highlights-idscript.scm */ = {isa = PBXFileReference; lastKnownFileType = text; name = "highlights-idscript.scm"; path = "UDCodeExtension/Resources/highlights-idscript.scm"; sourceTree = SOURCE_ROOT; };
 		EB3F9A0BB2BDC07FE9E71F72 /* highlights-iddecl.scm */ = {isa = PBXFileReference; lastKnownFileType = text; name = "highlights-iddecl.scm"; path = "UDCodeExtension/Resources/highlights-iddecl.scm"; sourceTree = SOURCE_ROOT; };
@@ -7511,6 +7523,7 @@
 				CEA5D2D6302B6BCA00AFE5B9 /* UDPDAVideoEditorView.xib */,
 				CE1CDC8B301E4C3E0037DBA5 /* UDWorkspaceSettings.xib */,
 				2D95130CF5CADE32857620EB /* UDNewDecl.xib */,
+				132FF24040A508988628679E /* UDTextPrompt.xib */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -7619,7 +7632,9 @@
 				174634583236A71598F2BAA2 /* UDDeclTable.h */,
 				FF2EA252A18E5CD718C41DBD /* UDDeclTable.m */,
 				DEDC20CFEF5529929C9C840F /* UDDeclTextChecker.h */,
+				02D85F43D655C768016B34D7 /* UDDeclReferences.h */,
 				76ABD94098D66E589C8D3462 /* UDDeclTextChecker.m */,
+				A91D97927C1EF9B9DE07AAAF /* UDDeclReferences.m */,
 			);
 			path = UDDecls;
 			sourceTree = "<group>";
@@ -8293,6 +8308,7 @@
 			children = (
 				CE113D472FEE7FBC000188A5 /* UDGameDetectionTests.m */,
 				67072381EB19BD3609ABBE73 /* UDWorkspaceToolSettingsTests.m */,
+				E4956A490A0D7B3305985338 /* UDGameWorkspaceTests.m */,
 			);
 			path = UDWorkspace;
 			sourceTree = "<group>";
@@ -8351,6 +8367,7 @@
 				0AE14AC479529844889F43D3 /* UQEditorMenus.xib */,
 				405B8FE54AF10FED11F97E9B /* UQFind.xib */,
 				4B8BE031E6A2DF1AC39B31EA /* UDArchiveBrowser.xib */,
+				72769E923E028859C23B4F7A /* UDTextPreview.xib */,
 				58C5EC4A8559163055779207 /* LanguageInfo.plist */,
 				01B322296BF5179EF07CB3D7 /* highlights-idscript.scm */,
 				EB3F9A0BB2BDC07FE9E71F72 /* highlights-iddecl.scm */,
@@ -8468,6 +8485,7 @@
 				5830E987D64405FE5E1DE09B /* UDDeclRawText.h in Headers */,
 				D02A9C547C9CEB1E6383C98A /* UDDeclBase.h in Headers */,
 				93C7736A839A2C42A87FE296 /* UDDeclTextChecker.h in Headers */,
+				4AEA746153BCAFC4FCA4AB72 /* UDDeclReferences.h in Headers */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -9633,8 +9651,10 @@
 				C21B060EF5A260CC6D2B81C5 /* UQEditorMenus.xib in Resources */,
 				9A53C453F426C205081386C8 /* UQFind.xib in Resources */,
 				63622BA62D2E4AF48455AC41 /* UDNewDecl.xib in Resources */,
+				88487B7B29209CFA78B5BD25 /* UDTextPrompt.xib in Resources */,
 				92353088F4B1473A7E408550 /* UDWorkspaceSettings.xib in Resources */,
 				79A47B1CB7248B1FA791BB29 /* UDArchiveBrowser.xib in Resources */,
+				D43ACAB8A96513DFC164FFE4 /* UDTextPreview.xib in Resources */,
 				5C7C05E949BA0B9D120C067A /* UDPDAEditorView.xib in Resources */,
 				A1FAFBD35D9891F033949572 /* UDTableEditorView.xib in Resources */,
 				AB75A8112117B3CA38D698C7 /* UDSkinEditorView.xib in Resources */,
@@ -9685,8 +9705,10 @@
 				3CAB70EA477C3BD1F956EDE9 /* UQEditorMenus.xib in Resources */,
 				44D6254A9AB13215A0155CA7 /* UQFind.xib in Resources */,
 				326DC838A66185CB1DAEABB1 /* UDNewDecl.xib in Resources */,
+				6AA826D9780EF12C1EB02DA5 /* UDTextPrompt.xib in Resources */,
 				E0861BCDEC43C434DBADABD5 /* UDWorkspaceSettings.xib in Resources */,
 				C606163048B598D0C6E6C378 /* UDArchiveBrowser.xib in Resources */,
+				B76905112208C2A3DECC0B7D /* UDTextPreview.xib in Resources */,
 				378CB7A2C272BFC19A0F10B6 /* UDPDAEditorView.xib in Resources */,
 				265310E1164D4289C5352FBC /* UDTableEditorView.xib in Resources */,
 				DFDFC157104BD61B73E89D19 /* UDSkinEditorView.xib in Resources */,
@@ -10034,6 +10056,7 @@
 				80AA9869AC9D2ABB7D31E43F /* UDDeclCodec.m in Sources */,
 				CEFC59D630357317001E2179 /* DeclModel.xcdatamodeld in Sources */,
 				D480F402CEA9040802A2A778 /* UDDeclTextChecker.m in Sources */,
+				A2465A730D3052F977A22A33 /* UDDeclReferences.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -10344,6 +10367,7 @@
 			files = (
 				CE113D4D2FEE7FBC000188A5 /* UDGameDetectionTests.m in Sources */,
 				A31C632448F0B3426B634F15 /* UDWorkspaceToolSettingsTests.m in Sources */,
+				0C6EE7C96449F810ED7FD17E /* UDGameWorkspaceTests.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

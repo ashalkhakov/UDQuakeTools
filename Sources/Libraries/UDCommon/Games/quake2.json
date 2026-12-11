@@ -4,5 +4,14 @@
     "fileSystem": {
         "gamedir": "baseq2",
         "pakFileExtension": "pak"
+    },
+    "detect": {
+        "gamedirs": [ "rogue", "xatrix" ],
+        "files": [ { "extension": ".wal" }, { "folder": "pics" }, { "folder": "players" } ]
+    },
+    "assets": {
+        "image": { "folders": [ "pics" ], "extensions": [ ".pcx", ".tga" ] },
+        "model": { "folders": [ "models" ], "extensions": [ ".md2" ] },
+        "sound": { "folders": [ "sound" ], "extensions": [ ".wav" ] }
     }
 }

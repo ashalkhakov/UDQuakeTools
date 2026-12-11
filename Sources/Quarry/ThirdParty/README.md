@@ -15,5 +15,5 @@ appearances, which its README lists: `<AppKit/AppKit.h>` rather than
 shows its icon and nothing else (a GNUstep button without a title reads
 "Button").
 
-The bar draws icons, not labels: Quarry draws them with `UDTabBadge`
+The bar draws icons, not labels: Quarry draws them with `UDTabBadge.h`'s `+[NSImage ud_badgeWithLetters:red:green:blue:]`
 (RDLKit's `RDLTabBadge`).

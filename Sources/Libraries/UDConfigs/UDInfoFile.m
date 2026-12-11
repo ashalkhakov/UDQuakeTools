@@ -57,6 +57,11 @@
 	self.infoString = [[NSString alloc] initWithCString:info encoding:NSISOLatin1StringEncoding] ?: @"";
 }
 
+- (NSString *)levelshotName {
+    NSString *map = [self infoValueForKey:@"map"];
+    return map.length ? [@"levelshots/" stringByAppendingString:map] : nil;
+}
+
 - (NSString *)infoValueForKey:(NSString *)key {
 	char value[UD_MAX_INFO_VALUE];
 	const char *s = [self.infoString cStringUsingEncoding:NSISOLatin1StringEncoding] ?: "";
@@ -100,13 +105,29 @@ static UDConfigToken *UDInfoToken(UDParseSession *session, const char **text_p, 
 	return [[UDConfigToken alloc] initWithText:text range:NSMakeRange(start, end - start)];
 }
 
+@interface UDInfoFile ()
+- (nullable UDTextEdit *)setField:(UDInfoField)field ofPair:(NSUInteger)pair info:(NSUInteger)info to:(NSString *)value inText:(NSData *)text problem:(NSString *_Nullable *_Nullable)problem;
+- (nullable UDTextEdit *)removeValueOfPair:(NSUInteger)pair info:(NSUInteger)info inText:(NSData *)text;
+- (nullable UDTextEdit *)addPair:(NSString *)key value:(NSString *)value toInfo:(NSUInteger)info inText:(NSData *)text problem:(NSString *_Nullable *_Nullable)problem;
+- (nullable UDTextEdit *)removePair:(NSUInteger)pair ofInfo:(NSUInteger)info inText:(NSData *)text;
+- (nullable UDTextEdit *)insertPairText:(NSString *)lines at:(NSUInteger)location pair:(NSUInteger)pair info:(NSUInteger)info inText:(NSData *)text;
+- (nullable UDTextEdit *)addInfoWithPairs:(NSArray<NSArray<NSString *> *> *)pairs inText:(NSData *)text problem:(NSString *_Nullable *_Nullable)problem;
+- (nullable UDTextEdit *)removeInfo:(NSUInteger)info inText:(NSData *)text;
+- (nullable UDTextEdit *)insertInfoText:(NSString *)lines at:(NSUInteger)location info:(NSUInteger)info inText:(NSData *)text;
+@end
+
 @implementation UDInfoFile
+
++ (NSArray<NSArray<NSString *> *> *)pairsOfNewArena {
+    return @[ @[ @"map", @"mapname" ], @[ @"longname", @"New Arena" ], @[ @"type", @"ffa" ] ];
+}
 
 + (instancetype)infoFileOfText:(NSData *)text name:(NSString *)name {
     UDInfoFile *file = [[self alloc] init];
     file.name = name;
     file.mutableInfos = [NSMutableArray array];
     file.readProblems = [NSMutableArray array];
+    file->_text = [text copy];
     [file _read:text];
     return file;
 }
@@ -394,6 +415,47 @@ UI_LoadArenasFromFile, UI_ParseInfos
     [self _followEdit:edit except:@[]];
     [self.mutableInfos insertObject:info atIndex:infoIndex];
     return edit;
+}
+
+
+#pragma mark - Its edits, made to its text
+
+/// @a edit (nil: none) made to its text.
+- (nullable UDTextEdit *)_made:(nullable UDTextEdit *)edit {
+    if (edit) _text = [[edit applyTo:_text] copy];
+    return edit;
+}
+
+- (UDTextEdit *)setField:(UDInfoField)field ofPair:(NSUInteger)pair info:(NSUInteger)info to:(NSString *)value problem:(NSString **)problem {
+    return [self _made:[self setField:field ofPair:pair info:info to:value inText:_text problem:problem]];
+}
+
+- (UDTextEdit *)removeValueOfPair:(NSUInteger)pair info:(NSUInteger)info {
+    return [self _made:[self removeValueOfPair:pair info:info inText:_text]];
+}
+
+- (UDTextEdit *)addPair:(NSString *)key value:(NSString *)value toInfo:(NSUInteger)info problem:(NSString **)problem {
+    return [self _made:[self addPair:key value:value toInfo:info inText:_text problem:problem]];
+}
+
+- (UDTextEdit *)removePair:(NSUInteger)pair ofInfo:(NSUInteger)info {
+    return [self _made:[self removePair:pair ofInfo:info inText:_text]];
+}
+
+- (UDTextEdit *)insertPairText:(NSString *)lines at:(NSUInteger)location pair:(NSUInteger)pair info:(NSUInteger)info {
+    return [self _made:[self insertPairText:lines at:location pair:pair info:info inText:_text]];
+}
+
+- (UDTextEdit *)addInfoWithPairs:(NSArray<NSArray<NSString *> *> *)pairs problem:(NSString **)problem {
+    return [self _made:[self addInfoWithPairs:pairs inText:_text problem:problem]];
+}
+
+- (UDTextEdit *)removeInfo:(NSUInteger)info {
+    return [self _made:[self removeInfo:info inText:_text]];
+}
+
+- (UDTextEdit *)insertInfoText:(NSString *)lines at:(NSUInteger)location info:(NSUInteger)info {
+    return [self _made:[self insertInfoText:lines at:location info:info inText:_text]];
 }
 
 @end

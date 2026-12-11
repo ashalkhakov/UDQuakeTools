@@ -222,7 +222,7 @@ static NSString *const UDViewerMenuFile =
 
 /// The row of @a keyword in @a column, nil for none.
 - (UDInspectorRowView *)row:(NSString *)keyword in:(UDInspectorColumnView *)column {
-    for (UDInspectorRowView *row in UDInspectorViewsOfClass(column, [UDInspectorRowView class])) {
+    for (UDInspectorRowView *row in [column ud_viewsOfClass:[UDInspectorRowView class]]) {
         if (row.keyName.length && [row.keyName caseInsensitiveCompare:keyword] == NSOrderedSame) return row;
     }
     return nil;
@@ -230,7 +230,7 @@ static NSString *const UDViewerMenuFile =
 
 /// The row's field of @a part.
 - (UDInspectorValueField *)field:(NSInteger)part of:(UDInspectorRowView *)row {
-    for (UDInspectorValueField *field in UDInspectorViewsOfClass(row, [UDInspectorValueField class])) {
+    for (UDInspectorValueField *field in [row ud_viewsOfClass:[UDInspectorValueField class]]) {
         if (field.part == part) return field;
     }
     return nil;
@@ -281,25 +281,25 @@ static NSString *const UDViewerMenuFile =
     NSSet *kinds = [NSSet setWithArray:@[ @"text", @"raw", @"numbers", @"color", @"presence", @"bool", @"choice", @"condition", @"choices" ]];
     NSUInteger rows = 0;
     for (UDInspectorColumnView *column in @[ editor.menuColumn, editor.itemColumn ]) {
-        for (UDInspectorRowView *row in UDInspectorViewsOfClass(column, [UDInspectorRowView class])) {
+        for (UDInspectorRowView *row in [column ud_viewsOfClass:[UDInspectorRowView class]]) {
             if (row.keyName.length == 0) continue;
             rows++;
             XCTAssertTrue([known containsObject:row.keyName.lowercaseString], @"%@ is a keyword", row.keyName);
             XCTAssertTrue([kinds containsObject:row.valueKind], @"%@: %@", row.keyName, row.valueKind);
         }
-        for (UDInspectorValueField *field in UDInspectorViewsOfClass(column, [UDInspectorValueField class])) {
+        for (UDInspectorValueField *field in [column ud_viewsOfClass:[UDInspectorValueField class]]) {
             XCTAssertTrue(sel_isEqual(field.action, @selector(changeValue:)));
             XCTAssertEqual(field.target, editor);
         }
-        for (UDInspectorColorWell *well in UDInspectorViewsOfClass(column, [UDInspectorColorWell class])) {
+        for (UDInspectorColorWell *well in [column ud_viewsOfClass:[UDInspectorColorWell class]]) {
             XCTAssertTrue(sel_isEqual(well.action, @selector(setColorOfWell:)));
             XCTAssertEqual(well.target, editor);
         }
-        for (UDInspectorFlagButton *button in UDInspectorViewsOfClass(column, [UDInspectorFlagButton class])) {
+        for (UDInspectorFlagButton *button in [column ud_viewsOfClass:[UDInspectorFlagButton class]]) {
             XCTAssertTrue(sel_isEqual(button.action, @selector(changeFlag:)));
             XCTAssertEqual(button.target, editor);
         }
-        for (UDInspectorPopUpButton *popUp in UDInspectorViewsOfClass(column, [UDInspectorPopUpButton class])) {
+        for (UDInspectorPopUpButton *popUp in [column ud_viewsOfClass:[UDInspectorPopUpButton class]]) {
             XCTAssertTrue(sel_isEqual(popUp.action, @selector(chooseValue:)));
             XCTAssertEqual(popUp.target, editor);
         }
@@ -397,12 +397,12 @@ static NSString *const UDViewerMenuFile =
     XCTAssertNil([self row:@"action" in:column], @"its scripts in the Scripts pane");
     XCTAssertEqual(editor.itemTypePopUp.selectedItem.tag, ITEM_TYPE_BUTTON);
     XCTAssertEqualObjects(editor.itemTypePopUp.selectedItem.title, @"BUTTON");
-    UDInspectorPopUpButton *style = UDInspectorViewsOfClass([self row:@"style" in:column], [UDInspectorPopUpButton class]).firstObject;
+    UDInspectorPopUpButton *style = [([self row:@"style" in:column]) ud_viewsOfClass:[UDInspectorPopUpButton class]].firstObject;
     XCTAssertEqualObjects([style wordOfItem:style.selectedItem], @"WINDOW_STYLE_FILLED", @"1, its number");
     XCTAssertEqualObjects(style.selectedItem.title, @"FILLED", @"what they all start with left out");
-    UDInspectorFlagButton *visible = UDInspectorViewsOfClass([self row:@"visible" in:column], [UDInspectorFlagButton class]).firstObject;
+    UDInspectorFlagButton *visible = [([self row:@"visible" in:column]) ud_viewsOfClass:[UDInspectorFlagButton class]].firstObject;
     XCTAssertEqual(visible.state, NSControlStateValueOn);
-    UDInspectorColorWell *back = UDInspectorViewsOfClass([self row:@"backcolor" in:column], [UDInspectorColorWell class]).firstObject;
+    UDInspectorColorWell *back = [([self row:@"backcolor" in:column]) ud_viewsOfClass:[UDInspectorColorWell class]].firstObject;
     XCTAssertEqualWithAccuracy(back.color.redComponent, 0.8, 0.001);
 
     // Team Arena's keywords; a button's groups, not a list's nor a model's
@@ -414,7 +414,7 @@ static NSString *const UDViewerMenuFile =
 
     // the menu's
     XCTAssertEqualObjects(editor.menuTitleField.stringValue, @"Menu “udtest”");
-    UDInspectorFlagButton *fullscreen = UDInspectorViewsOfClass([self row:@"fullscreen" in:editor.menuColumn], [UDInspectorFlagButton class]).firstObject;
+    UDInspectorFlagButton *fullscreen = [([self row:@"fullscreen" in:editor.menuColumn]) ud_viewsOfClass:[UDInspectorFlagButton class]].firstObject;
     XCTAssertEqual(fullscreen.state, NSControlStateValueOn);
     XCTAssertTrue([self shows:[self row:@"focuscolor" in:editor.menuColumn]]);
     XCTAssertFalse([self shows:[self row:@"descX" in:editor.menuColumn]], @"Jedi Academy's");
@@ -438,7 +438,7 @@ static NSString *const UDViewerMenuFile =
     XCTAssertEqualObjects(undoManager.undoActionName, @"rect");
 
     // a colour
-    UDInspectorColorWell *back = UDInspectorViewsOfClass([self row:@"backcolor" in:column], [UDInspectorColorWell class]).firstObject;
+    UDInspectorColorWell *back = [([self row:@"backcolor" in:column]) ud_viewsOfClass:[UDInspectorColorWell class]].firstObject;
     back.color = [NSColor colorWithCalibratedRed:0 green:1 blue:0 alpha:1];
     [editor setColorOfWell:back];
     XCTAssertTrue([editor.currentText containsString:@"\t\t\tbackcolor 0 1 0 1\n\t\t\tvisible 1\n"], @"%@", editor.currentText);
@@ -450,7 +450,7 @@ static NSString *const UDViewerMenuFile =
     XCTAssertEqualObjects([self item:@"go" of:editor]->text, @"Go On");
 
     // a keyword of no value, put in and taken out
-    UDInspectorFlagButton *decoration = UDInspectorViewsOfClass([self row:@"decoration" in:column], [UDInspectorFlagButton class]).firstObject;
+    UDInspectorFlagButton *decoration = [([self row:@"decoration" in:column]) ud_viewsOfClass:[UDInspectorFlagButton class]].firstObject;
     decoration.state = NSControlStateValueOn;
     [editor changeFlag:decoration];
     XCTAssertTrue([editor.currentText containsString:@"\t\t\ttext \"Go On\"\n\t\t\tdecoration\n\t\t}"], @"%@", editor.currentText);
@@ -461,7 +461,7 @@ static NSString *const UDViewerMenuFile =
     XCTAssertFalse([self item:@"go" of:editor]->flags & WINDOW_DECORATION);
 
     // a pop-up's word: its number, where the file defines no name for it
-    UDInspectorPopUpButton *align = UDInspectorViewsOfClass([self row:@"textalign" in:column], [UDInspectorPopUpButton class]).firstObject;
+    UDInspectorPopUpButton *align = [([self row:@"textalign" in:column]) ud_viewsOfClass:[UDInspectorPopUpButton class]].firstObject;
     [align selectItemWithTitle:@"CENTER"];
     [editor chooseValue:align];
     XCTAssertTrue([editor.currentText containsString:@"\t\t\ttextalign 1\n"], @"%@", editor.currentText);
@@ -489,7 +489,7 @@ static NSString *const UDViewerMenuFile =
     UDMenuEditorViewController *editor = [self openMenuIn:controller];
     if (editor == nil) return;
     editor.designing = YES;
-    UDInspectorFlagButton *fullscreen = UDInspectorViewsOfClass([self row:@"fullscreen" in:editor.menuColumn], [UDInspectorFlagButton class]).firstObject;
+    UDInspectorFlagButton *fullscreen = [([self row:@"fullscreen" in:editor.menuColumn]) ud_viewsOfClass:[UDInspectorFlagButton class]].firstObject;
     fullscreen.state = NSControlStateValueOff;
     [editor changeFlag:fullscreen];
     XCTAssertTrue([editor.currentText containsString:@"\t\tfullscreen 0\n"], @"%@", editor.currentText);
@@ -770,7 +770,16 @@ static NSString *const UDViewerMenuFile =
     // the commands to add: the menu system's, and the game's after uiScript
     XCTAssertNotNil([self itemOf:scripts.addStatementPopUp.menu words:@[@"open"]]);
     XCTAssertNil([self itemOf:scripts.addStatementPopUp.menu words:@[@"defer"]], @"Jedi Academy's");
-    XCTAssertNotNil([self itemOf:scripts.addStatementPopUp.menu words:(@[@"uiScript", @"StartServer"])]);
+    NSMenuItem *startServer = [self itemOf:scripts.addStatementPopUp.menu words:(@[@"uiScript", @"StartServer"])];
+    XCTAssertNotNil(startServer);
+    XCTAssertEqualObjects(startServer.title, @"StartServer");
+    XCTAssertEqual(startServer.target, (id)scripts, @"the XIB's command item, copied");
+    XCTAssertTrue(sel_isEqual(startServer.action, @selector(addStatement:)));
+    XCTAssertEqualObjects(startServer.menu.title, @"The Game’s");
+    XCTAssertNotNil(scripts.gameCommandsMenu);
+    XCTAssertTrue([scripts.gameCommandsMenu.itemArray.firstObject isSeparatorItem]);
+    XCTAssertEqual(scripts.gameCommandsMenu.numberOfItems, 2, @"the template is left as it was");
+    XCTAssertEqual([scripts.gameCommandsMenu.itemArray.lastObject submenu].numberOfItems, 1);
 }
 
 - (void)testAStatementIsEditedAddedMovedAndTakenOut {
@@ -851,7 +860,7 @@ static NSString *const UDViewerMenuFile =
 
 /// The first button of @a action under @a view.
 - (nullable NSButton *)button:(SEL)action under:(NSView *)view {
-    for (NSButton *button in UDInspectorViewsOfClass(view, [NSButton class])) {
+    for (NSButton *button in [view ud_viewsOfClass:[NSButton class]]) {
         if (sel_isEqual(button.action, action)) return button;
     }
     return nil;
@@ -883,7 +892,7 @@ static NSString *const UDViewerMenuFile =
     UDInspectorListView *condition = (UDInspectorListView *)[self row:@"enableCvar" in:column];
     XCTAssertTrue([condition isKindOfClass:[UDInspectorListView class]]);
     XCTAssertEqual(condition.table.dataSource, (id)editor);
-    NSPopUpButton *when = UDInspectorViewsOfClass(condition, [NSPopUpButton class]).firstObject;
+    NSPopUpButton *when = [condition ud_viewsOfClass:[NSPopUpButton class]].firstObject;
     XCTAssertEqual(when.selectedItem.tag, 0, @"always");
     [when selectItemWithTag:3];
     [editor chooseCondition:when];
@@ -932,7 +941,7 @@ static NSString *const UDViewerMenuFile =
     [editor addListValue:[self button:@selector(addListValue:) under:choices]];
     [choices.table abortEditing];
     XCTAssertTrue([editor.currentText containsString:@"cvarStrList { \"Low\" \"0\" \"Choice 2\" \"1\" }"], @"%@", editor.currentText);
-    NSPopUpButton *kind = UDInspectorViewsOfClass(choices, [NSPopUpButton class]).firstObject;
+    NSPopUpButton *kind = [choices ud_viewsOfClass:[NSPopUpButton class]].firstObject;
     [kind selectItemWithTag:1];
     [editor chooseChoicesKind:kind];
     XCTAssertFalse([editor.currentText containsString:@"cvarStrList"], @"%@", editor.currentText);

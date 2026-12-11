@@ -49,7 +49,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (weak) IBOutlet NSTabView *inspectorTabs;
 @property (weak) IBOutlet NSScrollView *shaderScroll;
 @property (weak) IBOutlet NSScrollView *stageScroll;
-/// Each game's own keywords, shown for a shader of that game only.
+/// Each game's own keywords (UDInspectorGroupViews, shown for the dialect
+/// their shownFor names: the shader's, -[UDDeclShader ud_dialectName]).
 @property (weak) IBOutlet NSView *rtcwShaderGroup;
 @property (weak) IBOutlet NSView *jkaShaderGroup;
 @property (weak) IBOutlet NSView *rtcwStageGroup;

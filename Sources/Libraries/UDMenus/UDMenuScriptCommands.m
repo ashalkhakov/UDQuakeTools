@@ -10,6 +10,7 @@
 #import "UDMenuScriptCommands.h"
 #import "UDMenu.h"
 #import "UDMenuItem.h"
+#import "UDMenuEditing.h"
 
 /// UDMenuGameTables.inc's entries.
 typedef struct {
@@ -93,6 +94,11 @@ static const struct {
 @end
 
 @implementation UDMenuScriptArgument
+
+- (BOOL)isWrittenQuoted {
+    UDMenuArgumentKind kind = self.kind;
+    return kind == UDMenuArgumentText || kind == UDMenuArgumentCommand || kind == UDMenuArgumentSound;
+}
 
 /// "name:kind" (a ? after: optional).
 + (instancetype)argumentOfSignature:(NSString *)signature {
@@ -192,6 +198,59 @@ static const struct {
 - (NSString *)description {
     return [self.words componentsJoinedByString:@" "];
 }
+
+- (NSArray<NSString *> *)valuesOfArguments:(NSArray<UDMenuScriptArgument *> *)arguments from:(NSUInteger)start
+                                     limit:(NSUInteger)limit end:(NSUInteger *)end {
+    NSArray<NSString *> *words = self.words;
+    NSMutableArray<NSString *> *values = [NSMutableArray array];
+    NSUInteger at = start;
+    for (UDMenuScriptArgument *argument in arguments) {
+        if (values.count >= limit) break;
+        NSMutableArray<NSString *> *own = [NSMutableArray array];
+        for (NSUInteger k = 0; k < argument.wordCount && at < words.count; k++, at++) {
+            [own addObject:[UDMenuScript stringOfWord:words[at]]];
+        }
+        [values addObject:[own componentsJoinedByString:@" "]];
+    }
+    if (end) *end = at;
+    return values;
+}
+
+- (NSArray<NSString *> *)wordsWithArguments:(NSArray<UDMenuScriptArgument *> *)arguments from:(NSUInteger)start
+                                     values:(NSArray<NSString *> *)values more:(NSString *)more {
+    NSArray<NSString *> *before = self.words;
+    NSMutableArray<NSString *> *words = [[before subarrayWithRange:NSMakeRange(0, MIN(start, before.count))] mutableCopy];
+    NSUInteger at = start;
+    NSMutableArray<NSString *> *pending = [NSMutableArray array];     // empty ones, written if one after is not
+    NSCharacterSet *spaces = [NSCharacterSet whitespaceAndNewlineCharacterSet];
+    for (NSUInteger n = 0; n < arguments.count && n < values.count; n++) {
+        UDMenuScriptArgument *argument = arguments[n];
+        NSString *typed = [values[n] stringByTrimmingCharactersInSet:spaces];
+        NSString *original = at < before.count ? before[at] : nil;
+        at += argument.wordCount;
+        if (typed.length == 0) {
+            [pending addObject:@"\"\""];
+            continue;
+        }
+        [words addObjectsFromArray:pending];
+        [pending removeAllObjects];
+        if (argument.wordCount == 1) {
+            BOOL quoted = original ? [original hasPrefix:@"\""] : argument.writtenQuoted;
+            [words addObject:[UDMenuScript wordOfString:typed quoted:quoted]];
+        } else {
+            for (NSString *word in [typed componentsSeparatedByCharactersInSet:spaces]) {
+                if (word.length) [words addObject:word];
+            }
+        }
+    }
+    NSArray<NSString *> *rest = more ? [UDMenuKeyword wordsOfValue:more] : @[];
+    if (rest.count) {
+        [words addObjectsFromArray:pending];
+        [words addObjectsFromArray:rest];
+    }
+    return words;
+}
+
 @end
 
 static BOOL UDIsSpace(unichar c) {
@@ -607,6 +666,32 @@ static void UDNoteScriptCvars(NSMutableDictionary<NSString *, NSString *> *cvars
         }
     }
     return cvars;
+}
+
+- (NSArray<NSString *> *)cvarNamesWithDetails:(NSMutableArray<NSString *> *)details {
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    UDMenuDialect *dialect = self.dialect ?: [UDMenuDialect teamArena];
+    for (UDMenuCvar *cvar in dialect.cvars) {
+        [names addObject:cvar.name];
+        [details addObject:[NSString stringWithFormat:@"%@, default “%@”", cvar.module, cvar.defaultValue]];
+    }
+    NSDictionary<NSString *, NSString *> *named = [self cvarsNamedInMenus];
+    for (NSString *name in [named.allKeys sortedArrayUsingSelector:@selector(caseInsensitiveCompare:)]) {
+        if ([dialect cvarNamed:name]) continue;
+        [names addObject:name];
+        [details addObject:[NSString stringWithFormat:@"named in %@", named[name]]];
+    }
+    return names;
+}
+
+- (NSArray<NSString *> *)menuNamesWithFiles:(NSMutableArray<NSString *> *)files {
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    for (UDMenu *menu in self.menus) {
+        if (menu->name.length == 0) continue;
+        [names addObject:menu->name];
+        [files addObject:menu.fileName.lastPathComponent ?: @""];
+    }
+    return names;
 }
 
 @end

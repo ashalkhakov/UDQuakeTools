@@ -108,6 +108,11 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)ud_renameBody:(NSString *)oldName to:(NSString *)newName;
 - (void)ud_newConstraintNamed:(NSString *)name;
 - (void)ud_deleteConstraintNamed:(NSString *)name;
+/// Not in the engine: a new body or constraint, as above, named "body" or
+/// "constraint" and the first number after it that none of the figure's
+/// bodies or constraints is named (case ignored).
+- (void)ud_newBody;
+- (void)ud_newConstraint;
 
 /// idDeclAF::ContentsToString( ContentsFromString( @a text ) ): the
 /// contents names it reads, as the writer writes them.

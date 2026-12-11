@@ -4,5 +4,11 @@
     "fileSystem": {
         "gamedir": "data",
         "pakFileExtension": "pak"
+    },
+    "detect": { "pakFormat": "com.udquake.daikatana-pak" },
+    "assets": {
+        "image": { "folders": [ "pics" ], "extensions": [ ".pcx", ".tga" ] },
+        "model": { "folders": [ "models" ], "extensions": [ ".dkm", ".md2" ] },
+        "sound": { "folders": [ "sound" ], "extensions": [ ".wav" ] }
     }
 }

@@ -61,8 +61,8 @@ enum { UDCompletionVariable = 6, UDCompletionProperty = 10, UDCompletionValue = 
 - (NSArray<NSString *> *)scriptNames {
     NSMutableArray<NSString *> *names = [NSMutableArray array];
     NSMutableSet<NSString *> *seen = [NSMutableSet set];
-    for (NSString *extension in @[ @".txt", @".IBI", @".ibi" ]) {
-        for (NSString *path in [self pathsInDirectory:@"scripts" extension:extension]) {
+    for (NSString *extension in [UDIcarusLanguage scriptFileExtensions]) {
+        for (NSString *path in [self pathsInDirectory:[UDIcarusLanguage scriptsFolder] extension:extension]) {
             NSString *name = [UDIcarusLanguage scriptNameOfPath:path];
             if (name.length == 0 || [seen containsObject:name.lowercaseString]) continue;
             [seen addObject:name.lowercaseString];
@@ -76,9 +76,8 @@ enum { UDCompletionVariable = 6, UDCompletionProperty = 10, UDCompletionValue = 
 /// compiled script.
 - (NSArray<NSString *> *)pathsOfScriptNamed:(NSString *)name {
     NSMutableArray<NSString *> *paths = [NSMutableArray array];
-    for (NSString *path in @[ [UDIcarusLanguage sourcePathOfScriptNamed:name], [UDIcarusLanguage compiledPathOfScriptNamed:name] ]) {
-        if ([self textOfPath:path] != nil
-            || (self.fileSystem != nil && [self.fileSystem readFile:path buffer:NULL timestamp:NULL error:NULL] >= 0)) {
+    for (NSString *path in [UDIcarusLanguage pathsOfScriptNamed:name]) {
+        if ([self textOfPath:path] != nil || [self fileSystemHasPath:path]) {
             [paths addObject:path];
         }
     }
@@ -103,60 +102,6 @@ enum { UDCompletionVariable = 6, UDCompletionProperty = 10, UDCompletionValue = 
     if (text) *text = script;
     if (cursor) *cursor = byte;
     return [script placeAt:byte];
-}
-
-/// Whether @a call is named @a name (case ignored).
-static BOOL UDIsCall(UDIcarusCall *call, NSString *name) {
-    return call != nil && [call.name caseInsensitiveCompare:name] == NSOrderedSame;
-}
-
-/// The key, if @a place is a set's or a get's key.
-static UDIcarusSetKey *UDKeyAt(UDIcarusText *text, UDIcarusPlace *place) {
-    if (place.kind != UDIcarusPlaceArgument) return nil;
-    if ((UDIsCall(place.call, @"set") && place.argument == 0) || (UDIsCall(place.call, @"get") && place.argument == 1)) {
-        return [text setKeyOfCall:place.call];
-    }
-    return nil;
-}
-
-/// Whether @a place is where a script's name goes: run's, or the value of
-/// a key whose value is a script.
-static BOOL UDIsScriptName(UDIcarusText *text, UDIcarusPlace *place) {
-    if (place.kind != UDIcarusPlaceArgument) return NO;
-    if (UDIsCall(place.call, @"run") && place.argument == 0) return YES;
-    if (UDIsCall(place.call, @"set") && place.argument == 1) {
-        return [[text setKeyOfCall:place.call].files hasPrefix:@"scripts/"];
-    }
-    return NO;
-}
-
-/// The calls whose string argument names what @a place's names: tasks for
-/// do, dowait, wait; variables for set, get, free; signals for waitsignal.
-static NSString *UDMakerOfPlace(UDIcarusPlace *place, NSUInteger *argument) {
-    if (place.kind != UDIcarusPlaceArgument) return nil;
-    *argument = 0;
-    if ((UDIsCall(place.call, @"do") || UDIsCall(place.call, @"dowait") || UDIsCall(place.call, @"wait")) && place.argument == 0) {
-        return @"task";
-    }
-    if (UDIsCall(place.call, @"waitsignal") && place.argument == 0) return @"signal";
-    if ((UDIsCall(place.call, @"set") && place.argument == 0) || (UDIsCall(place.call, @"get") && place.argument == 1)
-        || (UDIsCall(place.call, @"free") && place.argument == 0)) {
-        *argument = 1;
-        return @"declare";
-    }
-    return nil;
-}
-
-/// What a key's value is, what it does, the games that know it.
-static NSString *UDKeyDocumentation(UDIcarusSetKey *key) {
-    NSMutableArray<NSString *> *parts = [NSMutableArray array];
-    [parts addObject:[NSString stringWithFormat:@"%@: %@", key.name, key.valueDescription]];
-    if (key.summary.length) [parts addObject:key.summary];
-    if (key.defaultValue.length) [parts addObject:[NSString stringWithFormat:@"BehavEd offers \"%@\".", key.defaultValue]];
-    if (key.games == UDIcarusGameSinglePlayer) [parts addObject:@"Single player only."];
-    else if (key.games == UDIcarusGameMultiplayer) [parts addObject:@"Multiplayer only."];
-    else if (key.games == 0) [parts addObject:@"Neither game handles it: it sets the variable of that name."];
-    return [parts componentsJoinedByString:@"\n\n"];
 }
 
 /// A completion item: @a label put in @a range.
@@ -199,8 +144,7 @@ static void UDAdd(NSMutableArray *items, NSDictionary *range, NSString *label, N
     }
     if (!place.string) {
         // a value's function goes where a value does
-        if (!UDIsCall(place.call, @"affect") && !UDIsCall(place.call, @"camera") && !UDIsCall(place.call, @"sound")
-            && !UDIsCall(place.call, @"declare") && !UDIsCall(place.call, @"tag")) {
+        if ([language commandTakesValueFunctions:name]) {
             for (UDIcarusCommand *command in language.commands) {
                 if (command.value) UDAdd(items, range, command.name, UDCompletionKeyword, command.syntax, command.summary);
             }
@@ -208,40 +152,36 @@ static void UDAdd(NSMutableArray *items, NSDictionary *range, NSString *label, N
         return @{ @"isIncomplete": @NO, @"items": items };
     }
 
-    BOOL isKey = (UDIsCall(place.call, @"set") && place.argument == 0) || (UDIsCall(place.call, @"get") && place.argument == 1);
-    if (isKey) {
+    if ([text isKeyAt:place]) {
         for (UDIcarusSetKey *key in language.setKeys) {
             if (key.games == 0) continue;
-            UDAdd(items, range, key.name, UDCompletionProperty, key.valueDescription, UDKeyDocumentation(key));
+            UDAdd(items, range, key.name, UDCompletionProperty, key.valueDescription, key.documentation);
         }
     }
-    NSUInteger argument = 0;
-    NSString *maker = UDMakerOfPlace(place, &argument);
+    NSString *maker = [text makerOfNameAt:place];
     if (maker != nil) {
         NSMutableSet<NSString *> *seen = [NSMutableSet set];
         NSInteger kind = [maker isEqualToString:@"declare"] ? UDCompletionVariable
                        : [maker isEqualToString:@"task"] ? UDCompletionReference : UDCompletionEvent;
-        for (UDIcarusArgument *made in [text stringArguments:argument ofCalls:maker]) {
+        for (UDIcarusArgument *made in [text madeNamesAt:place]) {
             if (made.text.length == 0 || [seen containsObject:made.text]) continue;
             [seen addObject:made.text];
             UDAdd(items, range, made.text, kind, maker, nil);
         }
     }
-    if (UDIsCall(place.call, @"set") && place.argument == 1) {
-        UDIcarusSetKey *key = [text setKeyOfCall:place.call];
-        for (NSString *value in key.valueNames ?: @[]) UDAdd(items, range, value, UDCompletionEnumMember, key.table, nil);
-        if (key.files.length && ![key.files hasPrefix:@"scripts/"]) {
-            NSString *folder = key.files.stringByDeletingLastPathComponent;
-            NSString *extension = key.files.pathExtension;
-            NSString *wanted = [extension isEqualToString:@"*"] || extension.length == 0 ? @"" : [@"." stringByAppendingString:extension];
-            for (NSString *file in [self pathsInDirectory:folder extension:wanted]) UDAdd(items, range, file, UDCompletionFile, nil, nil);
+    UDIcarusSetKey *valued = [text keyOfValueAt:place];
+    for (NSString *value in valued.valueNames ?: @[]) UDAdd(items, range, value, UDCompletionEnumMember, valued.table, nil);
+    if (valued.filesFolder) {
+        for (NSString *file in [self pathsInDirectory:valued.filesFolder extension:valued.filesExtension]) {
+            UDAdd(items, range, file, UDCompletionFile, nil, nil);
         }
     }
-    if (UDIsScriptName(text, place)) {
+    if ([text namesScriptAt:place]) {
         for (NSString *script in [self scriptNames]) UDAdd(items, range, script, UDCompletionFile, nil, nil);
     }
-    if (UDIsCall(place.call, @"sound") && place.argument == 1) {
-        for (NSString *file in [self pathsInDirectory:@"sound" extension:@""]) UDAdd(items, range, file, UDCompletionFile, nil, nil);
+    NSString *folder = [language filesFolderOfArgument:place.argument ofCommand:name];
+    if (folder) {
+        for (NSString *file in [self pathsInDirectory:folder extension:@""]) UDAdd(items, range, file, UDCompletionFile, nil, nil);
     }
     return @{ @"isIncomplete": @NO, @"items": items };
 }
@@ -256,19 +196,18 @@ static void UDAdd(NSMutableArray *items, NSDictionary *range, NSString *label, N
         UDIcarusCommand *command = [language commandNamed:place.text];
         if (command != nil) value = [NSString stringWithFormat:@"%@\n\n%@", command.syntax, command.summary];
     } else if (place.kind == UDIcarusPlaceArgument) {
-        UDIcarusSetKey *key = UDKeyAt(text, place);
+        UDIcarusSetKey *key = [text keyAt:place];
         NSString *word = [language summaryOfWord:place.text ofCommand:place.call.name];
         if (key != nil) {
-            value = UDKeyDocumentation(key);
+            value = key.documentation;
         } else if (word != nil) {
             value = [NSString stringWithFormat:@"%@\n\n%@", place.text, word];
-        } else if (UDIsScriptName(text, place)) {
+        } else if ([text namesScriptAt:place]) {
             NSArray<NSString *> *paths = [self pathsOfScriptNamed:place.text];
             value = paths.count ? [paths componentsJoinedByString:@"\n"]
                                 : [NSString stringWithFormat:@"%@ (not found)", [UDIcarusLanguage compiledPathOfScriptNamed:place.text]];
-        } else if (UDIsCall(place.call, @"set") && place.argument == 1) {
-            UDIcarusSetKey *of = [text setKeyOfCall:place.call];
-            if (of != nil) value = UDKeyDocumentation(of);
+        } else {
+            value = [text keyOfValueAt:place].documentation;
         }
     }
     if (value == nil) return [NSNull null];
@@ -283,17 +222,15 @@ static void UDAdd(NSMutableArray *items, NSDictionary *range, NSString *label, N
     UDIcarusPlace *place = [self placeOfParams:params path:&path text:&text cursor:NULL];
     if (place == nil || place.kind != UDIcarusPlaceArgument || place.text.length == 0) return [NSNull null];
     NSMutableArray *locations = [NSMutableArray array];
-    if (UDIsScriptName(text, place)) {
+    if ([text namesScriptAt:place]) {
         for (NSString *file in [self pathsOfScriptNamed:place.text]) {
             [locations addObject:[[self class] locationWithURI:[[self class] URIForPath:file] line:0 character:0 length:0]];
         }
         return locations;
     }
-    NSUInteger argument = 0;
-    NSString *maker = UDMakerOfPlace(place, &argument);
-    if (maker == nil) return [NSNull null];
+    if ([text makerOfNameAt:place] == nil) return [NSNull null];
     NSString *uri = [[self class] URIForPath:path];
-    for (UDIcarusArgument *made in [text stringArguments:argument ofCalls:maker]) {
+    for (UDIcarusArgument *made in [text madeNamesAt:place]) {
         if ([made.text caseInsensitiveCompare:place.text] != NSOrderedSame) continue;
         NSDictionary *start = [[self class] positionOfByte:made.range.location inData:text.data];
         NSDictionary *end = [[self class] positionOfByte:NSMaxRange(made.range) inData:text.data];

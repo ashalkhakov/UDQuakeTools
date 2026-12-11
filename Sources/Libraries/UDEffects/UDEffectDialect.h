@@ -53,6 +53,15 @@ enum {
     UDFxRGBComponentInterp = 0x04000, UDFxAffectedByWind = 0x10000, UDFxSndLessAttenuation = 0x20000,
 };
 
+/// What a primitive's list names: shaders, models, sounds, or effects
+/// (emitfx, playfx, …).
+typedef NS_ENUM(NSInteger, UDEffectNamesKind) {
+    UDEffectNamesShaders,
+    UDEffectNamesModels,
+    UDEffectNamesSounds,
+    UDEffectNamesEffects,
+};
+
 /// A word the effects know: a primitive's type, a key, a group, a flag.
 @interface UDEffectWord : NSObject
 @property (nonatomic, readonly, copy) NSString *name;
@@ -85,6 +94,40 @@ enum {
 /// then the rest, if any is given, each not given its required one's (a
 /// range's max its min); nil when none is given.
 - (nullable NSString *)valueOfNumbers:(NSArray<NSString *> *)numbers inGroup:(nullable NSString *)group;
+/// The number that stands in for @a value's number at @a part where it is
+/// not written: a range's max its min's (as the game reads it); nil for
+/// none.
+- (nullable NSString *)standInNumberAtPart:(NSUInteger)part ofValue:(nullable NSString *)value inGroup:(nullable NSString *)group;
+/// @a value (nil: not written) with its number at @a part made @a number
+/// ("" to leave it out): in @a written the value it is then (nil: none, as
+/// valueOfNumbers:inGroup: writes it). NO, and why in @a problem, where
+/// @a number is not a number atof reads all of, or @a part none of its.
+- (BOOL)valueOf:(nullable NSString *)value withNumber:(NSString *)number atPart:(NSUInteger)part
+        inGroup:(nullable NSString *)group written:(NSString *_Nullable *_Nonnull)written
+        problem:(NSString *_Nullable *_Nullable)problem;
+/// The colour at @a part (0 the least, 1 the greatest: a colour's value is
+/// a range of two) of @a value: a number not written is white's (the
+/// template's default), the greatest the least where it is not written.
+/// NO where the value is not a colour's (six numbers).
+- (BOOL)color:(float *)rgb atPart:(NSUInteger)part ofValue:(nullable NSString *)value inGroup:(nullable NSString *)group;
+/// @a value with its colour at @a part made @a rgb (three numbers, to a
+/// thousandth): the least white where it is not written, the greatest the
+/// least; one colour, not a range of one, written as three. Nil where the
+/// value is not a colour's.
+- (nullable NSString *)valueOf:(nullable NSString *)value withColor:(const float *)rgb atPart:(NSUInteger)part
+                       inGroup:(nullable NSString *)group;
+@end
+
+@class UDEffectDialect;
+
+/// A word as the games know it: the first's (single player's) word, and
+/// the dialects that have it.
+@interface UDEffectKnownWord : NSObject
+@property (nonatomic, readonly) UDEffectWord *word;
+@property (nonatomic, readonly, copy) NSArray<UDEffectDialect *> *dialects;
+/// What it does, and which game alone knows it where one does ("…\n\n
+/// Multiplayer only.").
+@property (nonatomic, readonly, copy) NSString *documentation;
 @end
 
 @interface UDEffectDialect : NSObject
@@ -111,9 +154,18 @@ enum {
 @property (nonatomic, readonly) NSArray<UDEffectWord *> *groupFlags;
 /// materialImpact's values (multiplayer's "shellsound").
 @property (nonatomic, readonly) NSArray<UDEffectWord *> *materialImpacts;
+/// The words @a key's value takes, one of them a flag: a value group's
+/// flags (in the group @a groupName, nil for none), spawnFlags',
+/// materialImpact's, else a primitive's flags.
+- (NSArray<UDEffectWord *> *)flagWordsOfKey:(NSString *)key inValueGroup:(nullable NSString *)groupName;
 
 /// The word of @a words named @a name (case aside), or nil.
 + (nullable UDEffectWord *)word:(NSString *)name in:(NSArray<UDEffectWord *> *)words;
+
+/// What either game takes at @a place, single player's first, each word
+/// once (case ignored) with the games that know it: what a language server
+/// offers and describes of an effect file read by both.
++ (NSArray<UDEffectKnownWord *> *)knownWordsAt:(UDGPPlace *)place;
 
 /// What may be written at @a place (UDGenericParser2.h): the top level's
 /// pair and types, a primitive's keys and groups, a group's keys, or the
@@ -146,9 +198,30 @@ enum {
 /// under any of its names (width, size); nil for none.
 - (nullable UDGPGroup *)valueGroupNamed:(NSString *)name inPrimitive:(UDGPGroup *)primitive;
 
+/// What a primitive's list (@a key, under any of its names) names.
+- (UDEffectNamesKind)namesKindOfKey:(NSString *)key;
+/// An origin's value (@a value: "x y z", or a range's six; nil, none)
+/// moved by @a change (x, y, z): each corner, to a tenth.
++ (NSString *)origin:(nullable NSString *)value movedBy:(const float *)change;
+
 /// Where the game looks for the effect a primitive names (playfx env/fire):
 /// "effects/env/fire.efx".
 - (NSString *)pathOfEffectNamed:(NSString *)name;
+/// Where either game looks for it: each game's path, once, single
+/// player's first.
++ (NSArray<NSString *> *)pathsOfEffectNamed:(NSString *)name;
+/// Whether @a place is a value naming effects to either game.
++ (BOOL)namesEffectsAt:(UDGPPlace *)place;
+/// The effect files' folder ("effects") and extension (".efx"), as a
+/// listing of the game's files is asked for them.
++ (NSString *)effectsFolder;
++ (NSString *)effectFileExtension;
+/// Whether @a path is an effect file's (an .efx).
++ (BOOL)isEffectPath:(NSString *)path;
+/// The name an effect file at @a path (under effectsFolder) is played by,
+/// as RegisterEffect is given it: its path under the folder, its extension
+/// off ("env/fire"); nil for none.
++ (nullable NSString *)effectNameOfPath:(NSString *)path;
 
 // What differs
 /// Whether cullrange is read (single player's); multiplayer skips it.

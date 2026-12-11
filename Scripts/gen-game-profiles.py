@@ -25,6 +25,11 @@ for name in names:
         profile = json.load(f)
     if not isinstance(profile, dict) or 'engine' not in profile or 'name' not in profile:
         sys.exit('%s.json: a profile needs a name and an engine' % name)
+    # a built-in profile is where its game's folder and paks are (UDGame has
+    # neither; a profile file that leaves them out has its engine's)
+    fs = profile.get('fileSystem')
+    if not isinstance(fs, dict) or not fs.get('gamedir') or not fs.get('pakFileExtension'):
+        sys.exit('%s.json: a built-in profile needs "fileSystem"\'s "gamedir" and "pakFileExtension"' % name)
     lines.append('{ %s, %s },' % (c_string(name), c_string(json.dumps(profile, separators=(',', ':')))))
 with open(out, 'w', encoding='utf-8') as f:
     f.write('\n'.join(lines) + '\n')

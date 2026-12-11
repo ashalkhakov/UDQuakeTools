@@ -97,8 +97,10 @@ QUARRY_RESOURCE_FILES = \
     Resources/UQEditorMenus.xib \
     Resources/UQFind.xib \
     Resources/UDNewDecl.xib \
+    Resources/UDTextPrompt.xib \
     Resources/UDWorkspaceSettings.xib \
     ../PakManager/UDArchiveBrowser.xib \
+    ../PakManager/UDTextPreview.xib \
     Resources/UDPDAEditorView.xib \
     Resources/UDTableEditorView.xib \
     Resources/UDSkinEditorView.xib \

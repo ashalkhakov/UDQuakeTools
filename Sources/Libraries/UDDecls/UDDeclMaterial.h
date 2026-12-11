@@ -12,6 +12,13 @@ NS_ASSUME_NONNULL_BEGIN
 // A material is kept as its tokens (UDDeclKeywordDecl), cut where
 // idMaterial::Parse cuts them (UDMaterialParser, ported).
 
+/// A lighting stage's kind (a material's shortcut keyword).
+typedef NS_ENUM(NSInteger, UDMaterialLightingStage) {
+    UDMaterialLightingBump = 1,         ///< bumpmap
+    UDMaterialLightingDiffuse = 2,      ///< diffusemap
+    UDMaterialLightingSpecular = 3,     ///< specularmap
+};
+
 /// One of a material's stages, as the parse finds them in the text (a
 /// "diffusemap", "specularmap" or "bumpmap" keyword of the material is one,
 /// as ParseMaterial makes one).
@@ -53,6 +60,28 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// The keys a material's and a stage's values are under.
 + (NSArray<NSString *> *)ud_materialValueKeys;
+
+/// A new stage (StageView::OnAddStage's: a stage named "Stage <count + 1>")
+/// after the last; where it went.
+- (NSUInteger)ud_addStage;
+/// A lighting stage (StageView's OnAddBumpmapStage, OnAddDiffuseStage,
+/// OnAddSpecualarStage) after the last, with the image the engine gives
+/// one it has to make (AddImplicitStages' _flat and _white; _black,
+/// globalImages' no-specular one), not the editor's no map, which the parse
+/// reads past; where it went, NSNotFound for no such lighting.
+- (NSUInteger)ud_addLightingStage:(UDMaterialLightingStage)lighting;
+
+/// A stage's keys whose values are expressions, in ParseStage's order:
+/// scroll … alphaTest, then condition.
++ (NSArray<NSString *> *)ud_expressionKeys;
+/// The keyword a stage's expression value @a key is written with (its
+/// registers' keywords, ParseStage's: scroll … alphaTest, "if" for
+/// condition); nil for a key that is no expression.
++ (nullable NSString *)ud_expressionKeywordOfKey:(NSString *)key;
+/// What idMaterial::Parse says of @a text as @a key's expression, in a
+/// stage of its own (its first warning or error); nil where it reads.
++ (nullable NSString *)ud_problemWithExpression:(NSString *)text ofKey:(NSString *)key
+                                    declManager:(nullable idDeclManager *)declManager;
 @end
 
 NS_ASSUME_NONNULL_END

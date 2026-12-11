@@ -2,7 +2,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * UDConfigEditing.h — what Quarry's editors of Quake 3's configs
  * (animation.cfg, .skin, arenas) share: what the game printed reading the
- * file, as the tab's issues; and whether a value is a number the game reads.
+ * file, as the tab's issues (whether a value is a number the game reads is
+ * UDConfigText's).
  */
 
 #import "UDStructuredTextEditorViewController.h"
@@ -22,11 +23,5 @@ NS_ASSUME_NONNULL_BEGIN
 /// The undo manager the view's edits register with: the document's.
 @property (nonatomic, readonly, nullable) NSUndoManager *editUndoManager;
 @end
-
-/// Whether @a text is a whole number (an optional sign, digits), as atoi reads
-/// it all.
-BOOL UDConfigIsInteger(NSString *text);
-/// Whether @a text is a number as atof reads it all.
-BOOL UDConfigIsFloat(NSString *text);
 
 NS_ASSUME_NONNULL_END

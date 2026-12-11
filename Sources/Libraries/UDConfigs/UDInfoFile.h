@@ -39,6 +39,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) NSString *infoString;
 /// Info_ValueForKey: @a key's value (case ignored), "" for none.
 - (NSString *)infoValueForKey:(NSString *)key;
+/// Its map's levelshot, as the game's UI finds it ("levelshots/<map>",
+/// an image's name without its extension); nil where it names no map.
+@property (nonatomic, readonly, nullable) NSString *levelshotName;
 @end
 
 /// Which of a pair's tokens an edit writes.
@@ -51,6 +54,8 @@ typedef NS_ENUM(NSInteger, UDInfoField) { UDInfoFieldKey, UDInfoFieldValue };
 + (instancetype)infoFileOfText:(NSData *)text name:(NSString *)name;
 
 @property (nonatomic, readonly, copy) NSString *name;
+/// Its text as it is now: the one it was read from, each edit made to it.
+@property (nonatomic, readonly, copy) NSData *text;
 /// The blocks the engine takes (the infos), in order.
 @property (nonatomic, readonly) NSArray<UDInfo *> *infos;
 /// What the engine printed reading it (and setting its values).
@@ -60,39 +65,37 @@ typedef NS_ENUM(NSInteger, UDInfoField) { UDInfoFieldKey, UDInfoFieldValue };
 /// nil where the game cannot read and set it (a line break in it, or one
 /// of the characters Info_SetValueForKey refuses: a backslash, ; or "), or it is empty.
 + (nullable NSString *)tokenTextOf:(NSString *)value;
+/// What a new arena is written with: a map, its long name, its type (each
+/// a key and its value), to be typed over.
++ (NSArray<NSArray<NSString *> *> *)pairsOfNewArena;
 
 /// The edit that makes the pair at @a pair of the block at @a info's
 /// @a field @a value (a value its line lacks added after its key), made
 /// to the file; nil, nothing changed and why in @a problem, where it is no
 /// token.
-- (nullable UDTextEdit *)setField:(UDInfoField)field ofPair:(NSUInteger)pair info:(NSUInteger)info to:(NSString *)value
-                           inText:(NSData *)text problem:(NSString *_Nullable *_Nullable)problem;
+- (nullable UDTextEdit *)setField:(UDInfoField)field ofPair:(NSUInteger)pair info:(NSUInteger)info to:(NSString *)value problem:(NSString *_Nullable *_Nullable)problem;
 /// The edit that takes the pair's value out, and what is between it and its
 /// key (setField:'s Undo where its line lacked one), made to the file; nil
 /// where it has none.
-- (nullable UDTextEdit *)removeValueOfPair:(NSUInteger)pair info:(NSUInteger)info inText:(NSData *)text;
+- (nullable UDTextEdit *)removeValueOfPair:(NSUInteger)pair info:(NSUInteger)info;
 /// The edit that adds the line "key value" after the block's last pair (as
 /// it is indented), made to the file.
-- (nullable UDTextEdit *)addPair:(NSString *)key value:(NSString *)value toInfo:(NSUInteger)info
-                          inText:(NSData *)text problem:(NSString *_Nullable *_Nullable)problem;
+- (nullable UDTextEdit *)addPair:(NSString *)key value:(NSString *)value toInfo:(NSUInteger)info problem:(NSString *_Nullable *_Nullable)problem;
 /// The edit that takes the pair's line out (its tokens alone where
 /// something else is on it), made to the file.
-- (nullable UDTextEdit *)removePair:(NSUInteger)pair ofInfo:(NSUInteger)info inText:(NSData *)text;
+- (nullable UDTextEdit *)removePair:(NSUInteger)pair ofInfo:(NSUInteger)info;
 /// The edit that puts back @a lines (what removePair: took out) at
 /// @a location, read as the pair at @a pair of the block at @a info.
-- (nullable UDTextEdit *)insertPairText:(NSString *)lines at:(NSUInteger)location pair:(NSUInteger)pair
-                                   info:(NSUInteger)info inText:(NSData *)text;
+- (nullable UDTextEdit *)insertPairText:(NSString *)lines at:(NSUInteger)location pair:(NSUInteger)pair info:(NSUInteger)info;
 
 /// The edit that adds a block of @a pairs (each a key and its value) after
 /// the last one, made to the file.
-- (nullable UDTextEdit *)addInfoWithPairs:(NSArray<NSArray<NSString *> *> *)pairs inText:(NSData *)text
-                                  problem:(NSString *_Nullable *_Nullable)problem;
+- (nullable UDTextEdit *)addInfoWithPairs:(NSArray<NSArray<NSString *> *> *)pairs problem:(NSString *_Nullable *_Nullable)problem;
 /// The edit that takes the block at @a info's lines out, made to the file.
-- (nullable UDTextEdit *)removeInfo:(NSUInteger)info inText:(NSData *)text;
+- (nullable UDTextEdit *)removeInfo:(NSUInteger)info;
 /// The edit that puts back @a lines (what removeInfo: took out) at
 /// @a location, read as the block at @a info.
-- (nullable UDTextEdit *)insertInfoText:(NSString *)lines at:(NSUInteger)location info:(NSUInteger)info
-                                 inText:(NSData *)text;
+- (nullable UDTextEdit *)insertInfoText:(NSString *)lines at:(NSUInteger)location info:(NSUInteger)info;
 
 @end
 

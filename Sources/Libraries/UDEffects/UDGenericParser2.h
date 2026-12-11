@@ -38,6 +38,16 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly, getter=isWrittenAsList) BOOL writtenAsList;
 /// From its name to its last value (or "]").
 @property (nonatomic, readonly) NSRange range;
+/// Its values' texts as names: a list's each, else its value (none where
+/// that is empty).
+@property (nonatomic, readonly) NSArray<NSString *> *names;
+/// Its value's words (a flags pair's flags).
+@property (nonatomic, readonly) NSArray<NSString *> *words;
+/// Whether its value's words have @a word (case ignored).
+- (BOOL)hasWord:(NSString *)word;
+/// The value of @a pair (nil: none) with @a word added (on) or taken out,
+/// case ignored, each other word kept; nil where no word is left.
++ (nullable NSString *)valueOfPair:(nullable UDGPValue *)pair withWord:(NSString *)word on:(BOOL)on;
 @end
 
 /// A group: its pairs and its groups, each in the file's order.
@@ -58,6 +68,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) NSRange range;
 /// The first pair named @a name (case aside), or nil.
 - (nullable UDGPValue *)pairNamed:(NSString *)name;
+/// Whether it holds nothing but @a pair (no other pair, no group): what
+/// taking @a pair out leaves empty.
+- (BOOL)holdsOnly:(UDGPValue *)pair;
 
 // Editing (UDEffectFile's): the tree kept as the text is edited.
 /// Every token moved as @a edit moves what follows it (the top level's end too).

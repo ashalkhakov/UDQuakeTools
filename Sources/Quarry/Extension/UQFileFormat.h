@@ -24,6 +24,12 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly, copy, nullable) NSString *languageMode;
 /// The custom document it opens as, or none (a text document).
 @property (nonatomic, readonly) UQSourceKind sourceKind;
+/// Whether it is a script's source that compiles (jka.icarus: Compile
+/// Script; saved, its compiled script written beside it).
+@property (nonatomic, readonly) BOOL isScriptSource;
+/// Whether it is a compiled script (jka.ibi): opened as the source it
+/// decompiles to, saved only where that compiles.
+@property (nonatomic, readonly) BOOL isCompiledScript;
 
 /// Every format, by name.
 + (NSArray<UQFileFormat *> *)allFormats;

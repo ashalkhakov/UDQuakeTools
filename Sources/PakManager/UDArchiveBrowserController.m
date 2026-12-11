@@ -7,7 +7,6 @@
 #import "UDArchiveEditor.h"
 #import "UDArchiveEntry.h"
 #import "UDDirectoryNode.h"
-#import "UDStagedFileSource.h"
 #import "UDArchive.h"
 #import "UDTextPreviewController.h"
 #import "UDArchiveCodec.h"
@@ -472,15 +471,8 @@ willDisplayCell:(id)cell
 }
 
 - (void)_addFileAtURL:(NSURL *)fileURL {
-    NSString *dirPath     = [self _currentDirectoryPath];
-    NSString *fileName    = fileURL.lastPathComponent;
-    NSString *archivePath = (dirPath.length > 0)
-        ? [dirPath stringByAppendingFormat:@"/%@", fileName]
-        : fileName;
-
-    UDStagedFileSource *src = [[UDStagedFileSource alloc] initWithFileURL:fileURL];
     NSError *err = nil;
-    if (![_archiveDocument.editor addSource:src atPath:archivePath error:&err]) {
+    if (![_archiveDocument.editor addFileAtURL:fileURL inDirectory:[self _currentDirectoryPath] error:&err]) {
         [[NSAlert alertWithError:err] runModal];
         return;
     }
@@ -490,51 +482,15 @@ willDisplayCell:(id)cell
 }
 
 - (void)_addDirectoryAtURL:(NSURL *)directoryURL {
-    NSString *basePath = [self _currentDirectoryPath];
-    NSString *rootName = directoryURL.lastPathComponent;
-    NSString *rootArchivePath = (basePath.length > 0)
-        ? [basePath stringByAppendingFormat:@"/%@", rootName]
-        : rootName;
-
-    NSFileManager *fm = [NSFileManager defaultManager];
-    NSDirectoryEnumerator *enumerator =
-        [fm enumeratorAtURL:directoryURL
-  includingPropertiesForKeys:@[NSURLIsDirectoryKey]
-                     options:NSDirectoryEnumerationSkipsHiddenFiles
-                errorHandler:^BOOL(NSURL *url, NSError *error) {
-                    NSLog(@"Warning: failed to enumerate '%@': %@", url.path, error);
-                    return YES;
-                }];
-
-    BOOL addedAny = NO;
-    for (NSURL *childURL in enumerator) {
-        NSNumber *isDirValue = nil;
-        [childURL getResourceValue:&isDirValue forKey:NSURLIsDirectoryKey error:NULL];
-        if (isDirValue.boolValue) {
-            continue;
-        }
-
-        NSString *relative = [childURL.path substringFromIndex:directoryURL.path.length];
-        if ([relative hasPrefix:@"/"]) {
-            relative = [relative substringFromIndex:1];
-        }
-        if (relative.length == 0) {
-            continue;
-        }
-
-        NSString *archivePath = [rootArchivePath stringByAppendingFormat:@"/%@", relative];
-        archivePath = [archivePath stringByReplacingOccurrencesOfString:@"\\" withString:@"/"];
-
-        UDStagedFileSource *src = [[UDStagedFileSource alloc] initWithFileURL:childURL];
-        NSError *err = nil;
-        if (![_archiveDocument.editor addSource:src atPath:archivePath error:&err]) {
-            [[NSAlert alertWithError:err] runModal];
-            return;
-        }
-        addedAny = YES;
+    NSUInteger added = 0;
+    NSError *err = nil;
+    if (![_archiveDocument.editor addDirectoryAtURL:directoryURL inDirectory:[self _currentDirectoryPath]
+                                              count:&added error:&err]) {
+        [[NSAlert alertWithError:err] runModal];
+        return;
     }
 
-    if (addedAny) {
+    if (added > 0) {
         [_archiveDocument updateChangeCount:NSChangeDone];
         /* Reload is handled by UDArchiveEditorDidChangeNotification. */
     }

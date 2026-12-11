@@ -9,4 +9,7 @@
 
 #import <Foundation/Foundation.h>
 
-extern void UDKillTask(NSTask *task);
+@interface NSTask (UDKillTask)
+/// Ended outright, as it would not end when asked.
+- (void)ud_kill;
+@end

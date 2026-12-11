@@ -172,4 +172,12 @@ static NSString *UDWolfString(const char *token) {
     return [NSString stringWithFormat:@"maps/%@.bsp", map];
 }
 
++ (NSString *)AIScriptPathOfMapPath:(NSString *)mapPath {
+    return [mapPath.stringByDeletingPathExtension stringByAppendingPathExtension:@"ai"];
+}
+
++ (BOOL)isMapPath:(NSString *)path {
+    return [path.lowercaseString hasSuffix:@".bsp"];
+}
+
 @end

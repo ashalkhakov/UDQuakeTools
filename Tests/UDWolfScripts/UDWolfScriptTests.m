@@ -195,4 +195,82 @@ static NSString *const UDTestAIScript =
     XCTAssertEqualObjects([mp.events valueForKey:@"name"], (@[ @"spawn", @"trigger", @"pain", @"death", @"activate", @"stopcam" ]));
 }
 
+#pragma mark - A place in the text
+
+/// The place at the "|" of @a text (taken out).
+static UDWolfScriptPlace *UDPlaceAtBar(NSString *text, BOOL ofWord) {
+    NSUInteger at = [text rangeOfString:@"|"].location;
+    NSData *data = UDData([text stringByReplacingOccurrencesOfString:@"|" withString:@""]);
+    return ofWord ? [UDWolfScriptPlace placeOfWordAt:at inText:data] : [UDWolfScriptPlace placeAt:at inText:data];
+}
+
+- (void)testAPlaceIsWhatTheParsersTokensBeforeItSay {
+    UDWolfScriptPlace *place = UDPlaceAtBar(@"guard\n{\n\tspawn\n\t{\n\t\tgotomarker spot |\n\t}\n}\n", NO);
+    XCTAssertEqual(place.depth, 2);
+    XCTAssertEqualObjects(place.opener, @"spawn");
+    XCTAssertEqualObjects(place.lineWords, (@[ @"gotomarker", @"spot" ]));
+    XCTAssertEqualObjects(place.paramTokens, @[ @"spot" ]);
+    XCTAssertEqualObjects([place actionIn:[UDWolfScriptLanguage AIScripts]].name, @"gotomarker");
+    XCTAssertNil(place.word);
+
+    place = UDPlaceAtBar(@"guard\n{\n\tspawn\n\t{\n\t\tgotomarker spot\n\t\t|\n\t}\n}\n", NO);
+    XCTAssertEqualObjects(place.lineWords, @[], @"a line break: the params end");
+    place = UDPlaceAtBar(@"guard\n{\n\tspawn\n\t{\n\t\tgotomarker /* a\nnote */ spot |\n\t}\n}\n", NO);
+    XCTAssertEqualObjects(place.lineWords, (@[ @"gotomarker", @"spot" ]), @"a comment's line break is no line's");
+    place = UDPlaceAtBar(@"guard\n{\n\tspawn\n\t{\n\t\tgotomar|ker spot\n\t}\n}\n", NO);
+    XCTAssertEqualObjects(place.lineWords, @[], @"the word it is in is not before it");
+    XCTAssertEqualObjects(place.word, @"gotomarker");
+    XCTAssertEqual(place.wordRange.location, 20u);
+}
+
+- (void)testAPlaceInAStringOrACommentOffersNothing {
+    XCTAssertTrue(UDPlaceAtBar(@"guard\n{\n\t// a no|te\n}\n", NO).inStringOrComment);
+    XCTAssertTrue(UDPlaceAtBar(@"guard\n{\n\t/* a\nno|te */\n}\n", NO).inStringOrComment);
+    XCTAssertTrue(UDPlaceAtBar(@"guard\n{\n\tspawn\n\t{\n\t\tprint \"a |b\"\n\t}\n}\n", NO).inStringOrComment);
+    XCTAssertFalse(UDPlaceAtBar(@"guard\n{\n\t/* a note */ |\n}\n", NO).inStringOrComment);
+    UDWolfScriptPlace *place = UDPlaceAtBar(@"guard\n{\n\tspawn\n\t{\n\t\tprint \"a |b\"\n\t}\n}\n", YES);
+    XCTAssertFalse(place.inStringOrComment, @"a word's place is its start's");
+    XCTAssertEqualObjects(place.word, @"a b", @"a quoted word as the parser reads it");
+    XCTAssertEqualObjects(place.lineWords, @[ @"print" ]);
+}
+
+- (void)testAPlaceInAnAIsAttributes {
+    UDWolfScriptPlace *place = UDPlaceAtBar(@"guard\n{\n\tattributes\n\t{\n\t\taim_skill 0.5 |\n\t}\n}\n", NO);
+    XCTAssertTrue(place.isInAttributes);
+    XCTAssertTrue(place.isAtAttributeName);
+    XCTAssertNil([place actionIn:[UDWolfScriptLanguage AIScripts]]);
+}
+
+#pragma mark - What a param names
+
+- (void)testWhatEachParamKindNames {
+    UDWolfScriptLanguage *ai = [UDWolfScriptLanguage AIScripts];
+    UDWolfScriptParam *marker = [ai actionNamed:@"gotomarker"].params[0];
+    XCTAssertFalse(marker.namesCharacter);
+    XCTAssertEqualObjects(marker.entityFields, @[ @"targetname" ]);
+    XCTAssertFalse(marker.namesBlock);
+    UDWolfScriptParam *fireTarget = [ai actionNamed:@"gotomarker"].params[1];
+    XCTAssertTrue(fireTarget.namesCharacter);
+    XCTAssertTrue(fireTarget.namesBlock);
+
+    UDWolfScriptParam *aiScript = [ai actionNamed:@"aiscriptname"].params[0];
+    XCTAssertEqualObjects([aiScript pathsOfValue:@"castle"], @[ @"maps/castle.ai" ]);
+    XCTAssertEqualObjects(aiScript.filesFolder, @"maps");
+    XCTAssertEqualObjects(aiScript.filesExtensions, @[ @".ai" ]);
+    XCTAssertEqualObjects([aiScript valueOfFile:@"maps/castle.ai"], @"castle");
+    UDWolfScriptParam *entityScript = [ai actionNamed:@"entityscriptname"].params[0];
+    XCTAssertEqualObjects([entityScript pathsOfValue:@"castle"], @[ @"maps/castle.script" ]);
+
+    UDWolfScriptParam *camera = [ai actionNamed:@"startcam"].params[0];
+    XCTAssertEqualObjects([camera pathsOfValue:@"intro.camera"], @[ @"cameras/intro.camera" ]);
+    UDWolfScriptParam *music = [ai actionNamed:@"mu_start"].params[0];
+    XCTAssertEqualObjects([music pathsOfValue:@"sound/music/x"], (@[ @"sound/music/x.wav", @"sound/music/x.ogg" ]));
+    XCTAssertEqualObjects([music valueOfFile:@"sound/music/x.wav"], @"sound/music/x.wav");
+}
+
+- (void)testTheScriptsATriggerReaches {
+    XCTAssertEqualObjects([UDWolfScriptLanguage triggeredScriptPathsOfPath:@"maps/keep.ai"], (@[ @"maps/keep.ai", @"maps/keep.script" ]));
+    XCTAssertEqualObjects([UDWolfScriptLanguage triggeredScriptPathsOfPath:@"maps/keep.script"], (@[ @"maps/keep.script", @"maps/keep.ai" ]));
+}
+
 @end

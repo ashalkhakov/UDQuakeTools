@@ -46,7 +46,9 @@ extern NSErrorDomain const UDGameProfileErrorDomain;
 /// it has ("engine": a UDGame identifier).
 @property (nonatomic, readonly) UDGameType engine;
 /// The defaults of the workspace settings a .qworkspace leaves out
-/// ("fileSystem").
+/// ("fileSystem"): the game's own folder (BASEGAME: "baseq3") and its paks'
+/// extension ("pk3"). The built-in profiles are where these facts are; a
+/// profile file that leaves one out has its engine's built-in one's.
 @property (nonatomic, readonly, copy) NSString *defaultGameDirectory;
 @property (nonatomic, readonly, copy) NSString *pakFileExtension;
 /// The decl types the decl manager registers, in order: each a dictionary
@@ -80,11 +82,42 @@ extern NSErrorDomain const UDGameProfileErrorDomain;
 /// The game whose dialect the decl type @a type is read in: its format,
 /// when that names a game ("rtcw"); else the engine.
 - (UDGameType)dialectOfDeclType:(NSString *)type;
+/// The game whose dialect its shaders are read in (the "shader" decl
+/// type's format: "quake3", "rtcw", "jka"; else its engine): what the decl
+/// manager registers, the shader codecs and the renderers' parsers read in.
+@property (nonatomic, readonly) UDGameType shaderDialect;
 /// The entries whose folder, extension and name @a path has, in order: the
 /// first whose format takes the path is its.
 - (NSArray<UDGameFileEntry *> *)fileEntriesOfPath:(NSString *)path;
 /// The formats its files are in, each once, in order.
 - (NSArray<NSString *> *)fileFormats;
+
+/// Where its game keeps the files of a kind ("assets"; left out, its
+/// engine's built-in profile's): the folders a kind's files are under, at
+/// any depth, and their extensions with their dots. The kinds: "image",
+/// "model", "sound", "video", "gui", "program" (what a picker offers).
+/// None, for a kind it does not name.
+- (NSArray<NSString *> *)assetFoldersOfKind:(NSString *)kind;
+- (NSArray<NSString *> *)assetExtensionsOfKind:(NSString *)kind;
+
+// Its paks, as Pak Manager recognises them ("detect" adds to what the
+// file system and the files say).
+/// Whether @a folder is one its own paks are in: its game folder, or one of
+/// "detect"'s "gamedirs" (a mission pack's), case ignored.
+- (BOOL)hasGameFolderNamed:(NSString *)folder;
+/// Whether @a extension (no dot) is its paks', case ignored.
+- (BOOL)hasPakExtension:(NSString *)extension;
+/// Whether @a fileName starts as its own paks' names do ("detect"'s
+/// "pakPrefixes": "mp_pak"), and whether it has such prefixes at all.
+- (BOOL)namesPak:(NSString *)fileName;
+@property (nonatomic, readonly) BOOL hasPakPrefixes;
+/// Whether @a format (an archive codec's identifier) is its paks' alone
+/// ("detect"'s "pakFormat").
+- (BOOL)isPakFormat:(NSString *)format;
+/// Whether a pak's file at @a path is one of its game's: a file of one of
+/// its decl folders, of a "files" entry with a folder, or one "detect"'s
+/// "files" match.
+- (BOOL)marksPath:(NSString *)path;
 
 @end
 

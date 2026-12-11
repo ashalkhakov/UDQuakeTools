@@ -18,9 +18,9 @@ added beside it, by the same rules.
 
 | Role | Here |
 |---|---|
-| **Information holder** knows facts and answers questions about them | a file as the game reads it (`UDEffectFile`, `UDWolfScript`, `UDAnimationConfig`, `UDSkin`, `UDInfoFile`, a menu's `UDMenuWindow`s), its parts (`UDGPGroup`, `UDGPValue`, `UDConfigToken`, `UDEffectTemplate`, `UDPrimitiveTemplate`), the decls' managed objects (`UDDecl*`), `UDArchive`, `UDGame`, a language's words (`UDEffectDialect`, `UDWolfScriptLanguage`, `UDMenuDialect`, `UDMenuScriptCommand`, `UDMenuCvar`), a menu script's statements (`UDMenuScript`) |
+| **Information holder** knows facts and answers questions about them | a file as the game reads it (`UDEffectFile`, `UDWolfScript`, `UDAnimationConfig`, `UDSkin`, `UDInfoFile`, `UDExtFile`, `UDSiegeFile`, a menu's `UDMenuWindow`s), its parts (`UDGPGroup`, `UDGPValue`, `UDConfigToken`, `UDExtBlock`, `UDExtEntry`, `UDExtKey`, `UDSiegeGroup`, `UDSiegePair`, `UDEffectTemplate`, `UDPrimitiveTemplate`), the decls' managed objects (`UDDecl*`), `UDArchive`, `UDGame`, a language's words (`UDEffectDialect`, `UDWolfScriptLanguage`, `UDMenuDialect`, `UDMenuScriptCommand`, `UDMenuCvar`), a menu script's statements (`UDMenuScript`) |
 | **Structurer** keeps objects and the links between them | `idFileSystem` (the search paths and paks), `idDeclManager` (the decls by type and name), `UDGameWorkspace` (a game's settings and engine), `UDMenuDisplay` (the menus loaded), `UDArchiveEditor` (a pak's working copy), `UQProject` (a window's project and its URLs), `UDPathTree` |
-| **Service provider** does one kind of work on request | the ported parsers (`idLexer`, `idParser`, `UDShaderParser`, `UDMaterialParser`, `UDMenuSource`, `UDGPGroup`'s reading), the renderers (`UDShaderRenderer`, `UDSoftwareRenderer`, `UDGuiGLView`), `UDEffectSystem`, `UDDeclTextChecker`, `UDScriptIndex`, `UDZipWriter` |
+| **Service provider** does one kind of work on request | the ported parsers (`idLexer`, `idParser`, `UDShaderParser`, `UDMaterialParser`, `UDMenuSource`, `UDGPGroup`'s reading, `UDExtReader`), the renderers (`UDShaderRenderer`, `UDSoftwareRenderer`, `UDGuiGLView`), `UDEffectSystem`, `UDDeclTextChecker`, `UDScriptIndex`, `UDZipWriter` |
 | **Coordinator** runs a process by asking others, deciding little | the players (`UDGuiPlayer`, `UDMenuPlayer`, `UDEffectPreview`, `UDShaderPreview`, `UDParticlePreview`), `UQExtension`, `UQCommands`, `UQBuildSystem`, the language servers (`UDGameLanguageServer` and its subclasses) |
 | **Controller** decides how a view answers the user | the editors (`UDBaseEditorViewController`, `UDStructuredTextEditorViewController` and its subclasses, `UDDeclEditorViewController` and its), `UDTransportController`, the canvases (`UDMenuCanvas`, `rvGEWorkspace`), the menu editor's Scripts pane (`UDMenuScriptsController`) |
 | **Interfacer** turns objects into what a person or another program sees, and back | `UQEditorHost` (an editor in a UDCode tab), `UQSourceDocument`, `UQDeclDocument`, `UQPakDocument` (UDCode's documents), `UDDeclIncrementalStore` (Core Data over the decl manager), the timelines (`UDFXTimelineView`, `UDEffectTimelineView`), `UDEffectStageView`, the typed inspectors' views (`UDInspectorColumnView` and its groups, rows, fields, wells, pop-ups and check boxes; the effect editor's and the menu editor's) |
@@ -220,6 +220,26 @@ added beside it, by the same rules.
 - **Knows:** what the game reads of an animation.cfg, a skin or an arena
   file, each token's place, the problems printed.
 - **Does:** writes a value, adds or removes a line, returning its `UDTextEdit`.
+
+### Jedi Academy's ext_data (`UDExtFile`, `UDExtBlock`, `UDExtEntry`, `UDExtKey`; the ParseParms, ported)
+- **Knows:** an .npc, .sab, .veh or .vwp file's named blocks, or single
+  player's weapons.dat or items.dat's, as the game chosen reads each (single
+  player's or multiplayer's ParseParms); each entry's tokens and key; what
+  each key is (`UDExtKey`: its value's kind and names, the games that have
+  it, from OpenJK's tables by Scripts/gen-ext-data-tables.py); the problems
+  printed.
+- **Decides:** a file's kind by its path, the games that read a kind.
+- **Collaborates with:** `UDExtReader` (COM_ParseExt and its helpers,
+  ported, each token kept), `UDConfigToken`, `UDConfigProblem`.
+
+### Siege files (`UDSiegeFile`, `UDSiegeGroup`, `UDSiegePair`; bg_saga.c, ported)
+- **Knows:** a siege class, team or map file's groups and pairs as
+  BG_SiegeGetPairedValue passes over them, each group's role and each
+  pair's key; whether the game reads it at all (its size); what the game's
+  own lookups (BG_SiegeParseClassFile, BG_SiegeParseTeamFile, InitSiegeMode)
+  say of it.
+- **Decides:** a file's kind by its path, a group's role (ClassInfo,
+  Classes, Teams, the teams Teams names, their ObjectiveN).
 
 ### RTCW script (`UDWolfScript`, `UDWolfScriptLanguage`)
 - **Knows:** a map script's blocks, events and actions as the AI cast's or

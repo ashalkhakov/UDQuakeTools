@@ -2,20 +2,20 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * UDExtFile.h — a file of Jedi Academy's ext_data as a game reads it: its
  * named blocks (an NPC, a saber, a vehicle, a vehicle weapon), each its
- * keys and their values, and what the game printed reading them.
+ * keys and their values, and what reading them gave.
  *
- * The game joins the files of a kind (the .npc files under ext_data/npcs …) and reads the
- * block an NPC, a saber or a vehicle is named by, the first of that name:
- * it walks the names (a name, its braced section skipped) and reads the one
- * it wants with its kind's ParseParms. A file here is read the same way,
- * each block as if it were the one wanted, in the game chosen: single
- * player's (jasp, OpenJK's code/game) or multiplayer's (jamp, codemp/game),
- * which read some keys differently. Single player's weapons.dat and
- * items.dat are read as it reads them: block after block, each its '{'.
+ * A game joins the files of a kind (the .npc files under ext_data/npcs …)
+ * and wants a block by its name, the first of that name: it walks the
+ * names (a name, its braced section passed over) and reads the one it
+ * wants. A file here is walked the same way and each block read as if it
+ * were the one wanted, in the game chosen: single player's or
+ * multiplayer's, which read some keys differently. Single player's
+ * weapons.dat and items.dat are read as it reads them: block after block,
+ * each a '{' (docs/specs/jka/extdata.md).
  *
- * Not in the engine: the tokens as the file has them (UDConfigToken), so
- * that an editor rewrites a value, and the keys' descriptions
- * (UDExtKey: what each value is, from the game's own tables and comments).
+ * Kept beside what the game takes: the tokens as the file has them
+ * (UDConfigToken), so that an editor rewrites a value, and the keys'
+ * descriptions (UDExtKey, from Data/extdata.json).
  */
 
 #import <Foundation/Foundation.h>
@@ -26,12 +26,12 @@ NS_ASSUME_NONNULL_BEGIN
 /// What a file holds, by where the game looks for it.
 typedef NS_ENUM(NSInteger, UDExtKind) {
     UDExtKindNone,
-    UDExtKindNPC,               // ext_data/npcs/*.npc (NPC_LoadParms)
-    UDExtKindSaber,             // ext_data/sabers/*.sab (WP_SaberLoadParms)
-    UDExtKindVehicle,           // ext_data/vehicles/*.veh (BG_VehicleLoadParms)
-    UDExtKindVehicleWeapon,     // ext_data/vehicles/weapons/*.vwp (BG_VehWeaponLoadParms)
-    UDExtKindWeapons,           // ext_data/weapons.dat, single player's (WP_LoadWeaponParms)
-    UDExtKindItems,             // ext_data/items.dat, single player's (IT_LoadItemParms)
+    UDExtKindNPC,               // ext_data/npcs/*.npc
+    UDExtKindSaber,             // ext_data/sabers/*.sab
+    UDExtKindVehicle,           // ext_data/vehicles/*.veh
+    UDExtKindVehicleWeapon,     // ext_data/vehicles/weapons/*.vwp
+    UDExtKindWeapons,           // ext_data/weapons.dat, single player's
+    UDExtKindItems,             // ext_data/items.dat, single player's
 };
 
 /// Which game reads it: single player's, multiplayer's, or both.
@@ -41,16 +41,16 @@ typedef NS_OPTIONS(NSUInteger, UDExtGame) {
     UDExtGameBoth = UDExtGameSinglePlayer | UDExtGameMultiplayer,
 };
 
-/// What a value is, as the game reads it (the vehicles' vehFieldType_t,
-/// and what the other readers look a value up as).
+/// What a value is, as the game reads it (Data/extdata.json's valueKinds,
+/// in their order: from VehicleType on, a name).
 typedef NS_ENUM(NSInteger, UDExtValueKind) {
     UDExtValueInt,
     UDExtValueFloat,
     UDExtValueBool,             // a number, not 0 true
     UDExtValueString,
     UDExtValueVector,           // three numbers in one token ("0 0 1")
-    UDExtValueVehicleType,      // VehicleTable's VH_ names
-    UDExtValueAnim,             // animTable's names
+    UDExtValueVehicleType,      // the vehicle types' VH_ names
+    UDExtValueAnim,             // an animation's name
     UDExtValueVehicleWeapon,    // a .vwp block's name
     UDExtValueModel,            // a model's path
     UDExtValueEffect,           // an effect (effects/<name>.efx)
@@ -60,21 +60,21 @@ typedef NS_ENUM(NSInteger, UDExtValueKind) {
     UDExtValueVehicleModel,     // models/players/<name>/model.glm
     UDExtValueSkins,            // a model's skins, '|' between them
     UDExtValueBone,             // a bone or a tag of the model
-    UDExtValueSaberType,        // saberTable's SABER_ names
-    UDExtValueSaberColor,       // TranslateSaberColor's names
-    UDExtValueSaberStyle,       // TranslateSaberStyle's names
-    UDExtValueSaberMove,        // saberMoveTable's LS_ names
-    UDExtValueForcePower,       // FPTable's FP_ names
+    UDExtValueSaberType,        // the saber types' SABER_ names
+    UDExtValueSaberColor,       // a blade colour's name
+    UDExtValueSaberStyle,       // a saber style's name
+    UDExtValueSaberMove,        // a saber move's LS_ name
+    UDExtValueForcePower,       // a force power's FP_ name
     UDExtValueSkin,             // a skin file
     UDExtValueSaber,            // a .sab block's name
     UDExtValuePlayerModel,      // models/players/<name>
     UDExtValueSurfaces,         // a model's surfaces, ',' between them
     UDExtValueRGBA,             // four numbers, or a name of random colours
-    UDExtValueTeam,             // TeamTable's TEAM_ names
-    UDExtValueClass,            // ClassTable's CLASS_ names
-    UDExtValueRank,             // TranslateRankName's names
-    UDExtValueWeapon,           // WPTable's WP_ names
-    UDExtValueMoveType,         // MoveTypeNameToEnum's names
+    UDExtValueTeam,             // an NPC team's name
+    UDExtValueClass,            // an NPC class's CLASS_ name
+    UDExtValueRank,             // a rank's name
+    UDExtValueWeapon,           // a weapon's WP_ name
+    UDExtValueMoveType,         // a move type's name
     UDExtValueSoundSet,         // sound/chars/<name>
     UDExtValueName,             // one of the key's own names
     UDExtValueTriple,           // three numbers, a token each
@@ -91,11 +91,11 @@ typedef NS_ENUM(NSInteger, UDExtValueKind) {
 /// Its values, in order (one for the vehicles' fields).
 @property (nonatomic, readonly) NSArray<NSNumber *> *valueKinds;
 @property (nonatomic, readonly) UDExtValueKind valueKind;
-/// What the game's sources say of it ("" for nothing).
+/// What it is (the data's description, "" for none).
 @property (nonatomic, readonly, copy) NSString *summary;
 /// The games that read it.
 @property (nonatomic, readonly) UDExtGame games;
-/// The names its value is one of (VehicleTable's, animTable's), nil for any.
+/// The names its value is one of (its table's), nil for any.
 @property (nonatomic, readonly, nullable) NSArray<NSString *> *names;
 /// Its values as they are written: "<number>", "<x y z>", "<saber>" …
 @property (nonatomic, readonly, copy) NSString *syntax;
@@ -134,9 +134,9 @@ typedef NS_ENUM(NSInteger, UDExtValueKind) {
 @property (nonatomic, readonly) NSArray<UDExtEntry *> *entries;
 /// From its name to its '}' (or as far as the game skipped).
 @property (nonatomic, readonly) NSRange range;
-/// Whether its kind's reader takes it (ParseParms' qtrue, its index).
+/// Whether the game takes it.
 @property (nonatomic, readonly) BOOL isValid;
-/// What the game printed reading it.
+/// What reading it gave.
 @property (nonatomic, readonly) NSArray<UDConfigProblem *> *problems;
 /// Its last entry of @a key (case ignored), nil for none.
 - (nullable UDExtEntry *)entryNamed:(NSString *)key;
@@ -151,8 +151,8 @@ typedef NS_ENUM(NSInteger, UDExtValueKind) {
 + (UDExtGame)gamesOfKind:(UDExtKind)kind;
 /// The keys @a game reads in @a kind's blocks, in the game's order.
 + (NSArray<UDExtKey *> *)keysOfKind:(UDExtKind)kind game:(UDExtGame)game;
-/// The names a value of @a kind is one of in @a game (animTable's,
-/// VehicleTable's), nil for any.
+/// The names a value of @a kind is one of in @a game (the animations,
+/// the vehicle types …), nil for any.
 + (nullable NSArray<NSString *> *)namesOfValueKind:(UDExtValueKind)kind game:(UDExtGame)game;
 /// @a kind's key @a name in @a game (case ignored), nil for none.
 + (nullable UDExtKey *)keyNamed:(NSString *)name ofKind:(UDExtKind)kind game:(UDExtGame)game;
@@ -169,7 +169,7 @@ typedef NS_ENUM(NSInteger, UDExtValueKind) {
 @property (nonatomic, readonly) NSArray<UDExtBlock *> *blocks;
 /// Its first block named @a name (case ignored, as the game finds it).
 - (nullable UDExtBlock *)blockNamed:(NSString *)name;
-/// What the game printed reading its blocks.
+/// What reading its blocks gave, block after block.
 @property (nonatomic, readonly) NSArray<UDConfigProblem *> *problems;
 
 @end

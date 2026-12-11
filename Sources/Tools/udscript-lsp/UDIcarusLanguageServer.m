@@ -155,7 +155,7 @@ static NSString *UDKeyDocumentation(UDIcarusSetKey *key) {
     if (key.defaultValue.length) [parts addObject:[NSString stringWithFormat:@"BehavEd offers \"%@\".", key.defaultValue]];
     if (key.games == UDIcarusGameSinglePlayer) [parts addObject:@"Single player only."];
     else if (key.games == UDIcarusGameMultiplayer) [parts addObject:@"Multiplayer only."];
-    else if (key.games == 0) [parts addObject:@"Neither game's Q3_Set knows it: it sets the variable of that name."];
+    else if (key.games == 0) [parts addObject:@"Neither game handles it: it sets the variable of that name."];
     return [parts componentsJoinedByString:@"\n\n"];
 }
 

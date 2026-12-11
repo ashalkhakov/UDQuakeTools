@@ -2,9 +2,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * UDIcarusText.h — an ICARUS script's text as its tokens make it: its
  * calls (a statement's, a value function's: a name, its parenthesis, its
- * arguments), what is at a place in it, and what it says that IBIze does
- * not: what IBIze stops at, then the set keys and values neither game's
- * Q3_Set knows.
+ * arguments), what is at a place in it, and its problems: where compiling
+ * stops, then the set keys and values neither game handles.
  */
 
 #import <Foundation/Foundation.h>
@@ -72,10 +71,10 @@ typedef NS_ENUM(NSInteger, UDIcarusPlaceKind) {
 @property (nonatomic, readonly) NSArray<UDIcarusToken *> *tokens;
 /// Its calls, each statement's and its arguments', in the text's order.
 @property (nonatomic, readonly) NSArray<UDIcarusCall *> *calls;
-/// What IBIze makes of it.
+/// What compiling it gives.
 @property (nonatomic, readonly) UDIcarusCompilation *compilation;
 
-/// What IBIze stops at, then warnings: a set key neither game knows (and no
+/// Where compiling stops, then warnings: a set key neither game knows (and no
 /// variable declared of its name: it sets one), a value of none of its
 /// key's table's names.
 @property (nonatomic, readonly) NSArray<UDConfigProblem *> *problems;

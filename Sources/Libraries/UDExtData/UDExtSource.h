@@ -2,8 +2,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * UDExtSource.h — a file of Jedi Academy's ext_data or a siege file as
  * the games that read it read it: each game's read (UDExtFile, single
- * player's and multiplayer's; UDSiegeFile, multiplayer's), what they
- * printed as one list, and what is at a place in the text (a block's
+ * player's and multiplayer's; UDSiegeFile, multiplayer's), their problems
+ * as one list, and what is at a place in the text (a block's
  * name, a key, a key's value) with what may be written there.
  *
  * Not in the engine: the engine reads a file and keeps what it holds;
@@ -32,7 +32,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) NSArray<UDExtEntry *> *rows;
 /// The keys it may have, each once, in the games' order.
 @property (nonatomic, readonly) NSArray<UDExtKey *> *keys;
-/// Whether the game takes it (an ext_data block's ParseParms' qtrue).
+/// Whether the game takes it (an ext_data block's validity).
 @property (nonatomic, readonly) BOOL isValid;
 @end
 
@@ -83,10 +83,9 @@ typedef NS_ENUM(NSInteger, UDExtPlaceKind) {
 /// The file at @a path, @a text its text, read by each game that reads its
 /// kind; nil where @a path is none of these.
 + (nullable instancetype)sourceOfText:(NSData *)text path:(NSString *)path;
-/// The same, and what the games print looking for what it names in
-/// @a blocks: a vehicle's weapons (VEH_VehWeaponIndexForName's "Could not
-/// find Vehicle Weapon"), a siege team's classes (BG_SiegeParseTeamFile's
-/// "Invalid class specified").
+/// The same, and what the games find missing looking for what it names
+/// in @a blocks: a vehicle's weapons among the vehicle weapons, a siege
+/// team's classes among the siege classes.
 + (nullable instancetype)sourceOfText:(NSData *)text path:(NSString *)path blocks:(nullable id<UDExtBlocks>)blocks;
 
 @property (nonatomic, readonly, copy) NSString *path;
@@ -105,7 +104,7 @@ typedef NS_ENUM(NSInteger, UDExtPlaceKind) {
 @property (nonatomic, readonly, nullable) UDSiegeFile *siege;
 /// The first game's read of an ext_data file.
 @property (nonatomic, readonly, nullable) UDExtFile *file;
-/// What the games printed: one where both did, else marked with its game
+/// What the games' reads gave: one where both did, else marked with its game
 /// ("Multiplayer: …", UDConfigProblem's merge).
 @property (nonatomic, readonly) NSArray<UDConfigProblem *> *problems;
 

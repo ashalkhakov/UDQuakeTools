@@ -1,168 +1,75 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-3.0-or-later
-"""gen-icarus-tables.py <projects folder>: what Jedi Academy's games know of
-ICARUS' set ( "SET_…", value ), from OpenJK's sources (single player's
-code/game, multiplayer's codemp/game and codemp/icarus), as UDIcarus' tables
-(UDIcarusTables.inc):
+# Regenerates Sources/Libraries/UDIcarus/UDIcarusTables.inc from the ICARUS
+# data, Sources/Libraries/UDIcarus/Data/icarus.json:
+#   Scripts/gen-icarus-tables.py
+# Rerun it after editing the data. It writes the set keys (UDIcarusSetKeyTable,
+# in the data's order) and the names a key's value is one of
+# (UDIcarusValueTables: a table the games keep no list of is left out), in
+# the rows UDIcarusLanguage.m declares.
+import json, os, sys
 
-- the set keys: setType_e's names with what BehavEd read of their
-  annotations (//## %s|%d|%f|%v|%t="TABLE" ="default" !!"…"!!#files
-  # description), the section (//# #sep) each is in, and the games whose
-  Q3_Set knows it (its setTable has it; a name it does not know sets a
-  variable of that name);
-- the names a %t key's value is one of, as each game's Q3_Set looks them up
-  (its string tables, its Q_stricmp branches): the union of both games'.
+here = os.path.dirname(os.path.abspath(__file__))
+library = os.path.join(here, '..', 'Sources', 'Libraries', 'UDIcarus')
+source = os.path.join(library, 'Data', 'icarus.json')
+out = os.path.join(library, 'UDIcarusTables.inc')
+GAMES = {'sp': 1, 'mp': 2}
 
-  python3 Scripts/gen-icarus-tables.py /Volumes/ExtraSSD/Projects \\
-      > Sources/Libraries/UDIcarus/UDIcarusTables.inc
-"""
-import importlib.util
-import os
-import re
-import sys
+def c_string(text):
+    if text is None:
+        return 'NULL'
+    escaped = []
+    for byte in text.encode('utf-8'):
+        c = chr(byte)
+        if c in '\\"':
+            escaped.append('\\' + c)
+        elif c == '?':
+            escaped.append('\\?')  # no trigraphs
+        elif 32 <= byte < 127:
+            escaped.append(c)
+        else:
+            escaped.append('\\%03o' % byte)
+    return '"' + ''.join(escaped) + '"'
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-spec = importlib.util.spec_from_file_location('extdata', os.path.join(HERE, 'gen-ext-data-tables.py'))
-extdata = importlib.util.module_from_spec(spec)
-sys.argv[1:] = sys.argv[1:] or ['..']
-spec.loader.exec_module(extdata)
-read, c_string, anims, stricmp_names = extdata.read, extdata.c_string, extdata.anims, extdata.stricmp_names
+def c_char(kind):
+    if kind is None:
+        return '0'
+    if len(kind) != 1 or kind not in "sdfvt":
+        sys.exit('icarus.json: unknown set key kind %r' % kind)
+    return "'%s'" % kind
 
+with open(source, encoding='utf-8') as f:
+    data = json.load(f)
+tables = data['valueTables']
 
-def c_string(s):
-    """A C string of @a s, its ?s escaped (no ??/ trigraph)."""
-    return extdata.c_string(s).replace('?', '\\?')
-
-SP, MP = 1, 2
-GAMES = {SP: 'UDIcarusGameSinglePlayer', MP: 'UDIcarusGameMultiplayer', SP | MP: 'UDIcarusGameBoth'}
-
-ANNOTATION = re.compile(
-    r'^(?:%(?P<kind>[sdfvt]))?\s*'
-    r'(?:="(?P<value>[^"]*)")?\s*'
-    r'(?:="(?P<default>[^"]*)")?\s*'
-    r'(?:!!"(?P<root>[^!]*)!!#(?P<files>[^"]*)")?\s*'
-    r'(?:#\s*(?P<summary>.*))?$')
-
-
-def set_keys(header):
-    """[(key, kind, table, default, files, summary, section)] of setType_e."""
-    start = header.index('typedef enum //# setType_e')
-    body = header[start:header.index('} setType_t', start)]
-    body = re.sub(r'/\*.*?\*/', '', body, flags=re.S)
-    keys, section = [], ''
-    for line in body.splitlines():
-        sep = re.match(r'\s*//#\s*#sep\s*(.*)$', line)
-        if sep:
-            section = sep.group(1).strip()
-            continue
-        # the annotation is //## (one is a // alone)
-        m = re.match(r'\s*(SET_\w+)\s*(?:=\s*\w+)?\s*,\s*(?://#*\s*(.*))?$', line)
-        if not m:
-            continue
-        kind = table = default = files = summary = ''
-        a = ANNOTATION.match((m.group(2) or '').strip())
-        if a:
-            kind = a.group('kind') or ''
-            if kind == 't':
-                table, default = a.group('value') or '', a.group('default') or ''
-            else:
-                default = a.group('value') or ''
-            if a.group('files') is not None:
-                # BehavEd's browse root, W:\game\base\…, and its pattern
-                root = re.sub(r'^.*?\\base\\', '', a.group('root') or '')
-                files = (root + a.group('files')).replace('\\', '/')
-            # a developer's // remark after it is not BehavEd's
-            summary = re.sub(r'\s*//.*$', '', a.group('summary') or '').strip()
-        elif m.group(2):
-            summary = m.group(2).strip()
-        keys.append((m.group(1), kind, table, default, files, summary, section))
-    return keys
-
-
-def string_table(source, name):
-    """The ENUM2STRING names of a stringID_table_t (its [] spaced or not)."""
-    start = re.search(r'stringID_table_t\s+%s\s*\[[^\]]*\]\s*=' % name, source).start()
-    body = source[start:source.index('};', start)]
-    body = re.sub(r'//[^\n]*', '', body)
-    return re.findall(r'ENUM2STRING\(\s*(\w+)\s*\)', body)
-
-
-def known(source):
-    """The keys a Q3_Set's setTable has."""
-    return set(string_table(source, 'setTable'))
-
-
-def main():
-    sp_header, mp_header = read('code/game/Q3_Interface.h'), read('codemp/icarus/Q3_Interface.h')
-    sp_q3, mp_q3 = read('code/game/Q3_Interface.cpp'), read('codemp/game/g_ICARUScb.c')
-    sp_known, mp_known = known(sp_q3), known(mp_q3)
-    rows, order = {}, []
-    for game, header in ((SP, sp_header), (MP, mp_header)):
-        for key, kind, table, default, files, summary, section in set_keys(header):
-            if key not in rows:
-                rows[key] = [kind, table, default, files, summary, section, 0]
-                order.append(key)
-            row = rows[key]
-            for i, value in enumerate((kind, table, default, files, summary, section)):
-                if not row[i]:
-                    row[i] = value
-    for key in order:
-        rows[key][6] = (SP if key in sp_known else 0) | (MP if key in mp_known else 0)
-
-    out = ['// Generated by Scripts/gen-icarus-tables.py from OpenJK; do not edit.', '']
-    out.append('// setType_e (code/game/Q3_Interface.h, codemp/icarus/Q3_Interface.h): each key, what')
-    out.append('// its annotation says of its value (its kind: s, d, f, v, t; the table a t names;')
-    out.append('// its default; the files BehavEd browsed for it), its description and section, and')
-    out.append('// the games whose Q3_Set knows it (0: neither, it sets a variable)')
-    out.append('static const UDIcarusSetKeyRow UDIcarusSetKeyTable[] = {')
-    for key in order:
-        kind, table, default, files, summary, section, games = rows[key]
-        out.append('    { %s, %s, %s, %s, %s, %s, %s, %s },' % (
-            c_string(key), "'%s'" % kind if kind else '0', c_string(table), c_string(default),
-            c_string(files), c_string(summary), c_string(section), GAMES.get(games, '0')))
-    out.append('};')
-    out.append('')
-
-    sp_npc, mp_npc = read('code/game/NPC_stats.cpp'), read('codemp/game/NPC_stats.c')
-    objectives = read('code/game/objectives.h')
-    sources = {
-        'BOOL_TYPES': (['true', 'false'], 'Q3_Set: "true", else false'),
-        'BSTATE_STRINGS': (string_table(sp_q3, 'BSTable') + string_table(mp_npc, 'BSTable'), 'BSTable'),
-        'ANIM_NAMES': (anims(read('code/game/anims.h')) + anims(read('codemp/game/anims.h')), "anims.h's animTable"),
-        'TEAM_NAMES': (string_table(sp_q3, 'teamTable'), 'teamTable'),
-        'WEAPON_NAMES': (string_table(sp_q3, 'WPTable') + string_table(read('codemp/game/bg_saga.c'), 'WPTable') + ['drop'],
-                         'WPTable, and Q3_SetWeapon\'s "drop"'),
-        'ITEM_NAMES': (string_table(sp_q3, 'INVTable'), 'INVTable'),
-        'EVENT_NAMES': (string_table(sp_q3, 'eventTable'), 'eventTable'),
-        'MUSIC_STATES': (string_table(sp_q3, 'DMSTable'), 'DMSTable'),
-        'HIT_LOCATIONS': (string_table(sp_q3, 'HLTable'), 'HLTable'),
-        'OBJECTIVES': (string_table(objectives, 'objectiveTable'), 'objectiveTable'),
-        'MISSIONFAILED': (string_table(objectives, 'missionFailedTable'), 'missionFailedTable'),
-        'STATUSTEXT': (string_table(objectives, 'statusTextTable'), 'statusTextTable'),
-        'SABER_COLORS': (stricmp_names(sp_npc, 'TranslateSaberColor'), 'TranslateSaberColor'),
-        # SET_SABER_OFFENSE, its one key, Q3_Set reads with the force powers' levels
-        'SABER_STYLES': (['1', '2', '3'], 'Q3_Set: atoi, as a force power\'s level'),
-        'LEAN_TYPES': (['right', 'left'], 'Q3_Set: "right", "left", else none'),
-        'FORCE_LEVELS': (['0', '1', '2', '3'], 'Q3_Set: atoi, FORCE_LEVEL_0 to FORCE_LEVEL_3'),
-    }
-    out.append('// the names a %t key\'s value is one of, as Q3_Set looks it up (both games\')')
-    for name, (names, where) in sources.items():
-        seen = []
-        for n in names:
-            if n not in seen:
-                seen.append(n)
-        out.append('// %s: %s' % (name, where))
-        out.append('static const char *const UDIcarusValues_%s[] = {' % name)
-        for i in range(0, len(seen), 4):
-            out.append('    ' + ' '.join(c_string(n) + ',' for n in seen[i:i + 4]))
-        out.append('    NULL')
-        out.append('};')
-    out.append('')
-    out.append('static const UDIcarusValueTableRow UDIcarusValueTables[] = {')
-    for name in sources:
-        out.append('    { %s, UDIcarusValues_%s },' % (c_string(name), name))
-    out.append('};')
-    print('\n'.join(out))
-
-
-main()
+lines = ['// Generated from Sources/Libraries/UDIcarus/Data/icarus.json by',
+         '// Scripts/gen-icarus-tables.py: the set keys and their value tables.',
+         '// Do not edit; regenerate.',
+         '']
+listed = [name for name in tables if tables[name].get('names') is not None]
+for index, name in enumerate(listed):
+    names = tables[name]['names']
+    lines.append('static const char *const UDIcarusValueNames%d[] = { // %s' % (index, name))
+    for each in names:
+        lines.append('    %s,' % c_string(each))
+    lines.append('    NULL };')
+lines.append('')
+lines.append('static const UDIcarusValueTableRow UDIcarusValueTables[] = {')
+for index, name in enumerate(listed):
+    lines.append('    { %s, UDIcarusValueNames%d },' % (c_string(name), index))
+lines.append('};')
+lines.append('')
+lines.append('static const UDIcarusSetKeyRow UDIcarusSetKeyTable[] = {')
+for key in data['setKeys']:
+    if key.get('table') is not None and key['table'] not in tables:
+        sys.exit('icarus.json: %s names the table %s, which is not among valueTables' % (key['name'], key['table']))
+    games = 0
+    for game in key.get('games') or []:
+        if game not in GAMES:
+            sys.exit('icarus.json: %s: unknown game %r' % (key['name'], game))
+        games |= GAMES[game]
+    lines.append('    { %s, %s, %s, %s, %s, %s, %s, %d },' % (
+        c_string(key['name']), c_char(key.get('kind')), c_string(key.get('table')), c_string(key.get('default')),
+        c_string(key.get('files')), c_string(key.get('description') or ''), c_string(key.get('section') or ''), games))
+lines.append('};')
+with open(out, 'w', encoding='utf-8') as f:
+    f.write('\n'.join(lines) + '\n')

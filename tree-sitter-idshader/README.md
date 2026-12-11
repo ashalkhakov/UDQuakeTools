@@ -11,8 +11,8 @@ is its highlights query.
 and a braced body of lines, a keyword and its arguments each, and stages in
 braces of their own. Its tokens are `COM_ParseExt`'s: quoted strings, and
 words that run up to whitespace. Arguments end at the line's end, so
-newlines are tokens. Which keywords there are is left to each game's parser,
-ported in UDDecls (`UDShaderParser`).
+newlines are tokens. Which keywords there are is left to each game's parser
+in UDDecls (`UDShaderParser`).
 
 The generated `src/` is committed. After changing `grammar.js`:
 

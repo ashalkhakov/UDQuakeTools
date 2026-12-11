@@ -48,13 +48,14 @@ static NSString *const UDTestNPC =
     XCTAssertNotNil(source.singlePlayer);
     XCTAssertNotNil(source.multiplayer);
     NSArray<NSString *> *messages = [source.problems valueForKey:@"message"];
-    // only multiplayer says it of xyz scaling; both of the health
-    XCTAssertTrue([messages containsObject:@"Multiplayer: MP doesn't support xyz scaling, use 'scale'."], @"%@", messages);
+    // only multiplayer says it of xyz scaling; both of the health, as one
+    XCTAssertTrue([messages containsObject:@"Multiplayer: multiplayer ignores scaleX: use scale"], @"%@", messages);
     NSUInteger health = 0;
     for (NSString *message in messages) {
-        if ([message containsString:@"bad -5"]) health++;
+        if ([message containsString:@"health is -5"]) health++;
     }
     XCTAssertGreaterThan(health, 0u, @"%@", messages);
+    XCTAssertTrue([messages containsObject:@"health is -5, but must be 0 or more"], @"%@", messages);
     XCTAssertEqualObjects(source.blockNames, @[ @"ud_guard" ]);
     XCTAssertEqual([source rangeOfBlockNamed:@"UD_GUARD"].location, 0u);
 }
@@ -153,17 +154,17 @@ static NSString *const UDTestNPC =
     UDExtSource *source = [UDExtSource sourceOfText:[vehicle dataUsingEncoding:NSISOLatin1StringEncoding]
                                                path:@"ext_data/vehicles/ud_speeder.veh" blocks:self];
     NSArray<UDConfigProblem *> *problems = [source.problems filteredArrayUsingPredicate:
-        [NSPredicate predicateWithFormat:@"message CONTAINS 'Vehicle Weapon'"]];
+        [NSPredicate predicateWithFormat:@"message CONTAINS 'vehicle weapon'"]];
     // both games look, and print the same
     XCTAssertEqual(problems.count, 1u, @"%@", source.problems);
-    XCTAssertEqualObjects(problems.firstObject.message, @"ERROR: Could not find Vehicle Weapon ud_nothing!");
+    XCTAssertEqualObjects(problems.firstObject.message, @"there is no vehicle weapon named 'ud_nothing' in ext_data/vehicles/weapons");
     XCTAssertTrue(problems.firstObject.isError);
     XCTAssertEqual(problems.firstObject.location, [self at:@"ud_nothing" in:vehicle offset:0]);
 
     NSString *team = @"name\t\"UD Rebels\"\nClasses\n{\n\tclass1\t\"UD Scout\"\n\tclass2\t\"UD Nobody\"\n}\n";
     source = [UDExtSource sourceOfText:[team dataUsingEncoding:NSISOLatin1StringEncoding]
                                   path:@"ext_data/Siege/Teams/ud_rebels.team" blocks:self];
-    XCTAssertEqualObjects([source.problems valueForKey:@"message"], @[ @"Invalid class specified: 'UD Nobody'" ]);
+    XCTAssertEqualObjects([source.problems valueForKey:@"message"], @[ @"there is no siege class named 'UD Nobody' in ext_data/Siege/Classes" ]);
     XCTAssertEqual(source.problems.firstObject.location, [self at:@"\"UD Nobody" in:team offset:0]);
 }
 
@@ -193,7 +194,7 @@ static NSString *const UDTestNPC =
     UDTextEdit *edit = [source setValue:@"80" part:0 ofRow:health inSection:0 problem:&problem];
     XCTAssertNotNil(edit, @"%@", problem);
     XCTAssertTrue([[self textOf:source] containsString:@"\thealth\t80\n"]);
-    for (UDConfigProblem *each in source.problems) XCTAssertFalse([each.message containsString:@"bad"], @"%@", each);
+    for (UDConfigProblem *each in source.problems) XCTAssertFalse([each.message containsString:@"health is"], @"%@", each);
     // the other block: as it was read, moved
     XCTAssertEqual(source.singlePlayer.blocks[1], other);
     XCTAssertEqual(source.multiplayer.blocks[1], otherMP);
@@ -269,7 +270,9 @@ static NSString *const UDTestNPC =
     XCTAssertEqualObjects(source.blockNames, @[ @"UD Ranger" ]);
     XCTAssertNotNil([source addRow:@"uishader" values:@[ @"gfx/ud" ] toSection:1 problem:NULL]);
     NSArray *messages = [source.problems valueForKey:@"message"];
-    XCTAssertFalse([messages containsObject:@"Siege class without name/weapons/uishader entry"], @"%@", messages);
+    for (NSString *absent in @[ @"a siege class needs a name", @"a siege class needs weapons", @"a siege class needs a uishader" ]) {
+        XCTAssertFalse([messages containsObject:absent], @"%@", messages);
+    }
 }
 
 @end

@@ -27,6 +27,69 @@ static const int UDEffectPictureWidth = 640, UDEffectPictureHeight = 480;
 /// The floor's grid: a line every so many units, so far each way.
 static const float UDEffectGridStep = 32, UDEffectGridExtent = 256;
 
+/// The effects' view as the renderer's.
+static UDEffectView UDEffectViewOfRefDef( const UDRefDef *refdef ) {
+    UDEffectView view;
+    memset( &view, 0, sizeof view );
+    view.width = refdef->width;
+    view.height = refdef->height;
+    view.fovX = refdef->fovX;
+    view.fovY = refdef->fovY;
+    memcpy( view.origin, refdef->vieworg, sizeof view.origin );
+    memcpy( view.axis, refdef->viewaxis, sizeof view.axis );
+    view.time = refdef->time;
+    return view;
+}
+
+/// What the renderer draws an effect's primitive as (a model: not drawn).
+static UDRefEntityType UDRefEntityTypeOfKind( UDEffectEntityKind kind ) {
+    switch ( kind ) {
+        case UDEffectEntitySprite: return UDRefEntitySprite;
+        case UDEffectEntityOrientedQuad: return UDRefEntityOrientedQuad;
+        case UDEffectEntityLine: return UDRefEntityLine;
+        case UDEffectEntityCylinder: return UDRefEntityCylinder;
+        case UDEffectEntityElectricity: return UDRefEntityElectricity;
+        case UDEffectEntityModel: break;
+    }
+    return UDRefEntityModel;
+}
+
+/// An effect's primitive as the renderer's entity: a cylinder's radius at
+/// its end is the entity's radius, at its origin the entity's rotation (as
+/// the game hands its sizes over); a bolt's numbers go in axis[0] and frame.
+static UDRefEntity UDRefEntityOfEffectEntity( const UDEffectEntity *entity ) {
+    UDRefEntity e;
+    memset( &e, 0, sizeof e );
+    e.reType = UDRefEntityTypeOfKind( entity->kind );
+    if ( entity->depthHack ) e.renderfx |= UDRenderFxDepthHack;
+    memcpy( e.origin, entity->origin, sizeof e.origin );
+    memcpy( e.oldorigin, entity->end, sizeof e.oldorigin );
+    memcpy( e.axis, entity->axis, sizeof e.axis );
+    e.customShader = entity->shader;
+    memcpy( e.shaderRGBA, entity->rgba, sizeof e.shaderRGBA );
+    memcpy( e.shaderTexCoord, entity->texCoord, sizeof e.shaderTexCoord );
+    e.radius = entity->radius;
+    e.rotation = entity->rotation;
+    e.shaderTime = entity->shaderTime;
+    switch ( entity->kind ) {
+        case UDEffectEntityCylinder:
+            e.rotation = entity->radius2;
+            break;
+        case UDEffectEntityElectricity:
+            e.axis[0][0] = entity->boltChaos;
+            e.axis[0][1] = (float)entity->boltLife;
+            e.axis[0][2] = (float)entity->boltEndTime;
+            e.frame = entity->boltSeed;
+            if ( entity->boltBranches ) e.renderfx |= UDRenderFxForked;
+            if ( entity->boltTapers ) e.renderfx |= UDRenderFxTapered;
+            if ( entity->boltGrows ) e.renderfx |= UDRenderFxGrow;
+            break;
+        default:
+            break;
+    }
+    return e;
+}
+
 /// The timer's target: the preview, not held (the preview holds the timer).
 @interface UDEffectPreviewTicker : NSObject
 @property (nonatomic, weak) UDEffectPreview *preview;
@@ -101,8 +164,8 @@ static const float UDEffectGridStep = 32, UDEffectGridExtent = 256;
 @end
 
 @implementation UDEffectQuietScene
-- (void)addRefEntity:(const UDRefEntity *)entity model:(NSString *)model {}
-- (void)addPoly:(UDShaderParser *)shader verts:(const UDPolyVert *)verts count:(int)count {}
+- (void)addRefEntity:(const UDEffectEntity *)entity model:(NSString *)model {}
+- (void)addPoly:(UDShaderParser *)shader verts:(const UDEffectVertex *)verts count:(int)count {}
 - (void)addLightAt:(const float *)origin radius:(float)radius red:(float)red green:(float)green blue:(float)blue {}
 - (void)add2DPictureX:(float)x y:(float)y w:(float)w h:(float)h color:(const float *)color shader:(UDShaderParser *)shader {}
 - (void)playSound:(NSString *)sound at:(const float *)origin volume:(int)volume radius:(int)radius {
@@ -320,7 +383,8 @@ static const float UDEffectGridStep = 32, UDEffectGridExtent = 256;
         [self.pictures removeAllObjects];
         self.lightCount = 0;
         if (self.showsFloor) [self _addFloor];
-        self.system.refdef = [self _refdefShaken:NO];
+        UDRefDef view = [self _refdefShaken:NO];
+        self.system.refdef = UDEffectViewOfRefDef( &view );
         [self _playFrame:msec into:self];
         [self.floor addDecalsTo:self];
         self.activeCount = self.system.activeCount;
@@ -677,13 +741,22 @@ static void UDMiddleOfOrigin(UDPrimitiveTemplate *primitive, float *middle) {
 
 #pragma mark - UDEffectScene
 
-- (void)addRefEntity:(const UDRefEntity *)entity model:(NSString *)model {
-    if (entity->reType == UDRefEntityModel) return;     // models are not drawn
-    [self.renderer addRefEntityToScene:entity];
+- (void)addRefEntity:(const UDEffectEntity *)entity model:(NSString *)model {
+    if (entity->kind == UDEffectEntityModel) return;     // models are not drawn
+    UDRefEntity drawn = UDRefEntityOfEffectEntity(entity);
+    [self.renderer addRefEntityToScene:&drawn];
 }
 
-- (void)addPoly:(UDShaderParser *)shader verts:(const UDPolyVert *)verts count:(int)count {
-    [self.renderer addPolyToScene:shader verts:verts count:count];
+- (void)addPoly:(UDShaderParser *)shader verts:(const UDEffectVertex *)verts count:(int)count {
+    if (count < 3) return;
+    NSMutableData *corners = [NSMutableData dataWithLength:sizeof(UDPolyVert) * (NSUInteger)count];
+    UDPolyVert *polyVerts = corners.mutableBytes;
+    for (int i = 0; i < count; i++) {
+        memcpy(polyVerts[i].xyz, verts[i].position, sizeof polyVerts[i].xyz);
+        memcpy(polyVerts[i].st, verts[i].texCoord, sizeof polyVerts[i].st);
+        memcpy(polyVerts[i].modulate, verts[i].rgba, sizeof polyVerts[i].modulate);
+    }
+    [self.renderer addPolyToScene:shader verts:polyVerts count:count];
 }
 
 - (void)addLightAt:(const float *)origin radius:(float)radius red:(float)red green:(float)green blue:(float)blue {

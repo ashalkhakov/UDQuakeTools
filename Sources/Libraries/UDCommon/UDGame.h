@@ -15,7 +15,7 @@ typedef NS_ENUM(NSInteger, UDGameType) {
     UDGameTypeQuake3,
     UDGameTypeDoom3,
     UDGameTypeRTCW,             // Return to Castle Wolfenstein (iortcw)
-    UDGameTypeJediAcademy       // Jedi Knight: Jedi Academy (OpenJK)
+    UDGameTypeJediAcademy       // Jedi Knight: Jedi Academy
 };
 
 @interface UDGame : NSObject {

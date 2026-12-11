@@ -1,8 +1,8 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * UDShaderParserTests — ioq3's ParseShader, as ported (and iortcw's and
- * OpenJK's): what it makes of a shader's text, its warnings, and the text
- * it went through.
+ * UDShaderParserTests — ioq3's ParseShader, as ported (and iortcw's, and
+ * Jedi Academy's as docs/specs/jka/renderer.md has it): what it makes of a
+ * shader's text, its warnings, and the text it went through.
  */
 
 #import <XCTest/XCTest.h>
@@ -257,7 +257,7 @@
 }
 
 - (void)testJediAcademysCommentsAreItsOwn {
-    NSString *text = @"{\n# a comment, to OpenJK\n\t{\n\t\tmap $whiteimage\n\t}\n}\n";
+    NSString *text = @"{\n# a comment, to Jedi Academy\n\t{\n\t\tmap $whiteimage\n\t}\n}\n";
     XCTAssertFalse([self parse:text game:UDGameTypeJediAcademy files:nil].defaulted);
     XCTAssertTrue([self parse:text game:UDGameTypeQuake3 files:nil].defaulted, @"to ioq3, an unknown parameter");
 }
@@ -420,9 +420,9 @@
          "}\n" game:UDGameTypeJediAcademy files:nil];
     XCTAssertFalse(parser.defaulted);
     XCTAssertEqualObjects([self messagesOf:parser], (@[
-        @"invalid fadedist (16.000000 < 32) in shader 'textures/ud_test/shader'",
-        @"weather applied to non-effect surfacesprite in shader 'textures/ud_test/shader'",
-        @"invalid optional surfacesprite param 'ssBogus' in shader 'textures/ud_test/shader'"]));
+        @"surfaceSprites: the fade distance must be at least 32, not 16; this stage gets no sprites (shader 'textures/ud_test/shader')",
+        @"ssFXWeather applies only to effect sprites, so it is ignored (shader 'textures/ud_test/shader')",
+        @"'ssBogus' is not a surface sprite option, so it is ignored (shader 'textures/ud_test/shader')"]));
     XCTAssertTrue(parser.stages[0].surfaceSprite != NULL, @"an ss keyword makes the sprite, zeroed");
 
     UDShaderParser *clamped = [self parse:@"{\n\t{\n\t\tclampanimMap\n\t}\n}\n" game:UDGameTypeJediAcademy files:nil];
@@ -443,9 +443,133 @@
                           @"rt lf bk ft up dn, a face not found the one before");
     XCTAssertNil(parser.skyInnerbox);
     XCTAssertEqualObjects([self messagesOf:parser],
-                          @[@"in shader 'textures/ud_test/shader' 'skyParms', innerbox is not supported!"],
+                          @[@"skyParms: Jedi Academy draws no inner box, so the third value is ignored (shader 'textures/ud_test/shader')"],
                           @"no inner box, even a missing one");
     XCTAssertEqual((int)parser.sort, UDShaderSortJKAEnvironment);
+}
+
+- (void)testJediAcademysSurfaceParametersAndMaterials {
+    UDShaderParser *parser = [self parse:
+        @"{\n"
+         "\tsurfaceparm playerclip\n"
+         "\tsurfaceparm trans\n"
+         "\tsurfaceparm forcefield\n"
+         "\tsurfaceparm bogus\n"
+         "\tq3map_material Concrete\n"
+         "\tmaterial nothing\n"
+         "\t{\n\t\tmap $whiteimage\n\t}\n"
+         "}\n" game:UDGameTypeJediAcademy files:nil];
+    XCTAssertFalse(parser.defaulted, @"%@", [self messagesOf:parser]);
+    XCTAssertEqual(parser.problems.count, 0u, @"an unknown name says nothing: %@", [self messagesOf:parser]);
+    XCTAssertEqual((unsigned)parser.contentFlags, 0x80000010u, @"playerclip clears solid and opaque; trans");
+    XCTAssertEqual(parser.surfaceFlags, 0x10000 | 11, @"forcefield, and concrete's number");
+    XCTAssertEqual([UDShaderParser surfaceParmNamesForGame:UDGameTypeJediAcademy].count, 31u);
+    XCTAssertEqualObjects([UDShaderParser surfaceParmNamesForGame:UDGameTypeJediAcademy].firstObject, @"nonsolid");
+
+    UDShaderParser *nameless = [self parse:@"{\n\tmaterial\n\t{\n\t\tmap $whiteimage\n\t}\n}\n" game:UDGameTypeJediAcademy files:nil];
+    XCTAssertEqualObjects([self messagesOf:nameless], @[@"material needs a material name (shader 'textures/ud_test/shader')"]);
+}
+
+- (void)testJediAcademysSortWords {
+    NSString *format = @"{\n\tsort %@\n\t{\n\t\tmap $whiteimage\n\t}\n}\n";
+    NSDictionary<NSString *, NSNumber *> *sorts = @{ @"mid_inside": @8, @"MIDDLE": @9, @"mid_outside": @10,
+                                                     @"outside": @11, @"additive": @15, @"nearest": @21, @"5.5": @5.5 };
+    for (NSString *word in sorts) {
+        UDShaderParser *parser = [self parse:[NSString stringWithFormat:format, word] game:UDGameTypeJediAcademy files:nil];
+        XCTAssertEqualWithAccuracy(parser.sort, sorts[word].floatValue, 1e-6, @"%@", word);
+    }
+    UDShaderParser *quake3 = [self parse:[NSString stringWithFormat:format, @"middle"]];
+    XCTAssertEqual((int)quake3.sort, UDShaderSortOpaque, @"to Quake 3 a number, atof's 0: then opaque");
+}
+
+- (void)testJediAcademysSurfaceSpriteValues {
+    UDShaderParser *parser = [self parse:
+        @"{\n"
+         "\t{\n"
+         "\t\tmap $whiteimage\n"
+         "\t\tssWindidle 3\n"
+         "\t\tsurfaceSprites effect 4 8 2 100\n"
+         "\t\tssFXDuration 500\n"
+         "\t\tssFXGrow 1 2\n"
+         "\t\tssFXAlphaRange 0.5 2\n"
+         "\t\tssFXWeather\n"
+         "\t\tssHangdown\n"
+         "\t\tssAnyangle\n"
+         "\t\tssFademax 50\n"
+         "\t\tssVertskew\n"
+         "\t}\n"
+         "\t{\n"
+         "\t\tmap $whiteimage\n"
+         "\t\tsurfaceSprites grass 4 8 2 100\n"
+         "\t\tsurfaceSprites vertical 4 0 2 100\n"
+         "\t\tsurfaceSprites vertical 4 8\n"
+         "\t}\n"
+         "}\n" game:UDGameTypeJediAcademy files:nil];
+    XCTAssertFalse(parser.defaulted);
+    NSString *shader = @" (shader 'textures/ud_test/shader')";
+    XCTAssertEqualObjects([self messagesOf:parser], (@[
+        [@"ssFXAlphaRange: 2 is not allowed (it must be from 0 to 1), so it is ignored" stringByAppendingString:shader],
+        [@"ssAnyangle: the sprites already face another way, so this is ignored" stringByAppendingString:shader],
+        [@"ssFademax: 50 is not allowed (it must be above the fade distance 100), so it is ignored" stringByAppendingString:shader],
+        [@"ssVertskew is missing a value, so the rest of it is ignored" stringByAppendingString:shader],
+        [@"surfaceSprites: 'grass' is not a sprite type (vertical, oriented, effect or flattened); this stage gets no sprites" stringByAppendingString:shader],
+        [@"surfaceSprites: the height must be above 0, not 0; this stage gets no sprites" stringByAppendingString:shader],
+        [@"surfaceSprites needs a type, a width, a height, a density and a fade distance; this stage gets no sprites" stringByAppendingString:shader]]));
+
+    const UDShaderSurfaceSprite *ss = parser.stages[0].surfaceSprite;
+    XCTAssertTrue(ss != NULL);
+    if (ss != NULL) {
+        XCTAssertEqual(ss->surfaceSpriteType, UDShaderSurfaceSpriteWeatherFX, @"ssFXWeather on effect sprites");
+        XCTAssertEqualWithAccuracy(ss->windIdle, 0.0f, 1e-6, @"surfaceSprites sets the defaults over what came before");
+        XCTAssertEqualWithAccuracy(ss->fadeMax, 133.0f, 1e-3);
+        XCTAssertEqualWithAccuracy(ss->fxDuration, 500.0f, 1e-6);
+        XCTAssertEqualWithAccuracy(ss->fxGrow[0], 1.0f, 1e-6);
+        XCTAssertEqualWithAccuracy(ss->fxGrow[1], 2.0f, 1e-6);
+        XCTAssertEqualWithAccuracy(ss->fxAlphaStart, 0.5f, 1e-6, @"the first value is kept");
+        XCTAssertEqualWithAccuracy(ss->fxAlphaEnd, 0.0f, 1e-6);
+        XCTAssertEqual(ss->facing, UDShaderSurfaceSpriteFacingDown);
+    }
+    XCTAssertTrue(parser.stages[1].surfaceSprite == NULL, @"no sprites when surfaceSprites is wrong");
+}
+
+- (void)testJediAcademysStagesAsItFinishesThem {
+    UDShaderParser *parser = [self parse:
+        @"{\n"
+         "\t{\n\t\tmap $lightmap\n\t\tblendFunc GL_DST_COLOR GL_ZERO\n\t}\n"
+         "\t{\n\t\tmap $whiteimage\n\t}\n"
+         "\t{\n\t\tmap $whiteimage\n\t\tblendFunc GL_ONE GL_ONE_MINUS_SRC_COLOR\n\t}\n"
+         "\t{\n\t\tmap $whiteimage\n\t\tblendFunc blend\n\t}\n"
+         "}\n" game:UDGameTypeJediAcademy files:nil];
+    XCTAssertFalse(parser.defaulted);
+    XCTAssertEqual(parser.stages[0].glFogColorOverride, UDShaderGLFogOverrideWhite, @"a lightmap that multiplies");
+    XCTAssertEqual(parser.stages[1].glFogColorOverride, UDShaderGLFogOverrideWhite, @"no blend after the first");
+    XCTAssertEqual(parser.stages[2].glFogColorOverride, UDShaderGLFogOverrideBlack);
+    XCTAssertEqual(parser.stages[3].glFogColorOverride, UDShaderGLFogOverrideNone);
+    XCTAssertEqual(parser.stages[1].rgbGen, UDShaderColorGenIdentity, @"Jedi Academy: identity when it does not blend");
+    XCTAssertEqual(parser.stages[3].rgbGen, UDShaderColorGenIdentityLighting);
+    XCTAssertEqual([self parse:@"{\n\t{\n\t\tmap $whiteimage\n\t}\n}\n"].stages[0].rgbGen, UDShaderColorGenIdentityLighting,
+                   @"Quake 3: identity lighting");
+
+    UDShaderParser *lit = [[UDShaderParser alloc] initWithText:@"{\n\t{\n\t\tmap $whiteimage\n\t\trgbGen lightingDiffuseEntity\n\t}\n}\n"
+                                                          name:@"textures/ud_test/shader" lightmapIndex:0 mipRawImage:YES
+                                                          game:UDGameTypeJediAcademy fileSystem:nil];
+    XCTAssertFalse(lit.defaulted, @"reading goes on");
+    XCTAssertEqual(lit.problems.count, 1u);
+    XCTAssertTrue(lit.problems.firstObject.isError);
+    XCTAssertEqualObjects(lit.problems.firstObject.message,
+                          @"rgbGen lightingDiffuseEntity is for models, and this shader has a lightmap (shader 'textures/ud_test/shader')");
+    XCTAssertEqual(lit.stages[0].rgbGen, UDShaderColorGenLightingDiffuseEntity);
+}
+
+- (void)testJediAcademysNoTCIsForWhatComesAfter {
+    UDShaderParser *parser = [self parse:
+        @"{\n"
+         "\t{\n\t\tmap textures/ud_test/a\n\t}\n"
+         "\tnoTC\n"
+         "\t{\n\t\tmap textures/ud_test/b\n\t}\n"
+         "}\n" game:UDGameTypeJediAcademy files:nil];
+    XCTAssertEqual(parser.stages[0].imageFlags & UDShaderImageFlagNoCompression, 0);
+    XCTAssertEqual(parser.stages[1].imageFlags & UDShaderImageFlagNoCompression, UDShaderImageFlagNoCompression);
 }
 
 - (void)testJediAcademysSortsAreItsNumbers {
@@ -528,7 +652,7 @@
                                                                      game:workspace.game
                                                                fileSystem:workspace.fileSystem];
             count++;
-            // the two retail shaders OpenJK knows by their text's hash, and fixes
+            // the two retail shaders the game knows by their text's hash, and fixes
             if (workspace.game == UDGameTypeJediAcademy && [[decl name] isEqualToString:@"gfx/2d/wedge"]) {
                 XCTAssertEqual(parser.stages[0].stateBits & (UDShaderGLSSrcBlendBits | UDShaderGLSDstBlendBits),
                                UDShaderGLSSrcBlendSrcAlpha | UDShaderGLSDstBlendOneMinusSrcAlpha, @"the wedge's blend fixed");

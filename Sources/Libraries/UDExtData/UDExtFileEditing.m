@@ -7,13 +7,6 @@
 
 #import "UDExtFileReading.h"
 
-@interface UDExtFile ()
-- (void)_setText:(NSData *)text;
-- (UDExtReader *)_readerOf:(NSData *)text;
-- (UDExtBlock *)_blockNamedBy:(UDConfigToken *)nameToken reader:(UDExtReader *)reader walk:(UDExtReader *)walk
-                            p:(const char *_Nullable *_Nonnull)p;
-@end
-
 @implementation UDExtFile (UDExtEditing)
 
 /// The text made @a text, and every block moved as @a edit moves what
@@ -28,17 +21,8 @@
 /// The block whose name (or '{') is at @a location, read from the text as
 /// it is now.
 - (UDExtBlock *)_blockAt:(NSUInteger)location {
-    UDExtReader *reader = [self _readerOf:self.text];
-    UDExtReader *walk = [self _readerOf:self.text];
-    const char *p = walk.start + location;
-    UDX_COM_ParseExt(walk, &p, YES);
-    UDConfigToken *first = walk.lastToken;
-    if (self.kind == UDExtKindWeapons || self.kind == UDExtKindItems) {
-        [reader beginParseSession:@""];
-        const char *holdBuf = reader.start + NSMaxRange(first.range);
-        return [self _datBlockOpenedBy:first reader:reader holdBuf:&holdBuf];
-    }
-    return [self _blockNamedBy:first reader:reader walk:walk p:&p];
+    UDExtBlockReader *reader = [[UDExtBlockReader alloc] initWithText:self.text kind:self.kind game:self.game];
+    return [reader blockAt:location];
 }
 
 /// The blocks made @a blocks, the file's problems theirs.

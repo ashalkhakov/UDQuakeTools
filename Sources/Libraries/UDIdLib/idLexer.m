@@ -357,7 +357,7 @@ static NSString *baseFolder;
                 continue;
             }
         }
-        // (not id's lexer) COM_CompressShader's '#' comments (OpenJK)
+        // (not id's lexer) Jedi Academy's shader files' '#' comments
         if ((self->flags & LEXFL_NUMBERSIGNCOMMENTS) && *self->script_p == '#') {
             while (*self->script_p && *self->script_p != '\n') {
                 self->script_p++;

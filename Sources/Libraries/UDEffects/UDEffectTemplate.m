@@ -1,16 +1,86 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * UDEffectTemplate.m — CFxScheduler::ParseEffect and CPrimitiveTemplate's
- * Parse… functions (Raven's single player code/cgame/FxTemplate.cpp,
- * multiplayer's codemp/client/FxTemplate.cpp), where they differ as the
- * dialect says. What theFxHelper.Print prints is a problem at the key it
- * is of; a value a Parse… function turns down (it returns false, and the
- * game keeps the default) is a problem too, though the game prints nothing.
+ * UDEffectTemplate.m — an effect read as one game reads it
+ * (docs/specs/jka/effects.md, section d): its repeat delay, its
+ * primitives' values, flags, media and effects, and the problems of the
+ * reading at their places (section g's wordings).
  */
 
 #import "UDEffectTemplate.h"
+#import "UDEffectData.h"
+#include <stdlib.h>
 
-#define FX_MAX_EFFECT_COMPONENTS 24
+@class UDPrimitiveTemplate;
+
+/// What a primitive's reading asks of the effect being read.
+@interface UDEffectTemplate ()
+- (void)print:(NSString *)message at:(nullable UDConfigToken *)token;
+- (void)ignored:(UDGPValue *)pair because:(NSString *)why;
+/// Whether the game finds the effect @a name (a value of @a pair, at
+/// @a token); the problems where it does not.
+- (BOOL)findsEffectNamed:(NSString *)name of:(UDGPValue *)pair at:(UDConfigToken *)token;
+@end
+
+/// The bytes the reading takes for blanks.
+static NSCharacterSet *UDBlanks(void) {
+    static NSCharacterSet *blanks;
+    if (blanks == nil) blanks = [NSCharacterSet characterSetWithRange:NSMakeRange(1, 0x20)];
+    return blanks;
+}
+
+/// Up to @a max numbers at the start of @a text, each as C's %f reads one,
+/// blanks between them; how many were read.
+static int UDScanNumbers(NSString *text, float *numbers, int max) {
+    const char *at = [text cStringUsingEncoding:NSISOLatin1StringEncoding] ?: "";
+    int count = 0;
+    while (count < max) {
+        char *end = NULL;
+        float number = strtof(at, &end);
+        if (end == at) break;
+        numbers[count++] = number;
+        at = end;
+    }
+    return count;
+}
+
+/// @a text as a whole number: blanks, a sign, digits; 0 when none.
+static int UDWholeNumber(NSString *_Nullable text) {
+    long number = strtol([text cStringUsingEncoding:NSISOLatin1StringEncoding] ?: "", NULL, 10);
+    return (int)MAX(MIN(number, (long)INT_MAX), (long)INT_MIN);
+}
+
+/// The blank-separated words of @a token, each with its place in the text.
+static NSArray<UDConfigToken *> *UDWordsOf(UDConfigToken *token) {
+    NSMutableArray<UDConfigToken *> *words = [NSMutableArray array];
+    NSString *text = token.text;
+    // a quoted token's text starts after its quote
+    NSUInteger base = token.range.location + (token.range.length > text.length ? 1 : 0);
+    NSUInteger i = 0, length = text.length;
+    while (i < length) {
+        while (i < length && [text characterAtIndex:i] <= 0x20) i++;
+        NSUInteger start = i;
+        while (i < length && [text characterAtIndex:i] > 0x20) i++;
+        if (i > start) {
+            [words addObject:[[UDConfigToken alloc] initWithText:[text substringWithRange:NSMakeRange(start, i - start)]
+                                                           range:NSMakeRange(base + start, i - start)]];
+        }
+    }
+    return words;
+}
+
+@interface UDPrimitiveTemplate ()
+- (instancetype)initWithGroup:(UDGPGroup *)group type:(UDEffectPrimitiveType)type dialect:(UDEffectDialect *)dialect;
+/// Its group read as @a effect's game reads it, the problems to @a effect.
+- (void)readFor:(UDEffectTemplate *)effect;
+@end
+
+@interface UDEffectTemplate ()
+/// Every primitive read, by its group (those past the 24th too).
+@property (nonatomic, strong) NSMapTable<UDGPGroup *, UDPrimitiveTemplate *> *primitivesByGroup;
+/// The effect files found in this reading.
+@property (nonatomic, strong) NSMutableSet<NSString *> *foundPaths;
+@end
+
 
 static UDFxRange UDRange(float min, float max) {
     return (UDFxRange){ min, max };
@@ -65,34 +135,364 @@ static UDFxRange UDRange(float min, float max) {
 @synthesize lengthStart = _lengthStart, lengthEnd = _lengthEnd, lengthParm = _lengthParm;
 @synthesize elasticity = _elasticity, materialImpact = _materialImpact;
 
-/// CPrimitiveTemplate(): the defaults.
-- (instancetype)initWithDialect:(UDEffectDialect *)dialect {
+/// A primitive of @a type with the game's defaults (section d).
+- (instancetype)initWithGroup:(UDGPGroup *)group type:(UDEffectPrimitiveType)type dialect:(UDEffectDialect *)dialect {
     if (!(self = [super init])) return nil;
+    _group = group;
+    _type = type;
     _name = @"";
+    _life = UDRange(UDFxDefaultLife, UDFxDefaultLife);
+    _spawnCount = UDRange(UDFxDefaultSpawnCount, UDFxDefaultSpawnCount);
+    _spawnDelay = UDRange(UDFxDefaultSpawnDelay, UDFxDefaultSpawnDelay);
+    _radius = UDRange(UDFxDefaultRadius, UDFxDefaultRadius);
+    _height = UDRange(UDFxDefaultHeight, UDFxDefaultHeight);
+    float wind = dialect.isMultiplayer ? UDFxDefaultWindModifierMP : UDFxDefaultWindModifierSP;
+    _windModifier = UDRange(wind, wind);
+    _redStart = _greenStart = _blueStart = UDRange(UDFxDefaultRgbStart, UDFxDefaultRgbStart);
+    _redEnd = _greenEnd = _blueEnd = UDRange(UDFxDefaultRgbEnd, UDFxDefaultRgbEnd);
+    _alphaStart = UDRange(UDFxDefaultAlphaStart, UDFxDefaultAlphaStart);
+    _alphaEnd = UDRange(UDFxDefaultAlphaEnd, UDFxDefaultAlphaEnd);
+    _sizeStart = UDRange(UDFxDefaultSizeStart, UDFxDefaultSizeStart);
+    _sizeEnd = UDRange(UDFxDefaultSizeEnd, UDFxDefaultSizeEnd);
+    _size2Start = UDRange(UDFxDefaultSize2Start, UDFxDefaultSize2Start);
+    _size2End = UDRange(UDFxDefaultSize2End, UDFxDefaultSize2End);
+    _lengthStart = UDRange(UDFxDefaultLengthStart, UDFxDefaultLengthStart);
+    _lengthEnd = UDRange(UDFxDefaultLengthEnd, UDFxDefaultLengthEnd);
+    _rgbParm = _alphaParm = _sizeParm = _size2Parm = _lengthParm = UDRange(UDFxDefaultParms, UDFxDefaultParms);
+    _variance = UDRange(UDFxDefaultVariance, UDFxDefaultVariance);
+    _density = UDRange(UDFxDefaultDensity, UDFxDefaultDensity);
     _elasticity = UDRange(dialect.defaultElasticity, dialect.defaultElasticity);
-    _life = UDRange(50, 50);
-    _spawnCount = UDRange(1, 1);
-    _radius = UDRange(10, 10);
-    _height = UDRange(10, 10);
-    if (dialect.isMultiplayer) _windModifier = UDRange(1, 1);
-    _redStart = _greenStart = _blueStart = UDRange(1, 1);
-    _redEnd = _greenEnd = _blueEnd = UDRange(1, 1);
-    _alphaStart = _alphaEnd = UDRange(1, 1);
-    _sizeStart = _sizeEnd = UDRange(1, 1);
-    _size2Start = _size2End = UDRange(1, 1);
-    _lengthStart = _lengthEnd = UDRange(1, 1);
-    _variance = UDRange(1, 1);
-    _density = UDRange(10, 10);
+    // everything else (origins, motion, angles, rotation, the box, flags) is 0
     _mutableShaders = [NSMutableArray array];
-    _mutableMedia = [NSMutableArray array];
     _mutableModels = [NSMutableArray array];
     _mutableSounds = [NSMutableArray array];
+    _mutableMedia = [NSMutableArray array];
     _mutableImpactFx = [NSMutableArray array];
     _mutableDeathFx = [NSMutableArray array];
     _mutableEmitterFx = [NSMutableArray array];
     _mutablePlayFx = [NSMutableArray array];
     return self;
 }
+
+/// Where a key read as a range goes.
+- (nullable UDFxRange *)rangeOfField:(UDEffectField)field {
+    switch (field) {
+        case UDEffectFieldSpawnCount: return &_spawnCount;
+        case UDEffectFieldLife: return &_life;
+        case UDEffectFieldSpawnDelay: return &_spawnDelay;
+        case UDEffectFieldElasticity: return &_elasticity;
+        case UDEffectFieldGravity: return &_gravity;
+        case UDEffectFieldDensity: return &_density;
+        case UDEffectFieldVariance: return &_variance;
+        case UDEffectFieldRadius: return &_radius;
+        case UDEffectFieldHeight: return &_height;
+        case UDEffectFieldWindModifier: return &_windModifier;
+        case UDEffectFieldRotation: return &_rotation;
+        case UDEffectFieldRotationDelta: return &_rotationDelta;
+        default: return NULL;
+    }
+}
+
+/// Where a key read as a vector goes: its x, y, z (pitch, yaw, roll).
+- (BOOL)axes:(UDFxRange *_Nonnull *_Nonnull)axes ofField:(UDEffectField)field {
+    switch (field) {
+        case UDEffectFieldOrigin1: axes[0] = &_origin1X; axes[1] = &_origin1Y; axes[2] = &_origin1Z; return YES;
+        case UDEffectFieldOrigin2: axes[0] = &_origin2X; axes[1] = &_origin2Y; axes[2] = &_origin2Z; return YES;
+        case UDEffectFieldVel: axes[0] = &_velX; axes[1] = &_velY; axes[2] = &_velZ; return YES;
+        case UDEffectFieldAccel: axes[0] = &_accelX; axes[1] = &_accelY; axes[2] = &_accelZ; return YES;
+        case UDEffectFieldAngle: axes[0] = &_angle1; axes[1] = &_angle2; axes[2] = &_angle3; return YES;
+        case UDEffectFieldAngleDelta: axes[0] = &_angle1Delta; axes[1] = &_angle2Delta; axes[2] = &_angle3Delta; return YES;
+        default: return NO;
+    }
+}
+
+/// Where a value group's start, end and parm go (@a group its canonical name).
+- (BOOL)start:(UDFxRange *_Nonnull *_Nonnull)start end:(UDFxRange *_Nonnull *_Nonnull)end parm:(UDFxRange *_Nonnull *_Nonnull)parm
+      ofGroup:(NSString *)group {
+    if ([group isEqualToString:@"rgb"]) {
+        start[0] = &_redStart; start[1] = &_greenStart; start[2] = &_blueStart;
+        end[0] = &_redEnd; end[1] = &_greenEnd; end[2] = &_blueEnd;
+        *parm = &_rgbParm;
+    } else if ([group isEqualToString:@"alpha"]) {
+        *start = &_alphaStart; *end = &_alphaEnd; *parm = &_alphaParm;
+    } else if ([group isEqualToString:@"size"]) {
+        *start = &_sizeStart; *end = &_sizeEnd; *parm = &_sizeParm;
+    } else if ([group isEqualToString:@"size2"]) {
+        *start = &_size2Start; *end = &_size2End; *parm = &_size2Parm;
+    } else if ([group isEqualToString:@"length"]) {
+        *start = &_lengthStart; *end = &_lengthEnd; *parm = &_lengthParm;
+    } else {
+        return NO;
+    }
+    return YES;
+}
+
+/// The list of names a media or effects key appends to.
+- (nullable NSMutableArray<NSString *> *)namesOfField:(UDEffectField)field {
+    switch (field) {
+        case UDEffectFieldShaders: return _mutableShaders;
+        case UDEffectFieldModels: return _mutableModels;
+        case UDEffectFieldSounds: return _mutableSounds;
+        case UDEffectFieldImpactFx: return _mutableImpactFx;
+        case UDEffectFieldDeathFx: return _mutableDeathFx;
+        case UDEffectFieldEmitterFx: return _mutableEmitterFx;
+        case UDEffectFieldPlayFx: return _mutablePlayFx;
+        default: return nil;
+    }
+}
+
+// MARK: Reading
+
+/// Its group's pairs and value groups read as @a effect's game reads them.
+- (void)readFor:(UDEffectTemplate *)effect {
+    for (UDGPValue *pair in _group.pairs) [self readPair:pair for:effect];
+    for (UDGPGroup *group in _group.subGroups) [self readValueGroup:group for:effect];
+}
+
+/// @a pair's top value as a range: NO, and the problem, when none is read.
+- (BOOL)readRange:(UDFxRange *)range of:(UDGPValue *)pair for:(UDEffectTemplate *)effect {
+    NSString *value = pair.topValue;
+    if (value == nil) {
+        [effect print:[NSString stringWithFormat:@"%@ has no value, so the game keeps what it had", pair.name.text] at:pair.name];
+        return NO;
+    }
+    if ([value stringByTrimmingCharactersInSet:UDBlanks()].length == 0) {
+        *range = UDRange(0, 0);
+        [effect print:[NSString stringWithFormat:@"%@ has an empty value: the game reads whatever its memory held (taken here as 0)",
+                       pair.name.text] at:pair.name];
+        return NO;
+    }
+    float numbers[2];
+    int count = UDScanNumbers(value, numbers, 2);
+    if (count == 0) {
+        [effect ignored:pair because:@"is not a number"];
+        return NO;
+    }
+    *range = count == 1 ? UDRange(numbers[0], numbers[0]) : UDRange(numbers[0], numbers[1]);
+    return YES;
+}
+
+/// @a pair's three or six numbers: each axis's min = max, or the mins then
+/// the maxes. NO, and the problem, otherwise.
+- (BOOL)readVector:(UDFxRange *_Nonnull *_Nonnull)axes of:(UDGPValue *)pair for:(UDEffectTemplate *)effect {
+    NSString *value = pair.topValue;
+    if (value == nil) {
+        [effect print:[NSString stringWithFormat:@"%@ has no value, so the game keeps what it had", pair.name.text] at:pair.name];
+        return NO;
+    }
+    float numbers[6];
+    int count = UDScanNumbers(value, numbers, 6);
+    if (count != 3 && count != 6) {
+        [effect ignored:pair because:@"must be three numbers or six"];
+        return NO;
+    }
+    for (int i = 0; i < 3; i++) *axes[i] = count == 3 ? UDRange(numbers[i], numbers[i]) : UDRange(numbers[i], numbers[i + 3]);
+    return YES;
+}
+
+/// A box's corner: three numbers, or the last three of six.
+- (BOOL)readCorner:(float *)corner of:(UDGPValue *)pair for:(UDEffectTemplate *)effect {
+    UDFxRange x, y, z;
+    UDFxRange *axes[3] = { &x, &y, &z };
+    if (![self readVector:axes of:pair for:effect]) return NO;
+    corner[0] = x.max;
+    corner[1] = y.max;
+    corner[2] = z.max;
+    return YES;
+}
+
+/// The names a media or effects key gives: a list's lines, or its one value.
+static NSArray<UDConfigToken *> *UDNamesOf(UDGPValue *pair) {
+    if (pair.isWrittenAsList) return pair.values;
+    UDConfigToken *value = pair.values.firstObject;
+    return value.text.length > 0 ? @[ value ] : @[];
+}
+
+/// Flag words of @a pair ORed into @a bits: at most @a max, each the
+/// dialect's (@a words) or the other game's (@a others).
+- (void)readFlags:(UDGPValue *)pair into:(uint32_t *)bits words:(NSArray<UDEffectWord *> *)words
+           others:(NSArray<UDEffectWord *> *)others for:(UDEffectTemplate *)effect {
+    if (pair.topValue == nil) return;
+    NSArray<UDConfigToken *> *flagWords = UDWordsOf(pair.values[0]);
+    NSUInteger max = (NSUInteger)UDFxLimitMaxFlags;
+    NSString *other = effect.dialect.isMultiplayer ? @"single player" : @"multiplayer";
+    for (NSUInteger i = 0; i < flagWords.count; i++) {
+        UDConfigToken *flagWord = flagWords[i];
+        if (i == max) {
+            [effect print:[NSString stringWithFormat:@"%@: only its first %lu flags are read", pair.name.text, (unsigned long)max]
+                       at:flagWord];
+            break;
+        }
+        UDEffectWord *word = [UDEffectDialect word:flagWord.text in:words];
+        if (word != nil) {
+            *bits |= word.value;
+        } else if ([UDEffectDialect word:flagWord.text in:others] != nil) {
+            [effect print:[NSString stringWithFormat:@"%@: only %@ knows '%@'", pair.name.text, other, flagWord.text] at:flagWord];
+        } else {
+            [effect print:[NSString stringWithFormat:@"%@: '%@' is not one of its flags", pair.name.text, flagWord.text] at:flagWord];
+        }
+    }
+}
+
+/// A value group's flags: the bits the game takes of them, shifted by @a shift.
+- (void)readGroupFlags:(UDGPValue *)pair shift:(uint32_t)shift for:(UDEffectTemplate *)effect {
+    if (pair.topValue == nil) return;
+    NSArray<UDConfigToken *> *flagWords = UDWordsOf(pair.values[0]);
+    NSUInteger max = (NSUInteger)UDFxLimitMaxGroupFlags, read = MIN(flagWords.count, max);
+    uint32_t bits = 0;
+    BOOL unknown = NO;
+    for (NSUInteger i = 0; i < flagWords.count; i++) {
+        UDConfigToken *flagWord = flagWords[i];
+        if (i == max) {
+            [effect print:[NSString stringWithFormat:@"%@: only its first %lu flags are read", pair.name.text, (unsigned long)max]
+                       at:flagWord];
+            break;
+        }
+        UDEffectWord *word = [UDEffectDialect word:flagWord.text in:effect.dialect.groupFlags];
+        if (word != nil) {
+            bits |= word.value;
+        } else {
+            unknown = YES;
+            [effect print:[NSString stringWithFormat:@"%@: '%@' is not one of its flags", pair.name.text, flagWord.text] at:flagWord];
+        }
+    }
+    // single player drops them all for one unknown; multiplayer only when it read four
+    BOOL dropped = unknown && (!effect.dialect.isMultiplayer || read >= max);
+    if (dropped) {
+        [effect print:[NSString stringWithFormat:@"%@: an unknown flag makes the game drop all of this group's flags", pair.name.text]
+                   at:pair.name];
+        return;
+    }
+    _flags |= bits << shift;
+}
+
+- (void)readPair:(UDGPValue *)pair for:(UDEffectTemplate *)effect {
+    UDEffectDialect *dialect = effect.dialect;
+    UDEffectWord *key = [UDEffectDialect word:pair.name.text in:dialect.primitiveKeys];
+    if (key == nil) {
+        [effect print:[NSString stringWithFormat:@"unknown primitive key '%@'", pair.name.text] at:pair.name];
+        return;
+    }
+    switch (key.read) {
+        case UDEffectReadRange:
+        case UDEffectReadWind: {
+            UDFxRange *range = [self rangeOfField:key.field];
+            if (range) [self readRange:range of:pair for:effect];
+            break;
+        }
+        case UDEffectReadElasticity:
+            if ([self readRange:&_elasticity of:pair for:effect] && dialect.elasticityAppliesPhysics) _flags |= UDFxApplyPhysics;
+            break;
+        case UDEffectReadVector: {
+            UDFxRange *axes[3];
+            if ([self axes:axes ofField:key.field]) [self readVector:axes of:pair for:effect];
+            break;
+        }
+        case UDEffectReadBox: {
+            float corner[3];
+            if ([self readCorner:corner of:pair for:effect]) {
+                if (key.field == UDEffectFieldMin) { _minX = corner[0]; _minY = corner[1]; _minZ = corner[2]; }
+                else { _maxX = corner[0]; _maxY = corner[1]; _maxZ = corner[2]; }
+                _flags |= UDFxUseBBox | UDFxApplyPhysics;
+            }
+            break;
+        }
+        case UDEffectReadCullRange:
+            if (dialect.readsCullRange && pair.topValue != nil) {
+                int distance = UDWholeNumber(pair.topValue);
+                _cullRange = (int)MIN((long long)distance * distance, (long long)INT_MAX);
+            }
+            break;
+        case UDEffectReadFlags: {
+            BOOL spawn = key.field == UDEffectFieldSpawnFlags;
+            [self readFlags:pair into:spawn ? &_spawnFlags : &_flags words:spawn ? dialect.spawnFlags : dialect.flags
+                     others:spawn ? dialect.otherDialect.spawnFlags : dialect.otherDialect.flags for:effect];
+            break;
+        }
+        case UDEffectReadMedia: {
+            NSArray<UDConfigToken *> *names = UDNamesOf(pair);
+            if (names.count == 0) {
+                [effect print:[NSString stringWithFormat:@"%@ lists nothing", pair.name.text] at:pair.name];
+                break;
+            }
+            for (UDConfigToken *name in names) {
+                [[self namesOfField:key.field] addObject:name.text];
+                [_mutableMedia addObject:name.text];
+            }
+            if (key.field == UDEffectFieldModels) _flags |= UDFxAttachedModel;
+            break;
+        }
+        case UDEffectReadEffects: {
+            NSArray<UDConfigToken *> *names = UDNamesOf(pair);
+            if (names.count == 0) {
+                [effect print:[NSString stringWithFormat:@"%@ lists nothing", pair.name.text] at:pair.name];
+                break;
+            }
+            BOOL all = YES;
+            for (UDConfigToken *name in names) {
+                if (![effect findsEffectNamed:name.text of:pair at:name]) {
+                    all = NO;
+                    break;
+                }
+                [[self namesOfField:key.field] addObject:name.text];
+            }
+            if (!all) break;
+            if (key.field == UDEffectFieldImpactFx) _flags |= UDFxImpactRunsFx | UDFxApplyPhysics;
+            else if (key.field == UDEffectFieldDeathFx) _flags |= UDFxDeathRunsFx;
+            else if (key.field == UDEffectFieldEmitterFx) _flags |= UDFxEmitFx;
+            break;
+        }
+        case UDEffectReadMaterialImpact: {
+            UDEffectWord *impact = pair.topValue ? [UDEffectDialect word:pair.topValue in:dialect.materialImpacts] : nil;
+            _materialImpact = impact ? (int)impact.value : 0;
+            if (impact == nil) {
+                [effect print:[NSString stringWithFormat:@"materialImpact: '%@' is not a material impact (only shellsound)",
+                               pair.topValue ?: @""] at:pair.values.firstObject ?: pair.name];
+            }
+            break;
+        }
+        case UDEffectReadName:
+            _name = pair.topValue ?: @"";
+            break;
+        default:
+            break;
+    }
+}
+
+- (void)readValueGroup:(UDGPGroup *)group for:(UDEffectTemplate *)effect {
+    UDEffectDialect *dialect = effect.dialect;
+    UDEffectWord *word = group.name.text ? [UDEffectDialect word:group.name.text in:dialect.primitiveGroups] : nil;
+    UDFxRange *start[3] = { NULL, NULL, NULL }, *end[3] = { NULL, NULL, NULL }, *parm = NULL;
+    if (word == nil || ![self start:start end:end parm:&parm ofGroup:word.canonicalName]) {
+        [effect print:[NSString stringWithFormat:@"unknown value group '%@' in a primitive", group.name.text] at:group.name];
+        return;
+    }
+    BOOL rgb = [word.canonicalName isEqualToString:@"rgb"];
+    for (UDGPValue *pair in group.pairs) {
+        UDEffectWord *key = [UDEffectDialect word:pair.name.text in:dialect.groupKeys];
+        if (key == nil) {
+            [effect print:[NSString stringWithFormat:@"unknown key '%@' in a %@ group", pair.name.text, word.canonicalName] at:pair.name];
+            continue;
+        }
+        switch (key.read) {
+            case UDEffectReadRgbOrRange: {
+                UDFxRange **into = [key.canonicalName isEqualToString:@"start"] ? start : end;
+                if (rgb) [self readVector:into of:pair for:effect];
+                else [self readRange:into[0] of:pair for:effect];
+                break;
+            }
+            case UDEffectReadRange:
+                [self readRange:parm of:pair for:effect];
+                break;
+            case UDEffectReadGroupFlags:
+                [self readGroupFlags:pair shift:word.value for:effect];
+                break;
+            default:
+                break;
+        }
+    }
+}
+
 
 - (NSArray<NSString *> *)shaders { return _mutableShaders; }
 - (NSArray<NSString *> *)media { return _mutableMedia; }
@@ -123,11 +523,6 @@ static UDFxRange UDRange(float min, float max) {
 @property (nonatomic, strong, nullable) id<UDEffectFiles> files;
 @end
 
-/// The value's text as the game's C string.
-static const char *UDC(NSString *text) {
-    return [text cStringUsingEncoding:NSISOLatin1StringEncoding] ?: "";
-}
-
 @implementation UDEffectTemplate
 
 - (NSArray<UDPrimitiveTemplate *> *)primitives {
@@ -155,11 +550,11 @@ static const char *UDC(NSString *text) {
     [_printing ?: _effectProblems addObject:[[UDConfigProblem alloc] initWithMessage:message location:token.range.location error:NO]];
 }
 
-/// A value a Parse… function turned down: the game prints nothing, and keeps
-/// what it had.
+/// A value the game turns down, keeping what it had: at its first value.
 - (void)ignored:(UDGPValue *)pair because:(NSString *)why {
     UDConfigToken *at = pair.values.firstObject ?: pair.name;
-    [self print:[NSString stringWithFormat:@"%@: %@; the game ignores it.", pair.name.text, why] at:at];
+    [self print:[NSString stringWithFormat:@"%@: '%@' %@, so the game keeps what it had", pair.name.text, pair.topValue ?: @"", why]
+             at:at];
 }
 
 + (instancetype)templateOfTopLevel:(UDGPGroup *)top dialect:(UDEffectDialect *)dialect files:(id<UDEffectFiles>)files {
@@ -170,12 +565,12 @@ static const char *UDC(NSString *text) {
     effect.effectProblems = [NSMutableArray array];
     effect.groupProblems = [NSMapTable strongToStrongObjectsMapTable];
     effect.topLevel = top;
-    [effect parseEffect:top changedGroups:nil];
+    [effect readEffect:top changedGroups:nil];
     return effect;
 }
 
 - (void)updateWithChangedGroups:(NSArray<UDGPGroup *> *)changed {
-    [self parseEffect:_topLevel changedGroups:changed];
+    [self readEffect:_topLevel changedGroups:changed];
 }
 
 - (void)followEdit:(UDTextEdit *)edit {
@@ -185,371 +580,65 @@ static const char *UDC(NSString *text) {
     }
 }
 
-/// CFxScheduler::ParseEffect. With @a changed (an edit's groups), the
-/// primitives of the other groups are kept as they were read, with what was
-/// printed of them; nil, all read.
-- (void)parseEffect:(UDGPGroup *)base changedGroups:(nullable NSArray<UDGPGroup *> *)changed {
-    _repeatDelay = 0;
-    UDGPValue *pair = base.pairs.firstObject;
-    if (pair) {
-        if ([pair.name.text caseInsensitiveCompare:@"repeatDelay"] == NSOrderedSame) {
-            _repeatDelay = atoi(UDC(pair.topValue ?: @""));
-        }
-        // else unknown
+- (BOOL)findsEffectNamed:(NSString *)name of:(UDGPValue *)pair at:(UDConfigToken *)token {
+    NSString *path = [_dialect pathOfEffectNamed:name];
+    if (_files == nil || [_foundPaths containsObject:path]) return YES;
+    long length = [_files lengthOfEffectFileAtPath:path];
+    NSUInteger max = _dialect.maxFileLength;
+    if (length < 0) {
+        [self print:[NSString stringWithFormat:_dialect.loadFailedFormat, path] at:token];
+    } else if (length == 0) {
+        [self print:[NSString stringWithFormat:@"the effect file %@ is empty", path] at:token];
+    } else if (max > 0 && (NSUInteger)length >= max) {
+        [self print:[NSString stringWithFormat:@"multiplayer cannot load %@: an effect file must be under %lu bytes", path,
+                     (unsigned long)max] at:token];
+    } else {
+        [_foundPaths addObject:path];
+        return YES;
     }
+    NSString *key = pair.name.text;
+    BOOL plays = [[UDEffectDialect word:key in:_dialect.primitiveKeys].canonicalName isEqualToString:@"playfx"];
+    [self print:[NSString stringWithFormat:plays ? @"%@ stops at this missing effect: the effects after it are not read"
+                 : @"%@ stops at this missing effect: the effects after it are not read and its flags are not set", key]
+             at:token];
+    return NO;
+}
 
-    NSArray<UDPrimitiveTemplate *> *before = [_mutablePrimitives copy];
-    NSMapTable *problemsBefore = _groupProblems;
-    [_mutablePrimitives removeAllObjects];
+/// The effect read from @a top: its repeat delay, its primitives (those of
+/// groups not in @a changed kept as they were; all read when it is nil).
+- (void)readEffect:(UDGPGroup *)top changedGroups:(nullable NSArray<UDGPGroup *> *)changed {
+    UDGPValue *first = top.pairs.firstObject;
+    _repeatDelay = first && [first.name.text caseInsensitiveCompare:@"repeatDelay"] == NSOrderedSame ? UDWholeNumber(first.topValue) : 0;
     [_effectProblems removeAllObjects];
+    _foundPaths = [NSMutableSet set];
+    NSMapTable<UDGPGroup *, UDPrimitiveTemplate *> *oldPrimitives = _primitivesByGroup;
+    NSMapTable<UDGPGroup *, NSMutableArray<UDConfigProblem *> *> *oldProblems = _groupProblems;
+    _primitivesByGroup = [NSMapTable strongToStrongObjectsMapTable];
     _groupProblems = [NSMapTable strongToStrongObjectsMapTable];
-    for (UDGPGroup *primitiveGroup in base.subGroups) {
-        UDEffectWord *type = [UDEffectDialect word:primitiveGroup.name.text in:_dialect.primitiveTypes];
-        if (!type) continue;
-        UDPrimitiveTemplate *prim = nil;
-        BOOL edited = changed == nil || [changed indexOfObjectIdenticalTo:primitiveGroup] != NSNotFound;
-        if (!edited) {
-            for (UDPrimitiveTemplate *old in before) {
-                if (old.group == primitiveGroup) prim = old;
-            }
-        }
-        if (prim != nil && [problemsBefore objectForKey:primitiveGroup] != nil) {
-            [_groupProblems setObject:[problemsBefore objectForKey:primitiveGroup] forKey:primitiveGroup];
-        } else {
-            prim = [[UDPrimitiveTemplate alloc] initWithDialect:_dialect];
-            prim->_type = (UDEffectPrimitiveType)type.value;
-            prim.group = primitiveGroup;
-            _printing = [NSMutableArray array];
-            [_groupProblems setObject:_printing forKey:primitiveGroup];
-            [self parsePrimitive:prim];
+    [_mutablePrimitives removeAllObjects];
+    for (UDGPGroup *group in top.subGroups) {
+        UDEffectWord *type = group.name.text ? [UDEffectDialect word:group.name.text in:_dialect.primitiveTypes] : nil;
+        if (type == nil) continue;
+        UDPrimitiveTemplate *primitive = changed ? [oldPrimitives objectForKey:group] : nil;
+        NSMutableArray<UDConfigProblem *> *problems = [oldProblems objectForKey:group];
+        if (primitive == nil || problems == nil || primitive.type != (UDEffectPrimitiveType)type.value
+            || [changed indexOfObjectIdenticalTo:group] != NSNotFound) {
+            problems = [NSMutableArray array];
+            primitive = [[UDPrimitiveTemplate alloc] initWithGroup:group type:(UDEffectPrimitiveType)type.value dialect:_dialect];
+            _printing = problems;
+            [primitive readFor:self];
             _printing = nil;
         }
-        // AddPrimitiveToEffect
-        if (_mutablePrimitives.count >= FX_MAX_EFFECT_COMPONENTS) {
-            [self print:@"FxScheduler:  Error--too many primitives in an effect" at:primitiveGroup.name];
+        [_primitivesByGroup setObject:primitive forKey:group];
+        [_groupProblems setObject:problems forKey:group];
+        if (_mutablePrimitives.count < (NSUInteger)UDFxLimitMaxPrimitives) {
+            [_mutablePrimitives addObject:primitive];
         } else {
-            [_mutablePrimitives addObject:prim];
+            [self print:[NSString stringWithFormat:@"only the first %d primitives are made; this one is left out", UDFxLimitMaxPrimitives]
+                     at:group.name];
         }
     }
 }
 
-// ---------------------------------------------------------------------------
-// MARK: - Values
-// ---------------------------------------------------------------------------
-
-/// ParseFloat: one or two numbers; one is both.
-- (BOOL)parseFloat:(UDGPValue *)pair min:(float *)min max:(float *)max {
-    NSString *val = pair.topValue;
-    if (!val) {
-        [self ignored:pair because:@"it has no value"];
-        return NO;
-    }
-    *min = *max = 0;
-    int v = sscanf(UDC(val), "%f %f", min, max);
-    if (v == 0) {   // nothing was there, failure
-        [self ignored:pair because:[NSString stringWithFormat:@"\"%@\" is no number", val]];
-        return NO;
-    } else if (v == 1) {
-        *max = *min;
-    } else if (v == EOF) {
-        // sscanf found nothing at all: the game takes whatever was in its variables
-        [self print:[NSString stringWithFormat:@"%@: no value; the game takes whatever its variables held.", pair.name.text] at:pair.name];
-    }
-    return YES;
-}
-
-/// ParseVector: three numbers, or six (a min and a max).
-- (BOOL)parseVector:(UDGPValue *)pair min:(float *)min max:(float *)max {
-    NSString *val = pair.topValue;
-    if (!val) {
-        [self ignored:pair because:@"it has no value"];
-        return NO;
-    }
-    int v = sscanf(UDC(val), "%f %f %f   %f %f %f", &min[0], &min[1], &min[2], &max[0], &max[1], &max[2]);
-    if (v < 3 || v == 4 || v == 5) {    // not a complete value
-        [self ignored:pair because:[NSString stringWithFormat:@"\"%@\" is not three numbers or six", val]];
-        return NO;
-    } else if (v == 3) {
-        max[0] = min[0]; max[1] = min[1]; max[2] = min[2];
-    }
-    return YES;
-}
-
-- (BOOL)parseRange:(UDGPValue *)pair into:(UDFxRange *)range {
-    float min, max;
-    if (![self parseFloat:pair min:&min max:&max]) return NO;
-    *range = UDRange(min, max);
-    return YES;
-}
-
-- (BOOL)parseVector:(UDGPValue *)pair x:(UDFxRange *)x y:(UDFxRange *)y z:(UDFxRange *)z {
-    float min[3] = { 0, 0, 0 }, max[3] = { 0, 0, 0 };
-    if (![self parseVector:pair min:min max:max]) return NO;
-    *x = UDRange(min[0], max[0]);
-    *y = UDRange(min[1], max[1]);
-    *z = UDRange(min[2], max[2]);
-    return YES;
-}
-
-/// The words of a flags value, as sscanf's "%s %s …" takes them (at most @a most).
-static NSArray<NSString *> *UDFlagWords(NSString *val, NSUInteger most) {
-    NSMutableArray *words = [NSMutableArray array];
-    for (NSString *word in [val componentsSeparatedByCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]) {
-        if (word.length == 0) continue;
-        if (words.count == most) break;
-        [words addObject:word];
-    }
-    return words;
-}
-
-/// ParseFlags, ParseSpawnFlags, ParseGroupFlags: the flags' bits; a word it
-/// does not know makes it fail (the others are kept, but for a group's).
-- (BOOL)parseFlags:(UDGPValue *)pair words:(NSArray<UDEffectWord *> *)known most:(NSUInteger)most bits:(uint32_t *)bits {
-    NSString *val = pair.topValue;
-    if (!val) {
-        [self ignored:pair because:@"it has no value"];
-        return NO;
-    }
-    BOOL ok = YES;
-    for (NSString *word in UDFlagWords(val, most)) {
-        UDEffectWord *flag = [UDEffectDialect word:word in:known];
-        if (flag) {
-            *bits |= flag.value;
-        } else {
-            ok = NO;
-            NSRange at = [val rangeOfString:word];
-            UDConfigToken *token = pair.values.firstObject;
-            // one the other game knows is that game's; one neither knows, no flag
-            UDEffectDialect *other = _dialect.isMultiplayer ? [UDEffectDialect singlePlayer] : [UDEffectDialect multiplayer];
-            NSArray<UDEffectWord *> *others = known == _dialect.flags ? other.flags
-                : known == _dialect.spawnFlags ? other.spawnFlags : other.groupFlags;
-            NSString *message = [UDEffectDialect word:word in:others]
-                ? [NSString stringWithFormat:@"%@: %@ is %@'s only.", pair.name.text, word, other.displayName.lowercaseString]
-                : [NSString stringWithFormat:@"%@: %@ is no flag.", pair.name.text, word];
-            [_printing ?: _effectProblems addObject:[[UDConfigProblem alloc] initWithMessage:message
-                location:token.range.location + (at.location == NSNotFound ? 0 : at.location) error:NO]];
-        }
-    }
-    NSArray *all = UDFlagWords(val, NSUIntegerMax);
-    if (all.count > most) {
-        [self print:[NSString stringWithFormat:@"%@: only the first %lu are read.", pair.name.text, (unsigned long)most] at:pair.values.firstObject];
-    }
-    return ok;
-}
-
-- (void)parseGroupFlags:(UDGPValue *)pair shift:(int)shift of:(UDPrimitiveTemplate *)prim {
-    uint32_t flags = 0;
-    if ([self parseFlags:pair words:_dialect.groupFlags most:4 bits:&flags]) {
-        prim->_flags |= flags << shift;
-    } else {
-        [self print:[NSString stringWithFormat:@"%@: none of its flags is taken, as one is not known.", pair.name.text] at:pair.name];
-    }
-}
-
-// ---------------------------------------------------------------------------
-// MARK: - Media and effects
-// ---------------------------------------------------------------------------
-
-/// ParseShaders, ParseSounds, ParseModels: each name of the list, or the value.
-- (BOOL)parseMedia:(UDGPValue *)pair into:(NSMutableArray *)names of:(UDPrimitiveTemplate *)prim function:(NSString *)function {
-    if (pair.isList) {
-        for (UDConfigToken *value in pair.values) [names addObject:value.text];
-        for (UDConfigToken *value in pair.values) [prim.mutableMedia addObject:value.text];
-    } else if (pair.topValue) {
-        [names addObject:pair.topValue];
-        [prim.mutableMedia addObject:pair.topValue];
-    } else {
-        [self print:[NSString stringWithFormat:@"CPrimitiveTemplate::%@ called with an empty list!", function] at:pair.name];
-        return NO;
-    }
-    return YES;
-}
-
-/// RegisterEffect, as far as finding the file: 0 when the game does not.
-- (BOOL)registerEffect:(NSString *)name at:(UDConfigToken *)token {
-    if (!_files) return YES;
-    NSString *path = [_dialect pathOfEffectNamed:name];
-    long len = [_files lengthOfEffectFileAtPath:path];
-    if (len < 0) {
-        [self print:[NSString stringWithFormat:_dialect.loadFailedFormat, path] at:token];
-        return NO;
-    }
-    if (len == 0) {
-        [self print:[NSString stringWithFormat:_dialect.isMultiplayer ? @"INVALID Effect file: %@" : @"RegisterEffect: INVALID file: %@", path] at:token];
-        return NO;
-    }
-    if (_dialect.maxFileLength > 0 && (unsigned long)len >= _dialect.maxFileLength) {
-        // bails out: not a particularly elegant solution, and silent
-        return NO;
-    }
-    return YES;
-}
-
-/// ParseImpactFxStrings and the others: each effect registered; the first
-/// the game does not find ends it.
-- (BOOL)parseEffects:(UDGPValue *)pair into:(NSMutableArray *)names notFound:(NSString *)notFound function:(NSString *)function {
-    NSArray<UDConfigToken *> *values = pair.isList ? pair.values : (pair.topValue ? @[ pair.values.firstObject ] : @[]);
-    if (values.count == 0) {
-        [self print:[NSString stringWithFormat:@"CPrimitiveTemplate::%@ called with an empty list!", function] at:pair.name];
-        return NO;
-    }
-    for (UDConfigToken *value in values) {
-        if (![self registerEffect:value.text at:value]) {
-            [self print:notFound at:value];
-            return NO;
-        }
-        [names addObject:value.text];
-    }
-    return YES;
-}
-
-// ---------------------------------------------------------------------------
-// MARK: - ParsePrimitive
-// ---------------------------------------------------------------------------
-
-static BOOL UDIs(NSString *key, NSString *name) {
-    return [key caseInsensitiveCompare:name] == NSOrderedSame;
-}
-
-- (void)parsePrimitive:(UDPrimitiveTemplate *)prim {
-    BOOL mp = _dialect.isMultiplayer;
-    for (UDGPValue *pair in prim.group.pairs) {
-        NSString *key = pair.name.text;
-        float min3[3] = { 0, 0, 0 }, max3[3] = { 0, 0, 0 };
-
-        if (UDIs(key, @"count")) {
-            [self parseRange:pair into:&prim->_spawnCount];
-        } else if (UDIs(key, @"shaders") || UDIs(key, @"shader")) {
-            [self parseMedia:pair into:prim.mutableShaders of:prim function:@"ParseShaders"];
-        } else if (UDIs(key, @"models") || UDIs(key, @"model")) {
-            if ([self parseMedia:pair into:prim.mutableModels of:prim function:@"ParseModels"]) prim->_flags |= UDFxAttachedModel;
-        } else if (UDIs(key, @"sounds") || UDIs(key, @"sound")) {
-            [self parseMedia:pair into:prim.mutableSounds of:prim function:@"ParseSounds"];
-        } else if (UDIs(key, @"impactfx")) {
-            if ([self parseEffects:pair into:prim.mutableImpactFx notFound:@"FxTemplate: Impact effect file not found." function:@"ParseImpactFxStrings"]) {
-                prim->_flags |= UDFxImpactRunsFx | UDFxApplyPhysics;
-            }
-        } else if (UDIs(key, @"deathfx")) {
-            if ([self parseEffects:pair into:prim.mutableDeathFx notFound:@"FxTemplate: Death effect file not found." function:@"ParseDeathFxStrings"]) {
-                prim->_flags |= UDFxDeathRunsFx;
-            }
-        } else if (UDIs(key, @"emitfx")) {
-            if ([self parseEffects:pair into:prim.mutableEmitterFx notFound:@"FxTemplate: Emitter effect file not found." function:@"ParseEmitterFxStrings"]) {
-                prim->_flags |= UDFxEmitFx;
-            }
-        } else if (UDIs(key, @"playfx")) {
-            [self parseEffects:pair into:prim.mutablePlayFx notFound:@"FxTemplate: Effect file not found." function:@"ParsePlayFxStrings"];
-        } else if (UDIs(key, @"life")) {
-            [self parseRange:pair into:&prim->_life];
-        } else if (UDIs(key, @"cullrange")) {
-            if (_dialect.readsCullRange) {
-                prim->_cullRange = atoi(UDC(pair.topValue ?: @""));
-                prim->_cullRange *= prim->_cullRange;     // Square
-            }
-        } else if (UDIs(key, @"delay")) {
-            [self parseRange:pair into:&prim->_spawnDelay];
-        } else if (UDIs(key, @"bounce") || UDIs(key, @"intensity")) {
-            if ([self parseRange:pair into:&prim->_elasticity] && _dialect.elasticityAppliesPhysics) {
-                prim->_flags |= UDFxApplyPhysics;
-            }
-        } else if (UDIs(key, @"min")) {
-            if ([self parseVector:pair min:min3 max:min3]) {
-                prim->_minX = min3[0]; prim->_minY = min3[1]; prim->_minZ = min3[2];
-                prim->_flags |= UDFxUseBBox | UDFxApplyPhysics;
-            }
-        } else if (UDIs(key, @"max")) {
-            if ([self parseVector:pair min:max3 max:max3]) {
-                prim->_maxX = max3[0]; prim->_maxY = max3[1]; prim->_maxZ = max3[2];
-                prim->_flags |= UDFxUseBBox | UDFxApplyPhysics;
-            }
-        } else if (UDIs(key, @"angle") || UDIs(key, @"angles")) {
-            [self parseVector:pair x:&prim->_angle1 y:&prim->_angle2 z:&prim->_angle3];
-        } else if (UDIs(key, @"angleDelta")) {
-            [self parseVector:pair x:&prim->_angle1Delta y:&prim->_angle2Delta z:&prim->_angle3Delta];
-        } else if (UDIs(key, @"velocity") || UDIs(key, @"vel")) {
-            [self parseVector:pair x:&prim->_velX y:&prim->_velY z:&prim->_velZ];
-        } else if (UDIs(key, @"acceleration") || UDIs(key, @"accel")) {
-            [self parseVector:pair x:&prim->_accelX y:&prim->_accelY z:&prim->_accelZ];
-        } else if (UDIs(key, @"gravity")) {
-            [self parseRange:pair into:&prim->_gravity];
-        } else if (UDIs(key, @"density")) {
-            [self parseRange:pair into:&prim->_density];
-        } else if (UDIs(key, @"variance")) {
-            [self parseRange:pair into:&prim->_variance];
-        } else if (UDIs(key, @"origin")) {
-            [self parseVector:pair x:&prim->_origin1X y:&prim->_origin1Y z:&prim->_origin1Z];
-        } else if (UDIs(key, @"origin2")) {
-            [self parseVector:pair x:&prim->_origin2X y:&prim->_origin2Y z:&prim->_origin2Z];
-        } else if (UDIs(key, @"radius")) {
-            [self parseRange:pair into:&prim->_radius];
-        } else if (UDIs(key, @"height")) {
-            [self parseRange:pair into:&prim->_height];
-        } else if (mp && UDIs(key, @"wind")) {
-            [self parseRange:pair into:&prim->_windModifier];
-        } else if (UDIs(key, @"rotation")) {
-            [self parseRange:pair into:&prim->_rotation];
-        } else if (UDIs(key, @"rotationDelta")) {
-            [self parseRange:pair into:&prim->_rotationDelta];
-        } else if (UDIs(key, @"flags") || UDIs(key, @"flag")) {
-            [self parseFlags:pair words:_dialect.flags most:7 bits:&prim->_flags];
-        } else if (UDIs(key, @"spawnFlags") || UDIs(key, @"spawnFlag")) {
-            [self parseFlags:pair words:_dialect.spawnFlags most:7 bits:&prim->_spawnFlags];
-        } else if (UDIs(key, @"name")) {
-            if (pair.topValue) prim->_name = pair.topValue;
-        } else if (mp && UDIs(key, @"materialImpact")) {
-            if (UDIs(pair.topValue ?: @"", @"shellsound")) {
-                prim->_materialImpact = 1;
-            } else {
-                prim->_materialImpact = 0;
-                [self print:@"CPrimitiveTemplate::ParseMaterialImpact -- unknown materialImpact type!" at:pair.values.firstObject ?: pair.name];
-            }
-        } else {
-            [self print:[NSString stringWithFormat:@"Unknown key parsing an effect primitive: %@", key] at:pair.name];
-        }
-    }
-
-    // Lets chomp on the groups now
-    for (UDGPGroup *subGrp in prim.group.subGroups) {
-        NSString *key = subGrp.name.text;
-        if (UDIs(key, @"rgb")) {
-            [self parseGroup:subGrp of:prim what:@"an RGB group" start:&prim->_redStart end:&prim->_redEnd parm:&prim->_rgbParm shift:UDFxRGBShift];
-        } else if (UDIs(key, @"alpha")) {
-            [self parseGroup:subGrp of:prim what:@"an Alpha group" start:&prim->_alphaStart end:&prim->_alphaEnd parm:&prim->_alphaParm shift:UDFxAlphaShift];
-        } else if (UDIs(key, @"size") || UDIs(key, @"width")) {
-            [self parseGroup:subGrp of:prim what:@"a Size group" start:&prim->_sizeStart end:&prim->_sizeEnd parm:&prim->_sizeParm shift:UDFxSizeShift];
-        } else if (UDIs(key, @"size2") || UDIs(key, @"width2")) {
-            [self parseGroup:subGrp of:prim what:@"a Size2 group" start:&prim->_size2Start end:&prim->_size2End parm:&prim->_size2Parm shift:UDFxSize2Shift];
-        } else if (UDIs(key, @"length") || UDIs(key, @"height")) {
-            [self parseGroup:subGrp of:prim what:@"a Length group" start:&prim->_lengthStart end:&prim->_lengthEnd parm:&prim->_lengthParm shift:UDFxLengthShift];
-        } else {
-            [self print:[NSString stringWithFormat:@"Unknown group key parsing a particle: %@", key] at:subGrp.name];
-        }
-    }
-}
-
-/// ParseRGB, ParseAlpha, ParseSize, ParseSize2, ParseLength. rgb's start
-/// and end are vectors (the red range's address leads its green's and blue's).
-- (void)parseGroup:(UDGPGroup *)grp of:(UDPrimitiveTemplate *)prim what:(NSString *)what
-             start:(UDFxRange *)start end:(UDFxRange *)end parm:(UDFxRange *)parm shift:(int)shift {
-    BOOL rgb = shift == UDFxRGBShift;
-    for (UDGPValue *pair in grp.pairs) {
-        NSString *key = pair.name.text;
-        if (UDIs(key, @"start") || UDIs(key, @"end")) {
-            BOOL isStart = UDIs(key, @"start");
-            if (rgb) {
-                if (isStart) [self parseVector:pair x:&prim->_redStart y:&prim->_greenStart z:&prim->_blueStart];
-                else [self parseVector:pair x:&prim->_redEnd y:&prim->_greenEnd z:&prim->_blueEnd];
-            } else {
-                [self parseRange:pair into:isStart ? start : end];
-            }
-        } else if (UDIs(key, @"parm") || UDIs(key, @"parms")) {
-            [self parseRange:pair into:parm];
-        } else if (UDIs(key, @"flags") || UDIs(key, @"flag")) {
-            [self parseGroupFlags:pair shift:shift of:prim];
-        } else {
-            [self print:[NSString stringWithFormat:@"Unknown key parsing %@: %@", what, key] at:pair.name];
-        }
-    }
-}
 
 @end

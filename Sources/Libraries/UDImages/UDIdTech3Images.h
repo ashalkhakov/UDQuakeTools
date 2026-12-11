@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * UDIdTech3Images.h — images as idTech 3's renderers load them: ioq3's
  * R_FindImageFile and R_LoadImage (renderergl1/tr_image.c), iortcw's, and
- * OpenJK's (rd-vanilla, rd-common/tr_image_load.cpp), their built-in
+ * Jedi Academy's (docs/specs/jka/renderer.md), their built-in
  * images (R_CreateBuiltinImages) and what Upload32 does to a picture's
  * size. No GL: an image is its 32-bit RGBA bytes.
  */

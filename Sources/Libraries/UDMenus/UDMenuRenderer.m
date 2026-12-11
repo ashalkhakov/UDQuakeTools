@@ -28,7 +28,7 @@
 @property (nonatomic, strong) UDShaderParser *defaultShader;
 /// registeredFont[]
 @property (nonatomic, strong) NSMutableArray<UDMenuFontInfo *> *registeredFonts;
-/// Jedi Academy's g_mapFontIndexes: a name's font
+/// Jedi Academy's fonts, by name (lower-cased): each read once.
 @property (nonatomic, strong) NSMutableDictionary<NSString *, UDMenuJAFont *> *jaFonts;
 @property (nonatomic, strong) NSMutableArray<NSString *> *mutableWarnings;
 @property (nonatomic, strong, nullable) UDTriangleList *frame;
@@ -48,7 +48,7 @@
         _defaultShader = [[UDShaderParser alloc] initWithText:nil name:@"" lightmapIndex:UDShaderLightmapNone
                                                   mipRawImage:YES game:_game fileSystem:_fileSystem];
         _registeredFonts = [NSMutableArray array];
-        _jaFonts = [NSMutableDictionary dictionary];
+_jaFonts = [NSMutableDictionary dictionary];
         _mutableWarnings = [NSMutableArray array];
     }
     return self;
@@ -132,24 +132,20 @@
     return font;
 }
 
-/*
-RE_RegisterFont_Real (Jedi Academy's): the name's font, read once
-*/
 - (UDMenuJAFont *)registerJAFont:(NSString *)fontName {
-    UDMenuJAFont *font = self.jaFonts[fontName];
+    NSString *key = fontName.lowercaseString;
+    UDMenuJAFont *font = self.jaFonts[key];
     if (font) return font;
-    // FontDatPath
-    NSString *path = [NSString stringWithFormat:@"fonts/%@.fontdat", fontName.lastPathComponent];
-    void *buffer = NULL;
-    int len = self.fileSystem != nil ? [self.fileSystem readFile:path buffer:&buffer timestamp:NULL error:NULL] : -1;
     NSData *data = nil;
+    void *buffer = NULL;
+    int len = self.fileSystem != nil ? [self.fileSystem readFile:[UDMenuJAFont fileNameOf:fontName] buffer:&buffer timestamp:NULL error:NULL] : -1;
     if (len > 0 && buffer) {
         data = [NSData dataWithBytes:buffer length:(NSUInteger)len];
         [self.fileSystem freeFile:buffer error:NULL];
     }
     font = [[UDMenuJAFont alloc] initWithData:data name:fontName];
-    font.shader = [self registerShaderNoMip:font.fontName];
-    self.jaFonts[fontName] = font;
+    font.shader = [self registerShaderNoMip:font.shaderName];
+    self.jaFonts[key] = font;
     return font;
 }
 

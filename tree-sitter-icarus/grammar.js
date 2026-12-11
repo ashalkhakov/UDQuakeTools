@@ -9,7 +9,7 @@
  * word, a vector (< x y z >), or a value's function (get, random, tag);
  * if's arguments are two values and the operator between them, where < and
  * > are operators, not a vector's. Which statements there are, and what
- * their arguments are, is IBIze's interpreter's (UDIcarus ports it; its
+ * their arguments are, is IBIze's (UDIcarus compiles them as it does; its
  * errors are udscript-lsp's).
  */
 

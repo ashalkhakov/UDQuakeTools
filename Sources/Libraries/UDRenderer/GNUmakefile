@@ -18,6 +18,10 @@ UDRenderer_OBJC_FILES = \
     UDARBProgram.m \
     idGuiModel.m
 
+# Jedi Academy's data is compiled in: UDShaderRendererConstants.inc is made from
+# UDRenderer/Data/renderer.json by Scripts/gen-renderer-tables.py (rerun it
+# after editing the data).
+
 UDRenderer_INCLUDE_DIRS = $(call ud_own_includes,UDRenderer)
 
 UDRenderer_HEADER_FILES_DIR = .

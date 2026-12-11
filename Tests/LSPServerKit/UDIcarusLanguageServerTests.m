@@ -178,7 +178,7 @@ static NSString *const UDDoorText =
     NSArray *stops = [self diagnosticsOpening:@"scripts/ud/bad.txt"
                                          text:@"wait ( 10 );\nfrobnicate ( \"x\" );\n"];
     XCTAssertEqual(stops.count, 1u);
-    XCTAssertEqualObjects(stops.firstObject[@"message"], @"'frobnicate' : unknown identifier");
+    XCTAssertEqualObjects(stops.firstObject[@"message"], @"unknown statement 'frobnicate'");
     XCTAssertEqualObjects(stops.firstObject[@"severity"], @1);
     XCTAssertEqualObjects(stops.firstObject[@"range"][@"start"][@"line"], @1);
 
@@ -186,7 +186,7 @@ static NSString *const UDDoorText =
                                            text:@"set ( \"SET_UD_NOTHING\", \"1\" );\nset ( \"SET_BEHAVIOR_STATE\", \"BS_UD\" );\n"];
     XCTAssertEqual(unknown.count, 2u);
     XCTAssertEqualObjects(unknown[0][@"severity"], @2);
-    XCTAssertTrue([unknown[0][@"message"] hasPrefix:@"\"SET_UD_NOTHING\" is no key either game's Q3_Set knows"]);
+    XCTAssertTrue([unknown[0][@"message"] hasPrefix:@"\"SET_UD_NOTHING\" is no key either game handles"]);
     XCTAssertEqualObjects(unknown[0][@"range"][@"start"], (@{ @"line": @0, @"character": @7 }));
     XCTAssertTrue([unknown[1][@"message"] hasPrefix:@"\"BS_UD\" is none of BSTATE_STRINGS's names"]);
 

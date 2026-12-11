@@ -59,13 +59,15 @@ static NSData *UDMenuTextBytes( NSString *text ) {
     fontPointSize[font] = pointSize;
 }
 
-- (void)uiRegisterFont:(NSString *)name {
-    if (!registeredFonts) registeredFonts = [NSMutableArray array];
-    for (NSString *known in registeredFonts) {
-        if ([known isEqualToString:name]) return;
+- (void)listFont:(NSString *)name {
+    if (name.length == 0) return;
+    if (listedFonts == nil) listedFonts = [NSMutableArray array];
+    for (NSString *listed in listedFonts) {
+        if ([listed caseInsensitiveCompare:name] == NSOrderedSame) return;
     }
-    [registeredFonts addObject:[name copy]];
+    [listedFonts addObject:[name copy]];
 }
+
 @end
 
 @implementation UDMenuDisplay {
@@ -73,8 +75,8 @@ static NSData *UDMenuTextBytes( NSString *text ) {
     NSMutableDictionary<NSString *, NSString *> *_cvars;            // by name, lower-cased
     NSMutableDictionary<NSString *, id> *_shaderHandles;            // by name: a handle, or NSNull for 0
     UDMenuFontInfo *_fonts[UDMenuFontCount];
-    NSMutableDictionary<NSString *, UDMenuJAFont *> *_jaFonts;     // Jedi Academy's, by name
-    UDStringEdPackage *_stringEd;                                   // Jedi Academy's strings, read when first asked
+    NSMutableDictionary<NSString *, UDMenuJAFont *> *_jaFonts;      // Jedi Academy's, by name, lower-cased
+    UDStringEdPackage *_strings;                                    // read when first asked
     BOOL _assetsCached;
     id _whiteShader, _gradientBar, _scrollBar, _scrollBarArrowUp, _scrollBarArrowDown, _scrollBarArrowLeft,
        _scrollBarArrowRight, _scrollBarThumb, _sliderBar, _sliderThumb;
@@ -163,48 +165,44 @@ Menu_New
     return nil;
 }
 
-/// An asset's string: PC_String_Parse's; Jedi Academy single player's
-/// PC_ParseString's, which says which keyword's it lacks.
-- (BOOL)parseAsset:(const char *)keyword string:(NSString *__strong *)out from:(UDMenuSource *)handle {
-    if ([handle parseString:out]) {
-        return YES;
-    }
-    if ([self is:UDMenuJASP]) [handle warning:@"Bad 1st parameter for keyword '%s'", keyword];
+/// An assets' string (Jedi Academy single player's missing one a warning).
+- (BOOL)parseAsset:(const char *)keyword string:(NSString *__strong *)value from:(UDMenuSource *)handle {
+    if ([handle parseString:value]) return YES;
+    if (handle.dialect.warnsInsteadOfErrors) [handle warning:@"%s: its value is missing", keyword];
     return NO;
 }
 
-/// A font, its name and point size; Jedi Academy's registered by name alone
-/// (RE_RegisterFont), single player's point size not needed.
+/// An assets' font: its name and its point size, registered as @a font.
+/// Jedi Academy multiplayer's size is read and not used; single player's
+/// may be on the line or not, each font named goes on its font list, and
+/// only the medium one is registered.
 - (BOOL)parseAssetFont:(const char *)keyword as:(UDMenuFont)font from:(UDMenuSource *)handle {
-    NSString *tempStr;
+    NSString *name;
     int pointSize = 0;
+    UDMenuAssets *assets = self.assets;
     if ([self is:UDMenuJASP]) {
-        // mediumFont's message calls it 'font'
-        if (![self parseAsset:(font == UDMenuFontMedium ? "font" : keyword) string:&tempStr from:handle]) {
+        if (![self parseAsset:keyword string:&name from:handle]) {
             return NO;
         }
-        [handle parseInt:&pointSize];       // "not used anymore"
-        pointSize = 0;
-    } else if (![handle parseString:&tempStr] || ![handle parseInt:&pointSize]) {
-        return NO;
-    }
-    if ([self is:UDMenuJASP]) {
-        // UI_RegisterFont( tempStr ): only mediumFont's is kept, as qhMediumFont
-        [self.assets uiRegisterFont:tempStr];
-        if (font == UDMenuFontMedium) [self.assets registerFont:tempStr pointSize:0 as:font];
+        [handle skipNumberOnLine];
+        [assets listFont:name];
+        if (font == UDMenuFontMedium) {
+            [assets registerFont:name pointSize:0 as:font];
+        }
         return YES;
     }
-    if ([self is:UDMenuJA]) pointSize = 0;
-    [self.assets registerFont:tempStr pointSize:pointSize as:font];
+    if (![handle parseString:&name] || ![handle parseInt:&pointSize]) {
+        return NO;
+    }
+    [assets registerFont:name pointSize:[self is:UDMenuJAMP] ? 0 : pointSize as:font];
     return YES;
 }
 
-/// A sound of the assets' (trap_S_RegisterSound): its name, by keyword.
-- (void)setAssetSound:(NSString *)name keyword:(const char *)keyword {
-    UDMenuAssets *assets = self.assets;
-    if (!assets->sounds) assets->sounds = [NSMutableDictionary dictionary];
-    assets->sounds[@(keyword)] = name;
+/// A brace: the token, or (read a word at a time) a word's first character.
+static BOOL UDIsBrace(const idToken *token, char brace, BOOL words) {
+    return token->text[0] == brace && (words || token->text[1] == 0);
 }
+
 
 /*
 Asset_Parse (ui_main.c), CG_Asset_Parse (cg_main.c): the same keywords; the
@@ -217,11 +215,13 @@ keyword it doesn't know is passed over.
     idToken token;
     NSString *tempStr;
     UDMenuAssets *assets = self.assets;
-    BOOL ui = self.module == UDMenuModuleUI;
+    BOOL warns = handle.dialect.warnsInsteadOfErrors;
+    BOOL words = [self is:UDMenuJASP];
+    const char *fontKeyword = words ? "mediumFont" : "font";
 
     if (![handle readToken:&token])
         return NO;
-    if ([self is:UDMenuJASP] ? token.text[0] != '{' : strcasecmp(token.text, "{") != 0) {
+    if (!UDIsBrace(&token, '{', words)) {
         return NO;
     }
 
@@ -230,16 +230,16 @@ keyword it doesn't know is passed over.
         if (![handle readToken:&token])
             return NO;
 
-        if ([self is:UDMenuJASP] ? token.text[0] == '}' : strcasecmp(token.text, "}") == 0) {
+        if (UDIsBrace(&token, '}', words)) {
             return YES;
         }
 
-        // font (Jedi Academy single player's mediumFont)
-        if (strcasecmp(token.text, [self is:UDMenuJASP] ? "mediumFont" : "font") == 0) {
-            if (![self parseAssetFont:token.text as:UDMenuFontText from:handle]) {
+        // font (single player's medium font, a missing one named font)
+        if (strcasecmp(token.text, fontKeyword) == 0) {
+            if (![self parseAssetFont:"font" as:UDMenuFontMedium from:handle]) {
                 return NO;
             }
-            if (ui) {
+            if (self.module == UDMenuModuleUI) {
                 assets->fontRegistered = YES;
             }
             continue;
@@ -329,7 +329,7 @@ keyword it doesn't know is passed over.
 
         if (strcasecmp(token.text, "fadeClamp") == 0) {
             if (![handle parseFloat:&assets->fadeClamp]) {
-                if ([self is:UDMenuJASP]) [handle warning:@"Bad 1st parameter for keyword '%s'", token.text];
+                if (warns) [handle warning:@"%s: its value is missing", token.text];
                 return NO;
             }
             continue;
@@ -337,7 +337,7 @@ keyword it doesn't know is passed over.
 
         if (strcasecmp(token.text, "fadeCycle") == 0) {
             if (![handle parseInt:&assets->fadeCycle]) {
-                if ([self is:UDMenuJASP]) [handle warning:@"Bad 1st parameter for keyword '%s'", token.text];
+                if (warns) [handle warning:@"%s: its value is missing", token.text];
                 return NO;
             }
             continue;
@@ -345,7 +345,7 @@ keyword it doesn't know is passed over.
 
         if (strcasecmp(token.text, "fadeAmount") == 0) {
             if (![handle parseFloat:&assets->fadeAmount]) {
-                if ([self is:UDMenuJASP]) [handle warning:@"Bad 1st parameter for keyword '%s'", token.text];
+                if (warns) [handle warning:@"%s: its value is missing", token.text];
                 return NO;
             }
             continue;
@@ -353,7 +353,7 @@ keyword it doesn't know is passed over.
 
         if (strcasecmp(token.text, "shadowX") == 0) {
             if (![handle parseFloat:&assets->shadowX]) {
-                if ([self is:UDMenuJASP]) [handle warning:@"Bad 1st parameter for keyword '%s'", token.text];
+                if (warns) [handle warning:@"%s: its value is missing", token.text];
                 return NO;
             }
             continue;
@@ -361,7 +361,7 @@ keyword it doesn't know is passed over.
 
         if (strcasecmp(token.text, "shadowY") == 0) {
             if (![handle parseFloat:&assets->shadowY]) {
-                if ([self is:UDMenuJASP]) [handle warning:@"Bad 1st parameter for keyword '%s'", token.text];
+                if (warns) [handle warning:@"%s: its value is missing", token.text];
                 return NO;
             }
             continue;
@@ -369,57 +369,40 @@ keyword it doesn't know is passed over.
 
         if (strcasecmp(token.text, "shadowColor") == 0) {
             if (![handle parseColor:assets->shadowColor]) {
-                if ([self is:UDMenuJASP]) [handle warning:@"Bad 1st parameter for keyword '%s'", token.text];
+                if (warns) [handle warning:@"%s: its value is missing", token.text];
                 return NO;
             }
             assets->shadowFadeClamp = assets->shadowColor[3];
             continue;
         }
 
-        if (ui && [self is:UDMenuJA]) {
-            // the UI's sounds: multiplayer's a token, read or not; single
-            // player's a string, which it must have
-            static const char *const multiplayer[] = {
-                "moveRollSound", "moveJumpSound", "datapadmoveSaberSound1", "datapadmoveSaberSound2",
-                "datapadmoveSaberSound3", "datapadmoveSaberSound4", "datapadmoveSaberSound5",
-                "datapadmoveSaberSound6", NULL
-            };
-            static const char *const singlePlayer[] = {
-                "forceChosenSound", "forceUnchosenSound", "datapadmoveRollSound", "datapadmoveJumpSound",
-                "datapadmoveSaberSound1", "datapadmoveSaberSound2", "datapadmoveSaberSound3",
-                "datapadmoveSaberSound4", "datapadmoveSaberSound5", "datapadmoveSaberSound6", NULL
-            };
-            const char *const *sounds = [self is:UDMenuJAMP] ? multiplayer : singlePlayer;
-            BOOL found = NO;
-            for (int i = 0; sounds[i]; i++) {
-                if (strcasecmp(token.text, sounds[i]) != 0) continue;
-                found = YES;
-                if ([self is:UDMenuJAMP]) {
-                    idToken sound;
-                    if ([handle readToken:&sound]) {
-                        [self setAssetSound:@(sound.text) keyword:sounds[i]];
-                    }
-                } else {
-                    // datapadmoveJumpSound's message names datapadmoveRoll
-                    const char *named = strcmp(sounds[i], "datapadmoveJumpSound") == 0 ? "datapadmoveRoll" : sounds[i];
-                    if (![self parseAsset:named string:&tempStr from:handle]) {
-                        return NO;
-                    }
-                    [self setAssetSound:tempStr keyword:sounds[i]];
+        // Jedi Academy's UI sounds, and precacheSound: the UI's alone
+        if ([self is:UDMenuJA] && self.module == UDMenuModuleUI) {
+            NSString *keyword = @(token.text);
+            if ([self is:UDMenuJAMP] && [self isUISound:keyword]) {
+                // the next token, where there is one
+                idToken value;
+                if ([handle readToken:&value]) {
+                    [self keepSound:@(value.text) as:keyword];
                 }
-                break;
-            }
-            if (found) {
                 continue;
             }
-
-            // precaching various sound files used in the menus
+            if ([self is:UDMenuJASP] && [self isUISound:keyword]) {
+                if (![self parseAsset:token.text string:&tempStr from:handle]) {
+                    return NO;
+                }
+                [self keepSound:tempStr as:keyword];
+                continue;
+            }
             if (strcasecmp(token.text, "precacheSound") == 0) {
-                NSString *script;
-                [handle parseScript:&script];      // registered as the menus play them
+                // read, not run
+                if (![handle parseScript:&tempStr]) {
+                    return NO;
+                }
                 continue;
             }
         }
+        // any other word: passed over
 
     }
     return NO;
@@ -427,31 +410,29 @@ keyword it doesn't know is passed over.
 
 /*
 UI_ParseMenu (ui_main.c), CG_ParseMenu (cg_main.c): the same, but for the
-cgame's fallback when the file is not there. Jedi Academy single player's
-reads words, skips braces, and warns of what it doesn't know (its cgame
-reads no assetGlobalDef, nor stops at a brace).
+cgame's test HUD menu where a file is not there (parseMenuFile). Jedi
+Academy single player's UI passes { over and warns of a word it does not
+expect; its cgame reads the menudefs alone.
 */
 - (NSArray<UDMenu *> *)parseMenu:(UDMenuSource *)handle {
     NSMutableArray<UDMenu *> *added = [NSMutableArray array];
     idToken token;
-    BOOL singlePlayerJA = [self is:UDMenuJASP];
-    BOOL ui = self.module == UDMenuModuleUI;
+    BOOL words = [self is:UDMenuJASP];
 
     while ( 1 ) {
         if (![handle readToken:&token]) {
             break;
         }
 
-        if (singlePlayerJA && !ui) {
+        if (words && self.module == UDMenuModuleCGame) {
             if (strcasecmp(token.text, "menudef") == 0) {
-                // start a new menu
                 UDMenu *menu = [self newMenu:handle];
                 if (menu) [added addObject:menu];
             }
             continue;
         }
 
-        if (singlePlayerJA && token.text[0] == '{') {
+        if (words && token.text[0] == '{') {
             continue;
         }
 
@@ -474,8 +455,8 @@ reads no assetGlobalDef, nor stops at a brace).
             continue;
         }
 
-        if (singlePlayerJA) {
-            [handle warning:@"Invalid keyword '%s'", token.text];
+        if (words) {
+            [handle warning:@"%s: not expected here (assetGlobalDef or menudef)", token.text];
         }
     }
     return added;
@@ -483,24 +464,21 @@ reads no assetGlobalDef, nor stops at a brace).
 
 - (NSArray<UDMenu *> *)parseMenuFile:(NSString *)menuFile {
     UDMenuSource *handle;
-    BOOL singlePlayerJA = [self is:UDMenuJASP];
-    if (self.module == UDMenuModuleUI) {
-        handle = [self sourceOfFile:menuFile];
-        if (!handle && singlePlayerJA) {
-            [self print:[NSString stringWithFormat:@"UI_ParseMenu: Unable to load menu %@", menuFile] file:menuFile isError:NO];
-        }
-    } else {
-        handle = [self sourceOfFile:menuFile];
-        if (!handle) {
+    handle = [self sourceOfFile:menuFile];
+    if (!handle) {
+        if (self.module == UDMenuModuleCGame) {
+            // CG_ParseMenu: the test HUD menu instead
             NSString *testHUD = self.dialect.testHUDMenu;
-            if (singlePlayerJA) {
-                [self print:[NSString stringWithFormat:@"Unable to load hud menu file:%@. Using default %@.", menuFile, testHUD]
+            if ([self is:UDMenuJASP]) {
+                [self print:[NSString stringWithFormat:@"%@: no such HUD menu file; reading %@ instead", menuFile, testHUD]
                        file:menuFile isError:NO];
             }
             handle = [self sourceOfFile:testHUD];
-            if (!handle && singlePlayerJA) {
-                [self print:[NSString stringWithFormat:@"Unable to load default %@.", testHUD] file:testHUD isError:NO];
+            if (!handle && [self is:UDMenuJASP]) {
+                [self print:[NSString stringWithFormat:@"%@: no such HUD menu file either", testHUD] file:testHUD isError:NO];
             }
+        } else if ([self is:UDMenuJASP]) {
+            [self print:[NSString stringWithFormat:@"%@: no such menu file", menuFile] file:menuFile isError:NO];
         }
     }
     if (!handle) {
@@ -537,8 +515,7 @@ reads no assetGlobalDef, nor stops at a brace).
 }
 
 /*
-Load_Menu (ui_main.c). Jedi Academy single player's never stops at the end
-of the list (it parses "" over and over); this one does.
+Load_Menu (ui_main.c): the menu files a loadmenu names, between braces.
 */
 - (BOOL)loadMenu:(UDMenuSource *)handle {
     idToken token;
@@ -575,7 +552,7 @@ is not there (Jedi Academy multiplayer's global defines are its sources').
     idToken token;
     UDMenuSource *handle;
     NSString *defaultList = self.dialect.defaultMenuList;
-    BOOL singlePlayerJA = [self is:UDMenuJASP];
+    BOOL words = [self is:UDMenuJASP];
 
     handle = [self sourceOfFile:menuFile];
     if (!handle) {
@@ -599,7 +576,7 @@ is not there (Jedi Academy multiplayer's global defines are its sources').
             break;
         }
 
-        if (singlePlayerJA && token.text[0] == '{') {
+        if (words && token.text[0] == '{') {
             continue;
         }
 
@@ -611,9 +588,9 @@ is not there (Jedi Academy multiplayer's global defines are its sources').
             }
         }
 
-        if (singlePlayerJA) {
-            [self print:[NSString stringWithFormat:@"Unknown keyword '%s' in menus file %@", token.text, menuFile]
-                   file:menuFile isError:NO];
+        if (words) {
+            [self print:[NSString stringWithFormat:@"%s: not expected in the menu list %@ (loadmenu)", token.text, handle.fileName]
+                   file:handle.fileName isError:NO];
         }
     }
 }
@@ -657,32 +634,41 @@ CG_Load_Menu (cg_main.c)
 }
 
 /*
-CG_LoadMenus (cg_main.c): Jedi Academy's says it is the HUD's, and keeps the
-menus loaded before.
+CG_LoadMenus (cg_main.c): the HUD list's menu files. Jedi Academy's says
+in its own words that the list is not there, and keeps the menus read.
 */
+/// Whether @a name is a number (Jedi Academy's way of asking for the
+/// default HUD).
+static BOOL UDIsNumberName(NSString *name) {
+    if (name.length == 0) return NO;
+    NSCharacterSet *digits = [NSCharacterSet decimalDigitCharacterSet];
+    return [name rangeOfCharacterFromSet:digits.invertedSet].location == NSNotFound;
+}
+
 - (void)loadCGameMenus:(NSString *)menuFile {
     void *buffer = NULL;
     NSString *defaultList = self.dialect.defaultHUDList;
     BOOL ja = [self is:UDMenuJA];
+
     int len = [_fileSystem readFile:menuFile buffer:&buffer timestamp:NULL error:NULL];
-    if (len < 0 || !buffer) {
-        NSString *message;
+    if (len < 0 || buffer == NULL) {
         if (!ja) {
-            message = [NSString stringWithFormat:@"menu file not found: %@, using default", menuFile];
-        } else if (menuFile.length && [[NSScanner scannerWithString:menuFile] scanInt:NULL]) {  // cg_hudFiles 1
-            message = @"hud menu file skipped, using default";
+            [self print:[NSString stringWithFormat:@"menu file not found: %@, using default", menuFile] file:menuFile isError:NO];
+        } else if (UDIsNumberName(menuFile)) {
+            [self print:@"the HUD list is given as a number: reading the default one" file:menuFile isError:NO];
         } else {
-            message = [NSString stringWithFormat:@"hud menu file not found: %@, using default", menuFile];
+            [self print:[NSString stringWithFormat:@"%@: no such HUD list; reading the default one", menuFile] file:menuFile isError:NO];
         }
-        [self print:message file:menuFile isError:NO];
-        menuFile = defaultList;
-        len = [_fileSystem readFile:menuFile buffer:&buffer timestamp:NULL error:NULL];
-        if (len < 0 || !buffer) {
-            NSString *error = [self is:UDMenuJAMP]
-                ? [NSString stringWithFormat:@"default hud menu file not found: %@, unable to continue!", defaultList]
-                : [NSString stringWithFormat:@"default menu file not found: %@, unable to continue!",
-                   [self is:UDMenuJASP] ? @"ui/hud.txt" : defaultList];
-            [self print:error file:menuFile isError:YES];
+        buffer = NULL;
+        len = [_fileSystem readFile:defaultList buffer:&buffer timestamp:NULL error:NULL];
+        if (len < 0 || buffer == NULL) {
+            if (ja) {
+                [self print:[NSString stringWithFormat:@"%@: no such HUD list; no HUD menus read", defaultList]
+                       file:defaultList isError:YES];
+            } else {
+                [self print:[NSString stringWithFormat:@"default menu file not found: %@, unable to continue!", defaultList]
+                       file:defaultList isError:YES];
+            }
             return;
         }
     }
@@ -699,6 +685,7 @@ menus loaded before.
     idLexer *p = [[idLexer alloc] initWithBuffer:buffer length:len name:menuFile flags:SHADER_LEXER_FLAGS
                                        fileSystem:_fileSystem error:NULL];
 
+    // Menu_Reset (not Jedi Academy's)
     if (!ja) {
         [self reset];
     }
@@ -740,7 +727,6 @@ menus loaded before.
 - (void)setRenderer:(id<UDMenuRendering>)renderer {
     _renderer = renderer;
     [_shaderHandles removeAllObjects];
-    for (int i = 0; i < UDMenuFontCount; i++) _fonts[i] = nil;
     [_jaFonts removeAllObjects];
     _assetsCached = NO;
 }
@@ -906,146 +892,127 @@ _UI_DrawRect
     return [self font:UDMenuFontText];
 }
 
-#pragma mark - Jedi Academy's fonts
+#pragma mark - Jedi Academy's text
 
-/// RE_RegisterFont( name ): registered once.
-- (nullable UDMenuJAFont *)jaFontNamed:(nullable NSString *)name {
-    if (name == nil) return nil;
-    UDMenuJAFont *font = _jaFonts[name];
-    if (font == nil && [self.renderer respondsToSelector:@selector(registerJAFont:)]) {
+/// The font of @a name: the renderer's, else the file read here (no
+/// shader), else one of no glyphs; each once.
+- (UDMenuJAFont *)jaFontNamed:(nullable NSString *)name {
+    NSString *key = name.lowercaseString ?: @"";
+    UDMenuJAFont *font = _jaFonts[key];
+    if (font) return font;
+    if (name.length && [self.renderer respondsToSelector:@selector(registerJAFont:)]) {
         font = [self.renderer registerJAFont:name];
-        if (font) _jaFonts[name] = font;
+    } else if (name.length && _fileSystem) {
+        void *buffer = NULL;
+        int len = [_fileSystem readFile:[UDMenuJAFont fileNameOf:name] buffer:&buffer timestamp:NULL error:NULL];
+        NSData *data = nil;
+        if (len > 0 && buffer) {
+            data = [NSData dataWithBytes:buffer length:(NSUInteger)len];
+            [_fileSystem freeFile:buffer error:NULL];
+        }
+        font = [[UDMenuJAFont alloc] initWithData:data name:name];
     }
+    font = font ?: [[UDMenuJAFont alloc] initWithData:nil name:name ?: @""];
+    _jaFonts[key] = font;
     return font;
 }
 
-- (nullable UDMenuJAFont *)jaFontOf:(int)iMenuFont {
+/// The font of an item's font number: multiplayer's 1 small, 2 medium,
+/// 3 big, 4 the second small; single player's n the n-th listed. Any other
+/// the medium.
+- (UDMenuJAFont *)jaFont:(int)menuFont {
     UDMenuAssets *assets = self.assets;
+    NSString *name = assets->fontName[UDMenuFontMedium];
     if ([self is:UDMenuJASP]) {
-        // UI_MenuFontToReal (ItemParse_font's): the font registered n-th, else
-        // the medium one; Text_Paint's 0 the medium one too
-        NSArray<NSString *> *registered = assets->registeredFonts;
-        if (iMenuFont >= 1 && iMenuFont <= (int)registered.count) {
-            return [self jaFontNamed:registered[(NSUInteger)iMenuFont - 1]];
+        NSArray<NSString *> *listed = assets->listedFonts;
+        if (menuFont >= 1 && menuFont <= (int)listed.count) {
+            name = listed[menuFont - 1];
         }
-        return [self jaFontNamed:assets->fontName[UDMenuFontMedium]];
+    } else {
+        switch (menuFont) {
+            case 1: name = assets->fontName[UDMenuFontSmall]; break;
+            case 3: name = assets->fontName[UDMenuFontBig]; break;
+            case 4: name = assets->fontName[UDMenuFontSmall2]; break;
+            default: break;
+        }
     }
-    // MenuFontToHandle
-    switch (iMenuFont) {
-        case 1: return [self jaFontNamed:assets->fontName[UDMenuFontSmall]];
-        case 2: return [self jaFontNamed:assets->fontName[UDMenuFontMedium]];
-        case 3: return [self jaFontNamed:assets->fontName[UDMenuFontBig]];
-        case 4: return [self jaFontNamed:assets->fontName[UDMenuFontSmall2]];
-    }
-    return [self jaFontNamed:assets->fontName[UDMenuFontMedium]];
+    return [self jaFontNamed:name];
 }
 
-/*
-RE_Font_DrawString (Jedi Academy's): a line of @a psText from its top at
-ox, oy; iMaxPixelWidth -1 for all of it. STYLE_BLINK hides it every other
-128 ms, STYLE_DROPSHADOW draws it dark grey first, offset.
-*/
-- (void)jaDrawStringX:(int)ox y:(int)oy text:(const char *)psText color:(nullable const float *)rgba font:(UDMenuJAFont *)curfont
-               styles:(int)styles maxPixelWidth:(int)iMaxPixelWidth scale:(float)fScale inShadow:(BOOL)gbInShadow {
-    float fox, foy, fx, fy;
-    int colour, offset;
-    const UDMenuJAGlyph *pLetter;
-
-    if (styles & UD_JA_STYLE_BLINK) {
-        if ((self.realTime >> 7) & 1) {
-            return;
-        }
+/// An item's text style as the font draws it: blink and drop shadow bits.
+- (unsigned)jaStyleOf:(int)style {
+    switch (style) {
+        case ITEM_TEXTSTYLE_BLINK: return [self is:UDMenuJAMP] ? UD_JA_STYLE_BLINK : 0;
+        case ITEM_TEXTSTYLE_PULSE: return UD_JA_STYLE_BLINK;
+        case ITEM_TEXTSTYLE_SHADOWED:
+        case ITEM_TEXTSTYLE_OUTLINED:
+        case ITEM_TEXTSTYLE_OUTLINESHADOWED:
+        case ITEM_TEXTSTYLE_SHADOWEDMORE: return UD_JA_STYLE_DROPSHADOW;
+        default: return 0;
     }
-    if (curfont == nil || psText == NULL) {
+}
+
+/// @a text's glyphs from the pen at @a x @a y (the text's top), at most
+/// @a limit pixels (0: no limit); its colour codes followed where @a codes.
+- (void)jaPaint:(const unsigned char *)text x:(float)x y:(float)y font:(UDMenuJAFont *)font scale:(float)scale
+          color:(const float *)color limit:(int)limit codes:(BOOL)codes {
+    float newColor[4];
+    [self.renderer setColor:color];
+    float penX = x;
+    float penY = y + (font.height - font.descender / 2) * scale;
+    float right = x + limit;
+    for (const unsigned char *s = text; *s; s++) {
+        if (*s == '\n') {
+            penX = x;
+            penY += font.pointSize * scale;
+            continue;
+        }
+        if (*s == '\r') {
+            continue;
+        }
+        if (*s == '^' && s[1] >= '0' && s[1] <= '9') {
+            if (codes) {
+                memcpy(newColor, g_color_table[ColorIndex(s[1])], sizeof(newColor));
+                newColor[3] = color[3];
+                [self.renderer setColor:newColor];
+            }
+            s++;
+            continue;
+        }
+        if (*s == ' ') {
+            penX += [font advanceOf:' '] * scale;
+            if (limit > 0 && penX > right) break;
+            continue;
+        }
+        unsigned char c = [font glyphOf:*s]->width ? *s : '.';
+        const UDMenuJAGlyph *glyph = [font glyphOf:c];
+        float advance = [font advanceOf:c] * scale;
+        if (limit > 0 && penX + advance > right) {
+            break;
+        }
+        [self.renderer drawStretchPicX:penX + glyph->xOffset * scale y:penY - glyph->baseline * scale
+                                     w:glyph->width * scale h:glyph->height * scale
+                                    s1:glyph->s1 t1:glyph->t1 s2:glyph->s2 t2:glyph->t2 shader:font.shader];
+        penX += advance;
+    }
+    [self.renderer setColor:NULL];
+}
+
+/// Jedi Academy's text drawn from its top, in its style's blink and shadow.
+- (void)jaDrawText:(const char *)text x:(float)x y:(float)y font:(UDMenuJAFont *)font scale:(float)scale
+             color:(const float *)color limit:(int)limit style:(unsigned)style {
+    if (text == NULL) return;
+    if ((style & UD_JA_STYLE_BLINK) && ((self.realTime / 128) & 1)) {
         return;
     }
-
-    // Draw a dropshadow if required
-    if (styles & UD_JA_STYLE_DROPSHADOW) {
-        offset = (int)floorf(curfont.pointSize * fScale * 0.075f + 0.5f);
-        const float v4DKGREY2[4] = { 0.15f, 0.15f, 0.15f, rgba ? rgba[3] : 1.0f };
-        [self jaDrawStringX:ox + offset y:oy + offset text:psText color:v4DKGREY2 font:curfont styles:0
-              maxPixelWidth:iMaxPixelWidth scale:fScale inShadow:YES];
+    x = (int)x;
+    y = (int)y;
+    if (style & UD_JA_STYLE_DROPSHADOW) {
+        int offset = (int)lroundf(font.pointSize * scale * 0.075f);
+        float shadow[4] = { 0.15f, 0.15f, 0.15f, color[3] };
+        [self jaPaint:(const unsigned char *)text x:x + offset y:y + offset font:font scale:scale color:shadow limit:limit codes:NO];
     }
-
-    [self.renderer setColor:rgba];
-
-    // Now we take off the training wheels and become a big font renderer
-    // It's all floats from here on out
-    fox = ox;
-    foy = oy;
-    fx = fox;
-    foy += (curfont.height - (curfont.descender >> 1)) * fScale;
-
-    BOOL bNextTextWouldOverflow = NO;
-    while (*psText && !bNextTextWouldOverflow) {
-        unsigned int uiLetter = (unsigned char)*psText++;
-
-        switch (uiLetter) {
-        case 10:                        // linefeed
-            fx = fox;
-            foy += curfont.pointSize * fScale;
-            break;
-        case 13:                        // Return
-            break;
-        case 32:                        // Space
-            pLetter = [curfont glyphOf:' '];
-            fx += pLetter->horizAdvance * fScale;
-            bNextTextWouldOverflow = (iMaxPixelWidth != -1 && ((fx - fox) > (float)iMaxPixelWidth)) ? YES : NO;    // yeuch
-            break;
-        case '^':
-            if (*psText >= '0' && *psText <= '9') {
-                colour = ColorIndex(*psText++);
-                if (!gbInShadow) {
-                    float color[4];
-                    memcpy(color, g_color_table[colour], sizeof(color));
-                    color[3] = rgba ? rgba[3] : 1.0f;
-                    [self.renderer setColor:color];
-                }
-                break;
-            }
-            // purposely falls through
-        default: {
-            pLetter = [curfont glyphOf:uiLetter];
-            if (!pLetter->width) {
-                pLetter = [curfont glyphOf:'.'];
-            }
-            float fThisScale = fScale;
-            float fAdvancePixels = pLetter->horizAdvance * fThisScale;
-            bNextTextWouldOverflow = (iMaxPixelWidth != -1 && (((fx + fAdvancePixels) - fox) > (float)iMaxPixelWidth)) ? YES : NO;   // yeuch
-            if (!bNextTextWouldOverflow) {
-                fy = foy - pLetter->baseline * fThisScale;
-                [self.renderer drawStretchPicX:fx + pLetter->horizOffset * fThisScale y:fy
-                                             w:pLetter->width * fThisScale h:pLetter->height * fThisScale
-                                            s1:pLetter->s t1:pLetter->t s2:pLetter->s2 t2:pLetter->t2 shader:curfont.shader];
-                fx += fAdvancePixels;
-            }
-            break;
-        }
-        }
-    }
-    // let it remember the old color
-}
-
-/*
-Text_Paint (Jedi Academy's): the text style made the font's (STYLE_BLINK,
-STYLE_DROPSHADOW); @a limit the most pixels drawn (0: all)
-*/
-- (void)jaDrawTextX:(float)x y:(float)y scale:(float)scale color:(const float *)color text:(const char *)text
-              limit:(int)limit style:(int)style font:(int)iMenuFont {
-    int iStyleOR = 0;
-    // kludge.. convert JK2 menu styles to SOF2 printstring ctrl codes...
-    switch (style) {
-    case ITEM_TEXTSTYLE_NORMAL:         iStyleOR = 0; break;                     // JK2 normal text
-    case ITEM_TEXTSTYLE_BLINK:          iStyleOR = [self is:UDMenuJASP] ? 0 : UD_JA_STYLE_BLINK; break;   // JK2 fast blinking
-    case ITEM_TEXTSTYLE_PULSE:          iStyleOR = UD_JA_STYLE_BLINK; break;     // JK2 slow pulsing
-    case ITEM_TEXTSTYLE_SHADOWED:       iStyleOR = UD_JA_STYLE_DROPSHADOW; break;  // JK2 drop shadow
-    case ITEM_TEXTSTYLE_OUTLINED:       iStyleOR = UD_JA_STYLE_DROPSHADOW; break;
-    case ITEM_TEXTSTYLE_OUTLINESHADOWED: iStyleOR = UD_JA_STYLE_DROPSHADOW; break;
-    case ITEM_TEXTSTYLE_SHADOWEDMORE:   iStyleOR = UD_JA_STYLE_DROPSHADOW; break;
-    }
-    [self jaDrawStringX:(int)x y:(int)y text:text color:color font:[self jaFontOf:iMenuFont] styles:iStyleOR
-          maxPixelWidth:!limit ? -1 : limit scale:scale inShadow:NO];
+    [self jaPaint:(const unsigned char *)text x:x y:y font:font scale:scale color:color limit:limit codes:YES];
 }
 
 #pragma mark - Text
@@ -1062,9 +1029,7 @@ Text_Width
     const char *text = bytes.bytes;
     const char *s = text;
     if ([self is:UDMenuJA]) {
-        // R_Font_StrLenPixels
-        UDMenuJAFont *font = [self jaFontOf:fontIndex];
-        return font ? [font strLenPixels:text scale:scale] : 0;
+        return [[self jaFont:fontIndex] widthOf:text scale:scale];
     }
     UDMenuFontInfo *font = [self fontOf:fontIndex scale:scale];
     useScale = scale * font.glyphScale;
@@ -1099,9 +1064,7 @@ Text_Height
     const UDMenuGlyphInfo *glyph;
     float useScale;
     if ([self is:UDMenuJA]) {
-        // R_Font_HeightPixels
-        UDMenuJAFont *font = [self jaFontOf:fontIndex];
-        return font ? [font heightPixelsAtScale:scale] : 0;
+        return [[self jaFont:fontIndex] heightAtScale:scale];
     }
     NSData *bytes = aText ? UDMenuTextBytes(aText) : nil;
     const char *text = bytes.bytes;
@@ -1156,8 +1119,8 @@ Text_Paint
     float useScale;
     if ([self is:UDMenuJA]) {
         if (aText) {
-            NSData *bytes = UDMenuTextBytes(aText);
-            [self jaDrawTextX:x y:y scale:scale color:color text:bytes.bytes limit:limit style:style font:fontIndex];
+            [self jaDrawText:UDMenuTextBytes(aText).bytes x:x y:y font:[self jaFont:fontIndex] scale:scale
+                       color:color limit:limit style:[self jaStyleOf:style]];
         }
         return;
     }
@@ -1218,23 +1181,21 @@ Text_PaintWithCursor
 - (void)drawTextWithCursorX:(float)x y:(float)y font:(int)fontIndex scale:(float)scale color:(const float *)color text:(NSString *)aText
                   cursorPos:(int)cursorPos cursor:(char)cursor limit:(int)limit style:(int)style {
     if ([self is:UDMenuJA]) {
-        // Jedi Academy's: the text, then the cursor after its first cursorPos characters, blinking
+        // the text, then the cursor after its first cursorPos bytes, blinking
         if (aText == nil) return;
+        UDMenuJAFont *font = [self jaFont:fontIndex];
+        unsigned jaStyle = [self jaStyleOf:style];
         NSData *bytes = UDMenuTextBytes(aText);
-        const char *text = bytes.bytes;
-        [self jaDrawTextX:x y:y scale:scale color:color text:text limit:limit style:style font:fontIndex];
-        char sTemp[1024];
-        int iCopyCount = limit > 0 ? MIN((int)strlen(text), limit) : (int)strlen(text);
-        iCopyCount = MIN(iCopyCount, cursorPos);
-        iCopyCount = MIN(iCopyCount, (int)sizeof(sTemp) - 1);
-        if (iCopyCount < 0) iCopyCount = 0;
-        strncpy(sTemp, text, (size_t)iCopyCount);
-        sTemp[iCopyCount] = '\0';
-        UDMenuJAFont *font = [self jaFontOf:fontIndex];
-        int iNextXpos = font ? [font strLenPixels:sTemp scale:scale] : 0;
+        [self jaDrawText:bytes.bytes x:x y:y font:font scale:scale color:color limit:limit style:jaStyle];
+        int count = MIN(MIN(cursorPos, 1023), (int)strlen(bytes.bytes));
+        char before[1024];
+        memcpy(before, bytes.bytes, (size_t)MAX(count, 0));
+        before[MAX(count, 0)] = 0;
+        int offset = [font widthOf:before scale:scale];
+        if (limit > 0 && offset > limit) offset = limit;
         char cursorText[2] = { cursor, 0 };
-        [self jaDrawTextX:x + iNextXpos y:y scale:scale color:color text:cursorText limit:limit
-                    style:style | ITEM_TEXTSTYLE_BLINK font:fontIndex];
+        [self jaDrawText:cursorText x:x + offset y:y font:font scale:scale color:color limit:0
+                   style:jaStyle | UD_JA_STYLE_BLINK];
         return;
     }
     if (self.module == UDMenuModuleCGame) {
@@ -1307,23 +1268,45 @@ Text_PaintWithCursor
     }
 }
 
-#pragma mark - Strings
+#pragma mark - Jedi Academy's strings
 
 - (NSString *)stringEdString:(NSString *)reference {
-    if (_stringEd == nil) {
-        _stringEd = [[UDStringEdPackage alloc] initWithFileSystem:self.fileSystem language:@"english"];
-        for (NSString *problem in _stringEd.problems) {
+    if (_strings == nil) {
+        _strings = [[UDStringEdPackage alloc] initWithFileSystem:_fileSystem language:@"english"];
+        for (NSString *problem in _strings.problems) {
             [self print:problem file:@"" isError:YES];
         }
     }
-    return [_stringEd stringOf:reference];
+    return [_strings stringOf:reference];
 }
 
 - (NSString *)resolvedText:(NSString *)text {
-    if ([self is:UDMenuJA] && [text hasPrefix:@"@"]) {
+    if (text.length > 0 && [text characterAtIndex:0] == '@' && [self is:UDMenuJA]) {
         return [self stringEdString:[text substringFromIndex:1]];
     }
     return text;
+}
+
+/// The UI sounds of the dialect's assets.
+- (BOOL)isUISound:(NSString *)keyword {
+    static NSArray<NSString *> *mp, *sp;
+    if (mp == nil) {
+        NSArray<NSString *> *sabers = @[@"datapadmoveSaberSound1", @"datapadmoveSaberSound2", @"datapadmoveSaberSound3",
+                                        @"datapadmoveSaberSound4", @"datapadmoveSaberSound5", @"datapadmoveSaberSound6"];
+        mp = [@[@"moveRollSound", @"moveJumpSound"] arrayByAddingObjectsFromArray:sabers];
+        sp = [@[@"forceChosenSound", @"forceUnchosenSound", @"datapadmoveRollSound", @"datapadmoveJumpSound"]
+              arrayByAddingObjectsFromArray:sabers];
+    }
+    for (NSString *sound in [self is:UDMenuJASP] ? sp : mp) {
+        if ([sound caseInsensitiveCompare:keyword] == NSOrderedSame) return YES;
+    }
+    return NO;
+}
+
+- (void)keepSound:(NSString *)sound as:(NSString *)keyword {
+    UDMenuAssets *assets = self.assets;
+    if (assets->sounds == nil) assets->sounds = [NSMutableDictionary dictionary];
+    assets->sounds[keyword] = sound;
 }
 
 #pragma mark - The game's

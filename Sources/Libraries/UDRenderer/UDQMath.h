@@ -1,9 +1,8 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * UDQMath.h — the vector functions of idTech 3's q_math.c that Jedi
- * Academy's renderer and effects system use (OpenJK's shared/qcommon),
- * ported as they are: the renderer's generated surfaces (UDShaderRenderer's
- * scene) and the effects (UDEffects) share them.
+ * UDQMath.h — the vector helpers the shader renderer draws with: ports of
+ * ioquake3's code/qcommon/q_math.c and q_shared.h (GPL-2.0-or-later), and
+ * a rotation about an axis of our own (docs/specs/jka/renderer.md, e).
  */
 
 #ifndef UDQMATH_H
@@ -109,27 +108,17 @@ static inline void UDQVectorRotate( const float in[3], const float matrix[3][3],
     out[2] = UDQDotProduct( in, matrix[2] );
 }
 
-static inline void UDQRotatePointAroundVector( float dst[3], const float dir[3], const float point[3], float degrees ) {
-    float m[3][3];
-    float c, s, t;
+/// Rotates p about the unit axis by degrees, right-handed (Rodrigues).
+static inline void UDQRotateAboutAxis( float out[3], const float axis[3], const float p[3], float degrees ) {
+    double rad = degrees * M_PI / 180.0;
+    float c = (float)cos( rad ), s = (float)sin( rad );
+    float cross[3];
+    float along = UDQDotProduct( axis, p ) * ( 1.0f - c );
 
-    degrees = -UDQ_DEG2RAD( degrees );
-    s = sinf( degrees );
-    c = cosf( degrees );
-    t = 1 - c;
-
-    m[0][0] = t*dir[0]*dir[0] + c;
-    m[0][1] = t*dir[0]*dir[1] + s*dir[2];
-    m[0][2] = t*dir[0]*dir[2] - s*dir[1];
-
-    m[1][0] = t*dir[0]*dir[1] - s*dir[2];
-    m[1][1] = t*dir[1]*dir[1] + c;
-    m[1][2] = t*dir[1]*dir[2] + s*dir[0];
-
-    m[2][0] = t*dir[0]*dir[2] + s*dir[1];
-    m[2][1] = t*dir[1]*dir[2] - s*dir[0];
-    m[2][2] = t*dir[2]*dir[2] + c;
-    UDQVectorRotate( point, (const float (*)[3])m, dst );
+    UDQCrossProduct( axis, p, cross );
+    for ( int i = 0; i < 3; i++ ) {
+        out[i] = p[i] * c + cross[i] * s + axis[i] * along;
+    }
 }
 
 static inline void UDQProjectPointOnPlane( float dst[3], const float p[3], const float normal[3] ) {

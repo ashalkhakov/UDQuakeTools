@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * UDDeclShader.m — idTech 3's shaders (ioq3, iortcw, OpenJK), kept as
+ * UDDeclShader.m — idTech 3's shaders (Quake 3, RTCW, Jedi Academy), kept as
  * their tokens.
  */
 

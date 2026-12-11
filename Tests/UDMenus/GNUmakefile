@@ -20,6 +20,7 @@ UDMenusTests_OBJC_FILES = \
     UDMenuScriptCommandsTests.m \
     UDMenuConsoleTests.m \
     UDMenuDialectTests.m \
+    UDMenuJATextTests.m \
     UDMenusRetailTests.m
 
 UDMenusTests_INCLUDE_DIRS = \

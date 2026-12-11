@@ -7,7 +7,7 @@
 
 #import <XCTest/XCTest.h>
 #import "UDExtFile.h"
-#import "UDExtReader.h"
+#import "UDExtTokenizer.h"
 
 @interface UDExtFileTests : XCTestCase
 @end
@@ -30,27 +30,54 @@
     XCTAssertEqual([UDExtFile kindOfPath:@"maps/t1.bsp"], UDExtKindNone);
 }
 
-- (void)testTheReaderKeepsTokensAndWhatTheGamePrints {
+- (void)testTheTokenizerKeepsEachTokensBytes {
     NSData *text = [@"a \"b c\" // d\n 12" dataUsingEncoding:NSISOLatin1StringEncoding];
-    UDExtReader *reader = [[UDExtReader alloc] initWithText:text parseName:@"test"];
-    const char *p = reader.start;
-    XCTAssertEqual(strcmp(UDX_COM_ParseExt(reader, &p, YES), "a"), 0);
-    const char *s = NULL;
-    XCTAssertFalse(UDX_COM_ParseString(reader, &p, &s));
-    XCTAssertEqual(strcmp(s, "b c"), 0);
-    XCTAssertEqualObjects(NSStringFromRange(reader.lastToken.range), NSStringFromRange(NSMakeRange(2, 5)), @"its quotes with it");
-    // COM_ParseString never fails: "" at the line's end
-    XCTAssertFalse(UDX_COM_ParseString(reader, &p, &s));
-    XCTAssertEqual(strcmp(s, ""), 0);
-    XCTAssertEqual(reader.problems.count, 0u);
-    // having stopped at the line's end, the next read is on the next line
-    int n = 0;
-    XCTAssertFalse(UDX_COM_ParseInt(reader, &p, &n));
-    XCTAssertEqual(n, 12);
-    // COM_ParseInt fails at the end, with the game's warning
-    XCTAssertTrue(UDX_COM_ParseInt(reader, &p, &n));
-    XCTAssertEqualObjects(reader.problems.firstObject.message, @"WARNING: test, line 2: COM_ParseInt: unexpected EOF");
-    XCTAssertEqual(reader.tokens.count, 3u);
+    UDExtTokenizer *tokens = [[UDExtTokenizer alloc] initWithText:text];
+    XCTAssertEqualObjects([tokens tokenWithLineBreaks].text, @"a");
+    UDConfigToken *quoted = [tokens tokenOnLine];
+    XCTAssertEqualObjects(quoted.text, @"b c");
+    XCTAssertEqualObjects(NSStringFromRange(quoted.range), NSStringFromRange(NSMakeRange(2, 5)), @"its quotes with it");
+    // the line ends (after its comment) first: no token, and the next read
+    // is on the next line
+    XCTAssertNil([tokens tokenOnLine]);
+    XCTAssertEqual(tokens.position, 14u);
+    XCTAssertEqualObjects([tokens tokenOnLine].text, @"12");
+    XCTAssertNil([tokens tokenWithLineBreaks], @"the end of the text");
+}
+
+- (void)testTheTokenizersWordsCommentsAndEnd {
+    NSMutableData *text = [[@"/* a\n b */ x\"y{}//z\r\n\"\"\n" dataUsingEncoding:NSISOLatin1StringEncoding] mutableCopy];
+    [text appendBytes:"\0hidden" length:7];
+    UDExtTokenizer *tokens = [[UDExtTokenizer alloc] initWithText:text];
+    XCTAssertEqual(tokens.length, 24u, @"a 0 byte ends the text");
+    // a word goes on over quotes, braces and slashes in it
+    XCTAssertEqualObjects([tokens tokenWithLineBreaks].text, @"x\"y{}//z");
+    UDConfigToken *empty = [tokens tokenWithLineBreaks];
+    XCTAssertNotNil(empty);
+    XCTAssertFalse(UDExtIsToken(empty), @"the quoted \"\" is no token");
+    XCTAssertNil([tokens tokenWithLineBreaks]);
+    // a skipped line: past its line break
+    tokens.position = 0;
+    [tokens skipLine];
+    XCTAssertEqual(tokens.position, 5u);
+    // a long token keeps 1023 bytes, and is read whole
+    NSString *longWord = [@"" stringByPaddingToLength:1100 withString:@"w" startingAtIndex:0];
+    tokens = [[UDExtTokenizer alloc] initWithText:[[longWord stringByAppendingString:@" next"] dataUsingEncoding:NSISOLatin1StringEncoding]];
+    UDConfigToken *token = [tokens tokenWithLineBreaks];
+    XCTAssertEqual(token.text.length, 1023u);
+    XCTAssertEqual(token.range.length, 1100u);
+    XCTAssertEqualObjects([tokens tokenWithLineBreaks].text, @"next");
+}
+
+- (void)testANumberMissingAtTheEndIsSaid {
+    UDExtFile *file = [self read:@"udsaber\n{\nnumBlades" kind:UDExtKindSaber game:UDExtGameSinglePlayer];
+    XCTAssertEqualObjects([self messagesOf:file], (@[
+        @"numBlades: expected a whole number on its line",
+        @"saber 'udsaber': the file ends before its closing '}'",
+    ]));
+    XCTAssertFalse(file.problems[0].isError);
+    XCTAssertEqual(file.problems[0].location, 10u, @"at the key");
+    XCTAssertEqual([file.blocks.firstObject entryNamed:@"numBlades"].valueTokens.count, 0u);
 }
 
 - (void)testAVehiclesKeysAreReadAsTheGameReadsThem {
@@ -79,7 +106,7 @@
     XCTAssertEqualObjects(type.value, @"VH_SPEEDER");
     XCTAssertEqual(type.key.valueKind, UDExtValueVehicleType);
     XCTAssertTrue([type.key.names containsObject:@"VH_WALKER"]);
-    XCTAssertEqualObjects(type.key.summary, @"what kind of vehicle");
+    XCTAssertEqualObjects(type.key.summary, @"Which family of vehicle it is, which decides how it moves and is driven.");
     XCTAssertEqual([speeder entryNamed:@"riderAnim"].key.valueKind, UDExtValueAnim);
     XCTAssertEqual([speeder entryNamed:@"weap1"].key.valueKind, UDExtValueVehicleWeapon);
     XCTAssertNil([speeder entryNamed:@"bogus"].key, @"not one of the game's");
@@ -93,8 +120,8 @@
     XCTAssertEqualObjects([walker.entries valueForKeyPath:@"keyToken.text"], (@[@"armor"]));
     XCTAssertEqualObjects([walker entryNamed:@"armor"].value, @"10");
     XCTAssertEqualObjects([self messagesOf:file], (@[
-        @"BG_ParseVehicleParm: VEC3 sscanf() failed to read 3 floats ('angle' key bug?)",
-        @"ERROR: Unknown Vehicle key/value pair 'bogus', '1'!",
+        @"centerOfGravity: expected three numbers (\"x y z\"), found '0 0'",
+        @"unknown vehicle key 'bogus' (with the value '1')",
     ]));
     XCTAssertFalse(file.problems[0].isError);
     XCTAssertTrue(file.problems[1].isError);
@@ -106,7 +133,7 @@
     // soundOn's value is the '}': the block goes on to the end of the file
     XCTAssertEqualObjects([file.blocks.firstObject entryNamed:@"soundOn"].value, @"}");
     XCTAssertFalse(file.blocks.firstObject.isValid);
-    XCTAssertEqualObjects([self messagesOf:file], (@[@"ERROR: unexpected EOF while parsing Vehicle 'udspeeder'"]));
+    XCTAssertEqualObjects([self messagesOf:file], (@[@"vehicle 'udspeeder': the file ends before its closing '}'"]));
     XCTAssertTrue(file.problems.firstObject.isError);
 }
 
@@ -116,7 +143,7 @@
     NSString *text = @"udship\n{\n\tarmorLowFX\tships/smoke\n}\n";
     XCTAssertEqual([self read:text kind:UDExtKindVehicle game:UDExtGameSinglePlayer].problems.count, 0u);
     XCTAssertEqualObjects([self messagesOf:[self read:text kind:UDExtKindVehicle game:UDExtGameMultiplayer]],
-                          (@[@"ERROR: Unknown Vehicle key/value pair 'armorLowFX', 'ships/smoke'!"]));
+                          (@[@"unknown vehicle key 'armorLowFX' (with the value 'ships/smoke')"]));
     XCTAssertGreaterThan([UDExtFile keysOfKind:UDExtKindVehicle game:UDExtGameSinglePlayer].count,
                          [UDExtFile keysOfKind:UDExtKindVehicle game:UDExtGameMultiplayer].count);
     XCTAssertTrue([[UDExtFile namesOfValueKind:UDExtValueAnim game:UDExtGameMultiplayer] containsObject:@"BOTH_VS_IDLE"]);
@@ -128,7 +155,7 @@
     UDExtBlock *block = file.blocks.firstObject;
     XCTAssertEqual([block entryNamed:@"shotFX"].key.valueKind, UDExtValueEffect);
     XCTAssertEqual([block entryNamed:@"speed"].key.valueKind, UDExtValueFloat);
-    XCTAssertEqualObjects([self messagesOf:file], (@[@"ERROR: Unknown Vehicle Weapon key/value pair 'splash','2'!"]));
+    XCTAssertEqualObjects([self messagesOf:file], (@[@"unknown vehicle weapon key 'splash' (with the value '2')"]));
 }
 
 - (void)testASabersKeywordsAreReadAsEachGameReadsThem {
@@ -161,14 +188,14 @@
     // onInWater: multiplayer skips its line; fallSound1 is single player's
     XCTAssertEqual([saber entryNamed:@"onInWater"].valueTokens.count, 0u);
     XCTAssertEqual([saber entryNamed:@"onInWater"].key.valueKind, UDExtValueIgnored);
-    // twoHanded has no number on its line: COM_ParseInt has gone on to the
-    // next line when it says so, and SkipRestOfLine skips the '}' there
+    // twoHanded has no number on its line: the read has gone on to the next
+    // line when it says so, and skipping the line skips the '}' there
     XCTAssertEqualObjects([self messagesOf:mp], (@[
-        @"WARNING: unknown keyword 'extra' while parsing saber 'udsaber'",
-        @"WARNING: unknown keyword 'fallSound1' while parsing saber 'udsaber'",
-        @"WARNING: unknown keyword 'glow' while parsing saber 'udsaber'",
-        @"WARNING: saberinfo, line 13: COM_ParseInt: unexpected EOF",
-        @"ERROR: unexpected EOF while parsing 'udsaber' (WP_SaberParseParms)",
+        @"unknown saber key 'extra'",
+        @"unknown saber key 'fallSound1'",
+        @"unknown saber key 'glow'",
+        @"twoHanded: expected a whole number on its line",
+        @"saber 'udsaber': the file ends before its closing '}'",
     ]));
     XCTAssertFalse(saber.isValid);
     UDExtFile *sp = [self read:text kind:UDExtKindSaber game:UDExtGameSinglePlayer];
@@ -177,23 +204,23 @@
     XCTAssertEqual([spSaber entryNamed:@"onInWater"].key.valueKind, UDExtValueBool);
     XCTAssertEqual([spSaber entryNamed:@"fallSound1"].key.valueKind, UDExtValueSound);
     XCTAssertEqualObjects([self messagesOf:sp], (@[
-        @"WARNING: unknown keyword 'extra' while parsing 'udsaber'",
-        @"WARNING: unknown keyword 'glow' while parsing 'udsaber'",
-        @"unexpected EOF in COM_ParseInt",
-        @"ERROR: unexpected EOF while parsing 'udsaber' (WP_SaberParseParms)",
+        @"unknown saber key 'extra'",
+        @"unknown saber key 'glow'",
+        @"twoHanded: expected a whole number on its line",
+        @"saber 'udsaber': the file ends before its closing '}'",
     ]));
 }
 
 - (void)testTooManyBladesStopTheGame {
     UDExtFile *file = [self read:@"udsaber\n{\nnumBlades 9\n}\n" kind:UDExtKindSaber game:UDExtGameMultiplayer];
-    XCTAssertEqualObjects([self messagesOf:file], (@[@"WP_SaberParseParms: saber udsaber has illegal number of blades (9) max: 8"]));
+    XCTAssertEqualObjects([self messagesOf:file], (@[@"numBlades must be 1 to 8, not 9: the game stops here"]));
     XCTAssertTrue(file.problems.firstObject.isError);
 }
 
 - (void)testABlockWithoutItsBraceIsNotRead {
     UDExtFile *file = [self read:@"udsaber name x\n" kind:UDExtKindSaber game:UDExtGameMultiplayer];
     XCTAssertFalse(file.blocks.firstObject.isValid);
-    XCTAssertEqualObjects([self messagesOf:file].firstObject, @"required string '{' missing");
+    XCTAssertEqualObjects([self messagesOf:file].firstObject, @"udsaber: expected '{' after the name, found 'name'");
 }
 
 - (void)testAnNPCsKeysAreReadAsEachGameReadsThem {
@@ -213,8 +240,6 @@
         @"\tcustomRGBA\t10 20 30 255\n"
         @"\tfrobnicate\t1\n"
         @"}\n";
-    // the games print the value as the key's name: token is com_token, which
-    // COM_ParseInt has read the value into
     UDExtFile *mp = [self read:text kind:UDExtKindNPC game:UDExtGameMultiplayer];
     UDExtBlock *npc = mp.blocks.firstObject;
     XCTAssertTrue(npc.isValid);
@@ -226,29 +251,29 @@
     XCTAssertEqual([npc.entries[10] valueTokens].count, 4u, @"a colour of four numbers");
     XCTAssertEqual([npc.entries[9] valueTokens].count, 1u, @"a random colour's name");
     XCTAssertEqualObjects([self messagesOf:mp], (@[
-        @"MP doesn't support xyz scaling, use 'scale'.",
-        @"WARNING: bad -5 in NPC 'udtrooper'",
-        @"bad 9 in NPC 'udtrooper'",
-        @"WARNING: unknown keyword 'saberColor9' while parsing 'udtrooper'",
-        @"WARNING: unknown keyword 'frobnicate' while parsing 'udtrooper'",
+        @"multiplayer ignores scaleX: use scale",
+        @"health is -5, but must be 0 or more",
+        @"aim is 9, but must be from 1 to 5",
+        @"unknown NPC key 'saberColor9'",
+        @"unknown NPC key 'frobnicate'",
     ]));
     // single player reads saberColor by its prefix: the ninth blade is not
     // there, and its colour is read as a key
     UDExtFile *sp = [self read:text kind:UDExtKindNPC game:UDExtGameSinglePlayer];
     XCTAssertEqual([sp.blocks.firstObject entryNamed:@"saberColor3"].key.valueKind, UDExtValueSaberColor);
     XCTAssertEqualObjects([self messagesOf:sp], (@[
-        @"WARNING: bad -5 in NPC 'udtrooper'",
-        @"bad 9 in NPC 'udtrooper'",
-        @"WARNING: bad saberColor 'saberColor9' in udtrooper",
-        @"WARNING: unknown keyword 'red' while parsing 'udtrooper'",
-        @"WARNING: unknown keyword 'frobnicate' while parsing 'udtrooper'",
+        @"health is -5, but must be 0 or more",
+        @"aim is 9, but must be from 1 to 5",
+        @"saberColor9: a blade number after saberColor must be 2 to 8, or none",
+        @"unknown NPC key 'red'",
+        @"unknown NPC key 'frobnicate'",
     ]));
 }
 
 - (void)testAnNPCWithoutItsEndIsAnError {
     UDExtFile *file = [self read:@"udtrooper\n{\nhealth 10\n" kind:UDExtKindNPC game:UDExtGameMultiplayer];
     XCTAssertFalse(file.blocks.firstObject.isValid);
-    XCTAssertEqualObjects([self messagesOf:file].lastObject, @"ERROR: unexpected EOF while parsing 'udtrooper'");
+    XCTAssertEqualObjects([self messagesOf:file].lastObject, @"NPC 'udtrooper': the file ends before its closing '}'");
 }
 
 - (void)testWeaponsDatIsReadAsSinglePlayerReadsIt {
@@ -284,11 +309,11 @@
     XCTAssertEqual([blaster entryNamed:@"missileLightColor"].valueTokens.count, 3u);
     // an unknown key's value is read as a key: weapons.dat skips no line
     XCTAssertEqualObjects([self messagesOf:file], (@[
-        @"WARNING: bad Firetime in external weapon data '20000'",
-        @"WARNING: bad missilelightcolor in external weapon data '2.000000'",
-        @"WARNING: FuncName 'ud_func' in external WEAPONS.DAT does not exist",
-        @"WARNING: bad parameter in external weapon data 'sparkle'",
-        @"WARNING: bad parameter in external weapon data '3'",
+        @"fireTime is 20000, but must be from 0 to 10000",
+        @"missileLightColor is 2, but must be from 0 to 1",
+        @"missileFuncName: 'ud_func' is not one of its names",
+        @"unknown weapons.dat key 'sparkle'",
+        @"unknown weapons.dat key '3'",
     ]));
 }
 
@@ -314,12 +339,49 @@
     // items.dat skips the line of a key it does not know; a block the file
     // ends in is read for ever: said once here
     XCTAssertEqualObjects([self messagesOf:file], (@[
-        @"WARNING: bad itemname in external item data 'ITM_UD_PICKUP'",
-        @"WARNING: bad Count in external item data '5000'",
-        @"WARNING: bad parameter in external item data 'glow'",
-        @"WARNING: bad parameter in external item data ''",
+        @"itemname: 'ITM_UD_PICKUP' is not one of its names",
+        @"count is 5000, but must be from 0 to 1000",
+        @"unknown items.dat key 'glow'",
+        @"items.dat: the file ends before the block's closing '}'",
     ]));
     XCTAssertFalse(file.blocks.lastObject.isValid);
+}
+
+- (void)testAVehicleKeyWithoutAValueIsAnError {
+    UDExtFile *file = [self read:@"udspeeder\n{\n\tname\t\"\"\n}\n" kind:UDExtKindVehicle game:UDExtGameMultiplayer];
+    XCTAssertEqualObjects([self messagesOf:file], (@[@"name has no value"]));
+    XCTAssertTrue(file.problems.firstObject.isError);
+    XCTAssertEqual([file.blocks.firstObject entryNamed:@"name"].valueTokens.count, 0u, @"no empty token kept");
+    XCTAssertTrue(file.blocks.firstObject.isValid);
+}
+
+- (void)testAnNPCsScaleAndItsBrace {
+    UDExtFile *file = [self read:@"udgiant\n{\n\tscale\t2000\n}\nudnothing\n" kind:UDExtKindNPC game:UDExtGameMultiplayer];
+    XCTAssertEqualObjects([self messagesOf:file], (@[
+        @"multiplayer cannot scale an NPC to 1024% or more",
+        @"udnothing: expected '{' after the name, found the end of the file",
+    ]));
+    XCTAssertEqual(file.problems[0].location, 17u, @"at the value");
+    XCTAssertEqual([self read:@"udgiant\n{\n\tscale\t2000\n}\n" kind:UDExtKindNPC game:UDExtGameSinglePlayer].problems.count, 0u);
+}
+
+- (void)testAWeaponsDatValueTooLong {
+    NSString *path = [@"models/" stringByPaddingToLength:70 withString:@"m" startingAtIndex:0];
+    NSString *text = [NSString stringWithFormat:@"{\n\tweapontype\tWP_BLASTER\n\tweaponmodel\t%@\n}\n", path];
+    UDExtFile *file = [self read:text kind:UDExtKindWeapons game:UDExtGameSinglePlayer];
+    XCTAssertEqualObjects([self messagesOf:file],
+                          (@[[NSString stringWithFormat:@"weaponmodel: '%@' is longer than 63 characters", path]]));
+}
+
+- (void)testSinglePlayersWalkCountsANameThatIsABrace {
+    // single player passes over "{ a }" as one section; multiplayer's walk
+    // takes each brace for a name, the token after it passed over, and a
+    // '}' passed over never brings the count back
+    NSString *text = @"{ a }\nudsaber\n{\n}\n";
+    XCTAssertEqualObjects([[self read:text kind:UDExtKindSaber game:UDExtGameSinglePlayer].blocks valueForKey:@"name"],
+                          (@[@"{", @"udsaber"]));
+    XCTAssertEqualObjects([[self read:text kind:UDExtKindSaber game:UDExtGameMultiplayer].blocks valueForKey:@"name"],
+                          (@[@"{", @"}", @"{"]));
 }
 
 @end

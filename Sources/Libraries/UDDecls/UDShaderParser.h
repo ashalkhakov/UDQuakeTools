@@ -2,8 +2,9 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * UDShaderParser.h — ioq3's ParseShader (renderergl1/tr_shader.c), ported
  * over idLexer, with the shader_t it fills; and, as the parse goes, where
- * in the text each keyword it reads is. iortcw's (SP) and OpenJK's
- * (rd-vanilla) are ioq3's with what each adds or does differently.
+ * in the text each keyword it reads is. iortcw's (SP) is ioq3's with what
+ * it adds or does differently; Jedi Academy's additions are written from
+ * docs/specs/jka/renderer.md.
  */
 
 #import <Foundation/Foundation.h>
@@ -24,7 +25,7 @@ typedef NS_ENUM(int, UDShaderSort) {
     UDShaderSortBlend1, UDShaderSortBlend2, UDShaderSortBlend3, UDShaderSortBlend6, UDShaderSortStencilShadow,
     UDShaderSortAlmostNearest, UDShaderSortNearest
 };
-// OpenJK's shaderSort_t: five body part sorts after the banner.
+// Jedi Academy's sort numbers: five body-part sorts after the banner.
 typedef NS_ENUM(int, UDShaderSortJKA) {
     UDShaderSortJKABad, UDShaderSortJKAPortal, UDShaderSortJKAEnvironment, UDShaderSortJKAOpaque,
     UDShaderSortJKADecal, UDShaderSortJKASeeThrough, UDShaderSortJKABanner, UDShaderSortJKAInside,
@@ -113,7 +114,7 @@ typedef NS_OPTIONS(int, UDShaderImageFlags) {
     UDShaderImageFlagClampToEdge = 0x0040,
 };
 
-// Jedi Academy's surfaceSprite_t (surfaceSprites and its ss keywords).
+// Jedi Academy's surface sprites (surfaceSprites and its ss options).
 typedef NS_ENUM(int, UDShaderSurfaceSpriteType) {
     UDShaderSurfaceSpriteNone, UDShaderSurfaceSpriteVertical, UDShaderSurfaceSpriteOriented,
     UDShaderSurfaceSpriteEffect, UDShaderSurfaceSpriteWeatherFX, UDShaderSurfaceSpriteFlattened
@@ -130,7 +131,7 @@ typedef struct {
     int     facing;             // UDShaderSurfaceSpriteFacing
 } UDShaderSurfaceSprite;
 
-// Jedi Academy's EGLFogOverride: the color a stage's hardware fog takes.
+// Jedi Academy's hardware-fog colour of a stage.
 typedef NS_ENUM(int, UDShaderGLFogOverride) {
     UDShaderGLFogOverrideNone, UDShaderGLFogOverrideBlack, UDShaderGLFogOverrideWhite
 };
@@ -152,8 +153,6 @@ typedef struct {
     float               scale[2];       // scale
     float               scroll[2];      // scroll
     float               rotateSpeed;    // rotate
-    // (Jedi Academy's has scale, scroll and rotateSpeed in translate: here
-    // they are where ioq3's are.)
 } UDShaderTexMod;
 
 typedef struct {

@@ -1,7 +1,8 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
  * UDMenuDisplay.h — what the games' menus are loaded into: ui_shared.c's
- * Menus[] (ioq3's code/ui/ui_shared.c; iortcw's, OpenJK's) and the display
+ * Menus[] (ioq3's code/ui/ui_shared.c, iortcw's; Jedi Academy's as
+ * docs/specs/jka/menus.md describes them) and the display
  * context's assets (cachedAssets_t), filled as the UI module (ui_main.c:
  * UI_LoadMenus, Load_Menu, UI_ParseMenu, Asset_Parse) or the cgame
  * (cg_main.c: CG_LoadMenus, CG_Load_Menu, CG_ParseMenu, CG_Asset_Parse)
@@ -18,8 +19,8 @@
 NS_ASSUME_NONNULL_BEGIN
 
 /// The assets' fonts: Team Arena's textFont, smallFont, bigFont; RTCW's
-/// handwritingFont; Jedi Academy's qhMediumFont (the text font),
-/// qhSmallFont, qhSmall2Font, qhBigFont.
+/// handwritingFont; Jedi Academy's medium font (the text font), small,
+/// second small and big fonts.
 typedef NS_ENUM(NSInteger, UDMenuFont) {
     UDMenuFontText, UDMenuFontSmall, UDMenuFontBig, UDMenuFontSmall2, UDMenuFontHandwriting,
     UDMenuFontCount,
@@ -46,19 +47,19 @@ typedef NS_ENUM(NSInteger, UDMenuFont) {
     float shadowY;
     float shadowColor[4];
     float shadowFadeClamp;
-    /// Jedi Academy single player's registeredFonts (UI_RegisterFont): the
-    /// fonts' names in the order registered, each once; an item's font n
-    /// is the n-th (UI_MenuFontToReal).
-    NSMutableArray<NSString *> *_Nullable registeredFonts;
+    /// Jedi Academy single player's font list: the fonts the assets and
+    /// the menus name, in the order read, each once; an item's font n is
+    /// the n-th.
+    NSMutableArray<NSString *> *_Nullable listedFonts;
     /// The games' other sounds (Jedi Academy's moveRollSound,
     /// datapadmoveSaberSound1, forceChosenSound…), by keyword.
     NSMutableDictionary<NSString *, NSString *> *_Nullable sounds;
 }
 /// trap_R_RegisterFont( name, pointSize, &font )
 - (void)registerFont:(NSString *)name pointSize:(int)pointSize as:(UDMenuFont)font;
-/// Jedi Academy single player's UI_RegisterFont: @a name added to
-/// registeredFonts, where it is not there.
-- (void)uiRegisterFont:(NSString *)name;
+/// Jedi Academy single player's: @a name added to listedFonts, where it
+/// is not there (case ignored).
+- (void)listFont:(NSString *)name;
 @end
 
 @interface UDMenuDisplay : NSObject
@@ -131,8 +132,8 @@ typedef NS_ENUM(NSInteger, UDMenuFont) {
 /// @a file's (no line).
 - (void)print:(NSString *)message file:(NSString *)file isError:(BOOL)isError;
 
-/// Jedi Academy's ui_deferredScript, ui_deferredScriptItem (Script_Defer):
-/// a script put off, and the item it runs on.
+/// Jedi Academy's defer: the rest of a script put off, and the item it
+/// runs on (rundeferred runs it).
 @property (nonatomic, copy, nullable) NSString *deferredScript;
 @property (nonatomic, weak, nullable) UDMenuItem *deferredScriptItem;
 
@@ -163,21 +164,24 @@ typedef NS_ENUM(NSInteger, UDMenuFont) {
 
 /// DC->textWidth, DC->textHeight (Text_Width, Text_Height): @a text in the
 /// font its scale picks (RTCW single player's: its @a font, UI_FONT_*; Jedi
-/// Academy's: the font of its iMenuFont, its height the font's), its first
-/// @a limit characters (0 all).
+/// Academy's: the font its @a font number names, its height the font's
+/// point size scaled), its first @a limit characters (0 all; Jedi Academy
+/// measures the whole text).
 - (int)textWidth:(nullable NSString *)text font:(int)font scale:(float)scale limit:(int)limit;
 - (int)textHeight:(nullable NSString *)text font:(int)font scale:(float)scale limit:(int)limit;
 /// DC->drawText (Text_Paint, CG_Text_Paint): @a text's baseline at @a x
 /// @a y, ^ color codes and @a style's shadow drawn. Jedi Academy's: its top
-/// at @a x @a y, @a limit the most pixels (R_Font_DrawString).
+/// at @a x @a y, @a limit the most pixels (0 none), @a style blinking or
+/// dropping a shadow.
 - (void)drawTextX:(float)x y:(float)y font:(int)font scale:(float)scale color:(const float *)color text:(nullable NSString *)text
            adjust:(float)adjust limit:(int)limit style:(int)style;
 /// DC->drawTextWithCursor (Text_PaintWithCursor; the cgame's draws the text alone)
 - (void)drawTextWithCursorX:(float)x y:(float)y font:(int)font scale:(float)scale color:(const float *)color text:(nullable NSString *)text
                   cursorPos:(int)cursorPos cursor:(char)cursor limit:(int)limit style:(int)style;
 
-/// Jedi Academy's SE_GetString: the string of a StringEd reference
-/// ("MENUS_PLAY"), the game's English (strings/english/*.str); "" for none.
+/// Jedi Academy's: the string of a StringEd reference ("MENUS_PLAY"), the
+/// game's English (strings/english/*.str), read when first asked; "" for
+/// none.
 - (NSString *)stringEdString:(NSString *)reference;
 /// @a text as Jedi Academy shows it: an "@" reference its string; as it is
 /// otherwise (and in the other games).

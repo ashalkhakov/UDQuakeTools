@@ -1,12 +1,9 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
  * UDEffectFloor.h — the world an effect plays in when it is previewed: a
- * floor, a square face facing up. Effects trace against it (CM_BoxTrace
- * through its plane), and decals land on it as Jedi Academy's renderer
- * puts them on a map's faces (OpenJK's codemp/rd-vanilla tr_decals.cpp:
- * RE_AddDecalToScene, kept until r_markcount newer ones push them out,
- * fading a second as they go; tr_marks.cpp's R_MarkFragments, its face
- * the floor's).
+ * floor, a square facing up (docs/specs/jka/effects.md, "The floor").
+ * Effects trace against it, and decals land on it, kept until markCount
+ * newer ones push them out, fading a second as they go.
  */
 
 #import <Foundation/Foundation.h>
@@ -22,14 +19,15 @@ NS_ASSUME_NONNULL_BEGIN
 
 @property (nonatomic) float height;
 @property (nonatomic) float extent;
-/// r_markcount (100 at first): how many decals there are at most.
+/// How many decals are kept at most (100 at first; at most 500). Changing
+/// it clears them.
 @property (nonatomic) int markCount;
-/// tr.refdef.time: the time decals are made at and fade by.
+/// The time (milliseconds) decals are made at and fade by.
 @property (nonatomic) int time;
 
-/// RE_ClearDecals
+/// No decals.
 - (void)clearDecals;
-/// R_AddDecals: the decals, as polys, into @a scene.
+/// The decals, as polys, into @a scene.
 - (void)addDecalsTo:(id<UDEffectScene>)scene;
 /// How many decal polys there are (faded ones too).
 @property (nonatomic, readonly) int decalCount;

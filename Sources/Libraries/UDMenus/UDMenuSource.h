@@ -3,14 +3,14 @@
  * UDMenuSource.h — a menu file as its game reads it. Team Arena, RTCW and
  * Jedi Academy's multiplayer read it with botlib's precompiler
  * (trap_PC_LoadSource, trap_PC_ReadToken), which is idParser's ancestor, so
- * idParser reads it here (its #include and #define; trap_PC_LoadGlobalDefines'
- * defines read first where the dialect has them); and ui_shared.c's PC_
+ * idParser reads it here (its #include and #define; the dialect's global
+ * defines read first where the UI has them); and ui_shared.c's PC_
  * functions over it (PC_Float_Parse, PC_Script_Parse, …), with
  * PC_SourceError's messages kept as problems. Jedi Academy's single player
- * reads it a word at a time (ui_shared.cpp's PC_StartParseSession,
- * PC_ParseExt, PC_ParseString, PC_ParseInt…: COM_ParseExt's words, numbers
- * atoi's and atof's, on the keyword's line), PC_ParseWarning's messages its
- * problems. The same methods read either: each the dialect's function.
+ * reads it a word at a time instead (UD_COM_ParseExt's words; a number the
+ * next word on the line, as atoi or atof converts it), every message a
+ * warning (docs/specs/jka/menus.md, section c). The same methods read
+ * either way, as the dialect says.
  * Not in the engine: where in the file the keywords it reads are, for an
  * edit to change those alone.
  */
@@ -45,9 +45,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface UDMenuSource : NSObject
 
-/// trap_PC_LoadSource (PC_StartParseSession): @a path through
-/// @a fileSystem, read as @a dialect reads it for @a module (the UI's
-/// with the dialect's global defines, trap_PC_LoadGlobalDefines's); nil
+/// trap_PC_LoadSource: @a path through @a fileSystem, read as @a dialect
+/// reads it for @a module (the UI's with the dialect's global defines); nil
 /// when not there.
 - (nullable instancetype)initWithFile:(NSString *)path fileSystem:(id<idFileSystemReading>)fileSystem
                               dialect:(UDMenuDialect *)dialect module:(UDMenuModule)module;
@@ -74,27 +73,30 @@ NS_ASSUME_NONNULL_BEGIN
 /// collects all its files').
 @property (nonatomic, strong) NSMutableArray<UDMenuProblem *> *problems;
 
-/// trap_PC_ReadToken (PC_ParseExt): the next token, a string's quotes
-/// stripped; NO at the end. @a token is cleared then. (PC_ParseExt's words
-/// end at whitespace alone: "{a" is one.)
+/// trap_PC_ReadToken: the next token, a string's quotes stripped; NO at
+/// the end, @a token cleared then. (Read a word at a time, the next word
+/// across line breaks, which ends at a blank alone: "{a" is one.)
 - (BOOL)readToken:(idToken *)token;
 
-/// Jedi Academy single player's PC_ParseString: the next word, the line
-/// breaks before it skipped (an empty quoted one too); the others'
-/// readToken:.
+/// Read a word at a time: the next word that is not empty, across line
+/// breaks; else readToken:.
 - (BOOL)readWord:(idToken *)token;
+
+/// Read a word at a time: a number left on the line read and dropped (a
+/// font's size, not used); nothing else read. Nothing with the precompiler.
+- (void)skipNumberOnLine;
 
 - (BOOL)parseFloat:(float *)f;                      // PC_Float_Parse
 - (BOOL)parseColor:(float *)c;                      // PC_Color_Parse: 4 floats
 - (BOOL)parseInt:(int *)i;                          // PC_Int_Parse
 - (BOOL)parseRect:(UDMenuRect *)r;                  // PC_Rect_Parse
-- (BOOL)parseString:(NSString *__strong _Nullable *_Nonnull)out;    // PC_String_Parse (PC_ParseStringMem)
+- (BOOL)parseString:(NSString *__strong _Nullable *_Nonnull)out;    // PC_String_Parse
 - (BOOL)parseScript:(NSString *__strong _Nullable *_Nonnull)out;    // PC_Script_Parse
 // (Strong out parameters: a menu's ivars are read into.)
 
 /// PC_SourceError: an error at the parser's file and line.
 - (void)error:(NSString *)format, ... NS_FORMAT_FUNCTION(1, 2);
-/// PC_ParseWarning, Com_Printf's yellow: a warning there.
+/// A warning there (Com_Printf's yellow).
 - (void)warning:(NSString *)format, ... NS_FORMAT_FUNCTION(1, 2);
 
 /// Where in this file the last token read from it (not an #include's)

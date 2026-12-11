@@ -3,10 +3,12 @@
  * UDShaderRenderer.m — tr_shade.c's RB_BeginSurface, R_BindAnimatedImage,
  * ComputeColors, ComputeTexCoords and RB_IterateStagesGeneric, and
  * tr_shade_calc.c's deforms, waves and texture coordinate functions
- * (ioq3's renderergl1; iortcw's and OpenJK's where they differ), with
- * tr_init.c's function tables, tr_noise.c, tr_light.c's
- * R_SetupEntityLighting, tr_surface.c's RB_AddQuadStampExt and
- * tr_shadows.c's RB_ProjectionShadowDeform, ported. What GL does with a
+ * (ioq3's renderergl1; iortcw's where it differs), with tr_init.c's
+ * function tables, tr_noise.c, tr_light.c's R_SetupEntityLighting,
+ * tr_surface.c's RB_AddQuadStampExt and RB_SurfaceSprite, tr_shadows.c's
+ * RB_ProjectionShadowDeform and tr_scene.c's scene, ported. Jedi Academy's
+ * differences, and its oriented quads, lines, cylinders and electricity,
+ * are written from docs/specs/jka/renderer.md. What GL does with a
  * stage (GL_State, the projection) is left to the triangle list's
  * renderer; a stage is a pass of its own (r_ext_multitexture 0: nothing
  * collapsed). One surface is drawn, so there is no depth to test.
@@ -18,6 +20,10 @@
 #import "UDIdTech3Images.h"
 #import "idFileSystem.h"
 #import "UDQMath.h"
+
+// Jedi Academy's numbers, generated from Data/renderer.json by
+// Scripts/gen-renderer-tables.py
+#include "UDShaderRendererConstants.inc"
 
 #define FUNCTABLE_SIZE      1024
 #define FUNCTABLE_SIZE2     10
@@ -34,6 +40,7 @@
 // batch's (RB_CHECKOVERFLOW ends it there)
 #define MAX_VERTEXES        1000
 #define MAX_INDEXES         ( 6 * MAX_VERTEXES )
+_Static_assert( MAX_VERTEXES == JKA_BATCH_MAX_VERTICES && MAX_INDEXES == JKA_BATCH_MAX_INDEXES, "the batch" );
 
 typedef float vec3_t[3];
 typedef unsigned char byte;
@@ -118,11 +125,8 @@ static void UDInitTables( void ) {
             }
         }
 
-        // R_NoiseInit: rand() as OpenJK seeds it (srand( 1001 )); ioq3's
-        // does not seed it, so its table is whatever the C library's
-        // sequence is at that point. (rand_r: the same sequence, without
-        // touching the process's.)
-        unsigned int seed = 1001;
+        // the C library's reentrant sequence from Jedi Academy's seed (all games)
+        unsigned int seed = JKA_NOISE_SEED;
         for ( int i = 0; i < NOISE_SIZE; i++ )
         {
             s_noise_table[i] = ( float ) ( ( ( rand_r( &seed ) / ( float ) RAND_MAX ) * 2.0 - 1.0 ) );
@@ -141,12 +145,11 @@ static float GetNoiseValue( int x, int y, int z, int t )
     return s_noise_table[index];
 }
 
-/// OpenJK's.
-static float GetNoiseTime( int t )
+/// The noise of the moment @a k (Jedi Academy's random wave): the table's
+/// value at the permutation of k's low 8 bits.
+static float UDNoiseOfTheMoment( int64_t k )
 {
-    int index = VAL( t );
-
-    return (1 + s_noise_table[index]);
+    return s_noise_table[ s_noise_perm[ k & NOISE_MASK ] ];
 }
 
 static float R_NoiseGet4f( float x, float y, float z, double t )
@@ -242,7 +245,7 @@ typedef struct {
     float sceneTanX, sceneTanY;
     UDTriangleList *sceneList;
     const UDRefEntity *currentEntity;
-    // the renderer's q_math.c holdrand (Q_flrand's)
+    // the renderer's random sequence (electricity's), never reset
     unsigned int rendererRandom;
 }
 @property (nonatomic, strong, nullable) idFileSystem *fileSystem;
@@ -271,7 +274,7 @@ typedef struct {
         _fileSystem = fileSystem;
         _size = 256;
         _images = [NSMutableDictionary dictionary];
-        rendererRandom = 0x89abcdef;
+        rendererRandom = JKA_RENDERER_RANDOM_SEED;
         _sceneEntities = [NSMutableData data];
         _scenePolys = [NSMutableData data];
         _sceneVerts = [NSMutableData data];
@@ -338,25 +341,33 @@ typedef struct {
     return NULL;
 }
 
-/// WAVEVALUE: ioq3's index is an int64_t, OpenJK's Q_ftol's int.
+/// A table index from @a x: truncated toward zero in 64 bits (ioquake3's),
+/// or, with @a thirtyTwo (Jedi Academy's), to a 32-bit signed integer first;
+/// out of that range it is INT32_MIN, as the game's processor converts it.
+static int64_t UDTableIndex( double x, BOOL thirtyTwo ) {
+    if ( !thirtyTwo ) return (int64_t)x;
+    if ( !( x > (double)INT32_MIN - 1 && x < (double)INT32_MAX + 1 ) ) return INT32_MIN;
+    return (int32_t)x;
+}
+
+/// WAVEVALUE: the table's value at the wave's phase and the batch's time.
 - (float)waveValue:(const float *)table base:(float)base amplitude:(float)amplitude phase:(float)phase freq:(float)freq {
     double x = ( phase + tess.shaderTime * freq ) * FUNCTABLE_SIZE;
-    int64_t index = self.isJKA ? (int64_t)(int)x : (int64_t)x;
+    int64_t index = UDTableIndex( x, [self isJKA] );
     return base + table[ index & FUNCTABLE_MASK ] * amplitude;
 }
 
-/// EvalWaveForm (OpenJK's: noise and random too).
+/// EvalWaveForm: noise and Jedi Academy's random wave at the batch's time
+/// before its clamp; the others from their tables.
 - (float)evalWaveForm:(const UDShaderWaveForm *)wf {
-    if ( self.isJKA ) {
-        if ( wf->func == UDShaderGenFuncNoise ) {
-            return ( wf->base + R_NoiseGet4f( 0, 0, 0, ( floatTime + wf->phase ) * wf->frequency ) * wf->amplitude );
-        } else if ( wf->func == UDShaderGenFuncRandom ) {
-            if ( GetNoiseTime( (int)( floatTime * 1000 ) + (int)wf->phase ) <= wf->frequency ) {
-                return (wf->base + wf->amplitude);
-            } else {
-                return wf->base;
-            }
-        }
+    if ( wf->func == UDShaderGenFuncNoise ) {
+        return wf->base + R_NoiseGet4f( 0, 0, 0, ( floatTime + wf->phase ) * wf->frequency ) * wf->amplitude;
+    }
+    if ( wf->func == UDShaderGenFuncRandom && [self isJKA] ) {
+        // base plus amplitude when the noise of the moment is at most the frequency
+        int64_t k = (int64_t)( floatTime * 1000 ) + (int64_t)wf->phase;
+        float v = 1 + UDNoiseOfTheMoment( k );
+        return v <= wf->frequency ? wf->base + wf->amplitude : wf->base;
     }
     const float *table = [self tableForFunc:wf->func];
     if ( table == NULL ) return 0;
@@ -476,11 +487,9 @@ RB_CalcBulgeVertexes
     float       *normal = ( float * ) tess.normal;
     double      now;
 
-    // OpenJK's: no speed and no width is the height all over
-    if ( self.isJKA && ds->bulgeSpeed == 0.0f && ds->bulgeWidth == 0.0f )
-    {
-        for ( i = 0; i < tess.numVertexes; i++, xyz += 4, normal += 4 )
-        {
+    if ( [self isJKA] && ds->bulgeSpeed == 0.0f && ds->bulgeWidth == 0.0f ) {
+        // Jedi Academy: no speed nor width, every vertex out by the height
+        for ( i = 0; i < tess.numVertexes; i++, xyz += 4, normal += 4 ) {
             xyz[0] += normal[0] * ds->bulgeHeight;
             xyz[1] += normal[1] * ds->bulgeHeight;
             xyz[2] += normal[2] * ds->bulgeHeight;
@@ -938,50 +947,21 @@ RB_DeformTessGeometry
     }
 }
 
-/// RB_CalcDiffuseEntityColor (OpenJK's)
+/// rgbGen lightingDiffuseEntity (Jedi Academy's): the diffuse light times
+/// the entity's colour, the alpha the entity's.
 - (void)calcDiffuseEntityColor:(byte *)colors {
-    int             i;
-    float           *normal;
-    float           incoming;
-    byte            ambientLightInt[4];
-    float           j,r,g,b;
+    const float scale[3] = { _entityColor[0] / 255.0f, _entityColor[1] / 255.0f, _entityColor[2] / 255.0f };
+    float *normal = tess.normal[0];
 
-    r = _entityColor[0]/255.0f;
-    g = _entityColor[1]/255.0f;
-    b = _entityColor[2]/255.0f;
-
-    ambientLightInt[0] = (byte)(int)( r*ent.ambientLight[0] );
-    ambientLightInt[1] = (byte)(int)( g*ent.ambientLight[1] );
-    ambientLightInt[2] = (byte)(int)( b*ent.ambientLight[2] );
-    ambientLightInt[3] = _entityColor[3];
-
-    normal = tess.normal[0];
-
-    for ( i = 0 ; i < tess.numVertexes ; i++, normal += 4)
-    {
-        incoming = DotProduct (normal, ent.lightDir);
-        if ( incoming <= 0 ) {
-            memcpy( &colors[i*4], ambientLightInt, 4 );
-            continue;
+    for ( int i = 0; i < tess.numVertexes; i++, normal += 4 ) {
+        float incoming = DotProduct( normal, ent.lightDir );
+        for ( int c = 0; c < 3; c++ ) {
+            float light = ent.ambientLight[c];
+            if ( incoming > 0 ) {
+                light = MIN( light + incoming * ent.directedLight[c], 255.0f );
+            }
+            colors[i*4+c] = (byte)(int)( light * scale[c] );
         }
-        j = ( ent.ambientLight[0] + incoming * ent.directedLight[0] );
-        if ( j > 255 ) {
-            j = 255;
-        }
-        colors[i*4+0] = (byte)(int)(j*r);
-
-        j = ( ent.ambientLight[1] + incoming * ent.directedLight[1] );
-        if ( j > 255 ) {
-            j = 255;
-        }
-        colors[i*4+1] = (byte)(int)(j*g);
-
-        j = ( ent.ambientLight[2] + incoming * ent.directedLight[2] );
-        if ( j > 255 ) {
-            j = 255;
-        }
-        colors[i*4+2] = (byte)(int)(j*b);
-
         colors[i*4+3] = _entityColor[3];
     }
 }
@@ -1114,9 +1094,8 @@ ComputeColors
             break;
         case UDShaderColorGenLightingDiffuseEntity:
             [self calcDiffuseEntityColor:( byte * ) tess.colors];
-            if ( alphaGen == UDShaderAlphaGenIdentity && _entityColor[3] == 0xff )
-            {
-                alphaGen = UDShaderAlphaGenSkip;    //already got it in this set since it does all 4 components
+            if ( alphaGen == UDShaderAlphaGenIdentity && _entityColor[3] == 255 ) {
+                alphaGen = UDShaderAlphaGenSkip;
             }
             break;
         case UDShaderColorGenExactVertex:
@@ -1150,9 +1129,9 @@ ComputeColors
             for ( i = 0; i < tess.numVertexes; i++ ) {
                 memcpy( tess.colors[i], _entityColor, 4 );
             }
-            if ( self.isJKA && alphaGen == UDShaderAlphaGenIdentity && _entityColor[3] == 0xff )
-            {
-                alphaGen = UDShaderAlphaGenSkip;    //already got it in this set since it does all 4 components
+            // Jedi Academy: an opaque entity's alpha is already there
+            if ( [self isJKA] && alphaGen == UDShaderAlphaGenIdentity && _entityColor[3] == 255 ) {
+                alphaGen = UDShaderAlphaGenSkip;
             }
             break;
         case UDShaderColorGenOneMinusEntity:
@@ -1165,7 +1144,7 @@ ComputeColors
             }
             break;
         case UDShaderColorGenLightmapStyle:
-            // styleColors[pStage->lightmapStyle]: white until the game sets the style
+            // a map's light styles (Jedi Academy's): none here, white
             memset( tess.colors, 0xff, tess.numVertexes * 4 );
             break;
     }
@@ -1318,18 +1297,18 @@ ComputeColors
             }
         }
         break;
+    // Jedi Academy's
     case UDShaderAlphaGenBlend:
-        // tess.vertexAlphas: only RMG terrain's surfaces set them
-        if ( rgbGen != UDShaderColorGenVertex )
-        {
-            for ( i = 0; i < tess.numVertexes; i++ )
-            {
+        // no alpha, unless the colour is the vertices'
+        if ( rgbGen != UDShaderColorGenVertex ) {
+            for ( i = 0; i < tess.numVertexes; i++ ) {
                 tess.colors[i][3] = 0;
             }
         }
         break;
-    default:
-        // (OpenJK's alphaGen dot and oneMinusDot: nothing)
+    case UDShaderAlphaGenDot:
+    case UDShaderAlphaGenOneMinusDot:
+        // the alpha as the colour left it
         break;
     }
 
@@ -1427,7 +1406,9 @@ static void RB_CalcTransformTexCoords( const float matrix[2][2], const float tra
     double now;
 
     now = ( wf->phase + tess.shaderTime * wf->frequency );
-    if ( self.isJKA ) now = (float)now;
+    if ( [self isJKA] ) {
+        now = (float)now;    // Jedi Academy's single precision
+    }
 
     for ( i = 0; i < tess.numVertexes; i++, st += 2 )
     {
@@ -1435,8 +1416,7 @@ static void RB_CalcTransformTexCoords( const float matrix[2][2], const float tra
         float t = st[1];
         double a = ( ( tess.xyz[i][0] + tess.xyz[i][2] ) * 1.0/128 * 0.125 + now ) * FUNCTABLE_SIZE;
         double b = ( tess.xyz[i][1] * 1.0/128 * 0.125 + now ) * FUNCTABLE_SIZE;
-        int64_t ia = self.isJKA ? (int64_t)(int)a : (int64_t)a;
-        int64_t ib = self.isJKA ? (int64_t)(int)b : (int64_t)b;
+        int64_t ia = UDTableIndex( a, [self isJKA] ), ib = UDTableIndex( b, [self isJKA] );
 
         st[0] = s + sinTable[ ia & ( FUNCTABLE_MASK ) ] * wf->amplitude;
         st[1] = t + sinTable[ ib & ( FUNCTABLE_MASK ) ] * wf->amplitude;
@@ -1484,7 +1464,13 @@ static void RB_CalcTransformTexCoords( const float matrix[2][2], const float tra
     float matrix[2][2], translate[2];
 
     degs = -degsPerSecond * timeScale;
-    index = self.isJKA ? (int64_t)(int)( (float)degs * ( FUNCTABLE_SIZE / 360.0f ) ) : (int64_t)( degs * ( FUNCTABLE_SIZE / 360.0f ) );
+    if ( [self isJKA] ) {
+        // in single precision, as Jedi Academy computes it
+        float fdegs = (float)degs;
+        index = UDTableIndex( fdegs * ( FUNCTABLE_SIZE / 360.0f ), YES );
+    } else {
+        index = (int64_t)( degs * ( FUNCTABLE_SIZE / 360.0f ) );
+    }
 
     sinValue = sinTable[ index & FUNCTABLE_MASK ];
     cosValue = sinTable[ ( index + FUNCTABLE_SIZE / 4 ) & FUNCTABLE_MASK ];
@@ -1540,7 +1526,7 @@ ComputeTexCoords
         }
         break;
     case UDShaderTexCoordGenLightmap:
-    case UDShaderTexCoordGenLightmap1:
+    case UDShaderTexCoordGenLightmap1:      // Jedi Academy's light styles' sets: as the lightmap's
     case UDShaderTexCoordGenLightmap2:
     case UDShaderTexCoordGenLightmap3:
         // a sprite's lightmap coordinates are its texture's
@@ -1638,7 +1624,7 @@ ComputeTexCoords
     // it is necessary to do this messy calc to make sure animations line up
     // exactly with waveforms of the same frequency
     double x = tess.shaderTime * stage.imageAnimationSpeed * FUNCTABLE_SIZE;
-    int64_t index = self.isJKA ? (int64_t)(int)x : (int64_t)x;
+    int64_t index = UDTableIndex( x, [self isJKA] );
     index >>= FUNCTABLE_SIZE2;
 
     if ( index < 0 ) {
@@ -1646,9 +1632,9 @@ ComputeTexCoords
     }
 
     int64_t count = (int64_t)names.count;
-    if ( self.isJKA && stage.oneShotAnimMap ) {
+    if ( [self isJKA] && stage.oneShotAnimMap ) {
+        // played once: it stays on its last frame
         if ( index >= count ) {
-            // stick on last frame
             index = count - 1;
         }
     } else {
@@ -1816,8 +1802,8 @@ static int UDAlphaTestOf( UDShaderStateBits stateBits ) {
         if ( !pStage.active ) {
             break;
         }
-        if ( self.isJKA && pStage.surfaceSprite != NULL && pStage.surfaceSprite->surfaceSpriteType ) {
-            // We check for surfacesprites AFTER drawing everything else
+        // Jedi Academy: a stage of surface sprites is not drawn (nor are they)
+        if ( [self isJKA] && pStage.surfaceSprite != NULL && pStage.surfaceSprite->surfaceSpriteType != UDShaderSurfaceSpriteNone ) {
             continue;
         }
 
@@ -1831,7 +1817,7 @@ static int UDAlphaTestOf( UDShaderStateBits stateBits ) {
     }
 }
 
-#pragma mark - A scene (tr_scene.cpp, tr_main.cpp, tr_backend.cpp, tr_surface.cpp)
+#pragma mark - A scene (tr_scene.c, tr_main.c, tr_backend.c, tr_surface.c)
 
 /// A poly of the scene (srfPoly_t): its shader's index in sceneShaders, its
 /// vertices' in sceneVerts.
@@ -1977,396 +1963,209 @@ typedef struct {
     [self addQuadStamp:currentEntity->origin left:left up:up color:currentEntity->shaderRGBA s1:0 t1:0 s2:1 t2:1];
 }
 
-/// RB_SurfaceOrientedQuad
+/// An oriented quad: a sprite on the entity's own left and up axes.
 - (void)surfaceOrientedQuad {
+    const UDRefEntity *e = currentEntity;
     vec3_t left, up;
-    float radius;
+    float radius = e->radius;
 
-    // calculate the xyz locations for the four corners
-    radius = currentEntity->radius;
-    VectorCopy( currentEntity->axis[1], left );
-    VectorCopy( currentEntity->axis[2], up );
-
-    if ( currentEntity->rotation == 0 ) {
-        VectorScale( left, radius, left );
-        VectorScale( up, radius, up );
+    if ( e->rotation == 0 ) {
+        VectorScale( e->axis[1], radius, left );
+        VectorScale( e->axis[2], radius, up );
     } else {
-        vec3_t tempLeft, tempUp;
-        float s, c;
-        float ang;
-
-        ang = UDQ_PI * currentEntity->rotation / 180;
-        s = sinf( ang );
-        c = cosf( ang );
-
-        // Use a temp so we don't trash the values we'll need later
-        VectorScale( left, c * radius, tempLeft );
-        VectorMA( tempLeft, -s * radius, up, tempLeft );
-
-        VectorScale( up, c * radius, tempUp );
-        VectorMA( tempUp, s * radius, left, up ); // no need to use the temp anymore, so copy into the dest vector ( up )
-
-        // This was copied for safekeeping, we're done, so we can move it back to left
-        VectorCopy( tempLeft, left );
-    }
-
-    [self checkOverflowVerts:4 indexes:6];
-    [self addQuadStamp:currentEntity->origin left:left up:up color:currentEntity->shaderRGBA s1:0 t1:0 s2:1 t2:1];
-}
-
-/// A vertex of a generated line: its place, its s and t, the entity's color.
-- (void)addLineVertex:(const vec3_t)origin scale:(float)scale along:(const vec3_t)up s:(float)s t:(float)t {
-    int n = tess.numVertexes;
-    VectorMA( origin, scale, up, tess.xyz[n] );
-    tess.texCoords[n][0][0] = tess.texCoords[n][1][0] = s;
-    tess.texCoords[n][0][1] = tess.texCoords[n][1][1] = t;
-    [self setVertexColorOf:n];
-    tess.numVertexes++;
-}
-
-/// The two triangles of a generated line's four vertices from @a vbase.
-- (void)addLineIndexes:(int)vbase {
-    tess.indexes[tess.numIndexes++] = vbase;
-    tess.indexes[tess.numIndexes++] = vbase + 1;
-    tess.indexes[tess.numIndexes++] = vbase + 2;
-
-    tess.indexes[tess.numIndexes++] = vbase + 2;
-    tess.indexes[tess.numIndexes++] = vbase + 1;
-    tess.indexes[tess.numIndexes++] = vbase + 3;
-}
-
-/// DoLine
-- (void)doLine:(const vec3_t)start end:(const vec3_t)end up:(const vec3_t)up spanWidth:(float)spanWidth {
-    float spanWidth2;
-    int vbase;
-
-    [self checkOverflowVerts:4 indexes:6];
-
-    vbase = tess.numVertexes;
-
-    spanWidth2 = -spanWidth;
-
-    [self addLineVertex:start scale:spanWidth along:up s:0 t:0];
-    [self addLineVertex:start scale:spanWidth2 along:up s:1 t:0];
-    [self addLineVertex:end scale:spanWidth along:up s:0 t:1];
-    [self addLineVertex:end scale:spanWidth2 along:up s:1 t:1];
-    [self addLineIndexes:vbase];
-}
-
-/// DoLine2
-- (void)doLine2:(const vec3_t)start end:(const vec3_t)end up:(const vec3_t)up spanWidth:(float)spanWidth spanWidth2:(float)spanWidth2 {
-    int vbase;
-
-    [self checkOverflowVerts:4 indexes:6];
-
-    vbase = tess.numVertexes;
-
-    [self addLineVertex:start scale:spanWidth along:up s:0 t:0];
-    [self addLineVertex:start scale:-spanWidth along:up s:1 t:0];
-    [self addLineVertex:end scale:spanWidth2 along:up s:0 t:1];
-    [self addLineVertex:end scale:-spanWidth2 along:up s:1 t:1];
-    [self addLineIndexes:vbase];
-}
-
-/// RB_SurfaceLine
-- (void)surfaceLine {
-    vec3_t right;
-    vec3_t start, end;
-    vec3_t v1, v2;
-
-    VectorCopy( currentEntity->oldorigin, end );
-    VectorCopy( currentEntity->origin, start );
-
-    // compute side vector
-    VectorSubtract( start, viewOrigin, v1 );
-    VectorSubtract( end, viewOrigin, v2 );
-    CrossProduct( v1, v2, right );
-    VectorNormalize( right );
-
-    [self doLine:start end:end up:right spanWidth:currentEntity->radius];
-}
-
-#define NUM_CYLINDER_SEGMENTS 32
-
-/// RB_SurfaceCylinder: e->origin holds the bottom point, e->oldorigin the
-/// top, e->radius its radius (e->rotation the other end's).
-- (void)surfaceCylinder {
-    vec3_t lower_points[NUM_CYLINDER_SEGMENTS], upper_points[NUM_CYLINDER_SEGMENTS];
-    vec3_t vr, vu, midpoint, v1;
-    float detail, length;
-    int i;
-    int segments;
-    int nextSegment;
-    const UDRefEntity *e = currentEntity;
-
-    //Work out the detail level of this cylinder
-    VectorAdd( e->origin, e->oldorigin, midpoint );
-    VectorScale( midpoint, 0.5f, midpoint );      // Average start and end
-
-    VectorSubtract( midpoint, viewOrigin, midpoint );
-    length = VectorNormalize( midpoint );
-
-    // this doesn't need to be perfect....just a rough compensation for zoom level is enough
-    length *= ( sceneRefdef.fovX / 90.0f );
-
-    detail = 1 - ( (float)length / 1024 );
-    segments = (int)( NUM_CYLINDER_SEGMENTS * detail );
-
-    // 3 is the absolute minimum, but the pop between 3-8 is too noticeable
-    if ( segments < 8 ) {
-        segments = 8;
-    }
-
-    if ( segments > NUM_CYLINDER_SEGMENTS ) {
-        segments = NUM_CYLINDER_SEGMENTS;
-    }
-
-    //Get the direction vector
-    UDQMakeNormalVectors( e->axis[0], vr, vu );
-
-    VectorScale( vu, e->radius, v1 );     // size1
-    VectorScale( vu, e->rotation, vu );   // size2
-
-    // Calculate the step around the cylinder
-    detail = 360.0f / (float)segments;
-
-    for ( i = 0; i < segments; i++ ) {
-        //Upper ring
-        UDQRotatePointAroundVector( upper_points[i], e->axis[0], vu, detail * i );
-        VectorAdd( upper_points[i], e->origin, upper_points[i] );
-
-        //Lower ring
-        UDQRotatePointAroundVector( lower_points[i], e->axis[0], v1, detail * i );
-        VectorAdd( lower_points[i], e->oldorigin, lower_points[i] );
-    }
-
-    // Calculate the texture coords so the texture can wrap around the whole cylinder
-    detail = 1.0f / (float)segments;
-
-    for ( i = 0; i < segments; i++ ) {
-        if ( i + 1 < segments )
-            nextSegment = i + 1;
-        else
-            nextSegment = 0;
-
-        // DoCylinderPart
-        [self checkOverflowVerts:4 indexes:6];
-        int vbase = tess.numVertexes;
-        const float *points[4] = { upper_points[i], lower_points[i], lower_points[nextSegment], upper_points[nextSegment] };
-        const float st[4][2] = { { detail * i, 1.0f }, { detail * i, 0.0f }, { detail * ( i + 1 ), 0.0f }, { detail * ( i + 1 ), 1.0f } };
-        for ( int k = 0; k < 4; k++ ) {
-            int n = tess.numVertexes;
-            VectorCopy( points[k], tess.xyz[n] );
-            tess.texCoords[n][0][0] = tess.texCoords[n][1][0] = st[k][0];
-            tess.texCoords[n][0][1] = tess.texCoords[n][1][1] = st[k][1];
-            [self setVertexColorOf:n];
-            tess.numVertexes++;
+        double angle = M_PI * e->rotation / 180;
+        float s = (float)sin( angle ), c = (float)cos( angle );
+        for ( int k = 0; k < 3; k++ ) {
+            left[k] = radius * ( c * e->axis[1][k] - s * e->axis[2][k] );
+            up[k] = radius * ( c * e->axis[2][k] + s * e->axis[1][k] );
         }
-        tess.indexes[tess.numIndexes++] = vbase;
-        tess.indexes[tess.numIndexes++] = vbase + 1;
-        tess.indexes[tess.numIndexes++] = vbase + 2;
-
-        tess.indexes[tess.numIndexes++] = vbase + 2;
-        tess.indexes[tess.numIndexes++] = vbase + 3;
-        tess.indexes[tess.numIndexes++] = vbase;
     }
+
+    [self checkOverflowVerts:4 indexes:6];
+    [self addQuadStamp:e->origin left:left up:up color:e->shaderRGBA s1:0 t1:0 s2:1 t2:1];
 }
 
-#define LIGHTNING_RECURSION_LEVEL 1 // was 2
+/// A two-width segment from @a a to @a b across @a side: half-widths
+/// @a widthA at a and @a widthB at b; the texture across it, then along.
+- (void)addSegmentFrom:(const vec3_t)a to:(const vec3_t)b side:(const vec3_t)side widthA:(float)widthA widthB:(float)widthB {
+    static const float st[4][2] = { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } };
 
-/// The lightning's state while a bolt is made: CreateShape's shape, the
-/// forks left (multiplayer's f_count is never set: it forks no more), the
-/// entity's seed (Q_crandom( &e->frame )).
-typedef struct {
-    vec3_t sh1, sh2;
-    float f_count;
-    int seed;
-} UDLightning;
-
-/// CreateShape: up front, a random "shape", applied to each segment.
-static void UDCreateShape( UDLightning *l, unsigned int *holdrand ) {
-    float r[6];
+    [self checkOverflowVerts:4 indexes:6];
+    int v = tess.numVertexes;
+    VectorMA( a, widthA, side, tess.xyz[v] );
+    VectorMA( a, -widthA, side, tess.xyz[v + 1] );
+    VectorMA( b, widthB, side, tess.xyz[v + 2] );
+    VectorMA( b, -widthB, side, tess.xyz[v + 3] );
+    for ( int k = 0; k < 4; k++ ) {
+        tess.texCoords[v + k][0][0] = tess.texCoords[v + k][1][0] = st[k][0];
+        tess.texCoords[v + k][0][1] = tess.texCoords[v + k][1][1] = st[k][1];
+        [self setVertexColorOf:v + k];
+    }
+    static const int quad[6] = { 0, 1, 2, 2, 1, 3 };
     for ( int k = 0; k < 6; k++ ) {
-        // Q_flrand( -1.0f, 1.0f )
-        *holdrand = ( *holdrand * 214013u ) + 2531011u;
-        r[k] = ( ( (float)( *holdrand >> 17 ) * 2.0f ) / 32768.0f ) - 1.0f;
+        tess.indexes[tess.numIndexes + k] = v + quad[k];
     }
-    UDQVectorSet( l->sh1, 0.66f + r[0] * 0.1f,    // fwd
-                 0.07f + r[1] * 0.025f,
-                 0.07f + r[2] * 0.025f );
-
-    // it seems to look best to have a point on one side of the ideal line, then the other point on the other side.
-    UDQVectorSet( l->sh2, 0.33f + r[3] * 0.1f,    // fwd
-                 -l->sh1[1] + r[4] * 0.02f,      // forcing point to be on the opposite side of the line -- right
-                 -l->sh1[2] + r[5] * 0.02f );    // up
+    tess.numVertexes += 4;
+    tess.numIndexes += 6;
 }
 
-/// ApplyShape
-- (void)applyShape:(UDLightning *)l start:(const vec3_t)start end:(const vec3_t)end right:(const vec3_t)right
-           sradius:(float)sradius eradius:(float)eradius count:(int)count random:(unsigned int *)holdrand {
-    vec3_t point1, point2, fwd;
-    vec3_t rt, up;
-    float perc, dis;
-
-    if ( count < 1 ) {
-        // done recursing
-        [self doLine2:start end:end up:right spanWidth:sradius spanWidth2:eradius];
-        return;
-    }
-
-    UDCreateShape( l, holdrand );
-
-    VectorSubtract( end, start, fwd );
-    dis = VectorNormalize( fwd ) * 0.7f;
-    UDQMakeNormalVectors( fwd, rt, up );
-
-    perc = l->sh1[0];
-
-    VectorScale( start, perc, point1 );
-    VectorMA( point1, 1.0f - perc, end, point1 );
-    VectorMA( point1, dis * l->sh1[1], rt, point1 );
-    VectorMA( point1, dis * l->sh1[2], up, point1 );
-
-    // do a quick and dirty interpolation of the radius at that point
-    float rads1, rads2;
-
-    rads1 = sradius * 0.666f + eradius * 0.333f;
-    rads2 = sradius * 0.333f + eradius * 0.666f;
-
-    // recursion
-    [self applyShape:l start:start end:point1 right:right sradius:sradius eradius:rads1 count:count - 1 random:holdrand];
-
-    perc = l->sh2[0];
-
-    VectorScale( start, perc, point2 );
-    VectorMA( point2, 1.0f - perc, end, point2 );
-    VectorMA( point2, dis * l->sh2[1], rt, point2 );
-    VectorMA( point2, dis * l->sh2[2], up, point2 );
-
-    // recursion
-    [self applyShape:l start:point2 end:point1 right:right sradius:rads1 eradius:rads2 count:count - 1 random:holdrand];
-    [self applyShape:l start:point2 end:end right:right sradius:rads2 eradius:eradius count:count - 1 random:holdrand];
+/// The side a band from @a a to @a b turns to the view with.
+- (void)sideFrom:(const vec3_t)a to:(const vec3_t)b into:(vec3_t)side {
+    vec3_t toA, toB;
+    VectorSubtract( a, viewOrigin, toA );
+    VectorSubtract( b, viewOrigin, toB );
+    CrossProduct( toA, toB, side );
+    VectorNormalize( side );
 }
 
-/// DoBoltSeg
-- (void)doBoltSeg:(UDLightning *)l start:(const vec3_t)start end:(const vec3_t)end right:(const vec3_t)right
-           radius:(float)radius random:(unsigned int *)holdrand {
+/// A line: a band from origin to oldorigin, radius its half-width.
+- (void)surfaceLine {
     const UDRefEntity *e = currentEntity;
-    vec3_t fwd, old;
-    vec3_t cur, off = { 10, 10, 10 };
-    vec3_t rt, up;
-    vec3_t temp;
-    int i;
-    float dis, oldPerc = 0.0f, perc, oldRadius, newRadius;
+    vec3_t side;
+    [self sideFrom:e->origin to:e->oldorigin into:side];
+    [self addSegmentFrom:e->origin to:e->oldorigin side:side widthA:e->radius widthB:e->radius];
+}
 
-    VectorSubtract( end, start, fwd );
-    dis = VectorNormalize( fwd );
+/// A cylinder: rings at origin (radius: rotation) and oldorigin (radius)
+/// about axis[0], in as many sides as its distance allows.
+- (void)surfaceCylinder {
+    const UDRefEntity *e = currentEntity;
+    vec3_t mid, toMid, right, up, start, end;
+    vec3_t ringStart[JKA_CYLINDER_MAX_SEGMENTS], ringEnd[JKA_CYLINDER_MAX_SEGMENTS];
 
-    UDQMakeNormalVectors( fwd, rt, up );
+    for ( int k = 0; k < 3; k++ ) {
+        mid[k] = ( e->origin[k] + e->oldorigin[k] ) * 0.5f;
+    }
+    VectorSubtract( mid, viewOrigin, toMid );
+    float detail = VectorLength( toMid ) * sceneRefdef.fovX / 90.0f;
+    int segments = (int)( JKA_CYLINDER_MAX_SEGMENTS * ( 1.0f - detail / JKA_CYLINDER_DETAIL_DISTANCE ) );
+    segments = MAX( JKA_CYLINDER_MIN_SEGMENTS, MIN( JKA_CYLINDER_MAX_SEGMENTS, segments ) );
 
-    VectorCopy( start, old );
+    UDQMakeNormalVectors( e->axis[0], right, up );
+    VectorScale( up, e->rotation, start );
+    VectorScale( up, e->radius, end );
+    for ( int k = 0; k < segments; k++ ) {
+        float degrees = k * 360.0f / segments;
+        vec3_t p;
+        UDQRotateAboutAxis( p, e->axis[0], start, degrees );
+        VectorAdd( e->origin, p, ringStart[k] );
+        UDQRotateAboutAxis( p, e->axis[0], end, degrees );
+        VectorAdd( e->oldorigin, p, ringEnd[k] );
+    }
 
-    oldRadius = newRadius = radius;
+    for ( int k = 0; k < segments; k++ ) {
+        int next = ( k + 1 ) % segments;
+        float s1 = (float)k / segments, s2 = (float)( k + 1 ) / segments;
+        const float *corners[4] = { ringStart[k], ringEnd[k], ringEnd[next], ringStart[next] };
+        const float st[4][2] = { { s1, 1 }, { s1, 0 }, { s2, 0 }, { s2, 1 } };
 
-    for ( i = 20; i <= dis; i += 20 ) {
-        // because of our large step size, we may not actually draw to the end.  In this case, fudge our percent so that we are basically complete
-        if ( i + 20 > dis ) {
-            perc = 1.0f;
-        } else {
-            // percentage of the amount of line completed
-            perc = (float)i / dis;
+        [self checkOverflowVerts:4 indexes:6];
+        int v = tess.numVertexes;
+        for ( int c = 0; c < 4; c++ ) {
+            VectorCopy( corners[c], tess.xyz[v + c] );
+            tess.texCoords[v + c][0][0] = tess.texCoords[v + c][1][0] = st[c][0];
+            tess.texCoords[v + c][0][1] = tess.texCoords[v + c][1][1] = st[c][1];
+            [self setVertexColorOf:v + c];
         }
-
-        // create our level of deviation for this point
-        VectorScale( fwd, UDQCRandom( &l->seed ) * 3.0f, temp );                // move less in fwd direction, chaos also does not affect this
-        VectorMA( temp, UDQCRandom( &l->seed ) * 7.0f * e->axis[0][0], rt, temp );  // move more in direction perpendicular to line, angles is really the chaos
-        VectorMA( temp, UDQCRandom( &l->seed ) * 7.0f * e->axis[0][0], up, temp );  // move more in direction perpendicular to line
-
-        // track our total level of offset from the ideal line
-        VectorAdd( off, temp, off );
-
-        // Move from start to end, always adding our current level of offset from the ideal line
-        //  Even though we are adding a random offset.....by nature, we always move from exactly start....to end
-        VectorAdd( start, off, cur );
-        VectorScale( cur, 1.0f - perc, cur );
-        VectorMA( cur, perc, end, cur );
-
-        if ( e->renderfx & UDRenderFxTapered ) {
-            // This does pretty close to perfect tapering since apply shape interpolates the old and new as it goes along.
-            //  by using one minus the square, the radius stays fairly constant, then drops off quickly at the very point of the bolt
-            oldRadius = radius * ( 1.0f-oldPerc*oldPerc );
-            newRadius = radius * ( 1.0f-perc*perc );
+        static const int quad[6] = { 0, 1, 2, 2, 3, 0 };
+        for ( int c = 0; c < 6; c++ ) {
+            tess.indexes[tess.numIndexes + c] = v + quad[c];
         }
-
-        // Apply the random shape to our line seg to give it some micro-detail-jaggy-coolness.
-        [self applyShape:l start:cur end:old right:right sradius:newRadius eradius:oldRadius count:LIGHTNING_RECURSION_LEVEL random:holdrand];
-
-        // randomly split off to create little tendrils, but don't do it too close to the end and especially if we are not even of the forked variety
-        if ( ( e->renderfx & UDRenderFxForked ) && l->f_count > 0 && UDQRandom( &l->seed ) > 0.94f && radius * ( 1.0f - perc ) > 0.2f ) {
-            vec3_t newDest;
-
-            l->f_count--;
-
-            // Pick a point somewhere between the current point and the final endpoint
-            VectorAdd( cur, e->oldorigin, newDest );
-            VectorScale( newDest, 0.5f, newDest );
-
-            // And then add some crazy offset
-            for ( int t = 0; t < 3; t++ ) {
-                newDest[t] += UDQCRandom( &l->seed ) * 80;
-            }
-
-            // we could branch off using OLD and NEWDEST, but that would allow multiple forks...whereas, we just want simpler brancing
-            [self doBoltSeg:l start:cur end:newDest right:right radius:newRadius random:holdrand];
-        }
-
-        // Current point along the line becomes our new old attach point
-        VectorCopy( cur, old );
-        oldPerc = perc;
+        tess.numVertexes += 4;
+        tess.numIndexes += 6;
     }
 }
 
-/// RB_SurfaceElectricity. CreateShape's Q_flrand is the renderer's own
-/// sequence (its q_math.c's holdrand), going on from frame to frame: the
-/// bolt's path is the entity's seed's, its jaggies new at each frame.
-- (void)surfaceElectricity {
-    UDRefEntity *e = (UDRefEntity *)currentEntity;
-    vec3_t right, fwd;
-    vec3_t start, end;
-    vec3_t v1, v2;
-    float radius, perc = 1.0f, dis;
+/// The entity's sequence (an electricity's, from its seed): in [-1, 1).
+static float UDEntityCRandom( uint32_t *state ) {
+    *state = *state * JKA_ENTITY_LCG_MULTIPLIER + JKA_ENTITY_LCG_INCREMENT;
+    return ( *state % 65536 ) / 65536.0f * 2 - 1;
+}
 
-    radius = e->radius;
+/// The renderer's sequence, never reset: in [-1, 1).
+- (float)rendererCRandom {
+    rendererRandom = rendererRandom * JKA_RENDERER_LCG_MULTIPLIER + JKA_RENDERER_LCG_INCREMENT;
+    return (float)( ( rendererRandom >> JKA_RENDERER_LCG_SHIFT ) * 2 ) / 32768.0f - 1;
+}
 
-    VectorCopy( e->origin, start );
-
-    VectorSubtract( e->oldorigin, start, fwd );
-    dis = VectorNormalize( fwd );
-
-    // see if we should grow from start to end
-    if ( e->renderfx & UDRenderFxGrow ) {
-        perc = 1.0f - ( e->axis[0][2]/*endTime*/ - sceneRefdef.time ) / e->axis[0][1]/*duration*/;
-
-        if ( perc > 1.0f ) {
-            perc = 1.0f;
-        } else if ( perc < 0.0f ) {
-            perc = 0.0f;
-        }
+/// One kink of a bolt from @a a to @a b (half-widths @a widthA, @a widthB):
+/// three segments through two points thrown off the line.
+- (void)boltShapeFrom:(const vec3_t)a to:(const vec3_t)b side:(const vec3_t)side widthA:(float)widthA widthB:(float)widthB {
+    float q[6];
+    for ( int k = 0; k < 6; k++ ) {
+        q[k] = [self rendererCRandom];
     }
+    vec3_t shape1 = { JKA_BOLT_SHAPE1_FORWARD + JKA_BOLT_SHAPE1_FORWARD_NOISE * q[0],
+                      JKA_BOLT_SHAPE1_RIGHT + JKA_BOLT_SHAPE1_RIGHT_NOISE * q[1],
+                      JKA_BOLT_SHAPE1_UP + JKA_BOLT_SHAPE1_UP_NOISE * q[2] };
+    vec3_t shape2 = { JKA_BOLT_SHAPE2_FORWARD + JKA_BOLT_SHAPE2_FORWARD_NOISE * q[3],
+                      -shape1[1] + JKA_BOLT_SHAPE2_RIGHT_NOISE * q[4],
+                      -shape1[2] + JKA_BOLT_SHAPE2_UP_NOISE * q[5] };
 
-    VectorMA( start, perc * dis, fwd, e->oldorigin );
-    VectorCopy( e->oldorigin, end );
+    vec3_t h, right, up, m1, m2;
+    VectorSubtract( b, a, h );
+    float length = JKA_BOLT_SHAPE_LENGTH * VectorNormalize( h );
+    UDQMakeNormalVectors( h, right, up );
+    for ( int k = 0; k < 3; k++ ) {
+        m1[k] = shape1[0] * a[k] + ( 1 - shape1[0] ) * b[k] + length * shape1[1] * right[k] + length * shape1[2] * up[k];
+        m2[k] = shape2[0] * a[k] + ( 1 - shape2[0] ) * b[k] + length * shape2[1] * right[k] + length * shape2[2] * up[k];
+    }
+    float w1 = JKA_BOLT_RADIUS_NEAR * widthA + JKA_BOLT_RADIUS_FAR * widthB;
+    float w2 = JKA_BOLT_RADIUS_FAR * widthA + JKA_BOLT_RADIUS_NEAR * widthB;
 
-    // compute side vector
-    VectorSubtract( start, viewOrigin, v1 );
-    VectorSubtract( end, viewOrigin, v2 );
-    CrossProduct( v1, v2, right );
-    VectorNormalize( right );
+    [self addSegmentFrom:a to:m1 side:side widthA:widthA widthB:w1];
+    [self addSegmentFrom:m2 to:m1 side:side widthA:w1 widthB:w2];
+    [self addSegmentFrom:m2 to:b side:side widthA:w2 widthB:widthB];
+}
 
-    UDLightning l;
-    memset( &l, 0, sizeof( l ) );
-    l.seed = e->frame;
-    [self doBoltSeg:&l start:start end:end right:right radius:radius random:&rendererRandom];
+/// Electricity: a jagged bolt from origin toward oldorigin (grown over its
+/// duration with the grow bit, narrowing with the tapered bit; no forks).
+- (void)surfaceElectricity {
+    const UDRefEntity *e = currentEntity;
+    float chaos = e->axis[0][0], duration = e->axis[0][1], endTime = e->axis[0][2];
+    float radius = e->radius;
+    uint32_t seed = (uint32_t)e->frame;
+    vec3_t f, end, side;
+
+    VectorSubtract( e->oldorigin, e->origin, f );
+    float length = VectorNormalize( f );
+    float grow = 1;
+    if ( e->renderfx & UDRenderFxGrow ) {
+        if ( duration > 0 ) {
+            grow = 1 - ( endTime - sceneRefdef.time ) / duration;
+        } else {
+            grow = sceneRefdef.time >= endTime ? 1 : 0;
+        }
+        grow = MAX( 0.0f, MIN( 1.0f, grow ) );
+    }
+    VectorMA( e->origin, grow * length, f, end );
+    [self sideFrom:e->origin to:end into:side];
+
+    // the bolt
+    vec3_t forward, right, up, old, offset, current;
+    VectorSubtract( end, e->origin, forward );
+    float distance = VectorNormalize( forward );
+    UDQMakeNormalVectors( forward, right, up );
+    VectorCopy( e->origin, old );
+    offset[0] = offset[1] = offset[2] = JKA_BOLT_START_OFFSET;
+    float radiusOld = radius, radiusNew = radius, placeOld = 0;
+    for ( float i = JKA_BOLT_STEP; i <= distance; i += JKA_BOLT_STEP ) {
+        float place = i + JKA_BOLT_STEP > distance ? 1 : i / distance;
+        float jitterForward = JKA_BOLT_FORWARD_JITTER * UDEntityCRandom( &seed );
+        float jitterRight = JKA_BOLT_SIDE_JITTER * chaos * UDEntityCRandom( &seed );
+        float jitterUp = JKA_BOLT_SIDE_JITTER * chaos * UDEntityCRandom( &seed );
+        for ( int k = 0; k < 3; k++ ) {
+            offset[k] += jitterForward * forward[k] + jitterRight * right[k] + jitterUp * up[k];
+            current[k] = ( e->origin[k] + offset[k] ) * ( 1 - place ) + place * end[k];
+        }
+        if ( e->renderfx & UDRenderFxTapered ) {
+            radiusOld = radius * ( 1 - placeOld * placeOld );
+            radiusNew = radius * ( 1 - place * place );
+        }
+        [self boltShapeFrom:current to:old side:side widthA:radiusNew widthB:radiusOld];
+        VectorCopy( current, old );
+        placeOld = place;
+    }
 }
 
 /// RB_SurfacePolychain
@@ -2418,7 +2217,7 @@ static void UDCreateShape( UDLightning *l, unsigned int *holdrand ) {
             [self surfaceElectricity];
             break;
         default:
-            // RT_MODEL, RT_BEAM, RT_SABER_GLOW, RT_ORIENTEDLINE, ...: not drawn here
+            // models: not drawn here
             break;
     }
 }

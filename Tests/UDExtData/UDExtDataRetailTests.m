@@ -93,7 +93,7 @@
     // what the games say of their own: keys mistyped (soundShift), or the other
     // game's (armorLowFX), never a block they cannot read
     for (NSString *problem in problems) {
-        XCTAssertTrue([problem containsString:@"Unknown Vehicle key/value pair"], @"%@", problem);
+        XCTAssertTrue([problem containsString:@": unknown vehicle key '"], @"%@", problem);
     }
     XCTAssertGreaterThan(vehicles, 15u);
     XCTAssertGreaterThan(weapons, 10u);
@@ -111,7 +111,8 @@
           (unsigned long)problems.count);
     // all the games say of their own: multiplayer's note on xyz scaling
     for (NSString *problem in problems) {
-        XCTAssertTrue([problem containsString:@"MP doesn't support xyz scaling"], @"%@", problem);
+        XCTAssertTrue([problem containsString:@": use scale"] && [problem containsString:@"multiplayer ignores scale"],
+                      @"%@", problem);
     }
     XCTAssertGreaterThan(files, 50u);
     XCTAssertGreaterThan(blocks, 100u);
@@ -182,7 +183,7 @@
     // all the game's own read, and nothing said of them
     XCTAssertGreaterThan(files, 30u);
     XCTAssertEqual(unread, 0u);
-    // the keys OpenJK does not ask for: forcealignment, TeamColorOn,
+    // the keys the game does not ask for: forcealignment, TeamColorOn,
     // TeamColorOff; and mercassault.scl's stray quote, a line of its own
     for (NSString *key in unknown) {
         XCTAssertTrue([key hasPrefix:@"forcealignment "] || [key hasPrefix:@"TeamColorO"] || [key hasPrefix:@"\" "],

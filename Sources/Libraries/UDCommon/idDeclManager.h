@@ -89,7 +89,7 @@ typedef enum {
     // new decl types can be added here
     DECL_PLAYER_MODEL,
 
-    // idTech 3's shaders (ioq3, iortcw, OpenJK: scripts/*.shader,
+    // idTech 3's shaders (ioq3, iortcw, Jedi Academy: scripts/*.shader,
     // shaders/*.shader), registered for those games instead of Doom 3's decls
     DECL_SHADER,
 
@@ -243,7 +243,7 @@ typedef enum {
 // it was registered with others).
 -(int)lexerFlagsForType:(declType_t)type;
 /// How @a game's renderer tokenizes its shader text: SHADER_LEXER_FLAGS,
-/// with '#' comments in Jedi Academy's (OpenJK's COM_CompressShader strips them).
+/// with '#' comments in Jedi Academy's (the game strips them as it reads).
 +(int)shaderLexerFlagsForGame:(UDGameType)game;
 /// (not the engine's) The formats a game profile's decl type named @a name
 /// may be read in ("doom3"; a shader's: "quake3", "rtcw", "jka"), none for

@@ -1,6 +1,8 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * UDIcarusLanguage.m — ICARUS' words.
+ * UDIcarusLanguage.m — ICARUS' words. The set keys and their value tables
+ * are Data/icarus.json's, compiled in as UDIcarusTables.inc
+ * (Scripts/gen-icarus-tables.py).
  */
 
 #import "UDIcarusLanguage.h"
@@ -93,7 +95,7 @@ typedef struct UDIcarusCommandRow {
     BOOL value;
 } UDIcarusCommandRow;
 
-// the interpreter's statements (GetID's), its values' functions (GetAny's)
+// the statements, then the value functions
 static const UDIcarusCommandRow UDCommandRows[] = {
     { @"affect", @"affect ( \"name\", FLUSH|INSERT ) { … }",
       @"Runs the block on the entity of that script name. FLUSH drops what the entity was running first; INSERT runs the block before it.", NO },
@@ -254,8 +256,8 @@ static const UDIcarusWordRow UDWordRows[] = {
 
 #pragma mark - Scripts
 
-/// Q3_SCRIPT_DIR before @a name, unless it starts with it (the game's
-/// RunScript: a name already "scripts…" is kept).
+/// scripts/ before @a name, unless it starts with it (as the game runs a
+/// script: a name already "scripts…" is kept).
 static NSString *UDScriptPath(NSString *name) {
     NSString *path = [name stringByReplacingOccurrencesOfString:@"\\" withString:@"/"];
     if (path.length >= 7 && [[path substringToIndex:7] caseInsensitiveCompare:@"scripts"] == NSOrderedSame) return path;

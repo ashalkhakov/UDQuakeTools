@@ -4,12 +4,13 @@
  * and run by. Team Arena's ui_shared.c (ioq3's code/ui) is the one the
  * others grew from: Return to Castle Wolfenstein's single player and
  * multiplayer (iortcw's SP/code/ui and MP/code/ui) and Jedi Academy's
- * multiplayer (OpenJK's codemp/ui) read their files the same way, through
- * botlib's precompiler; Jedi Academy's single player (OpenJK's code/ui)
- * reads them word by word (COM_ParseExt), without #include or #define.
- * Each has the keywords and the script commands of its own table; where
- * they share one, its function is the same in each, but where an engine's
- * function differs (UDMenuItem, UDMenu, UDMenuScripting ask the dialect).
+ * multiplayer read their files the same way, through botlib's
+ * precompiler; Jedi Academy's single player reads them a word at a time,
+ * without #include or #define (docs/specs/jka/menus.md). Each has the
+ * keywords and the script commands of its own table; where they share
+ * one, its method is the same in each, and where a game's behaviour
+ * differs, the method asks the dialect (UDMenuItem, UDMenu,
+ * UDMenuScripting).
  */
 
 #import <Foundation/Foundation.h>
@@ -22,8 +23,8 @@ typedef NS_OPTIONS(uint32_t, UDMenuDialects) {
     UDMenuTA     = 1u << 0,     ///< Team Arena (ioq3's code/ui)
     UDMenuWolfSP = 1u << 1,     ///< RTCW single player (iortcw's SP/code/ui)
     UDMenuWolfMP = 1u << 2,     ///< RTCW multiplayer (iortcw's MP/code/ui)
-    UDMenuJAMP   = 1u << 3,     ///< Jedi Academy multiplayer (OpenJK's codemp/ui)
-    UDMenuJASP   = 1u << 4,     ///< Jedi Academy single player (OpenJK's code/ui)
+    UDMenuJAMP   = 1u << 3,     ///< Jedi Academy multiplayer (jamp)
+    UDMenuJASP   = 1u << 4,     ///< Jedi Academy single player (jasp)
     UDMenuWolf   = UDMenuWolfSP | UDMenuWolfMP,
     UDMenuJA     = UDMenuJAMP | UDMenuJASP,
     UDMenuAll    = UDMenuTA | UDMenuWolf | UDMenuJA,
@@ -72,13 +73,16 @@ typedef NS_ENUM(NSInteger, UDMenuModule) {
 // ---------------------------------------------------------------------------
 
 /// Whether botlib's precompiler reads them (trap_PC_LoadSource: #include,
-/// #define, punctuation); NO for Jedi Academy's single player
-/// (PC_StartParseSession: COM_ParseExt's words).
+/// #define, punctuation); NO for Jedi Academy's single player, which reads
+/// a word at a time (UD_COM_ParseExt's words).
 @property (nonatomic, readonly) BOOL readsWithPrecompiler;
-/// Whether a name may start with '@' (Raven's botlib: a StringEd key,
-/// @MENUS_PLAY, is one name); Jedi Academy multiplayer's.
+/// Whether a text starting '@' is a StringEd reference (@MENUS_PLAY), the
+/// precompiler reading it as one name: Jedi Academy's.
 @property (nonatomic, readonly) BOOL readsStringEdKeys;
-/// The defines every file has (trap_PC_LoadGlobalDefines: Jedi Academy
+/// Whether its reading's messages are all warnings: Jedi Academy single
+/// player's.
+@property (nonatomic, readonly) BOOL warnsInsteadOfErrors;
+/// The defines every file the UI reads has, read first (Jedi Academy
 /// multiplayer's ui/jamp/menudef.h), nil for none.
 @property (nonatomic, readonly, copy, nullable) NSString *globalDefinesFile;
 /// PC_Script_Parse's buffer: a script's longest text, its 0 counted.
@@ -142,19 +146,28 @@ typedef NS_ENUM(NSInteger, UDMenuModule) {
 /// for one.
 - (BOOL)readsValueByNameOfKeyword:(NSString *)keyword;
 
-/// Jedi Academy single player's names of the values it reads by name
-/// (ui_shared.cpp's types[], styles[], alignment[], itemFlags[]): the
-/// name's index (its flag's value for itemFlags), -1 for none.
+/// Jedi Academy single player's names of the values it reads by name (the
+/// data file's itemTypes, windowStyles, alignments, itemFlags; case
+/// ignored): the name's number (its flag's value for an item flag), -1 for
+/// none.
 - (int)itemTypeNamed:(const char *)name;
 - (int)windowStyleNamed:(const char *)name;
 - (int)alignmentNamed:(const char *)name;
 - (int)itemFlagNamed:(const char *)name;
 
-/// Jedi Academy's animations (animtable.h's animTable, by name, case
-/// ignored): what model_g2anim makes of @a name, -1 for none. Multiplayer's
-/// is the table's index, single player's the animation's number (anims.h);
-/// they differ past the four the table lacks (BOTH_GEARS_OPEN …).
+/// Jedi Academy's animations (its game's list, UDExtData's data file's,
+/// case ignored): what model_g2anim makes of @a name, its place in the
+/// list, -1 for none.
 - (int)animationNamed:(const char *)name;
+
+/// Whether the game fills a cvarStrList's list given as "feeder" on an item
+/// of @a feeder (Jedi Academy's), so that the list is left empty.
+- (BOOL)gameFillsFeeder:(int)feeder;
+/// defer's reason of @a name (case ignored; Jedi Academy's), -1 for none;
+/// the cvar it waits on, and whether a warning menu follows it.
+- (int)deferReasonNamed:(const char *)name;
+- (NSString *)cvarOfDeferReason:(int)reason;
+- (BOOL)deferReasonTakesMenu:(int)reason;
 
 @end
 

@@ -46,10 +46,10 @@ typedef enum {
     LEXFL_ALLOWBACKSLASHSTRINGCONCAT    = BIT(12),    // allow multiple strings seperated by '\' to be concatenated
     LEXFL_ONLYSTRINGS                    = BIT(13),    // parse as whitespace deliminated strings (quoted strings keep quotes)
     // (not id's lexer) '#' outside a string starts a comment to the end of
-    // the line, as OpenJK's COM_CompressShader takes it in shader files
+    // the line, as Jedi Academy's shader files use it
     LEXFL_NUMBERSIGNCOMMENTS            = BIT(14),
-    // (not id's lexer) a name may start with '@', as Raven's botlib reads a
-    // StringEd key (Jedi Academy's l_script.cpp, PS_ReadToken): @MENUS_PLAY
+    // (not id's lexer) a name may start with '@': Jedi Academy
+    // multiplayer's menus name a StringEd reference so, @MENUS_PLAY
     LEXFL_ALLOWATSIGNNAMES              = BIT(15),
     // (not id's lexer) with LEXFL_ONLYSTRINGS, a word runs to the next
     // whitespace and only '"' starts a string, as idTech 3's COM_ParseExt

@@ -31,7 +31,7 @@ load does not start, and says why.
 | `doom3` | Doom 3 | Doom 3's 15 decl types, from `materials/`, `skins/`, `sound/`, `def/`, `fx/`, `particles/`, `af/`, `newpdas/` | `script/*.script`, `guis/*.gui` |
 | `quake3` | Quake 3 | shaders, from `scripts/` | Team Arena's menus, `animation.cfg`, skins, arenas |
 | `rtcw` | RTCW | shaders (iortcw's), from `scripts/` | the menus (`ui/`, `ui_mp/`), a map's `.ai` and `.script` |
-| `jka` | Jedi Academy | shaders (OpenJK's), from `shaders/` | the menus (`ui/`, `ui/jamp/`), effects, ext_data and siege files, ICARUS scripts |
+| `jka` | Jedi Academy | shaders (Jedi Academy's), from `shaders/` | the menus (`ui/`, `ui/jamp/`), effects, ext_data and siege files, ICARUS scripts |
 | `quake1`, `quake2`, `daikatana` | each its own | none: these games' paks open in Pak Manager, but there is no workspace of them yet | |
 
 Each is a JSON file in the repository,

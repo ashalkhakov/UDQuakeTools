@@ -1,17 +1,16 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * UDIcarusBlock.h — an ICARUS script's compiled form, the block stream
- * (BlockStream.cpp, ported): the blocks IBIze writes, each an ID and its
- * members (an ID and its data), in an .IBI file ("IBI", version 1.57) as
- * the games read it (CBlockStream::Open, ReadBlock).
+ * UDIcarusBlock.h — the blocks of a compiled ICARUS script (.IBI): the
+ * codes the file holds, a block and its members, and the file itself.
+ * The codes are Data/icarus.json's tokens, ids and types.
  */
 
 #import <Foundation/Foundation.h>
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// The token, ID and type numbers of the block stream (tokenizer.h's,
-/// interpreter.h's enums; the games' CIcarus has the same numbers).
+/// The codes: tokens (TK_), statements and value functions (ID_), the words
+/// written as numbers (TYPE_).
 typedef NS_ENUM(int, UDIcarusID) {
     UDIcarusTK_EOF = -1,
     UDIcarusTK_UNDEFINED,
@@ -23,7 +22,6 @@ typedef NS_ENUM(int, UDIcarusID) {
     UDIcarusTK_FLOAT,
     UDIcarusTK_IDENTIFIER,
     UDIcarusTK_USERDEF,
-
     UDIcarusTK_BLOCK_START = UDIcarusTK_USERDEF,
     UDIcarusTK_BLOCK_END,
     UDIcarusTK_VECTOR_START,
@@ -94,46 +92,44 @@ typedef NS_ENUM(int, UDIcarusID) {
     UDIcarusNUM_TYPES,
 };
 
-/// A block's member (CBlockMember): its ID and its data, as written.
+/// One member of a block: a code and its bytes (a float, an integer, or a
+/// string and its zero byte), little endian.
 @interface UDIcarusMember : NSObject
 - (instancetype)initWithID:(int)memberID data:(NSData *)data;
 + (instancetype)memberWithID:(int)memberID float:(float)value;
 + (instancetype)memberWithID:(int)memberID int:(int)value;
-/// A string's bytes and its 0 (CBlock::Write's strlen + 1).
+/// The string's Latin-1 bytes, then a zero byte.
 + (instancetype)memberWithID:(int)memberID string:(NSString *)value;
 @property (nonatomic, readonly) int memberID;
-@property (nonatomic, readonly) NSData *data;
-/// The data as a float, an int (four bytes, little endian), a string (up
-/// to its 0, Latin-1).
+@property (nonatomic, readonly, copy) NSData *data;
+/// The first four bytes as a float; 0 where there are fewer.
 @property (nonatomic, readonly) float floatValue;
+/// The first four bytes as an integer; 0 where there are fewer.
 @property (nonatomic, readonly) int intValue;
-@property (nonatomic, readonly) NSString *stringValue;
+/// The bytes before the first zero, as Latin-1.
+@property (nonatomic, readonly, copy) NSString *stringValue;
 @end
 
-/// A block (CBlock): its ID, its flags (0 as IBIze writes it), its members.
+/// A statement as the file holds it: its code, its flags, its members.
 @interface UDIcarusBlock : NSObject
 - (instancetype)initWithID:(int)blockID;
 @property (nonatomic, readonly) int blockID;
 @property (nonatomic) unsigned char flags;
 @property (nonatomic, readonly) NSArray<UDIcarusMember *> *members;
 - (void)addMember:(UDIcarusMember *)member;
-/// CBlock::Write's overloads.
 - (void)writeID:(int)memberID float:(float)value;
 - (void)writeID:(int)memberID int:(int)value;
 - (void)writeID:(int)memberID string:(NSString *)value;
 @end
 
-/// The .IBI file (CBlockStream).
+/// The .IBI file: a header, then the blocks.
 @interface UDIcarusBlockStream : NSObject
-/// The file IBIze writes of @a blocks: "IBI" and its 0, the version
-/// (1.57), then each block (its ID, its members' count, its flags, each
-/// member's ID, size and data), little endian.
+/// The file of @a blocks.
 + (NSData *)dataOfBlocks:(NSArray<UDIcarusBlock *> *)blocks;
-/// The blocks the games read of @a data (Open, then ReadBlock while a block
-/// is available); nil, and why in @a problem, where Open refuses it (its
-/// header, its version) or a block runs past the file's end.
+/// The blocks of @a data as the game reads them; nil, and why in @a
+/// problem, where it does not.
 + (nullable NSArray<UDIcarusBlock *> *)blocksOfData:(NSData *)data problem:(NSString *_Nullable *_Nullable)problem;
-/// Whether @a data starts as an .IBI does.
+/// Whether @a data starts as a compiled script does.
 + (BOOL)isBlockStream:(NSData *)data;
 @end
 

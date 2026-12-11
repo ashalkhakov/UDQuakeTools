@@ -106,9 +106,8 @@
     if (_games != UDExtGameBoth) _problems = singlePlayer.count ? singlePlayer : multiplayer;
 }
 
-/// @a file's problems, and what its game prints looking in @a blocks for
-/// the vehicle weapons its vehicles name (VEH_VehWeaponIndexForName, as
-/// BG_ParseVehicleParm's VF_WEAPON calls it: each game the same).
+/// @a file's problems, and a problem for each vehicle weapon its vehicles
+/// name that no block of @a blocks is (both games look them up alike).
 - (NSArray<UDConfigProblem *> *)_problemsOf:(UDExtFile *)file blocks:(id<UDExtBlocks>)blocks {
     if (file == nil) return @[];
     if (blocks == nil || file.kind != UDExtKindVehicle) return file.problems;
@@ -118,7 +117,7 @@
             if (entry.key.valueKind != UDExtValueVehicleWeapon || entry.valueTokens.count == 0) continue;
             NSString *name = entry.value;
             if (name.length == 0 || [blocks hasBlockNamed:name namedBy:UDExtValueVehicleWeapon]) continue;
-            [problems addObject:[[UDConfigProblem alloc] initWithMessage:[NSString stringWithFormat:@"ERROR: Could not find Vehicle Weapon %@!", name]
+            [problems addObject:[[UDConfigProblem alloc] initWithMessage:[NSString stringWithFormat:@"there is no vehicle weapon named '%@' in ext_data/vehicles/weapons", name]
                                                                 location:entry.valueTokens[0].range.location error:YES]];
         }
     }
@@ -126,9 +125,8 @@
     return problems;
 }
 
-/// The siege file's problems, and what BG_SiegeParseTeamFile prints for a
-/// team's class (class1, class2 … to the first missing) that no class file
-/// names.
+/// The siege file's problems, and a warning for each class a team lists
+/// (class1, class2 … up to the first missing) that no class file names.
 - (NSArray<UDConfigProblem *> *)_siegeProblemsWithBlocks:(id<UDExtBlocks>)blocks {
     if (blocks == nil || _siegeKind != UDSiegeKindTeam || !_siege.isRead) return _siege.problems;
     NSMutableArray<UDConfigProblem *> *problems = [_siege.problems mutableCopy];
@@ -137,7 +135,7 @@
         UDSiegePair *pair = [classes pairNamed:[NSString stringWithFormat:@"class%d", i]];
         if (pair == nil || pair.valueToken == nil) break;
         if ([blocks hasBlockNamed:pair.value namedBy:UDExtValueSiegeClass]) continue;
-        [problems addObject:[[UDConfigProblem alloc] initWithMessage:[NSString stringWithFormat:@"Invalid class specified: '%@'", pair.value]
+        [problems addObject:[[UDConfigProblem alloc] initWithMessage:[NSString stringWithFormat:@"there is no siege class named '%@' in ext_data/Siege/Classes", pair.value]
                                                             location:pair.valueToken.range.location error:NO]];
     }
     [UDConfigProblem sortStably:problems];
@@ -204,8 +202,8 @@ static BOOL UDIsBlank(unsigned char c) {
     return c <= ' ';
 }
 
-/// Whether @a location is in a comment: COM_ParseExt's, between tokens
-/// ("//" to the line's end, "/*" to "*/"), a quoted string's quotes kept.
+/// Whether @a location is in a comment between tokens ("//" to the line's
+/// end, "/*" to "*/"); a quoted string is not a comment.
 static BOOL UDInComment(const unsigned char *c, NSUInteger length, NSUInteger location) {
     NSUInteger i = 0;
     while (i < length && i < location) {

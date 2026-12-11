@@ -1,22 +1,68 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * UDSiegeFile.m — the siege files as Jedi Academy's multiplayer reads them
- * (OpenJK's codemp/game/bg_saga.c, g_saga.c, codemp/cgame/cg_saga.c):
- * BG_SiegeGetValueGroup and BG_SiegeGetPairedValue ported, over a buffer
- * that knows where in the file each of its bytes is, and the lookups of
- * BG_SiegeParseClassFile, BG_SiegeParseTeamFile and InitSiegeMode.
+ * UDSiegeFile.m — a siege file as multiplayer asks for what is in it: two
+ * scans of a text, one finding a group by its name, one a key's value, each
+ * from the text's start (docs/specs/jka/extdata.md, "Siege files"). The
+ * file's structure is what the value scan passes over; its problems what
+ * the game's questions run into, the first failure stopping it.
  */
 
 #import "UDSiegeFile.h"
 #import "UDExtFileReading.h"
-#import "UDExtTables.h"
-#include <stdlib.h>
-#include <string.h>
 
-#define SIEGECHAR_TAB 9
-#define MAX_SIEGE_CLASSES 128
+
+#pragma mark - What the scans say
+
+/// The game's questions' messages, and whether it has stopped.
+@interface UDSiegeScan : NSObject
+@property (nonatomic, readonly) NSMutableArray<UDConfigProblem *> *problems;
+@property (nonatomic, readonly, getter=isStopped) BOOL stopped;
+/// An error that stops the game (said only when it has not stopped).
+- (void)stopWith:(NSString *)message at:(NSUInteger)location;
+/// An error the game goes on after.
+- (void)addError:(NSString *)message at:(NSUInteger)location;
+- (void)addWarning:(NSString *)message at:(NSUInteger)location;
+@end
+
+@implementation UDSiegeScan
+
+- (instancetype)init {
+    self = [super init];
+    if (self) _problems = [NSMutableArray array];
+    return self;
+}
+
+- (void)stopWith:(NSString *)message at:(NSUInteger)location {
+    if (_stopped) return;
+    _stopped = YES;
+    [self addError:message at:location];
+}
+
+- (void)addError:(NSString *)message at:(NSUInteger)location {
+    [_problems addObject:[[UDConfigProblem alloc] initWithMessage:message location:location error:YES]];
+}
+
+- (void)addWarning:(NSString *)message at:(NSUInteger)location {
+    [_problems addObject:[[UDConfigProblem alloc] initWithMessage:message location:location error:NO]];
+}
+
+@end
 
 #pragma mark - The buffer
+
+@class UDSiegeWalk;
+
+/// A group found by its name: its name's bytes, its braces (close
+/// NSNotFound where it has none), indices in the text scanned.
+typedef struct {
+    NSUInteger nameStart, nameEnd, open, close;
+} UDSiegeFound;
+
+/// A value read: its bytes (from its opening quote to after its closing
+/// one), and what the game takes of them (between the quotes).
+typedef struct {
+    NSUInteger start, end, textStart, textEnd;
+} UDSiegeValueSpan;
 
 /// What the game scans: its bytes (a 0 after them) and where in the file
 /// each one is (a group's text has its tabs made spaces, its braces gone).
@@ -26,7 +72,39 @@
     NSUInteger *at;
     NSUInteger length;
 }
+- (instancetype)initWithLength:(NSUInteger)count;
+- (BOOL)_word:(NSString *)word is:(NSString *)name;
+- (BOOL)_commentAt:(NSUInteger)i;
+- (NSUInteger)_closeOf:(NSUInteger)open;
+/// Where in the file byte @a i is (its end's for its 0).
+- (NSUInteger)locationOf:(NSUInteger)i;
+/// A group's text: the bytes from @a from to @a to, tabs made spaces.
+- (UDSiegeBuffer *)groupTextFrom:(NSUInteger)from to:(NSUInteger)to;
+/// The group named @a name (case ignored), as the game looks for it; NO for
+/// none, or a failure (said to @a scan).
+- (BOOL)findGroupNamed:(NSString *)name scan:(UDSiegeScan *)scan found:(UDSiegeFound *)found;
+- (NSString *)stringFrom:(NSUInteger)from to:(NSUInteger)to;
+/// The value after a key whose end is at @a i: YES where one is read. With
+/// @a scan, a failure is said to it (and there is no value); without, a
+/// value the text ends in is what was read of it.
+- (BOOL)_valueAt:(NSUInteger)i key:(NSString *)key scan:(nullable UDSiegeScan *)scan span:(UDSiegeValueSpan *)span;
 @end
+
+@interface UDSiegeBuffer (UDSiegeValueScan)
+/// The value of @a key, as the game looks for it; nil for none, or a
+/// failure (said to @a scan).
+- (nullable NSString *)valueOf:(NSString *)key scan:(UDSiegeScan *)scan;
+/// The text's groups and pairs, as the value scan passes over them.
+- (void)walkInto:(UDSiegeWalk *)walk;
+/// The value scan: for @a key (with @a scan, into @a span), or over the
+/// whole text for @a walk.
+- (BOOL)_scanFor:(nullable NSString *)key scan:(nullable UDSiegeScan *)scan walk:(nullable UDSiegeWalk *)walk
+            span:(UDSiegeValueSpan *)span;
+@end
+
+static BOOL UDS_IsLine(char c) {
+    return c == '\n' || c == '\r';
+}
 
 @implementation UDSiegeBuffer
 
@@ -45,521 +123,141 @@
     free(at);
 }
 
-@end
-
-/// What the scans say, and whether the game has stopped (Com_Error).
-@interface UDSiegeScan : NSObject
-@property (nonatomic) NSMutableArray<UDConfigProblem *> *problems;
-@property (nonatomic) BOOL dropped;
-@property (nonatomic) NSUInteger end;
-@end
-
-@implementation UDSiegeScan
-
-- (instancetype)init {
-    self = [super init];
-    if (self) _problems = [NSMutableArray array];
-    return self;
+- (NSUInteger)locationOf:(NSUInteger)i {
+    return at[MIN(i, length)];
 }
 
-/// Com_Error( ERR_DROP, ... ): the game stops.
-- (void)drop:(NSString *)message at:(NSUInteger)location {
-    if (self.dropped) return;
-    self.dropped = YES;
-    [self.problems addObject:[[UDConfigProblem alloc] initWithMessage:message location:location error:YES]];
-}
-
-/// Com_Printf.
-- (void)print:(NSString *)message at:(NSUInteger)location {
-    NSString *plain = [message stringByTrimmingCharactersInSet:NSCharacterSet.newlineCharacterSet];
-    [self.problems addObject:[[UDConfigProblem alloc] initWithMessage:plain location:location
-                                                                error:[plain hasPrefix:@"ERROR"]]];
-}
-
-@end
-
-/// Where in the file @a buf's byte @a i is (its end's for its 0).
-static NSUInteger UDS_At(UDSiegeBuffer *buf, NSUInteger i) {
-    return buf->at[MIN(i, buf->length)];
-}
-
-static NSString *UDS_String(const char *s) {
-    return [[NSString alloc] initWithCString:s encoding:NSISOLatin1StringEncoding] ?: @"";
-}
-
-/// BG_SiegeStripTabs, on what is copied.
-static UDSiegeBuffer *UDS_Copy(UDSiegeBuffer *buf, NSUInteger from, NSUInteger to, BOOL stripTabs) {
+- (UDSiegeBuffer *)groupTextFrom:(NSUInteger)from to:(NSUInteger)to {
     UDSiegeBuffer *out = [[UDSiegeBuffer alloc] initWithLength:to - from];
     for (NSUInteger i = from, j = 0; i < to; i++, j++) {
-        out->s[j] = stripTabs && buf->s[i] == SIEGECHAR_TAB ? ' ' : buf->s[i];
-        out->at[j] = buf->at[i];
+        out->s[j] = s[i] == '\t' ? ' ' : s[i];
+        out->at[j] = at[i];
     }
-    out->at[to - from] = UDS_At(buf, to);
+    out->at[to - from] = [self locationOf:to];
     return out;
 }
 
-/// Where a group BG_SiegeGetValueGroup found is.
-typedef struct {
-    NSUInteger nameStart, nameEnd, open, close;
-} UDSiegeFound;
-
-#pragma mark - BG_SiegeGetValueGroup, BG_SiegeGetPairedValue
-
-/// BG_SiegeGetValueGroup: the group named @a group in @a buffer, its text
-/// in @a outbuf (the braces about it gone, tabs made spaces).
-static int UDS_GetValueGroup(UDSiegeScan *cx, UDSiegeBuffer *buffer, const char *group, UDSiegeBuffer *_Nullable __strong *_Nullable outbuf, UDSiegeFound *found) {
-	const char *buf = buffer->s;
-	NSUInteger i = 0;
-	NSUInteger j;
-	char checkGroup[4096];
-	BOOL isGroup;
-	int parseGroups = 0;
-	NSString *groupName = UDS_String(group);
-
-	if (cx.dropped) return 0;
-	while (buf[i])
-	{
-		if (buf[i] != ' ' && buf[i] != '{' && buf[i] != '}' && buf[i] != '\n' && buf[i] != '\r' && buf[i] != SIEGECHAR_TAB)
-		{ //we're on a valid character
-			if (buf[i] == '/' &&
-				buf[i+1] == '/')
-			{ //this is a comment, so skip over it
-				while (buf[i] && buf[i] != '\n' && buf[i] != '\r' && buf[i] != SIEGECHAR_TAB)
-				{
-					i++;
-				}
-			}
-			else
-			{ //parse to the next space/endline/eos and check this value against our group value.
-				j = 0;
-				NSUInteger nameStart = i;
-
-				while (buf[i] != ' ' && buf[i] != '\n' && buf[i] != '\r' && buf[i] != SIEGECHAR_TAB && buf[i] != '{' && buf[i])
-				{
-					if (buf[i] == '/' && buf[i+1] == '/')
-					{ //hit a comment, break out.
-						break;
-					}
-
-					if (j < sizeof(checkGroup) - 1) checkGroup[j] = buf[i];
-					j++;
-					i++;
-				}
-				checkGroup[MIN(j, sizeof(checkGroup) - 1)] = 0;
-				NSUInteger nameEnd = i;
-
-				//Make sure this is a group as opposed to a globally defined value.
-				if (buf[i] == '/' && buf[i+1] == '/')
-				{ //stopped on a comment, so first parse to the end of it.
-					while (buf[i] && buf[i] != '\n' && buf[i] != '\r')
-					{
-						i++;
-					}
-					while (buf[i] == '\n' || buf[i] == '\r')
-					{
-						i++;
-					}
-				}
-
-				if (!buf[i])
-				{
-					[cx drop:[NSString stringWithFormat:@"Unexpected EOF while looking for group '%@'", groupName] at:UDS_At(buffer, i)];
-					return 0;
-				}
-
-				isGroup = NO;
-
-				while ( buf[i] && (buf[i] == ' ' || buf[i] == SIEGECHAR_TAB || buf[i] == '\n' || buf[i] == '\r') )
-				{ //parse to the next valid character
-					i++;
-				}
-
-				if (buf[i] == '{')
-				{ //if the next valid character is an opening bracket, then this is indeed a group
-					isGroup = YES;
-				}
-
-				//Is this the one we want?
-				if (isGroup && UDX_Same(checkGroup, group))
-				{ //guess so. Parse until we hit the { indicating the beginning of the group.
-					while (buf[i] != '{' && buf[i])
-					{
-						i++;
-					}
-
-					if (buf[i])
-					{ //We're at the start of the group now, so parse to the closing bracket.
-						NSUInteger open = i;
-						parseGroups = 0;
-
-						while ((buf[i] != '}' || parseGroups) && buf[i])
-						{
-							if (buf[i] == '{')
-							{ //increment for the opening bracket.
-								parseGroups++;
-							}
-							else if (buf[i] == '}')
-							{ //decrement for the closing bracket
-								parseGroups--;
-							}
-
-							if (parseGroups < 0)
-							{ //Syntax error, I guess.
-								[cx drop:[NSString stringWithFormat:@"Found a closing bracket without an opening bracket while looking for group '%@'", groupName] at:UDS_At(buffer, i)];
-								return 0;
-							}
-
-							if (buf[i] == '}' && !parseGroups)
-							{ //Alright, we can break out now.
-								break;
-							}
-
-							i++;
-						}
-
-						//Verify that we ended up on the closing bracket.
-						if (buf[i] != '}')
-						{
-							[cx drop:[NSString stringWithFormat:@"Group '%@' is missing a closing bracket", groupName] at:UDS_At(buffer, open)];
-							return 0;
-						}
-
-						//Strip the tabs so we're friendly for value parsing.
-						if (outbuf) *outbuf = UDS_Copy(buffer, open + 1, i, YES);
-						if (found) *found = (UDSiegeFound){ UDS_At(buffer, nameStart), UDS_At(buffer, nameEnd), UDS_At(buffer, open), UDS_At(buffer, i) };
-
-						return 1; //we got it, so return 1.
-					}
-					else
-					{
-						[cx drop:[NSString stringWithFormat:@"Error parsing group in file, unexpected EOF before opening bracket while looking for group '%@'", groupName] at:UDS_At(buffer, i)];
-						return 0;
-					}
-				}
-				else if (!isGroup)
-				{ //if it wasn't a group, parse to the end of the line
-					while (buf[i] && buf[i] != '\n' && buf[i] != '\r')
-					{
-						i++;
-					}
-				}
-				else
-				{ //this was a group but we not the one we wanted to find, so parse by it.
-					parseGroups = 0;
-
-					while (buf[i] && (buf[i] != '}' || parseGroups))
-					{
-						if (buf[i] == '{')
-						{
-							parseGroups++;
-						}
-						else if (buf[i] == '}')
-						{
-							parseGroups--;
-						}
-
-						if (parseGroups < 0)
-						{ //Syntax error, I guess.
-							[cx drop:[NSString stringWithFormat:@"Found a closing bracket without an opening bracket while looking for group '%@'", groupName] at:UDS_At(buffer, i)];
-							return 0;
-						}
-
-						if (buf[i] == '}' && !parseGroups)
-						{ //Alright, we can break out now.
-							break;
-						}
-
-						i++;
-					}
-
-					if (buf[i] != '}')
-					{
-						[cx drop:[NSString stringWithFormat:@"Found an opening bracket without a matching closing bracket while looking for group '%@'", groupName] at:UDS_At(buffer, i)];
-						return 0;
-					}
-
-					i++;
-				}
-			}
-		}
-		else if (buf[i] == '{')
-		{ //we're in a group that isn't the one we want, so parse to the end.
-			parseGroups = 0;
-
-			while (buf[i] && (buf[i] != '}' || parseGroups))
-			{
-				if (buf[i] == '{')
-				{
-					parseGroups++;
-				}
-				else if (buf[i] == '}')
-				{
-					parseGroups--;
-				}
-
-				if (parseGroups < 0)
-				{ //Syntax error, I guess.
-					[cx drop:[NSString stringWithFormat:@"Found a closing bracket without an opening bracket while looking for group '%@'", groupName] at:UDS_At(buffer, i)];
-					return 0;
-				}
-
-				if (buf[i] == '}' && !parseGroups)
-				{ //Alright, we can break out now.
-					break;
-				}
-
-				i++;
-			}
-
-			if (buf[i] != '}')
-			{
-				[cx drop:[NSString stringWithFormat:@"Found an opening bracket without a matching closing bracket while looking for group '%@'", groupName] at:UDS_At(buffer, i)];
-				return 0;
-			}
-		}
-
-		if (!buf[i])
-		{
-			break;
-		}
-		i++;
-	}
-
-	return 0; //guess we never found it.
+- (NSString *)stringFrom:(NSUInteger)from to:(NSUInteger)to {
+    return [[NSString alloc] initWithBytes:s + from length:to - from encoding:NSISOLatin1StringEncoding] ?: @"";
 }
 
-/// Where a pair BG_SiegeGetPairedValue found, or passed over, is: its key,
-/// and its value (from its quote, where it has one, to after the other).
-typedef struct {
-    NSUInteger keyStart, keyEnd;
-    NSUInteger valueStart, valueEnd;
-    BOOL hasValue;
-} UDSiegeFoundPair;
-
-/// The value after a key at @a i, as BG_SiegeGetPairedValue reads the one it
-/// wants: into @a outbuf (its quotes gone), where it is in @a pair; NO where
-/// the game stops (with @a cx, where it is given).
-static BOOL UDS_ReadValue(UDSiegeScan *_Nullable cx, UDSiegeBuffer *buffer, NSUInteger i, const char *key,
-                          char *outbuf, size_t size, UDSiegeFoundPair *pair) {
-	const char *buf = buffer->s;
-	NSUInteger j;
-	NSString *keyName = UDS_String(key);
-
-	while ((buf[i] == ' ' || buf[i] == '\n' || buf[i] == '\r' || buf[i] == SIEGECHAR_TAB) && buf[i])
-	{
-		i++;
-	}
-
-	if (buf[i])
-	{ //We're at the start of the value now.
-		BOOL parseToQuote = NO;
-		pair->valueStart = UDS_At(buffer, i);
-		pair->hasValue = YES;
-
-		if (buf[i] == '\"')
-		{ //if the value is in quotes, then stop at the next quote instead of ' '
-			i++;
-			parseToQuote = YES;
-		}
-
-		j = 0;
-		while ( ((!parseToQuote && buf[i] != ' ' && buf[i] != '\n' && buf[i] != '\r') || (parseToQuote && buf[i] != '\"')) )
-		{
-			if (buf[i] == '/' &&
-				buf[i+1] == '/')
-			{ //hit a comment after the value? This isn't an ideal way to be writing things, but we'll support it anyway.
-				break;
-			}
-			if (j < size - 1) outbuf[j] = buf[i];
-			j++;
-			i++;
-
-			if (!buf[i])
-			{
-				outbuf[MIN(j, size - 1)] = 0;
-				pair->valueEnd = UDS_At(buffer, i);
-				if (parseToQuote)
-				{
-					[cx drop:[NSString stringWithFormat:@"Unexpected EOF while looking for endquote, error finding paired value for '%@'", keyName] at:pair->valueStart];
-				}
-				else
-				{
-					[cx drop:[NSString stringWithFormat:@"Unexpected EOF while looking for space or endline, error finding paired value for '%@'", keyName] at:pair->valueStart];
-				}
-				return NO;
-			}
-		}
-		outbuf[MIN(j, size - 1)] = 0;
-		pair->valueEnd = UDS_At(buffer, parseToQuote && buf[i] == '\"' ? i + 1 : i);
-
-		return YES; //we got it, so return 1.
-	}
-	else
-	{
-		outbuf[0] = 0;
-		[cx drop:[NSString stringWithFormat:@"Error parsing file, unexpected EOF while looking for valud '%@'", keyName] at:UDS_At(buffer, i)];
-		return NO;
-	}
+- (BOOL)_commentAt:(NSUInteger)i {
+    return i + 1 < length && s[i] == '/' && s[i + 1] == '/';
 }
 
-/// What BG_SiegeGetPairedValue does, passing over a key or finding it.
-@protocol UDSiegePairVisitor <NSObject>
-/// A key followed by a group: its name, and the group from its '{' to its
-/// '}' (@a close: NSNotFound where it has none).
-- (void)group:(NSRange)name open:(NSUInteger)open close:(NSUInteger)close in:(UDSiegeBuffer *)buffer;
-/// A key not followed by a group, its value starting after @a i.
-- (BOOL)key:(const char *)key range:(NSRange)range valueAfter:(NSUInteger)i in:(UDSiegeBuffer *)buffer;
-@end
-
-/// BG_SiegeGetPairedValue's scan of @a buffer, each key it comes on told to
-/// @a visitor (which says whether it is the one wanted: the scan ends).
-static void UDS_ScanPairs(UDSiegeScan *cx, UDSiegeBuffer *buffer, const char *key, id<UDSiegePairVisitor> visitor) {
-	const char *buf = buffer->s;
-	NSUInteger i = 0;
-	NSUInteger j;
-	NSUInteger k;
-	char checkKey[4096];
-
-	while (buf[i])
-	{
-		if (buf[i] != ' ' && buf[i] != '{' && buf[i] != '}' && buf[i] != '\n' && buf[i] != '\r')
-		{ //we're on a valid character
-			if (buf[i] == '/' &&
-				buf[i+1] == '/')
-			{ //this is a comment, so skip over it
-				while (buf[i] && buf[i] != '\n' && buf[i] != '\r')
-				{
-					i++;
-				}
-			}
-			else
-			{ //parse to the next space/endline/eos and check this value against our key value.
-				j = 0;
-				NSUInteger keyStart = i;
-
-				while (buf[i] != ' ' && buf[i] != '\n' && buf[i] != '\r' && buf[i] != SIEGECHAR_TAB && buf[i])
-				{
-					if (buf[i] == '/' && buf[i+1] == '/')
-					{ //hit a comment, break out.
-						break;
-					}
-
-					if (j < sizeof(checkKey) - 1) checkKey[j] = buf[i];
-					j++;
-					i++;
-				}
-				checkKey[MIN(j, sizeof(checkKey) - 1)] = 0;
-				NSRange keyRange = NSMakeRange(keyStart, i - keyStart);
-
-				k = i;
-
-				while (buf[k] && (buf[k] == ' ' || buf[k] == '\n' || buf[k] == '\r'))
-				{
-					k++;
-				}
-
-				if (buf[k] == '{')
-				{ //this is not the start of a value but rather of a group. We don't want to look in subgroups so skip over the whole thing.
-					int openB = 0;
-
-					while (buf[i] && (buf[i] != '}' || openB))
-					{
-						if (buf[i] == '{')
-						{
-							openB++;
-						}
-						else if (buf[i] == '}')
-						{
-							openB--;
-						}
-
-						if (openB < 0)
-						{
-							[cx drop:[NSString stringWithFormat:@"Unexpected closing bracket (too many) while parsing to end of group '%s'", checkKey] at:UDS_At(buffer, i)];
-							return;
-						}
-
-						if (buf[i] == '}' && !openB)
-						{ //this is the end of the group
-							break;
-						}
-						i++;
-					}
-
-					[visitor group:keyRange open:k close:buf[i] == '}' ? i : NSNotFound in:buffer];
-					if (buf[i] == '}')
-					{
-						i++;
-					}
-				}
-				else
-				{
-					//Is this the one we want?
-					if (buf[i] != '/' || buf[i+1] != '/')
-					{ //make sure we didn't stop on a comment, if we did then this is considered an error in the file.
-						if ([visitor key:checkKey range:keyRange valueAfter:i in:buffer])
-						{
-							return;
-						}
-						else
-						{ //if that wasn't the desired key, then make sure we parse to the end of the line, so we don't mistake a value for a key
-							while (buf[i] && buf[i] != '\n')
-							{
-								i++;
-							}
-						}
-					}
-					else if (key)
-					{
-						[cx drop:[NSString stringWithFormat:@"Error parsing file, found comment, expected value for '%s'", key] at:UDS_At(buffer, i)];
-						return;
-					}
-				}
-			}
-		}
-
-		if (!buf[i])
-		{
-			break;
-		}
-		i++;
-	}
+/// The '}' matching the '{' at @a open, NSNotFound for none.
+- (NSUInteger)_closeOf:(NSUInteger)open {
+    NSInteger depth = 0;
+    for (NSUInteger i = open; i < length; i++) {
+        if (s[i] == '{') depth++;
+        else if (s[i] == '}' && --depth == 0) return i;
+    }
+    return NSNotFound;
 }
 
-/// BG_SiegeGetPairedValue's: the one key wanted.
-@interface UDSiegeLookup : NSObject <UDSiegePairVisitor>
-@property (nonatomic) UDSiegeScan *scan;
-@property (nonatomic) const char *wanted;
-@property (nonatomic) char *outbuf;
-@property (nonatomic) size_t size;
-@property (nonatomic) BOOL found;
-@end
-
-@implementation UDSiegeLookup
-
-- (void)group:(NSRange)name open:(NSUInteger)open close:(NSUInteger)close in:(UDSiegeBuffer *)buffer {
+- (BOOL)_word:(NSString *)word is:(NSString *)name {
+    return name.length > 0 && [word caseInsensitiveCompare:name] == NSOrderedSame;
 }
 
-- (BOOL)key:(const char *)key range:(NSRange)range valueAfter:(NSUInteger)i in:(UDSiegeBuffer *)buffer {
-    if (!UDX_Same(key, self.wanted)) return NO;
-    UDSiegeFoundPair pair = { 0 };
-    self.found = UDS_ReadValue(self.scan, buffer, i, self.wanted, self.outbuf, self.size, &pair);
+#pragma mark Finding a group
+
+- (BOOL)findGroupNamed:(NSString *)name scan:(UDSiegeScan *)scan found:(UDSiegeFound *)found {
+    if (scan.isStopped) return NO;
+    NSUInteger i = 0;
+    while (i < length) {
+        char c = s[i];
+        if (c == ' ' || c == '\t' || UDS_IsLine(c) || c == '}') {
+            i++;
+            continue;
+        }
+        if ([self _commentAt:i]) {
+            // to the line's end, or a tab
+            while (i < length && !UDS_IsLine(s[i]) && s[i] != '\t') i++;
+            continue;
+        }
+        if (c == '{') {
+            NSUInteger close = [self _closeOf:i];
+            if (close == NSNotFound) {
+                [scan stopWith:[NSString stringWithFormat:@"a '{' is never closed (looking for group '%@')", name]
+                            at:[self locationOf:length]];
+                return NO;
+            }
+            i = close + 1;
+            continue;
+        }
+        NSUInteger start = i;
+        while (i < length && s[i] != ' ' && s[i] != '\t' && !UDS_IsLine(s[i]) && s[i] != '{' && ![self _commentAt:i]) i++;
+        NSUInteger end = i;
+        if ([self _commentAt:i]) {
+            while (i < length && !UDS_IsLine(s[i])) i++;
+            while (i < length && UDS_IsLine(s[i])) i++;
+        }
+        if (i >= length) {
+            [scan stopWith:[NSString stringWithFormat:@"the file ends while looking for group '%@'", name]
+                        at:[self locationOf:length]];
+            return NO;
+        }
+        while (i < length && (s[i] == ' ' || s[i] == '\t' || UDS_IsLine(s[i]))) i++;
+        if (i < length && s[i] == '{') {
+            NSUInteger close = [self _closeOf:i];
+            if ([self _word:[self stringFrom:start to:end] is:name]) {
+                if (close == NSNotFound) {
+                    [scan stopWith:[NSString stringWithFormat:@"group '%@' has no closing '}'", name] at:[self locationOf:i]];
+                    return NO;
+                }
+                *found = (UDSiegeFound){ start, end, i, close };
+                return YES;
+            }
+            if (close == NSNotFound) {
+                [scan stopWith:[NSString stringWithFormat:@"a '{' is never closed (looking for group '%@')", name]
+                            at:[self locationOf:length]];
+                return NO;
+            }
+            // and one byte more after its '}'
+            i = close + 2;
+            continue;
+        }
+        while (i < length && !UDS_IsLine(s[i])) i++;
+    }
+    return NO;
+}
+
+#pragma mark Finding a value
+
+- (BOOL)_valueAt:(NSUInteger)i key:(NSString *)key scan:(UDSiegeScan *)scan span:(UDSiegeValueSpan *)span {
+    while (i < length && (s[i] == ' ' || s[i] == '\t' || UDS_IsLine(s[i]))) i++;
+    if (i >= length) {
+        [scan stopWith:[NSString stringWithFormat:@"the file ends before the value of '%@'", key] at:[self locationOf:length]];
+        return NO;
+    }
+    NSUInteger start = i;
+    if (s[i] == '"') {
+        i++;
+        while (i < length && s[i] != '"') i++;
+        if (i >= length) {
+            if (scan) {
+                [scan stopWith:[NSString stringWithFormat:@"the value of '%@' has no closing quote", key]
+                            at:[self locationOf:start]];
+                return NO;
+            }
+            *span = (UDSiegeValueSpan){ start, length, start + 1, length };
+            return YES;
+        }
+        *span = (UDSiegeValueSpan){ start, i + 1, start + 1, i };
+        return YES;
+    }
+    // a tab does not end it
+    while (i < length && s[i] != ' ' && !UDS_IsLine(s[i]) && ![self _commentAt:i]) i++;
+    if (i >= length && scan) {
+        [scan stopWith:[NSString stringWithFormat:@"the value of '%@' runs to the end of the file: end its line", key]
+                    at:[self locationOf:start]];
+        return NO;
+    }
+    *span = (UDSiegeValueSpan){ start, i, start, i };
     return YES;
 }
 
 @end
-
-/// BG_SiegeGetPairedValue: @a key's value in @a buffer, into @a outbuf.
-static int UDS_GetPairedValue(UDSiegeScan *cx, UDSiegeBuffer *buffer, const char *key, char *outbuf, size_t size) {
-    if (cx.dropped) return 0;
-    UDSiegeLookup *lookup = [[UDSiegeLookup alloc] init];
-    lookup.scan = cx;
-    lookup.wanted = key;
-    lookup.outbuf = outbuf;
-    lookup.size = size;
-    UDS_ScanPairs(cx, buffer, key, lookup);
-    return lookup.found && !cx.dropped;
-}
 
 #pragma mark - The model
 
@@ -614,157 +312,140 @@ static int UDS_GetPairedValue(UDSiegeScan *cx, UDSiegeBuffer *buffer, const char
 
 @end
 
-/// The file's groups and pairs: every key BG_SiegeGetPairedValue passes
-/// over, with the value it would read for it; the groups it passes over,
-/// each as BG_SiegeGetValueGroup gives it.
-@interface UDSiegeWalk : NSObject <UDSiegePairVisitor>
-@property (nonatomic) NSString *text;
-@property (nonatomic) NSMutableArray<UDSiegePair *> *pairs;
-@property (nonatomic) NSMutableArray<UDSiegeGroup *> *groups;
-/// Where the last pair's value ends: a word before it is in the value (on
-/// a line after its key's), not a key.
-@property (nonatomic) NSUInteger valueEnd;
+/// A text's groups and pairs as the value scan passes over them: each word
+/// it compares that is not in the last pair's value a pair (with the value
+/// the game would read for it), each word before a '{' a group.
+@interface UDSiegeWalk : NSObject
+- (instancetype)initWithText:(NSString *)text;
+@property (nonatomic, readonly) NSMutableArray<UDSiegePair *> *pairs;
+@property (nonatomic, readonly) NSMutableArray<UDSiegeGroup *> *groups;
+/// The word from @a start to @a end of @a buffer, a key.
+- (void)key:(NSUInteger)start end:(NSUInteger)end in:(UDSiegeBuffer *)buffer;
+/// The word from @a start to @a end of @a buffer, a group's name; its
+/// braces at @a open and @a close (NSNotFound for none).
+- (void)group:(NSUInteger)start end:(NSUInteger)end open:(NSUInteger)open close:(NSUInteger)close in:(UDSiegeBuffer *)buffer;
+/// The group of what was walked.
+- (UDSiegeGroup *)group;
 @end
-
-static UDSiegeGroup *UDS_Walk(UDSiegeBuffer *buffer, NSString *text);
 
 static UDConfigToken *UDS_Token(NSString *text, NSUInteger start, NSUInteger end) {
     NSRange range = NSMakeRange(start, end - start);
     return [[UDConfigToken alloc] initWithText:[text substringWithRange:range] range:range];
 }
 
-@implementation UDSiegeWalk
-
-- (void)group:(NSRange)name open:(NSUInteger)open close:(NSUInteger)close in:(UDSiegeBuffer *)buffer {
-    NSUInteger end = close == NSNotFound ? buffer->length : close;
-    UDSiegeGroup *group = UDS_Walk(UDS_Copy(buffer, open + 1, end, YES), self.text);
-    group.nameToken = UDS_Token(self.text, UDS_At(buffer, name.location), UDS_At(buffer, NSMaxRange(name)));
-    group.openToken = UDS_Token(self.text, UDS_At(buffer, open), UDS_At(buffer, open) + 1);
-    if (close != NSNotFound) group.closeToken = UDS_Token(self.text, UDS_At(buffer, close), UDS_At(buffer, close) + 1);
-    NSUInteger stop = close != NSNotFound ? UDS_At(buffer, close) + 1 : self.text.length;
-    group.range = NSMakeRange(group.nameToken.range.location, stop - group.nameToken.range.location);
-    [self.groups addObject:group];
+@implementation UDSiegeWalk {
+    NSString *_text;
+    /// Where the last pair's value ends: a word before it is in the value
+    /// (on a line after its key's), not a key.
+    NSUInteger _valueEnd;
 }
 
-- (BOOL)key:(const char *)key range:(NSRange)range valueAfter:(NSUInteger)i in:(UDSiegeBuffer *)buffer {
-    if (!key[0]) return NO;   // a tab: no key
-    if (UDS_At(buffer, range.location) < self.valueEnd) return NO;
+- (instancetype)initWithText:(NSString *)text {
+    if (!(self = [super init])) return nil;
+    _text = text;
+    _pairs = [NSMutableArray array];
+    _groups = [NSMutableArray array];
+    return self;
+}
+
+- (void)group:(NSUInteger)start end:(NSUInteger)end open:(NSUInteger)open close:(NSUInteger)close in:(UDSiegeBuffer *)buffer {
+    NSUInteger last = close == NSNotFound ? buffer->length : close;
+    UDSiegeWalk *inner = [[UDSiegeWalk alloc] initWithText:_text];
+    [[buffer groupTextFrom:open + 1 to:last] walkInto:inner];
+    UDSiegeGroup *group = [inner group];
+    group.nameToken = UDS_Token(_text, [buffer locationOf:start], [buffer locationOf:end]);
+    group.openToken = UDS_Token(_text, [buffer locationOf:open], [buffer locationOf:open] + 1);
+    if (close != NSNotFound) group.closeToken = UDS_Token(_text, [buffer locationOf:close], [buffer locationOf:close] + 1);
+    NSUInteger stop = close != NSNotFound ? [buffer locationOf:close] + 1 : _text.length;
+    group.range = NSMakeRange(group.nameToken.range.location, stop - group.nameToken.range.location);
+    [_groups addObject:group];
+}
+
+- (void)key:(NSUInteger)start end:(NSUInteger)end in:(UDSiegeBuffer *)buffer {
+    if ([buffer locationOf:start] < _valueEnd) return;
     UDSiegePair *pair = [[UDSiegePair alloc] init];
-    pair.keyToken = UDS_Token(self.text, UDS_At(buffer, range.location), UDS_At(buffer, NSMaxRange(range)));
-    char value[4096];
-    UDSiegeFoundPair found = { 0 };
-    UDS_ReadValue(nil, buffer, i, key, value, sizeof(value), &found);
-    pair.value = found.hasValue ? UDS_String(value) : @"";
-    if (found.hasValue) pair.valueToken = UDS_Token(self.text, found.valueStart, found.valueEnd);
-    if (found.hasValue) self.valueEnd = found.valueEnd;
-    [self.pairs addObject:pair];
+    pair.keyToken = UDS_Token(_text, [buffer locationOf:start], [buffer locationOf:end]);
+    UDSiegeValueSpan span;
+    if ([buffer _valueAt:end key:pair.keyToken.text scan:nil span:&span]) {
+        pair.value = [buffer stringFrom:span.textStart to:span.textEnd];
+        pair.valueToken = UDS_Token(_text, [buffer locationOf:span.start], [buffer locationOf:span.end]);
+        _valueEnd = NSMaxRange(pair.valueToken.range);
+    } else {
+        pair.value = @"";
+    }
+    [_pairs addObject:pair];
+}
+
+- (UDSiegeGroup *)group {
+    UDSiegeGroup *group = [[UDSiegeGroup alloc] init];
+    group.pairs = _pairs;
+    group.groups = _groups;
+    group.role = UDSiegeRoleOther;
+    return group;
+}
+
+@end
+
+@implementation UDSiegeBuffer (UDSiegeValueScan)
+
+- (NSString *)valueOf:(NSString *)key scan:(UDSiegeScan *)scan {
+    if (scan.isStopped) return nil;
+    UDSiegeValueSpan span;
+    if (![self _scanFor:key scan:scan walk:nil span:&span]) return nil;
+    return [self stringFrom:span.textStart to:span.textEnd];
+}
+
+- (void)walkInto:(UDSiegeWalk *)walk {
+    UDSiegeValueSpan span;
+    [self _scanFor:nil scan:nil walk:walk span:&span];
+}
+
+
+- (BOOL)_scanFor:(NSString *)key scan:(UDSiegeScan *)scan walk:(UDSiegeWalk *)walk span:(UDSiegeValueSpan *)span {
+    NSUInteger i = 0;
+    while (i < length) {
+        char c = s[i];
+        // a tab is not passed over: it starts a word of no bytes
+        if (c == ' ' || UDS_IsLine(c) || c == '{' || c == '}') {
+            i++;
+            continue;
+        }
+        if ([self _commentAt:i]) {
+            while (i < length && !UDS_IsLine(s[i])) i++;
+            continue;
+        }
+        NSUInteger start = i;
+        while (i < length && s[i] != ' ' && s[i] != '\t' && !UDS_IsLine(s[i]) && ![self _commentAt:i]) i++;
+        NSUInteger end = i, next = i;
+        while (next < length && (s[next] == ' ' || UDS_IsLine(s[next]))) next++;
+        if (next < length && s[next] == '{') {
+            NSUInteger close = [self _closeOf:next];
+            [walk group:start end:end open:next close:close in:self];
+            i = close == NSNotFound ? length : close + 1;
+            continue;
+        }
+        if ([self _commentAt:end]) {
+            if (scan) {
+                [scan stopWith:[NSString stringWithFormat:@"a comment where a value should be (looking for '%@')", key]
+                            at:[self locationOf:end]];
+                return NO;
+            }
+            // the structure goes on past it, at the next line
+        } else if (end > start) {
+            if (key != nil && [self _word:[self stringFrom:start to:end] is:key]) {
+                return [self _valueAt:end key:key scan:scan span:span];
+            }
+            [walk key:start end:end in:self];
+        }
+        // the rest of the line, its value with it
+        while (i < length && s[i] != '\n') i++;
+    }
     return NO;
 }
 
 @end
 
-static UDSiegeGroup *UDS_Walk(UDSiegeBuffer *buffer, NSString *text) {
-    UDSiegeWalk *walk = [[UDSiegeWalk alloc] init];
-    walk.text = text;
-    walk.pairs = [NSMutableArray array];
-    walk.groups = [NSMutableArray array];
-    UDS_ScanPairs([[UDSiegeScan alloc] init], buffer, NULL, walk);
-    UDSiegeGroup *group = [[UDSiegeGroup alloc] init];
-    group.pairs = walk.pairs;
-    group.groups = walk.groups;
-    group.role = UDSiegeRoleOther;
-    return group;
-}
-
 #pragma mark - The keys
-
-typedef struct {
-    UDSiegeKind kind;
-    UDSiegeRole role;
-    const char *name;
-    UDExtValueKind valueKind;
-    const char *summary;
-} UDSiegeKeyRow;
-
-/// The siege tables' names a list of names is of.
-typedef NS_ENUM(NSInteger, UDSiegeList) {
-    UDSiegeListNone, UDSiegeListWeapons, UDSiegeListForcePowers, UDSiegeListClassFlags, UDSiegeListStances,
-    UDSiegeListHoldables, UDSiegeListPowerups,
-};
-
-/// The keys each lookup asks for (BG_SiegeParseClassFile,
-/// BG_SiegeParseTeamFile; InitSiegeMode, CG_InitSiegeMode and the others
-/// of g_saga.c, cg_saga.c, ui_main.c).
-static const struct { UDSiegeKeyRow row; UDSiegeList list; } UDSiegeKeyTable[] = {
-    { { UDSiegeKindClass, UDSiegeRoleFile, "description", UDExtValueString, "what the class menu says of it" } },
-    { { UDSiegeKindClass, UDSiegeRoleClassInfo, "name", UDExtValueString, "the class's name (a team's classN names it); without it the game stops" } },
-    { { UDSiegeKindClass, UDSiegeRoleClassInfo, "model", UDExtValuePlayerModel, "the model the class has" } },
-    { { UDSiegeKindClass, UDSiegeRoleClassInfo, "skin", UDExtValueString, "the model's skin" } },
-    { { UDSiegeKindClass, UDSiegeRoleClassInfo, "saber1", UDExtValueSaber, "its first saber" } },
-    { { UDSiegeKindClass, UDSiegeRoleClassInfo, "saber2", UDExtValueSaber, "its second saber" } },
-    { { UDSiegeKindClass, UDSiegeRoleClassInfo, "saberstyle", UDExtValueNameList, "its saber styles, '|' between them" }, UDSiegeListStances },
-    { { UDSiegeKindClass, UDSiegeRoleClassInfo, "sabercolor", UDExtValueInt, "its first saber's colour (a number)" } },
-    { { UDSiegeKindClass, UDSiegeRoleClassInfo, "saber2color", UDExtValueInt, "its second saber's colour (a number)" } },
-    { { UDSiegeKindClass, UDSiegeRoleClassInfo, "weapons", UDExtValueNameList, "its weapons, '|' between them; without it the game stops" }, UDSiegeListWeapons },
-    { { UDSiegeKindClass, UDSiegeRoleClassInfo, "forcepowers", UDExtValueForcePowerLevels, "its force powers, each with ',' and its level after it, '|' between them; FP_ALL, or 0" }, UDSiegeListForcePowers },
-    { { UDSiegeKindClass, UDSiegeRoleClassInfo, "classflags", UDExtValueNameList, "its flags, '|' between them" }, UDSiegeListClassFlags },
-    { { UDSiegeKindClass, UDSiegeRoleClassInfo, "maxhealth", UDExtValueInt, "its most health (100 without it)" } },
-    { { UDSiegeKindClass, UDSiegeRoleClassInfo, "starthealth", UDExtValueInt, "the health it starts with (maxhealth without it)" } },
-    { { UDSiegeKindClass, UDSiegeRoleClassInfo, "maxarmor", UDExtValueInt, "its most armour" } },
-    { { UDSiegeKindClass, UDSiegeRoleClassInfo, "startarmor", UDExtValueInt, "the armour it starts with" } },
-    { { UDSiegeKindClass, UDSiegeRoleClassInfo, "speed", UDExtValueFloat, "its speed, times a player's (1 without it)" } },
-    { { UDSiegeKindClass, UDSiegeRoleClassInfo, "uishader", UDExtValueShader, "its picture in the class menu; without it the game stops" } },
-    { { UDSiegeKindClass, UDSiegeRoleClassInfo, "class_shader", UDExtValueShader, "its icon; its name's end says its kind (infantry, vanguard, support, jedi_general, demolitionist, heavy_weapons)" } },
-    { { UDSiegeKindClass, UDSiegeRoleClassInfo, "holdables", UDExtValueNameList, "the items it holds, '|' between them" }, UDSiegeListHoldables },
-    { { UDSiegeKindClass, UDSiegeRoleClassInfo, "powerups", UDExtValueNameList, "its powerups, '|' between them" }, UDSiegeListPowerups },
-    { { UDSiegeKindTeam, UDSiegeRoleFile, "name", UDExtValueString, "the team's name (a map's team's UseTeam names it); without it the game stops" } },
-    { { UDSiegeKindTeam, UDSiegeRoleFile, "FriendlyShader", UDExtValueShader, "what is drawn over a team mate" } },
-    { { UDSiegeKindTeam, UDSiegeRoleTeamClasses, "class", UDExtValueSiegeClass, "class1, class2 …: a class of the team, by its name (from 1, to the first missing)" } },
-    { { UDSiegeKindMap, UDSiegeRoleFile, "preround_state", UDExtValueInt, "whether players wait in the game (not spectating) before the round" } },
-    { { UDSiegeKindMap, UDSiegeRoleFile, "mapgraphic", UDExtValueShader, "the map's picture" } },
-    { { UDSiegeKindMap, UDSiegeRoleFile, "missionname", UDExtValueString, "the mission's name" } },
-    { { UDSiegeKindMap, UDSiegeRoleFile, "roundbegin_target", UDExtValueString, "what is used when the round begins (a targetname)" } },
-    { { UDSiegeKindMap, UDSiegeRoleMapTeams, "team1", UDExtValueString, "the first team: a group of this file" } },
-    { { UDSiegeKindMap, UDSiegeRoleMapTeams, "team2", UDExtValueString, "the second team: a group of this file" } },
-    { { UDSiegeKindMap, UDSiegeRoleMapTeam, "UseTeam", UDExtValueSiegeTeam, "the team's classes: a team file's name" } },
-    { { UDSiegeKindMap, UDSiegeRoleMapTeam, "TeamIcon", UDExtValueShader, "the team's icon" } },
-    { { UDSiegeKindMap, UDSiegeRoleMapTeam, "FriendlyShader", UDExtValueShader, "what is drawn over a team mate" } },
-    { { UDSiegeKindMap, UDSiegeRoleMapTeam, "RequiredObjectives", UDExtValueInt, "how many objectives win the round" } },
-    { { UDSiegeKindMap, UDSiegeRoleMapTeam, "Timed", UDExtValueInt, "the seconds the team holds out for (one team only)" } },
-    { { UDSiegeKindMap, UDSiegeRoleMapTeam, "attackers", UDExtValueInt, "whether the team attacks" } },
-    { { UDSiegeKindMap, UDSiegeRoleMapTeam, "roundover_target", UDExtValueString, "what is used when the team wins the round (a targetname)" } },
-    { { UDSiegeKindMap, UDSiegeRoleMapTeam, "wonround", UDExtValueString, "what the team is told when it wins the round" } },
-    { { UDSiegeKindMap, UDSiegeRoleMapTeam, "lostround", UDExtValueString, "what the team is told when it loses the round" } },
-    { { UDSiegeKindMap, UDSiegeRoleMapTeam, "roundover_sound_wewon", UDExtValueSound, "what the team hears when it wins the round" } },
-    { { UDSiegeKindMap, UDSiegeRoleMapTeam, "roundover_sound_welost", UDExtValueSound, "what the team hears when it loses the round" } },
-    { { UDSiegeKindMap, UDSiegeRoleMapTeam, "briefing", UDExtValueString, "the team's briefing" } },
-    { { UDSiegeKindMap, UDSiegeRoleObjective, "goalname", UDExtValueString, "the objective's name" } },
-    { { UDSiegeKindMap, UDSiegeRoleObjective, "objdesc", UDExtValueString, "what the objective is" } },
-    { { UDSiegeKindMap, UDSiegeRoleObjective, "objgfx", UDExtValueShader, "the objective's picture" } },
-    { { UDSiegeKindMap, UDSiegeRoleObjective, "mapicon", UDExtValueShader, "its icon on the map" } },
-    { { UDSiegeKindMap, UDSiegeRoleObjective, "litmapicon", UDExtValueShader, "its icon on the map, lit" } },
-    { { UDSiegeKindMap, UDSiegeRoleObjective, "donemapicon", UDExtValueShader, "its icon on the map, done" } },
-    { { UDSiegeKindMap, UDSiegeRoleObjective, "mappos", UDExtValueString, "where its icon is on the map" } },
-    { { UDSiegeKindMap, UDSiegeRoleObjective, "final", UDExtValueInt, "whether it ends the round" } },
-    { { UDSiegeKindMap, UDSiegeRoleObjective, "target", UDExtValueString, "what is used when it is done (a targetname)" } },
-    { { UDSiegeKindMap, UDSiegeRoleObjective, "message_team1", UDExtValueString, "what the first team is told when it is done" } },
-    { { UDSiegeKindMap, UDSiegeRoleObjective, "message_team2", UDExtValueString, "what the second team is told when it is done" } },
-    { { UDSiegeKindMap, UDSiegeRoleObjective, "sound_team1", UDExtValueSound, "what the first team hears when it is done" } },
-    { { UDSiegeKindMap, UDSiegeRoleObjective, "sound_team2", UDExtValueSound, "what the second team hears when it is done" } },
-};
-
-static NSArray<NSString *> *_Nullable UDS_ListNames(UDSiegeList list) {
-    switch (list) {
-        case UDSiegeListNone: return nil;
-        case UDSiegeListWeapons: return UDExtNamesOfValueKind(UDExtValueWeapon, UDExtGameMultiplayer);
-        case UDSiegeListForcePowers: return UDExtNamesOfValueKind(UDExtValueForcePower, UDExtGameMultiplayer);
-        case UDSiegeListClassFlags: return UDExtSiegeTableNames(UDExtSiegeTableClassFlags);
-        case UDSiegeListStances: return UDExtSiegeTableNames(UDExtSiegeTableStances);
-        case UDSiegeListHoldables: return UDExtSiegeTableNames(UDExtSiegeTableHoldables);
-        case UDSiegeListPowerups: return UDExtSiegeTableNames(UDExtSiegeTablePowerups);
-    }
-    return nil;
-}
 
 /// Whether @a name is @a prefix and a number from 1 (class1, Objective2 …).
 static BOOL UDS_Numbered(NSString *name, NSString *prefix) {
@@ -790,14 +471,21 @@ static BOOL UDS_Numbered(NSString *name, NSString *prefix) {
 }
 
 + (NSArray<UDExtKey *> *)keysOfRole:(UDSiegeRole)role kind:(UDSiegeKind)kind {
-    NSMutableArray<UDExtKey *> *keys = [NSMutableArray array];
-    for (size_t i = 0; i < sizeof(UDSiegeKeyTable) / sizeof(UDSiegeKeyTable[0]); i++) {
-        const UDSiegeKeyRow *row = &UDSiegeKeyTable[i].row;
-        if (row->kind != kind || row->role != role) continue;
-        [keys addObject:UDExtMakeKey(@(row->name), @[@(row->valueKind)], @(row->summary), UDExtGameMultiplayer,
-                                     UDS_ListNames(UDSiegeKeyTable[i].list))];
-    }
-    return keys;
+    static NSDictionary<NSNumber *, NSArray<UDExtKey *> *> *all;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSMutableDictionary<NSNumber *, NSMutableArray<UDExtKey *> *> *keys = [NSMutableDictionary dictionary];
+        size_t count = 0;
+        const UDExtSiegeKeyRow *rows = UDExtSiegeKeys(&count);
+        for (size_t i = 0; i < count; i++) {
+            NSNumber *index = @(rows[i].file * 16 + rows[i].role);
+            if (keys[index] == nil) keys[index] = [NSMutableArray array];
+            [keys[index] addObject:UDExtMakeKey(@(rows[i].name), @[@(rows[i].kind)], @(rows[i].summary),
+                                                UDExtGameMultiplayer, UDExtNamesOfTable(rows[i].table))];
+        }
+        all = [keys copy];
+    });
+    return all[@(kind * 16 + role)] ?: @[];
 }
 
 /// The key @a name is in a group of @a role, nil for none.
@@ -832,23 +520,111 @@ static BOOL UDS_Numbered(NSString *name, NSString *prefix) {
 - (void)_readText {
     NSString *text = [[NSString alloc] initWithData:self.text encoding:NSISOLatin1StringEncoding] ?: @"";
     UDSiegeBuffer *buffer = [self _buffer];
-    _file = UDS_Walk(buffer, text);
+    UDSiegeWalk *walk = [[UDSiegeWalk alloc] initWithText:text];
+    [buffer walkInto:walk];
+    _file = [walk group];
     _file.role = UDSiegeRoleFile;
     _file.range = NSMakeRange(0, self.text.length);
     UDSiegeScan *scan = [[UDSiegeScan alloc] init];
-    NSUInteger limit = self.kind == UDSiegeKindClass ? 4096 : self.kind == UDSiegeKindTeam ? 2048 : 16384;
-    _read = self.text.length < limit;
+    int limit = self.kind == UDSiegeKindClass ? UDExtSiegeClassFileBytes
+              : self.kind == UDSiegeKindTeam ? UDExtSiegeTeamFileBytes : UDExtSiegeMapFileBytes;
+    _read = self.text.length < (NSUInteger)limit;
     if (_read) {
         switch (self.kind) {
-            case UDSiegeKindClass: [self _readClass:buffer scan:scan]; break;
-            case UDSiegeKindTeam: [self _readTeam:buffer scan:scan]; break;
-            case UDSiegeKindMap: [self _readMap:buffer scan:scan]; break;
+            case UDSiegeKindClass: [self _askClass:buffer scan:scan]; break;
+            case UDSiegeKindTeam: [self _askTeam:buffer scan:scan]; break;
+            case UDSiegeKindMap: [self _askMap:buffer scan:scan]; break;
             case UDSiegeKindNone: break;
         }
     }
-    _problems = scan.problems;
+    _problems = [scan.problems copy];
     [self _giveRoles];
 }
+
+#pragma mark What the game asks
+
+/// The text of the group named @a name in @a text; nil for none.
+static UDSiegeBuffer *UDS_GroupText(UDSiegeBuffer *text, NSString *name, UDSiegeScan *scan, UDSiegeFound *found) {
+    UDSiegeFound where;
+    if (![text findGroupNamed:name scan:scan found:&where]) return nil;
+    if (found) *found = where;
+    return [text groupTextFrom:where.open + 1 to:where.close];
+}
+
+- (void)_askClass:(UDSiegeBuffer *)file scan:(UDSiegeScan *)scan {
+    [file valueOf:@"description" scan:scan];
+    UDSiegeFound found;
+    UDSiegeBuffer *info = UDS_GroupText(file, @"ClassInfo", scan, &found);
+    UDSiegeBuffer *text = info ?: file;
+    NSUInteger start = info ? [file locationOf:found.open + 1] : 0;
+    NSString *name = [text valueOf:@"name" scan:scan];
+    if (name == nil) [scan stopWith:@"a siege class needs a name" at:start];
+    for (NSString *key in @[ @"model", @"skin", @"saber1", @"saber2", @"saberstyle", @"sabercolor", @"saber2color" ]) {
+        [text valueOf:key scan:scan];
+    }
+    if ([text valueOf:@"weapons" scan:scan] == nil) [scan stopWith:@"a siege class needs weapons" at:start];
+    for (NSString *key in @[ @"forcepowers", @"classflags", @"maxhealth", @"starthealth", @"maxarmor", @"startarmor", @"speed" ]) {
+        [text valueOf:key scan:scan];
+    }
+    if ([text valueOf:@"uishader" scan:scan] == nil) [scan stopWith:@"a siege class needs a uishader" at:start];
+    if ([text valueOf:@"class_shader" scan:scan] == nil && !scan.isStopped) {
+        [scan addError:[NSString stringWithFormat:@"siege class '%@' has no class_shader", name ?: @""] at:start];
+    }
+    [text valueOf:@"holdables" scan:scan];
+    [text valueOf:@"powerups" scan:scan];
+}
+
+- (void)_askTeam:(UDSiegeBuffer *)file scan:(UDSiegeScan *)scan {
+    if ([file valueOf:@"name" scan:scan] == nil) [scan stopWith:@"a siege team needs a name" at:0];
+    [file valueOf:@"FriendlyShader" scan:scan];
+    UDSiegeBuffer *classes = UDS_GroupText(file, @"Classes", scan, NULL);
+    int count = 0;
+    while (classes != nil && count < UDExtSiegeClassesPerTeam
+           && [classes valueOf:[NSString stringWithFormat:@"class%d", count + 1] scan:scan] != nil) {
+        count++;
+    }
+    if (count == 0) [scan stopWith:@"a siege team needs a class: class1 in its Classes group" at:0];
+}
+
+/// A team's questions, asked of its group's text.
+- (void)_askTeamOf:(UDSiegeBuffer *)team scan:(UDSiegeScan *)scan timed:(BOOL *)timed {
+    [team valueOf:@"TeamIcon" scan:scan];
+    [team valueOf:@"RequiredObjectives" scan:scan];
+    NSString *value = [team valueOf:@"Timed" scan:scan];
+    if (timed) *timed = value != nil && atoi([value cStringUsingEncoding:NSISOLatin1StringEncoding] ?: "") != 0;
+    [team valueOf:@"attackers" scan:scan];
+}
+
+- (void)_askMap:(UDSiegeBuffer *)file scan:(UDSiegeScan *)scan {
+    [file valueOf:@"preround_state" scan:scan];
+    UDSiegeBuffer *teams = UDS_GroupText(file, @"Teams", scan, NULL);
+    if (teams == nil) [scan stopWith:@"a siege map needs a Teams group" at:0];
+    NSString *team1 = [teams valueOf:@"team1" scan:scan] ?: @"";
+    NSString *team2 = [teams valueOf:@"team2" scan:scan] ?: @"";
+    // the second team is asked first
+    BOOL secondTimed = NO;
+    UDSiegeBuffer *second = UDS_GroupText(file, team2, scan, NULL);
+    if (second) [self _askTeamOf:second scan:scan timed:&secondTimed];
+    UDSiegeFound found;
+    UDSiegeBuffer *first = UDS_GroupText(file, team1, scan, &found);
+    if (first) {
+        [first valueOf:@"TeamIcon" scan:scan];
+        [first valueOf:@"RequiredObjectives" scan:scan];
+        if ([first valueOf:@"Timed" scan:scan] != nil && secondTimed) {
+            [scan addWarning:[NSString stringWithFormat:@"only one team may be Timed: '%@' already is", team2]
+                          at:[file locationOf:found.nameStart]];
+        }
+        [first valueOf:@"attackers" scan:scan];
+    }
+    for (UDSiegeBuffer *team in @[ first ?: (id)[NSNull null], second ?: (id)[NSNull null] ]) {
+        if (![team isKindOfClass:[UDSiegeBuffer class]]) continue;
+        [team valueOf:@"UseTeam" scan:scan];
+        for (int i = 1; UDS_GroupText(team, [NSString stringWithFormat:@"Objective%d", i], scan, NULL) != nil; i++) {
+        }
+    }
+}
+
+#pragma mark Roles
 
 /// Each group's role, each pair's key.
 - (void)_giveRoles {
@@ -860,8 +636,10 @@ static BOOL UDS_Numbered(NSString *name, NSString *prefix) {
             group.role = UDSiegeRoleTeamClasses;
         } else if (self.kind == UDSiegeKindMap && [group.name caseInsensitiveCompare:@"Teams"] == NSOrderedSame) {
             group.role = UDSiegeRoleMapTeams;
-            team1 = team1 ?: [group pairNamed:@"team1"].value;
-            team2 = team2 ?: [group pairNamed:@"team2"].value;
+            if (team1 == nil && team2 == nil) {
+                team1 = [group pairNamed:@"team1"].value ?: @"";
+                team2 = [group pairNamed:@"team2"].value ?: @"";
+            }
         }
     }
     for (UDSiegeGroup *group in self.file.groups) {
@@ -882,189 +660,6 @@ static BOOL UDS_Numbered(NSString *name, NSString *prefix) {
         pair.key = [UDSiegeFile _keyNamed:pair.keyToken.text role:group.role kind:self.kind];
     }
     for (UDSiegeGroup *inner in group.groups) [self _giveKeysIn:inner];
-}
-
-#pragma mark - The game's lookups
-
-/// Where @a buffer starts in the file, for what the game says of it as a
-/// whole.
-static NSUInteger UDS_Start(UDSiegeBuffer *buffer) {
-    return UDS_At(buffer, 0);
-}
-
-/// BG_SiegeParseClassFile, with the class menu's description (ui's
-/// BG_SiegeLoadClasses, which reads them first).
-- (void)_readClass:(UDSiegeBuffer *)classInfo scan:(UDSiegeScan *)scan {
-	char desc[4096];
-	char parseBuf[4096];
-	char name[512] = "";
-
-	//first get the description if we have a buffer for it
-	UDS_GetPairedValue(scan, classInfo, "description", desc, sizeof(desc));
-
-	UDSiegeBuffer *group = nil;
-	if (UDS_GetValueGroup(scan, classInfo, "ClassInfo", &group, NULL))
-	{
-		classInfo = group;
-	}
-
-	//Parse name
-	if (UDS_GetPairedValue(scan, classInfo, "name", parseBuf, sizeof(parseBuf)))
-	{
-		strncpy(name, parseBuf, sizeof(name) - 1);
-	}
-	else
-	{
-		[scan drop:@"Siege class without name entry" at:UDS_Start(classInfo)];
-	}
-
-	const char *optional[] = { "model", "skin", "saber1", "saber2", "saberstyle", "sabercolor", "saber2color" };
-	for (size_t i = 0; i < sizeof(optional) / sizeof(optional[0]); i++)
-	{
-		UDS_GetPairedValue(scan, classInfo, optional[i], parseBuf, sizeof(parseBuf));
-	}
-
-	//Parse weapons
-	if (!UDS_GetPairedValue(scan, classInfo, "weapons", parseBuf, sizeof(parseBuf)))
-	{
-		[scan drop:@"Siege class without weapons entry" at:UDS_Start(classInfo)];
-	}
-
-	const char *more[] = { "forcepowers", "classflags", "maxhealth", "starthealth", "maxarmor", "startarmor", "speed" };
-	for (size_t i = 0; i < sizeof(more) / sizeof(more[0]); i++)
-	{
-		UDS_GetPairedValue(scan, classInfo, more[i], parseBuf, sizeof(parseBuf));
-	}
-
-	//Parse shader for ui to use
-	if (!UDS_GetPairedValue(scan, classInfo, "uishader", parseBuf, sizeof(parseBuf)))
-	{ //I guess this is an essential.. we don't want to render bad shaders or anything.
-		[scan drop:@"Siege class without uishader entry" at:UDS_Start(classInfo)];
-	}
-
-	//Parse shader for ui to use
-	if (!UDS_GetPairedValue(scan, classInfo, "class_shader", parseBuf, sizeof(parseBuf)) && !scan.dropped)
-	{ //No entry!  Bad bad bad
-		[scan print:[NSString stringWithFormat:@"ERROR: no class_shader defined for class %s\n", name] at:UDS_Start(classInfo)];
-	}
-
-	UDS_GetPairedValue(scan, classInfo, "holdables", parseBuf, sizeof(parseBuf));
-	UDS_GetPairedValue(scan, classInfo, "powerups", parseBuf, sizeof(parseBuf));
-}
-
-/// BG_SiegeParseTeamFile, as cgame's has it (FriendlyShader too).
-- (void)_readTeam:(UDSiegeBuffer *)teamInfo scan:(UDSiegeScan *)scan {
-	char parseBuf[1024];
-	char lookString[256];
-	int i = 1;
-	int numClasses = 0;
-	BOOL success = YES;
-	NSUInteger start = UDS_Start(teamInfo);
-
-	if (!UDS_GetPairedValue(scan, teamInfo, "name", parseBuf, sizeof(parseBuf)))
-	{
-		[scan drop:@"Siege team with no name definition" at:start];
-	}
-
-	//I don't entirely like doing things this way but it's the easiest way.
-	UDS_GetPairedValue(scan, teamInfo, "FriendlyShader", parseBuf, sizeof(parseBuf));
-
-	UDSiegeBuffer *group = nil;
-	if (UDS_GetValueGroup(scan, teamInfo, "Classes", &group, NULL))
-	{
-		teamInfo = group;
-		while (success && i < MAX_SIEGE_CLASSES)
-		{ //keep checking for group values named class# up to MAX_SIEGE_CLASSES until we can't find one.
-			snprintf(lookString, sizeof(lookString), "class%i", i);
-			success = UDS_GetPairedValue(scan, teamInfo, lookString, parseBuf, sizeof(parseBuf));
-			if (!success)
-			{
-				break;
-			}
-			numClasses++;
-			i++;
-		}
-	}
-
-	if (!numClasses && !scan.dropped)
-	{
-		[scan drop:@"Team defined with no allowable classes" at:start];
-	}
-}
-
-/// InitSiegeMode's (g_saga.c), the teams' cvars (g_siegeTeam1,
-/// g_siegeTeam2) "none": what the map's file says.
-- (void)_readMap:(UDSiegeBuffer *)siegeInfo scan:(UDSiegeScan *)scan {
-	char teams[2048];
-	char goalreq[64];
-	char teamIcon[128];
-	char team1[512] = "";
-	char team2[512] = "";
-	char objecStr[8192];
-	BOOL rebelTimed = NO;
-
-	//See if players should be specs or ingame preround
-	UDS_GetPairedValue(scan, siegeInfo, "preround_state", teams, sizeof(teams));
-
-	UDSiegeBuffer *teamsGroup = nil;
-	if (UDS_GetValueGroup(scan, siegeInfo, "Teams", &teamsGroup, NULL))
-	{
-		UDS_GetPairedValue(scan, teamsGroup, "team1", team1, sizeof(team1));
-		UDS_GetPairedValue(scan, teamsGroup, "team2", team2, sizeof(team2));
-	}
-	else if (!scan.dropped)
-	{
-		[scan drop:@"Siege teams not defined" at:UDS_Start(siegeInfo)];
-	}
-
-	UDSiegeBuffer *objectives = nil;
-	UDSiegeFound found;
-	if (UDS_GetValueGroup(scan, siegeInfo, team2, &objectives, &found))
-	{
-		UDS_GetPairedValue(scan, objectives, "TeamIcon", teamIcon, sizeof(teamIcon));
-		UDS_GetPairedValue(scan, objectives, "RequiredObjectives", goalreq, sizeof(goalreq));
-		if (UDS_GetPairedValue(scan, objectives, "Timed", goalreq, sizeof(goalreq)))
-		{
-			rebelTimed = atoi(goalreq) != 0;
-		}
-		UDS_GetPairedValue(scan, objectives, "attackers", goalreq, sizeof(goalreq));
-	}
-
-	if (UDS_GetValueGroup(scan, siegeInfo, team1, &objectives, &found))
-	{
-		UDS_GetPairedValue(scan, objectives, "TeamIcon", teamIcon, sizeof(teamIcon));
-		UDS_GetPairedValue(scan, objectives, "RequiredObjectives", goalreq, sizeof(goalreq));
-		if (UDS_GetPairedValue(scan, objectives, "Timed", goalreq, sizeof(goalreq)))
-		{
-			if (rebelTimed)
-			{
-				[scan print:@"Tried to set imperial time limit, but there's already a rebel time limit!\nOnly one team can have a time limit.\n" at:found.nameStart];
-			}
-		}
-		UDS_GetPairedValue(scan, objectives, "attackers", goalreq, sizeof(goalreq));
-	}
-
-	// (the classes and the teams are loaded here: the files' own)
-
-	//Get and set the team themes for each team. This will control which classes can be
-	//used on each team.
-	const char *teamNames[2] = { team1, team2 };
-	for (int t = 0; t < 2; t++)
-	{
-		if (UDS_GetValueGroup(scan, siegeInfo, teamNames[t], &objectives, NULL))
-		{
-			UDS_GetPairedValue(scan, objectives, "UseTeam", goalreq, sizeof(goalreq));
-
-			//Now count up the objectives for this team.
-			int i = 1;
-			snprintf(objecStr, sizeof(objecStr), "Objective%i", i);
-			while (UDS_GetValueGroup(scan, objectives, objecStr, NULL, NULL))
-			{
-				i++;
-				snprintf(objecStr, sizeof(objecStr), "Objective%i", i);
-			}
-		}
-	}
 }
 
 @end

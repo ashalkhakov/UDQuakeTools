@@ -155,8 +155,8 @@ static NSString *const UDSpeederText =
     NSString *path = @"ext_data/vehicles/ud_speeder.veh";
     NSArray<NSDictionary *> *diagnostics = [self diagnosticsOpening:path text:UDSpeederText];
     NSDictionary *missing = [diagnostics filteredArrayUsingPredicate:
-        [NSPredicate predicateWithFormat:@"message CONTAINS 'Could not find'"]].firstObject;
-    XCTAssertEqualObjects(missing[@"message"], @"ERROR: Could not find Vehicle Weapon ud_nothing!", @"%@", diagnostics);
+        [NSPredicate predicateWithFormat:@"message CONTAINS 'no vehicle weapon named'"]].firstObject;
+    XCTAssertEqualObjects(missing[@"message"], @"there is no vehicle weapon named 'ud_nothing' in ext_data/vehicles/weapons", @"%@", diagnostics);
     XCTAssertEqualObjects(missing[@"severity"], @1);
     XCTAssertEqualObjects(missing[@"range"][@"start"], (@{ @"line": @4, @"character": @7 }));
 
@@ -187,7 +187,7 @@ static NSString *const UDSpeederText =
     NSString *path = @"ext_data/Siege/Teams/ud_rebels.team";
     NSString *team = @"name\t\"UD Rebels\"\nClasses\n{\n\tclass1\t\"UD Scout\"\n\tclass2\t\"UD Nobody\"\n}\n";
     NSArray<NSDictionary *> *diagnostics = [self diagnosticsOpening:path text:team];
-    XCTAssertEqualObjects([diagnostics valueForKey:@"message"], @[ @"Invalid class specified: 'UD Nobody'" ]);
+    XCTAssertEqualObjects([diagnostics valueForKey:@"message"], @[ @"there is no siege class named 'UD Nobody' in ext_data/Siege/Classes" ]);
     NSArray *locations = [self request:@"textDocument/definition" params:[self at:path line:3 character:12]];
     XCTAssertEqualObjects([locations valueForKey:@"uri"], @[ @"quarry:/file/ext_data/Siege/Classes/ud_scout.scl" ]);
     XCTAssertEqualObjects(locations[0][@"range"][@"start"], (@{ @"line": @2, @"character": @6 }));

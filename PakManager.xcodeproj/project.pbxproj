@@ -3219,6 +3219,7 @@
 		5A8FF76D5B5B0D7186439C85 /* UDAnimationConfigTests.m in Sources */ = {isa = PBXBuildFile; fileRef = B892DA19135996479A8020A0 /* UDAnimationConfigTests.m */; };
 		4122C984E6158BE908E3D326 /* UDMenuParserTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 6F2069368C558DB826590828 /* UDMenuParserTests.m */; };
 		FF72DBA5DF275508A34662D4 /* UDMenuDialectTests.m in Sources */ = {isa = PBXBuildFile; fileRef = B75E991CCFEBE78AD88B63AE /* UDMenuDialectTests.m */; };
+		406A1E32AF3BC3D9BD0E687C /* UDMenuJATextTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 1D39B3A251D6E0CCDF678A28 /* UDMenuJATextTests.m */; };
 		117DAC810919AE22BE5FCBEF /* UDMenusRetailTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 9D477013FD98C48EB04CA7E2 /* UDMenusRetailTests.m */; };
 		FEAF0D9F518C6379E4DD5EF1 /* UDMenuPaintingTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 5BB7EF54A5BB4A27CE993A10 /* UDMenuPaintingTests.m */; };
 		5EEFDBD6CB84282DC76712E1 /* UDMenuScriptingTests.m in Sources */ = {isa = PBXBuildFile; fileRef = CE8719DE7B2BD020BA790E11 /* UDMenuScriptingTests.m */; };
@@ -3438,11 +3439,12 @@
 		C81B0083CF6F7806C79B5396 /* UDExtNPCs.m in Sources */ = {isa = PBXBuildFile; fileRef = B198FA679FEB64DCEF10AD57 /* UDExtNPCs.m */; };
 		EE2853377EB879D0F65A84E8 /* UDExtTables.m in Sources */ = {isa = PBXBuildFile; fileRef = 9604873098C0442510E961D0 /* UDExtTables.m */; };
 		5AB0AE22E5D2C9D7334819EB /* UDExtFile.m in Sources */ = {isa = PBXBuildFile; fileRef = D58A180A9097A8D654F8CEA1 /* UDExtFile.m */; };
-		81C81524949C2EACE7A29F41 /* UDExtReader.m in Sources */ = {isa = PBXBuildFile; fileRef = 15FB09050950FD8B8388DE41 /* UDExtReader.m */; };
+		6E56EE64488322B7FA243698 /* UDExtBlockReader.m in Sources */ = {isa = PBXBuildFile; fileRef = 7954F0DC89A1B6FADCDFF43E /* UDExtBlockReader.m */; };
+		EA31D1CDF8A89921F07F906C /* UDExtTokenizer.m in Sources */ = {isa = PBXBuildFile; fileRef = E10F94DF7B182CB1E4CB0445 /* UDExtTokenizer.m */; };
 		BA139C3FF4357DC5637A2076 /* UDEffectFile.m in Sources */ = {isa = PBXBuildFile; fileRef = D094A120CF7DA5D86A0F5727 /* UDEffectFile.m */; };
 		ACF5582093F54796CD543F30 /* UDEffectFloor.m in Sources */ = {isa = PBXBuildFile; fileRef = 0EE5A29F8B2D04724891E8BD /* UDEffectFloor.m */; };
 		4180D7D2F2EC35C4840B1CD2 /* UDEffectSystem.m in Sources */ = {isa = PBXBuildFile; fileRef = 74072F66F791C4F6E69E6B75 /* UDEffectSystem.m */; };
-		393DC44094513FCF02BECE48 /* UDEffectPrimitives.m in Sources */ = {isa = PBXBuildFile; fileRef = 0FE5DE812467559C0AF78B5E /* UDEffectPrimitives.m */; };
+		393DC44094513FCF02BECE48 /* UDEffectPieces.m in Sources */ = {isa = PBXBuildFile; fileRef = 0FE5DE812467559C0AF78B5E /* UDEffectPieces.m */; };
 		F027A7F53877225637D09F39 /* UDEffectTemplate.m in Sources */ = {isa = PBXBuildFile; fileRef = D82BA0A955C5BA51DDC71D5C /* UDEffectTemplate.m */; };
 		0DBFFB5C5F31B8220C483E3F /* UDEffectDialect.m in Sources */ = {isa = PBXBuildFile; fileRef = 7689B24EB130AB25D396909D /* UDEffectDialect.m */; };
 		BC5B719F7814BC09F2308B13 /* UDGenericParser2.m in Sources */ = {isa = PBXBuildFile; fileRef = 74DFF9E542CB31588FD9BF81 /* UDGenericParser2.m */; };
@@ -3466,16 +3468,17 @@
 		301B7B583BA41D1BB7BD399E /* UDIcarusTokenizer.h in Headers */ = {isa = PBXBuildFile; fileRef = 1D37EDBD5A726B67A1081DF4 /* UDIcarusTokenizer.h */; };
 		297EB280F53CBCC1A0D2D481 /* UDIcarusBlock.h in Headers */ = {isa = PBXBuildFile; fileRef = 79D223039CCB10CB4009EF83 /* UDIcarusBlock.h */; };
 		2938F8E0EC51696648D75AA2 /* UDExtFileReading.h in Headers */ = {isa = PBXBuildFile; fileRef = 1762A095B9A3F9380366DF48 /* UDExtFileReading.h */; };
-		C7399E57B9ED61AFD5FEA9A0 /* UDExtTables.h in Headers */ = {isa = PBXBuildFile; fileRef = 4985A87990133896F6CCCD2B /* UDExtTables.h */; };
 		60370456853C471FBB3D8A15 /* UDExtFile.h in Headers */ = {isa = PBXBuildFile; fileRef = 925023A671EA45C7D59DC84E /* UDExtFile.h */; };
 		DB55C482AB85DDBDFB1B5377 /* UDSiegeFile.h in Headers */ = {isa = PBXBuildFile; fileRef = F6C730A1B33980DA6C7393C0 /* UDSiegeFile.h */; };
 		19A150AE5F5A677AAF456C8B /* UDExtSource.h in Headers */ = {isa = PBXBuildFile; fileRef = 1A47C7C3DF0A714580F44ED2 /* UDExtSource.h */; };
 		15E803DD2F6FF1B8D94C653E /* UDExtBlockIndex.h in Headers */ = {isa = PBXBuildFile; fileRef = 006C84782C1902777520DF10 /* UDExtBlockIndex.h */; };
-		07FC3F4E204C50E62B448937 /* UDExtReader.h in Headers */ = {isa = PBXBuildFile; fileRef = 62935F38C48F8A2049A3920F /* UDExtReader.h */; };
+		63B5AB3322B48F265A8C6521 /* UDExtTokenizer.h in Headers */ = {isa = PBXBuildFile; fileRef = 45D7F0E4281456C0216B4A0A /* UDExtTokenizer.h */; };
 		AF1DD6A98D7D4BF4D2AE69A7 /* UDEffectFile.h in Headers */ = {isa = PBXBuildFile; fileRef = A1A2735466E0399BCE2F47E5 /* UDEffectFile.h */; };
 		D0FFC29B54A3E8B072FE78F9 /* UDEffectFloor.h in Headers */ = {isa = PBXBuildFile; fileRef = 23BA3B91CB2ACE832010F56E /* UDEffectFloor.h */; };
 		2F3BC4C3E8F954F741ABB5B2 /* UDEffectSystem.h in Headers */ = {isa = PBXBuildFile; fileRef = EEA6C2B8EB807EEA0538EDA5 /* UDEffectSystem.h */; };
-		41077ED085E0081E2E46F45A /* UDEffectPrimitives.h in Headers */ = {isa = PBXBuildFile; fileRef = 4E7E270D42FBA018B2342196 /* UDEffectPrimitives.h */; };
+		41077ED085E0081E2E46F45A /* UDEffectPieces.h in Headers */ = {isa = PBXBuildFile; fileRef = 4E7E270D42FBA018B2342196 /* UDEffectPieces.h */; };
+		70A4819032691796069DCF60 /* UDEffectData.h in Headers */ = {isa = PBXBuildFile; fileRef = 7BF4583663BE6211CBA87721 /* UDEffectData.h */; };
+		EEC3DDCC32D0D82A8BD49D95 /* UDEffectMath.h in Headers */ = {isa = PBXBuildFile; fileRef = CEE02E93681EC1B04AA2E2CF /* UDEffectMath.h */; };
 		33E8EFCF704961AA410E657C /* UDEffectTemplate.h in Headers */ = {isa = PBXBuildFile; fileRef = E65C4DA29E9E912EFBAAFCE2 /* UDEffectTemplate.h */; };
 		BA65271485F96AA68912E38D /* UDEffectDialect.h in Headers */ = {isa = PBXBuildFile; fileRef = E5E74A207D7667E9EBD0F906 /* UDEffectDialect.h */; };
 		959219BA81B5AD80269395FB /* UDGenericParser2.h in Headers */ = {isa = PBXBuildFile; fileRef = FF55DB628838F6E6E9398D6E /* UDGenericParser2.h */; };
@@ -6189,6 +6192,7 @@
 		B892DA19135996479A8020A0 /* UDAnimationConfigTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDAnimationConfigTests.m; sourceTree = "<group>"; };
 		6F2069368C558DB826590828 /* UDMenuParserTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDMenuParserTests.m; sourceTree = "<group>"; };
 		B75E991CCFEBE78AD88B63AE /* UDMenuDialectTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDMenuDialectTests.m; sourceTree = "<group>"; };
+		1D39B3A251D6E0CCDF678A28 /* UDMenuJATextTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDMenuJATextTests.m; sourceTree = "<group>"; };
 		9D477013FD98C48EB04CA7E2 /* UDMenusRetailTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDMenusRetailTests.m; sourceTree = "<group>"; };
 		F8E4AC1FC673D5BD31FCE48D /* UDMenuTestFiles.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDMenuTestFiles.h; sourceTree = "<group>"; };
 		5BB7EF54A5BB4A27CE993A10 /* UDMenuPaintingTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDMenuPaintingTests.m; sourceTree = "<group>"; };
@@ -6322,23 +6326,25 @@
 		B198FA679FEB64DCEF10AD57 /* UDExtNPCs.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDExtNPCs.m; sourceTree = "<group>"; };
 		9604873098C0442510E961D0 /* UDExtTables.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDExtTables.m; sourceTree = "<group>"; };
 		1762A095B9A3F9380366DF48 /* UDExtFileReading.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDExtFileReading.h; sourceTree = "<group>"; };
-		4985A87990133896F6CCCD2B /* UDExtTables.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDExtTables.h; sourceTree = "<group>"; };
 		D58A180A9097A8D654F8CEA1 /* UDExtFile.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDExtFile.m; sourceTree = "<group>"; };
 		925023A671EA45C7D59DC84E /* UDExtFile.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDExtFile.h; sourceTree = "<group>"; };
 		F6C730A1B33980DA6C7393C0 /* UDSiegeFile.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDSiegeFile.h; sourceTree = "<group>"; };
 		1A47C7C3DF0A714580F44ED2 /* UDExtSource.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDExtSource.h; sourceTree = "<group>"; };
 		006C84782C1902777520DF10 /* UDExtBlockIndex.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDExtBlockIndex.h; sourceTree = "<group>"; };
-		15FB09050950FD8B8388DE41 /* UDExtReader.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDExtReader.m; sourceTree = "<group>"; };
-		62935F38C48F8A2049A3920F /* UDExtReader.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDExtReader.h; sourceTree = "<group>"; };
+		7954F0DC89A1B6FADCDFF43E /* UDExtBlockReader.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDExtBlockReader.m; sourceTree = "<group>"; };
+		E10F94DF7B182CB1E4CB0445 /* UDExtTokenizer.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDExtTokenizer.m; sourceTree = "<group>"; };
+		45D7F0E4281456C0216B4A0A /* UDExtTokenizer.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDExtTokenizer.h; sourceTree = "<group>"; };
 		24A11282AE12E482C616D4C2 /* UDQMath.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDQMath.h; sourceTree = "<group>"; };
 		D094A120CF7DA5D86A0F5727 /* UDEffectFile.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDEffectFile.m; sourceTree = "<group>"; };
 		0EE5A29F8B2D04724891E8BD /* UDEffectFloor.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDEffectFloor.m; sourceTree = "<group>"; };
 		74072F66F791C4F6E69E6B75 /* UDEffectSystem.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDEffectSystem.m; sourceTree = "<group>"; };
-		0FE5DE812467559C0AF78B5E /* UDEffectPrimitives.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDEffectPrimitives.m; sourceTree = "<group>"; };
+		0FE5DE812467559C0AF78B5E /* UDEffectPieces.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDEffectPieces.m; sourceTree = "<group>"; };
 		A1A2735466E0399BCE2F47E5 /* UDEffectFile.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDEffectFile.h; sourceTree = "<group>"; };
 		23BA3B91CB2ACE832010F56E /* UDEffectFloor.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDEffectFloor.h; sourceTree = "<group>"; };
 		EEA6C2B8EB807EEA0538EDA5 /* UDEffectSystem.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDEffectSystem.h; sourceTree = "<group>"; };
-		4E7E270D42FBA018B2342196 /* UDEffectPrimitives.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDEffectPrimitives.h; sourceTree = "<group>"; };
+		4E7E270D42FBA018B2342196 /* UDEffectPieces.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDEffectPieces.h; sourceTree = "<group>"; };
+		7BF4583663BE6211CBA87721 /* UDEffectData.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDEffectData.h; sourceTree = "<group>"; };
+		CEE02E93681EC1B04AA2E2CF /* UDEffectMath.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDEffectMath.h; sourceTree = "<group>"; };
 		D82BA0A955C5BA51DDC71D5C /* UDEffectTemplate.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDEffectTemplate.m; sourceTree = "<group>"; };
 		E65C4DA29E9E912EFBAAFCE2 /* UDEffectTemplate.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDEffectTemplate.h; sourceTree = "<group>"; };
 		7689B24EB130AB25D396909D /* UDEffectDialect.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDEffectDialect.m; sourceTree = "<group>"; };
@@ -7860,15 +7866,15 @@
 		E444B84ED1D95238E3E82F6D /* UDExtData */ = {
 			isa = PBXGroup;
 			children = (
-				62935F38C48F8A2049A3920F /* UDExtReader.h */,
-				15FB09050950FD8B8388DE41 /* UDExtReader.m */,
+				45D7F0E4281456C0216B4A0A /* UDExtTokenizer.h */,
+				7954F0DC89A1B6FADCDFF43E /* UDExtBlockReader.m */,
+				E10F94DF7B182CB1E4CB0445 /* UDExtTokenizer.m */,
 				925023A671EA45C7D59DC84E /* UDExtFile.h */,
 				F6C730A1B33980DA6C7393C0 /* UDSiegeFile.h */,
 				1A47C7C3DF0A714580F44ED2 /* UDExtSource.h */,
 				006C84782C1902777520DF10 /* UDExtBlockIndex.h */,
 				D58A180A9097A8D654F8CEA1 /* UDExtFile.m */,
 				1762A095B9A3F9380366DF48 /* UDExtFileReading.h */,
-				4985A87990133896F6CCCD2B /* UDExtTables.h */,
 				708326F5B78B8255E8E4311D /* UDExtVehicles.m */,
 				9A5C445F1574E9FD0BA912F3 /* UDExtSabers.m */,
 				BDD9FCF8602D36EE5A2F4D5E /* UDSiegeFile.m */,
@@ -7894,11 +7900,13 @@
 				A1A2735466E0399BCE2F47E5 /* UDEffectFile.h */,
 				23BA3B91CB2ACE832010F56E /* UDEffectFloor.h */,
 				EEA6C2B8EB807EEA0538EDA5 /* UDEffectSystem.h */,
-				4E7E270D42FBA018B2342196 /* UDEffectPrimitives.h */,
+				4E7E270D42FBA018B2342196 /* UDEffectPieces.h */,
+				7BF4583663BE6211CBA87721 /* UDEffectData.h */,
+				CEE02E93681EC1B04AA2E2CF /* UDEffectMath.h */,
 				D094A120CF7DA5D86A0F5727 /* UDEffectFile.m */,
 				0EE5A29F8B2D04724891E8BD /* UDEffectFloor.m */,
 				74072F66F791C4F6E69E6B75 /* UDEffectSystem.m */,
-				0FE5DE812467559C0AF78B5E /* UDEffectPrimitives.m */,
+				0FE5DE812467559C0AF78B5E /* UDEffectPieces.m */,
 			);
 			path = UDEffects;
 			sourceTree = "<group>";
@@ -8248,6 +8256,7 @@
 			children = (
 				6F2069368C558DB826590828 /* UDMenuParserTests.m */,
 				B75E991CCFEBE78AD88B63AE /* UDMenuDialectTests.m */,
+				1D39B3A251D6E0CCDF678A28 /* UDMenuJATextTests.m */,
 				9D477013FD98C48EB04CA7E2 /* UDMenusRetailTests.m */,
 				F8E4AC1FC673D5BD31FCE48D /* UDMenuTestFiles.h */,
 				5BB7EF54A5BB4A27CE993A10 /* UDMenuPaintingTests.m */,
@@ -8580,13 +8589,12 @@
 			isa = PBXHeadersBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				07FC3F4E204C50E62B448937 /* UDExtReader.h in Headers */,
+				63B5AB3322B48F265A8C6521 /* UDExtTokenizer.h in Headers */,
 				60370456853C471FBB3D8A15 /* UDExtFile.h in Headers */,
 				DB55C482AB85DDBDFB1B5377 /* UDSiegeFile.h in Headers */,
 				19A150AE5F5A677AAF456C8B /* UDExtSource.h in Headers */,
 				15E803DD2F6FF1B8D94C653E /* UDExtBlockIndex.h in Headers */,
 				2938F8E0EC51696648D75AA2 /* UDExtFileReading.h in Headers */,
-				C7399E57B9ED61AFD5FEA9A0 /* UDExtTables.h in Headers */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -8600,7 +8608,9 @@
 				AF1DD6A98D7D4BF4D2AE69A7 /* UDEffectFile.h in Headers */,
 				D0FFC29B54A3E8B072FE78F9 /* UDEffectFloor.h in Headers */,
 				2F3BC4C3E8F954F741ABB5B2 /* UDEffectSystem.h in Headers */,
-				41077ED085E0081E2E46F45A /* UDEffectPrimitives.h in Headers */,
+				41077ED085E0081E2E46F45A /* UDEffectPieces.h in Headers */,
+				70A4819032691796069DCF60 /* UDEffectData.h in Headers */,
+				EEC3DDCC32D0D82A8BD49D95 /* UDEffectMath.h in Headers */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -10142,7 +10152,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				81C81524949C2EACE7A29F41 /* UDExtReader.m in Sources */,
+				6E56EE64488322B7FA243698 /* UDExtBlockReader.m in Sources */,
+				EA31D1CDF8A89921F07F906C /* UDExtTokenizer.m in Sources */,
 				5AB0AE22E5D2C9D7334819EB /* UDExtFile.m in Sources */,
 				7A99523123AADD3245E62855 /* UDExtVehicles.m in Sources */,
 				7F23ED2CE5B8FA58B80433B3 /* UDExtSabers.m in Sources */,
@@ -10166,7 +10177,7 @@
 				BA139C3FF4357DC5637A2076 /* UDEffectFile.m in Sources */,
 				ACF5582093F54796CD543F30 /* UDEffectFloor.m in Sources */,
 				4180D7D2F2EC35C4840B1CD2 /* UDEffectSystem.m in Sources */,
-				393DC44094513FCF02BECE48 /* UDEffectPrimitives.m in Sources */,
+				393DC44094513FCF02BECE48 /* UDEffectPieces.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -10295,6 +10306,7 @@
 			files = (
 				4122C984E6158BE908E3D326 /* UDMenuParserTests.m in Sources */,
 				FF72DBA5DF275508A34662D4 /* UDMenuDialectTests.m in Sources */,
+				406A1E32AF3BC3D9BD0E687C /* UDMenuJATextTests.m in Sources */,
 				117DAC810919AE22BE5FCBEF /* UDMenusRetailTests.m in Sources */,
 				FEAF0D9F518C6379E4DD5EF1 /* UDMenuPaintingTests.m in Sources */,
 				5EEFDBD6CB84282DC76712E1 /* UDMenuScriptingTests.m in Sources */,

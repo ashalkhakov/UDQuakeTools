@@ -158,8 +158,9 @@ static NSString *const UDCampfireText =
     fclose(output);
     XCTAssertEqualObjects(published[@"method"], @"textDocument/publishDiagnostics");
     NSArray *messages = [published[@"params"][@"diagnostics"] valueForKey:@"message"];
-    XCTAssertTrue([messages containsObject:@"Multiplayer: Effect file load failed: effects/env/ash.efx"], @"%@", messages);
-    XCTAssertTrue([messages containsObject:@"Single player: RegisterEffect: failed to load: effects/env/ash.efx"], @"%@", messages);
+    XCTAssertTrue([messages containsObject:@"there is no effect file effects/env/ash.efx"], @"%@", messages);
+    XCTAssertEqual([messages filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"SELF CONTAINS 'ash.efx'"]].count, 1u,
+                   @"once, both games alike: %@", messages);
     NSDictionary *ash = [published[@"params"][@"diagnostics"]
         filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"message CONTAINS 'ash'"]].firstObject;
     XCTAssertEqualObjects(ash[@"range"][@"start"], (@{ @"line": @16, @"character": @2 }));

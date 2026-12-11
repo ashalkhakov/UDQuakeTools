@@ -13,12 +13,11 @@
  * for, not loaded; the cvars read keep their defaults (r_greyscale 0,
  * r_detailTextures 1); the shader has no lightmap (LIGHTMAP_NONE).
  *
- * Each game's renderer is its own: iortcw's (SP) adds its keywords, its
- * surfaceparms and its sixteen animMap frames to ioq3's, as the branches
- * marked RTCW do; OpenJK's (codemp/rd-vanilla) its surface sprites, glow,
- * materials, surfaceparms, sorts, sky and image loading, as the branches
- * marked JKA do. The enums are ioq3's with what each adds after them; a
- * sort is the game's number (SORT).
+ * Jedi Academy's additions (its sorts, surface parameters and materials,
+ * its stage keywords and surface sprites, its sky, how it finds images and
+ * the two retail shaders it corrects) are written from
+ * docs/specs/jka/renderer.md and its data (UDShaderTables.inc, generated
+ * from Sources/Libraries/UDRenderer/Data/renderer.json).
  *
  * As the parse goes, the keywords it reads from the text are noted where
  * they are (UDDeclTextRecorder): the editor's model is the text the engine
@@ -94,31 +93,10 @@ typedef enum {
 	SS_NEAREST			// blood blobs
 } shaderSort_t;
 
-// JKA's: five sorts for body parts after the banner
-typedef enum {
-	JKA_SS_BAD,
-	JKA_SS_PORTAL,
-	JKA_SS_ENVIRONMENT,
-	JKA_SS_OPAQUE,
-	JKA_SS_DECAL,
-	JKA_SS_SEE_THROUGH,
-	JKA_SS_BANNER,
-	JKA_SS_INSIDE,			// inside body parts (i.e. heart)
-	JKA_SS_MID_INSIDE,
-	JKA_SS_MIDDLE,
-	JKA_SS_MID_OUTSIDE,
-	JKA_SS_OUTSIDE,			// outside body parts (i.e. ribs)
-	JKA_SS_FOG,
-	JKA_SS_UNDERWATER,
-	JKA_SS_BLEND0,
-	JKA_SS_BLEND1,
-	JKA_SS_BLEND2,
-	JKA_SS_BLEND3,
-	JKA_SS_BLEND6,
-	JKA_SS_STENCIL_SHADOW,
-	JKA_SS_ALMOST_NEAREST,
-	JKA_SS_NEAREST
-} jkaShaderSort_t;
+// Jedi Academy's numbers and words (sorts, contents, surface flags, surface
+// parameters, materials, surface sprites, hardware-fog colours, image names,
+// retail fixes): generated from renderer.json by Scripts/gen-renderer-tables.py.
+#include "UDShaderTables.inc"
 
 /// A sort, as the game numbers it.
 #define SORT( ss ) ( isJKA ? JKA_##ss : ss )
@@ -133,7 +111,7 @@ typedef enum {
 	GF_INVERSE_SAWTOOTH,
 
 	GF_NOISE,
-	GF_RAND				// JKA's
+	GF_RAND = UDShaderGenFuncRandom	// Jedi Academy's random wave
 
 } genFunc_t;
 
@@ -168,9 +146,10 @@ typedef enum {
 	AGEN_PORTAL,
 	AGEN_CONST,
 	AGEN_NORMALZFADE,	// RTCW's (Ridah), after its AGEN_ONE_MINUS_ENTITY there
-	AGEN_BLEND,			// JKA's, AGEN_BLEND before its AGEN_CONST there
-	AGEN_DOT,
-	AGEN_ONE_MINUS_DOT
+	// Jedi Academy's
+	AGEN_BLEND = UDShaderAlphaGenBlend,
+	AGEN_DOT = UDShaderAlphaGenDot,
+	AGEN_ONE_MINUS_DOT = UDShaderAlphaGenOneMinusDot
 } alphaGen_t;
 
 typedef enum {
@@ -186,8 +165,9 @@ typedef enum {
 	CGEN_LIGHTING_DIFFUSE,
 	CGEN_FOG,				// standard fog
 	CGEN_CONST,				// fixed color
-	CGEN_LIGHTING_DIFFUSE_ENTITY,	// JKA's (diffuse lighting * entity), after its CGEN_LIGHTING_DIFFUSE there
-	CGEN_LIGHTMAPSTYLE		// JKA's
+	// Jedi Academy's
+	CGEN_LIGHTING_DIFFUSE_ENTITY = UDShaderColorGenLightingDiffuseEntity,
+	CGEN_LIGHTMAPSTYLE = UDShaderColorGenLightmapStyle
 } colorGen_t;
 
 typedef enum {
@@ -199,9 +179,10 @@ typedef enum {
 	TCGEN_FOG,
 	TCGEN_VECTOR,			// S and T from world coordinates
 	TCGEN_FIRERISEENV_MAPPED,	// RTCW's, after its TCGEN_ENVIRONMENT_MAPPED there
-	TCGEN_LIGHTMAP1,		// JKA's, after its TCGEN_LIGHTMAP there
-	TCGEN_LIGHTMAP2,
-	TCGEN_LIGHTMAP3
+	// Jedi Academy's
+	TCGEN_LIGHTMAP1 = UDShaderTexCoordGenLightmap1,
+	TCGEN_LIGHTMAP2 = UDShaderTexCoordGenLightmap2,
+	TCGEN_LIGHTMAP3 = UDShaderTexCoordGenLightmap3
 } texCoordGen_t;
 
 typedef enum {
@@ -228,34 +209,11 @@ typedef enum {
 typedef UDShaderDeform deformStage_t;
 typedef UDShaderTexMod texModInfo_t;
 
-// JKA's
-typedef UDShaderSurfaceSprite surfaceSprite_t;
-
-#define SURFSPRITE_NONE			0
-#define SURFSPRITE_VERTICAL		1
-#define SURFSPRITE_ORIENTED		2
-#define SURFSPRITE_EFFECT		3
-#define SURFSPRITE_WEATHERFX	4
-#define SURFSPRITE_FLATTENED	5
-
-#define SURFSPRITE_FACING_NORMAL	0
-#define SURFSPRITE_FACING_UP		1
-#define SURFSPRITE_FACING_DOWN		2
-#define SURFSPRITE_FACING_ANY		3
-
-typedef enum {
-	GLFOGOVERRIDE_NONE = 0,
-	GLFOGOVERRIDE_BLACK,
-	GLFOGOVERRIDE_WHITE,
-
-	GLFOGOVERRIDE_MAX
-} EGLFogOverride;
 
 typedef enum {
 	FP_NONE,		// surface is translucent and will just be adjusted properly
 	FP_EQUAL,		// surface is opaque but possibly alpha tested
 	FP_LE,			// surface is trnaslucent, but still needs a fog pass (fog surface)
-	FP_GLFOG
 } fogPass_t;
 
 typedef enum {
@@ -299,7 +257,7 @@ typedef struct {
 	BOOL			isLightmap;
 	BOOL			isVideoMap;
 
-	BOOL			oneShotAnimMap;		// JKA's
+	BOOL			oneShotAnimMap;		// Jedi Academy's: stops on its last frame
 } textureBundle_t;
 
 #define NUM_TEXTURE_BUNDLES 2
@@ -327,11 +285,11 @@ typedef struct {
 	float			zFadeBounds[2];
 	BOOL			isFogged;				// used only for shaders that have fog disabled, so we can enable it for individual stages
 
-	// JKA's
-	EGLFogOverride	mGLFogColorOverride;
-	surfaceSprite_t	ss;
-	BOOL			hasSS;					// ss allocated (a surfaceSprite_t *)
-	BOOL			glow;					// Whether this object emits a glow or not.
+	// Jedi Academy's
+	BOOL			glow;
+	BOOL			hasSS;					// it has surface sprites (ss)
+	UDShaderSurfaceSprite	ss;
+	int				mGLFogColorOverride;	// UDShaderGLFogOverride
 } shaderStage_t;
 
 typedef enum {
@@ -397,10 +355,10 @@ typedef struct shader_s {
 	BOOL		characterMip;			// use r_picmip2 rather than r_picmip
 	BOOL		noFog;
 
-	// JKA's (its sky and fogParms pointers: isSky for a sky)
-	BOOL		noTC;					// for images that don't want to be texture compressed (eg skies)
-	fogPass_t	fogPass;				// draw a blended pass, possibly with depth test equals
-	BOOL		hasGlow;				// True if this shader has a stage with glow in it
+	// Jedi Academy's
+	BOOL		noTC;					// its images are never compressed
+	BOOL		hasGlow;				// a stage glows
+	fogPass_t	fogPass;
 } shader_t;
 
 #define GLS_SRCBLEND_ZERO						0x00000001
@@ -434,7 +392,7 @@ typedef struct shader_s {
 #define GLS_ATEST_GT_0							0x10000000
 #define GLS_ATEST_LT_80							0x20000000
 #define GLS_ATEST_GE_80							0x40000000
-#define GLS_ATEST_GE_C0							0x80000000	// JKA's
+#define GLS_ATEST_GE_C0							0x80000000	// Jedi Academy's GE192
 #define		GLS_ATEST_BITS						0xF0000000
 
 #pragma mark - surfaceflags.h
@@ -473,46 +431,7 @@ typedef struct shader_s {
 #define	SURF_NODLIGHT			0x20000	// don't dlight even if solid (solid lava, skies)
 #define SURF_DUST				0x40000 // leave a dust trail when walking on this surface
 
-// JKA's (OpenJK's codemp/game/surfaceflags.h)
-#define JKA_CONTENTS_SOLID		0x00000001u
-#define JKA_CONTENTS_FOG		0x00000008u
-#define JKA_CONTENTS_OPAQUE		0x00008000u
 
-#define MATERIALS	\
-	"none",			\
-	"solidwood",	\
-	"hollowwood",	\
-	"solidmetal",	\
-	"hollowmetal",	\
-	"shortgrass",	\
-	"longgrass",	\
-	"dirt",	   		\
-	"sand",	   		\
-	"gravel",		\
-	"glass",		\
-	"concrete",		\
-	"marble",		\
-	"water",		\
-	"snow",	   		\
-	"ice",			\
-	"flesh",		\
-	"mud",			\
-	"bpglass",		\
-	"dryleaves",	\
-	"greenleaves",	\
-	"fabric",		\
-	"canvas",		\
-	"rock",			\
-	"rubber",		\
-	"plastic",		\
-	"tiles",		\
-	"carpet",		\
-	"plaster",		\
-	"shatterglass",	\
-	"armor",		\
-	"computer"/* this was missing, see enums above, plus ShaderEd2 pulldown options */
-
-#define MATERIAL_LAST			32			// number of materials
 
 // The public types are the engine's.
 _Static_assert( (int)SS_NEAREST == (int)UDShaderSortNearest, "shaderSort_t" );
@@ -524,6 +443,8 @@ _Static_assert( (int)CGEN_CONST == (int)UDShaderColorGenConst && (int)CGEN_LIGHT
 _Static_assert( (int)TCGEN_FIRERISEENV_MAPPED == (int)UDShaderTexCoordGenFireRiseEnvMapped && (int)TCGEN_LIGHTMAP3 == (int)UDShaderTexCoordGenLightmap3, "texCoordGen_t" );
 _Static_assert( SURFSPRITE_FLATTENED == (int)UDShaderSurfaceSpriteFlattened && SURFSPRITE_FACING_ANY == (int)UDShaderSurfaceSpriteFacingAny, "surfaceSprite_t" );
 _Static_assert( (int)GLFOGOVERRIDE_WHITE == (int)UDShaderGLFogOverrideWhite, "EGLFogOverride" );
+_Static_assert( JKA_MAX_IMAGE_ANIMATIONS == UD_SHADER_MAX_ANIMATIONS, "Jedi Academy's frame limit" );
+_Static_assert( JKA_SS_BLEND1 == (int)UDShaderSortJKABlend1 && JKA_SS_FOG == (int)UDShaderSortJKAFog, "shaderSort_t (JKA)" );
 _Static_assert( (int)ACFF_MODULATE_ALPHA == (int)UDShaderFogAdjustModulateAlpha, "acff_t" );
 _Static_assert( (int)TMOD_SWAP == (int)UDShaderTexModSwap, "texMod_t" );
 _Static_assert( (int)CT_TWO_SIDED == (int)UDShaderCullTwoSided, "cullType_t" );
@@ -906,44 +827,35 @@ static const char *const imageLoaderExts[] = { "tga", "jpg", "jpeg", "png", "pcx
 	return NO;
 }
 
-// JKA's loaders (R_ImageLoader_Init's), in their order
-static const char *const jkaImageLoaderExts[] = { "jpg", "png", "tga" };
+/// Jedi Academy's R_FindImageFile: the file as named when its extension is
+/// a loader's, then the name without its extension (any) with each other
+/// loader's, in the loaders' order.
+- (BOOL)loadJKAImage:(const char *)name {
+	char localName[MAX_QPATH];
+	char stripped[MAX_QPATH];
+	int numLoaders = (int)( sizeof( jkaImageLoaderExts ) / sizeof( jkaImageLoaderExts[0] ) );
+	int tried = -1;
 
-/// R_LoadImage (JKA's, rd-common/tr_image_load.cpp): the name as given, by
-/// its extension's loader, then without its extension by the others.
-- (BOOL)loadJKAImage:(const char *)shortname {
-	int numImageLoaders = (int)( sizeof( jkaImageLoaderExts ) / sizeof( jkaImageLoaderExts[0] ) );
-	int imageLoader = -1;
+	strncpy( localName, name, MAX_QPATH - 1 );
+	localName[MAX_QPATH - 1] = 0;
 
-	// Try loading the image with the original extension (if possible).
-	const char *extension = COM_GetExtension (shortname);
-	for ( int i = 0; i < numImageLoaders; i++ ) {
-		if ( !Q_stricmp( extension, jkaImageLoaderExts[i] ) ) {
-			imageLoader = i;
+	const char *ext = COM_GetExtension( localName );
+	for ( int i = 0; *ext && i < numLoaders; i++ ) {
+		if ( !Q_stricmp( ext, jkaImageLoaderExts[i] ) ) {
+			if ( [self fileExists:@(localName)] ) {
+				return YES;
+			}
+			tried = i;
 			break;
 		}
 	}
-	if ( imageLoader != -1 )
-	{
-		if ( [self fileExists:@(shortname)] )
-		{
-			return YES;
-		}
-	}
 
-	// Loop through all the image loaders trying to load this image.
-	char extensionlessName[MAX_QPATH];
-	COM_StripExtension(shortname, extensionlessName, sizeof( extensionlessName ));
-	for ( int i = 0; i < numImageLoaders; i++ )
-	{
-		if ( i == imageLoader )
-		{
-			// Already tried this one.
+	COM_StripExtension( localName, stripped, sizeof( stripped ) );
+	for ( int i = 0; i < numLoaders; i++ ) {
+		if ( i == tried ) {
 			continue;
 		}
-
-		if ( [self fileExists:[NSString stringWithFormat:@"%s.%s", extensionlessName, jkaImageLoaderExts[i]]] )
-		{
+		if ( [self fileExists:[NSString stringWithFormat:@"%s.%s", stripped, jkaImageLoaderExts[i]]] ) {
 			return YES;
 		}
 	}
@@ -953,40 +865,35 @@ static const char *const jkaImageLoaderExts[] = { "jpg", "png", "tga" };
 // R_CreateBuiltinImages': loaded before any shader, found by their names
 static const char *const builtinImages[] = { "*dlight", "*fog", "*default", "*white", "*identityLight", "*scratch" };
 
-// JKA's, by GenerateImageMappingName's name (and its *scratch0 … *scratch15)
-static const char *const jkaBuiltinImages[] = { "*dlight", "*fog", "*default", "*white", "*screen", "*identityLight" };
-#define NUM_SCRATCH_IMAGES 16
-
-/// GenerateImageMappingName (JKA's): lower case, without its extension.
-static void GenerateImageMappingName( const char *name, char sName[MAX_QPATH] ) {
-	int		i=0;
-	char	letter;
-
-	while (name[i] != '\0' && i<MAX_QPATH-1)
-	{
-		letter = tolower((unsigned char)name[i]);
-		if (letter =='.') break;				// don't include extension
-		if (letter =='\\') letter = '/';		// damn path names
-		sName[i++] = letter;
+/// Jedi Academy's mapped name of an image: lower case, up to its first dot,
+/// backslashes as slashes, at most MAX_QPATH - 1 characters.
+static void UDMapImageName( const char *name, char mapped[MAX_QPATH] ) {
+	int i = 0;
+	for ( ; name[i] && name[i] != '.' && i < MAX_QPATH - 1; i++ ) {
+		char c = (char)tolower( (unsigned char)name[i] );
+		mapped[i] = c == '\\' ? '/' : c;
 	}
-	sName[i]=0;
+	mapped[i] = 0;
 }
 
-/// Whether @a name is a built-in image, as the game looks its images up.
+/// Whether @a name is an image the renderer makes (always found).
 - (BOOL)isBuiltinImage:(const char *)name {
 	if ( isJKA ) {
-		char pName[MAX_QPATH];
-		GenerateImageMappingName( name, pName );
+		char mapped[MAX_QPATH];
+		UDMapImageName( name, mapped );
 		for ( size_t i = 0; i < sizeof( jkaBuiltinImages ) / sizeof( jkaBuiltinImages[0] ); i++ ) {
-			if ( !strcmp( pName, jkaBuiltinImages[i] ) ) {
+			if ( !strcmp( mapped, jkaBuiltinImages[i] ) ) {
 				return YES;
 			}
 		}
-		for ( int x = 0; x < NUM_SCRATCH_IMAGES; x++ ) {
-			char scratch[16];
-			snprintf( scratch, sizeof( scratch ), "*scratch%d", x );
-			if ( !strcmp( pName, scratch ) ) {
-				return YES;
+		size_t prefix = strlen( JKA_SCRATCH_PREFIX );
+		if ( !strncmp( mapped, JKA_SCRATCH_PREFIX, prefix ) ) {
+			for ( int i = 0; i < JKA_SCRATCH_COUNT; i++ ) {
+				char number[16];
+				snprintf( number, sizeof( number ), "%d", i );
+				if ( !strcmp( mapped + prefix, number ) ) {
+					return YES;
+				}
 			}
 		}
 		return NO;
@@ -1030,7 +937,8 @@ static void UDSetImage( image_t *image, const char *name ) {
 		snprintf(name, sizeof(name), "%s", arg);
 	}
 	if ( isJKA ) {
-		COM_DefaultExtension(name,sizeof(name),".roq");
+		// Jedi Academy: a name without an extension is a .roq
+		COM_DefaultExtension( name, sizeof( name ), JKA_VIDEO_EXTENSION );
 	}
 	return [self fileExists:@(name)] ? 0 : -1;
 }
@@ -1561,485 +1469,211 @@ ParseTexMod
 }
 
 
-/*
-/////===== Part of the VERTIGON system =====/////
-===================
-ParseSurfaceSprites (JKA)
-===================
-*/
-// surfaceSprites <type> <width> <height> <density> <fadedist>
-//
-// NOTE:  This parsing function used to be 12 pages long and very complex.  The new version of surfacesprites
-// utilizes optional parameters parsed in ParseSurfaceSpriteOptional.
-- (void)parseSurfaceSprites:(const char *)_text stage:(shaderStage_t *)stage
-{
-	const char *token;
-	idToken tok;
-	idLexer *text = [self lexerOverBuffer:_text];
-	float width, height, density, fadedist;
-	int sstype=SURFSPRITE_NONE;
+#pragma mark - Jedi Academy's surface sprites
 
-	//
-	// spritetype
-	//
-	token = COM_ParseExt( text, &tok, NO );
-
-	if (token[0]==0)
-	{
-		[self printWarning:@"WARNING: missing surfaceSprites params in shader '%s'\n", shader.name];
-		return;
-	}
-
-	if (!Q_stricmp(token, "vertical"))
-	{
-		sstype = SURFSPRITE_VERTICAL;
-	}
-	else if (!Q_stricmp(token, "oriented"))
-	{
-		sstype = SURFSPRITE_ORIENTED;
-	}
-	else if (!Q_stricmp(token, "effect"))
-	{
-		sstype = SURFSPRITE_EFFECT;
-	}
-	else if (!Q_stricmp(token, "flattened"))
-	{
-		sstype = SURFSPRITE_FLATTENED;
-	}
-	else
-	{
-		[self printWarning:@"WARNING: invalid type in shader '%s'\n", shader.name];
-		return;
-	}
-
-	//
-	// width
-	//
-	token = COM_ParseExt( text, &tok, NO );
-	if (token[0]==0)
-	{
-		[self printWarning:@"WARNING: missing surfaceSprites params in shader '%s'\n", shader.name];
-		return;
-	}
-	width=atof(token);
-	if (width <= 0)
-	{
-		[self printWarning:@"WARNING: invalid width in shader '%s'\n", shader.name];
-		return;
-	}
-
-	//
-	// height
-	//
-	token = COM_ParseExt( text, &tok, NO );
-	if (token[0]==0)
-	{
-		[self printWarning:@"WARNING: missing surfaceSprites params in shader '%s'\n", shader.name];
-		return;
-	}
-	height=atof(token);
-	if (height <= 0)
-	{
-		[self printWarning:@"WARNING: invalid height in shader '%s'\n", shader.name];
-		return;
-	}
-
-	//
-	// density
-	//
-	token = COM_ParseExt( text, &tok, NO );
-	if (token[0]==0)
-	{
-		[self printWarning:@"WARNING: missing surfaceSprites params in shader '%s'\n", shader.name];
-		return;
-	}
-	density=atof(token);
-	if (density <= 0)
-	{
-		[self printWarning:@"WARNING: invalid density in shader '%s'\n", shader.name];
-		return;
-	}
-
-	//
-	// fadedist
-	//
-	token = COM_ParseExt( text, &tok, NO );
-	if (token[0]==0)
-	{
-		[self printWarning:@"WARNING: missing surfaceSprites params in shader '%s'\n", shader.name];
-		return;
-	}
-	fadedist=atof(token);
-	if (fadedist < 32)
-	{
-		[self printWarning:@"WARNING: invalid fadedist (%f < 32) in shader '%s'\n", fadedist, shader.name];
-		return;
-	}
-
-	if (!stage->hasSS)
-	{
-		// Hunk_Alloc( sizeof( surfaceSprite_t ), h_low ): zeroed
+/// The stage's sprites, made zeroed when it has none.
+static UDShaderSurfaceSprite *UDStageSprites( shaderStage_t *stage ) {
+	if ( !stage->hasSS ) {
 		memset( &stage->ss, 0, sizeof( stage->ss ) );
 		stage->hasSS = YES;
 	}
-
-	// These are all set by the command lines.
-	stage->ss.surfaceSpriteType = sstype;
-	stage->ss.width = width;
-	stage->ss.height = height;
-	stage->ss.density = density;
-	stage->ss.fadeDist = fadedist;
-
-	// These are defaults that can be overwritten.
-	stage->ss.fadeMax = fadedist*1.33;
-	stage->ss.fadeScale = 0.0;
-	stage->ss.wind = 0.0;
-	stage->ss.windIdle = 0.0;
-	stage->ss.variance[0] = 0.0;
-	stage->ss.variance[1] = 0.0;
-	stage->ss.facing = SURFSPRITE_FACING_NORMAL;
-
-	// A vertical parameter that needs a default regardless
-	stage->ss.vertSkew = 0.0f;
-
-	// These are effect parameters that need defaults nonetheless.
-	stage->ss.fxDuration = 1000;		// 1 second
-	stage->ss.fxGrow[0] = 0.0;
-	stage->ss.fxGrow[1] = 0.0;
-	stage->ss.fxAlphaStart = 1.0;
-	stage->ss.fxAlphaEnd = 0.0;
+	return &stage->ss;
 }
 
+- (void)warnSprites:(NSString *)problem {
+	[self printWarning:@"%@; this stage gets no sprites (shader '%s')", problem, shader.name];
+}
 
-
-
-/*
-/////===== Part of the VERTIGON system =====/////
-===========================
-ParseSurfaceSpritesOptional (JKA)
-===========================
-*/
-//
-// ssFademax <fademax>
-// ssFadescale <fadescale>
-// ssVariance <varwidth> <varheight>
-// ssHangdown
-// ssAnyangle
-// ssFaceup
-// ssWind <wind>
-// ssWindIdle <windidle>
-// ssVertSkew <skew>
-// ssFXDuration <duration>
-// ssFXGrow <growwidth> <growheight>
-// ssFXAlphaRange <alphastart> <startend>
-// ssFXWeather
-//
-// Optional parameters that will override the defaults set in the surfacesprites command above.
-//
-- (void)parseSurfaceSpritesOptional:(const char *)param text:(const char *)_text stage:(shaderStage_t *)stage
-{
-	const char *token;
+/// surfaceSprites <type> <width> <height> <density> <fadedist>, from the
+/// rest of its line (@a buffer): the first value that is wrong warns, and
+/// the stage keeps what it had.
+- (void)parseSurfaceSprites:(const char *)buffer stage:(shaderStage_t *)stage {
+	static const char *const what[] = { "width", "height", "density" };
+	idLexer *text = [self lexerOverBuffer:buffer];
 	idToken tok;
-	idLexer *text = [self lexerOverBuffer:_text];
-	float	value;
+	const char *token;
+	float values[4];
+	int type = SURFSPRITE_NONE;
+	NSString *missing = @"surfaceSprites needs a type, a width, a height, a density and a fade distance";
 
-	if (!stage->hasSS)
-	{
-		// Hunk_Alloc( sizeof( surfaceSprite_t ), h_low ): zeroed
-		memset( &stage->ss, 0, sizeof( stage->ss ) );
-		stage->hasSS = YES;
+	token = COM_ParseExt( text, &tok, NO );
+	if ( !token[0] ) {
+		[self warnSprites:missing];
+		return;
 	}
-	//
-	// fademax
-	//
-	if (!Q_stricmp(param, "ssFademax"))
-	{
+	for ( size_t i = 0; i < sizeof( jkaSpriteTypes ) / sizeof( jkaSpriteTypes[0] ); i++ ) {
+		if ( !Q_stricmp( token, jkaSpriteTypes[i].keyword ) ) {
+			type = jkaSpriteTypes[i].type;
+		}
+	}
+	if ( type == SURFSPRITE_NONE ) {
+		[self warnSprites:[NSString stringWithFormat:@"surfaceSprites: '%s' is not a sprite type (vertical, oriented, effect or flattened)", token]];
+		return;
+	}
+	for ( int i = 0; i < 4; i++ ) {
 		token = COM_ParseExt( text, &tok, NO );
-		if (token[0]==0)
-		{
-			[self printWarning:@"WARNING: missing surfacesprite fademax in shader '%s'\n", shader.name];
+		if ( !token[0] ) {
+			[self warnSprites:missing];
 			return;
 		}
-		value = atof(token);
-		if (value <= stage->ss.fadeDist)
-		{
-			[self printWarning:@"WARNING: invalid surfacesprite fademax (%.2f <= fadeDist(%.2f)) in shader '%s'\n", value, stage->ss.fadeDist, shader.name];
+		values[i] = atof( token );
+		if ( i < 3 && values[i] <= 0 ) {
+			[self warnSprites:[NSString stringWithFormat:@"surfaceSprites: the %s must be above 0, not %g", what[i], values[i]]];
 			return;
 		}
-		stage->ss.fadeMax=value;
+		if ( i == 3 && values[i] < JKA_SPRITE_MIN_FADE_DIST ) {
+			[self warnSprites:[NSString stringWithFormat:@"surfaceSprites: the fade distance must be at least %g, not %g",
+							   JKA_SPRITE_MIN_FADE_DIST, values[i]]];
+			return;
+		}
+	}
+
+	UDShaderSurfaceSprite *ss = UDStageSprites( stage );
+	ss->surfaceSpriteType = type;
+	ss->width = values[0];
+	ss->height = values[1];
+	ss->density = values[2];
+	ss->fadeDist = values[3];
+	// the defaults, over any option read before
+	ss->fadeMax = values[3] * JKA_SPRITE_FADE_MAX_FACTOR;
+	ss->fadeScale = JKA_SPRITE_DEFAULT_FADE_SCALE;
+	ss->wind = JKA_SPRITE_DEFAULT_WIND;
+	ss->windIdle = JKA_SPRITE_DEFAULT_WIND_IDLE;
+	ss->variance[0] = JKA_SPRITE_DEFAULT_VARIANCE_0;
+	ss->variance[1] = JKA_SPRITE_DEFAULT_VARIANCE_1;
+	ss->facing = JKA_SPRITE_DEFAULT_FACING;
+	ss->vertSkew = JKA_SPRITE_DEFAULT_VERT_SKEW;
+	ss->fxDuration = JKA_SPRITE_DEFAULT_FX_DURATION;
+	ss->fxGrow[0] = JKA_SPRITE_DEFAULT_FX_GROW_0;
+	ss->fxGrow[1] = JKA_SPRITE_DEFAULT_FX_GROW_1;
+	ss->fxAlphaStart = JKA_SPRITE_DEFAULT_FX_ALPHA_START;
+	ss->fxAlphaEnd = JKA_SPRITE_DEFAULT_FX_ALPHA_END;
+}
+
+/// An ss option's next value into @a value; NO, having warned, for none.
+- (BOOL)spriteOption:(const char *)keyword value:(float *)value text:(idLexer *)text {
+	idToken tok;
+	const char *token = COM_ParseExt( text, &tok, NO );
+	if ( !token[0] ) {
+		[self printWarning:@"%s is missing a value, so the rest of it is ignored (shader '%s')", keyword, shader.name];
+		return NO;
+	}
+	*value = atof( token );
+	return YES;
+}
+
+/// Whether @a value keeps the option's @a rule (warning when not).
+- (BOOL)spriteOption:(const char *)keyword value:(float)value allowed:(BOOL)allowed rule:(NSString *)rule {
+	if ( !allowed ) {
+		[self printWarning:@"%s: %g is not allowed (%@), so it is ignored (shader '%s')", keyword, value, rule, shader.name];
+	}
+	return allowed;
+}
+
+/// An ss option (@a keyword, as written), its values the rest of its line
+/// (@a buffer). The stage gets zeroed sprites first if it has none.
+- (void)parseSurfaceSpriteOption:(const char *)keyword buffer:(const char *)buffer stage:(shaderStage_t *)stage {
+	UDShaderSurfaceSprite *ss = UDStageSprites( stage );
+	int option = UDJKASpriteOptionCount;
+	for ( int i = 0; i < UDJKASpriteOptionCount; i++ ) {
+		if ( !Q_stricmp( keyword, jkaSpriteOptions[i] ) ) {
+			option = i;
+			break;
+		}
+	}
+	if ( option == UDJKASpriteOptionCount ) {
+		[self printWarning:@"'%s' is not a surface sprite option, so it is ignored (shader '%s')", keyword, shader.name];
 		return;
 	}
 
-	//
-	// fadescale
-	//
-	if (!Q_stricmp(param, "ssFadescale"))
-	{
-		token = COM_ParseExt( text, &tok, NO );
-		if (token[0]==0)
-		{
-			[self printWarning:@"WARNING: missing surfacesprite fadescale in shader '%s'\n", shader.name];
-			return;
-		}
-		value = atof(token);
-		stage->ss.fadeScale=value;
-		return;
+	idLexer *text = [self lexerOverBuffer:buffer];
+	NSString *atLeastZero = @"it must be 0 or more";
+	float value;
+	switch ( option ) {
+		case UDJKASpriteOptionFademax:
+			if ( [self spriteOption:keyword value:&value text:text] &&
+				 [self spriteOption:keyword value:value allowed:value > ss->fadeDist
+							   rule:[NSString stringWithFormat:@"it must be above the fade distance %g", ss->fadeDist]] ) {
+				ss->fadeMax = value;
+			}
+			break;
+		case UDJKASpriteOptionFadescale:
+			if ( [self spriteOption:keyword value:&value text:text] ) {
+				ss->fadeScale = value;
+			}
+			break;
+		case UDJKASpriteOptionVariance:
+		case UDJKASpriteOptionFXGrow:
+			for ( int i = 0; i < 2; i++ ) {
+				if ( ![self spriteOption:keyword value:&value text:text] ||
+					 ![self spriteOption:keyword value:value allowed:value >= 0 rule:atLeastZero] ) {
+					break;
+				}
+				if ( option == UDJKASpriteOptionVariance ) {
+					ss->variance[i] = value;
+				} else {
+					ss->fxGrow[i] = value;
+				}
+			}
+			break;
+		case UDJKASpriteOptionHangdown:
+		case UDJKASpriteOptionAnyangle:
+		case UDJKASpriteOptionFaceup:
+			if ( ss->facing != SURFSPRITE_FACING_NORMAL ) {
+				[self printWarning:@"%s: the sprites already face another way, so this is ignored (shader '%s')", keyword, shader.name];
+				break;
+			}
+			ss->facing = option == UDJKASpriteOptionHangdown ? SURFSPRITE_FACING_DOWN
+					   : option == UDJKASpriteOptionAnyangle ? SURFSPRITE_FACING_ANY : SURFSPRITE_FACING_UP;
+			break;
+		case UDJKASpriteOptionWind:
+			if ( [self spriteOption:keyword value:&value text:text] &&
+				 [self spriteOption:keyword value:value allowed:value >= 0 rule:atLeastZero] ) {
+				ss->wind = value;
+				if ( ss->windIdle <= 0 ) {
+					ss->windIdle = value;
+				}
+			}
+			break;
+		case UDJKASpriteOptionWindidle:
+			if ( [self spriteOption:keyword value:&value text:text] &&
+				 [self spriteOption:keyword value:value allowed:value >= 0 rule:atLeastZero] ) {
+				ss->windIdle = value;
+			}
+			break;
+		case UDJKASpriteOptionVertskew:
+			if ( [self spriteOption:keyword value:&value text:text] &&
+				 [self spriteOption:keyword value:value allowed:value >= 0 rule:atLeastZero] ) {
+				ss->vertSkew = value;
+			}
+			break;
+		case UDJKASpriteOptionFXDuration:
+			if ( [self spriteOption:keyword value:&value text:text] &&
+				 [self spriteOption:keyword value:value allowed:value > 0 rule:@"it must be above 0"] ) {
+				ss->fxDuration = value;
+			}
+			break;
+		case UDJKASpriteOptionFXAlphaRange:
+			for ( int i = 0; i < 2; i++ ) {
+				if ( ![self spriteOption:keyword value:&value text:text] ||
+					 ![self spriteOption:keyword value:value allowed:value >= 0 && value <= 1 rule:@"it must be from 0 to 1"] ) {
+					break;
+				}
+				if ( i == 0 ) {
+					ss->fxAlphaStart = value;
+				} else {
+					ss->fxAlphaEnd = value;
+				}
+			}
+			break;
+		case UDJKASpriteOptionFXWeather:
+			if ( ss->surfaceSpriteType != SURFSPRITE_EFFECT ) {
+				[self printWarning:@"ssFXWeather applies only to effect sprites, so it is ignored (shader '%s')", shader.name];
+				break;
+			}
+			ss->surfaceSpriteType = SURFSPRITE_WEATHERFX;
+			break;
 	}
-
-	//
-	// variance
-	//
-	if (!Q_stricmp(param, "ssVariance"))
-	{
-		token = COM_ParseExt( text, &tok, NO );
-		if (token[0]==0)
-		{
-			[self printWarning:@"WARNING: missing surfacesprite variance width in shader '%s'\n", shader.name];
-			return;
-		}
-		value = atof(token);
-		if (value < 0)
-		{
-			[self printWarning:@"WARNING: invalid surfacesprite variance width in shader '%s'\n", shader.name];
-			return;
-		}
-		stage->ss.variance[0]=value;
-
-		token = COM_ParseExt( text, &tok, NO );
-		if (token[0]==0)
-		{
-			[self printWarning:@"WARNING: missing surfacesprite variance height in shader '%s'\n", shader.name];
-			return;
-		}
-		value = atof(token);
-		if (value < 0)
-		{
-			[self printWarning:@"WARNING: invalid surfacesprite variance height in shader '%s'\n", shader.name];
-			return;
-		}
-		stage->ss.variance[1]=value;
-		return;
-	}
-
-	//
-	// hangdown
-	//
-	if (!Q_stricmp(param, "ssHangdown"))
-	{
-		if (stage->ss.facing != SURFSPRITE_FACING_NORMAL)
-		{
-			[self printWarning:@"WARNING: Hangdown facing overrides previous facing in shader '%s'\n", shader.name];
-			return;
-		}
-		stage->ss.facing=SURFSPRITE_FACING_DOWN;
-		return;
-	}
-
-	//
-	// anyangle
-	//
-	if (!Q_stricmp(param, "ssAnyangle"))
-	{
-		if (stage->ss.facing != SURFSPRITE_FACING_NORMAL)
-		{
-			[self printWarning:@"WARNING: Anyangle facing overrides previous facing in shader '%s'\n", shader.name];
-			return;
-		}
-		stage->ss.facing=SURFSPRITE_FACING_ANY;
-		return;
-	}
-
-	//
-	// faceup
-	//
-	if (!Q_stricmp(param, "ssFaceup"))
-	{
-		if (stage->ss.facing != SURFSPRITE_FACING_NORMAL)
-		{
-			[self printWarning:@"WARNING: Faceup facing overrides previous facing in shader '%s'\n", shader.name];
-			return;
-		}
-		stage->ss.facing=SURFSPRITE_FACING_UP;
-		return;
-	}
-
-	//
-	// wind
-	//
-	if (!Q_stricmp(param, "ssWind"))
-	{
-		token = COM_ParseExt( text, &tok, NO );
-		if (token[0]==0)
-		{
-			[self printWarning:@"WARNING: missing surfacesprite wind in shader '%s'\n", shader.name];
-			return;
-		}
-		value = atof(token);
-		if (value < 0.0)
-		{
-			[self printWarning:@"WARNING: invalid surfacesprite wind in shader '%s'\n", shader.name];
-			return;
-		}
-		stage->ss.wind=value;
-		if (stage->ss.windIdle <= 0)
-		{	// Also override the windidle, it usually is the same as wind
-			stage->ss.windIdle = value;
-		}
-		return;
-	}
-
-	//
-	// windidle
-	//
-	if (!Q_stricmp(param, "ssWindidle"))
-	{
-		token = COM_ParseExt( text, &tok, NO );
-		if (token[0]==0)
-		{
-			[self printWarning:@"WARNING: missing surfacesprite windidle in shader '%s'\n", shader.name];
-			return;
-		}
-		value = atof(token);
-		if (value < 0.0)
-		{
-			[self printWarning:@"WARNING: invalid surfacesprite windidle in shader '%s'\n", shader.name];
-			return;
-		}
-		stage->ss.windIdle=value;
-		return;
-	}
-
-	//
-	// vertskew
-	//
-	if (!Q_stricmp(param, "ssVertskew"))
-	{
-		token = COM_ParseExt( text, &tok, NO );
-		if (token[0]==0)
-		{
-			[self printWarning:@"WARNING: missing surfacesprite vertskew in shader '%s'\n", shader.name];
-			return;
-		}
-		value = atof(token);
-		if (value < 0.0)
-		{
-			[self printWarning:@"WARNING: invalid surfacesprite vertskew in shader '%s'\n", shader.name];
-			return;
-		}
-		stage->ss.vertSkew=value;
-		return;
-	}
-
-	//
-	// fxduration
-	//
-	if (!Q_stricmp(param, "ssFXDuration"))
-	{
-		token = COM_ParseExt( text, &tok, NO );
-		if (token[0]==0)
-		{
-			[self printWarning:@"WARNING: missing surfacesprite duration in shader '%s'\n", shader.name];
-			return;
-		}
-		value = atof(token);
-		if (value <= 0)
-		{
-			[self printWarning:@"WARNING: invalid surfacesprite duration in shader '%s'\n", shader.name];
-			return;
-		}
-		stage->ss.fxDuration=value;
-		return;
-	}
-
-	//
-	// fxgrow
-	//
-	if (!Q_stricmp(param, "ssFXGrow"))
-	{
-		token = COM_ParseExt( text, &tok, NO );
-		if (token[0]==0)
-		{
-			[self printWarning:@"WARNING: missing surfacesprite grow width in shader '%s'\n", shader.name];
-			return;
-		}
-		value = atof(token);
-		if (value < 0)
-		{
-			[self printWarning:@"WARNING: invalid surfacesprite grow width in shader '%s'\n", shader.name];
-			return;
-		}
-		stage->ss.fxGrow[0]=value;
-
-		token = COM_ParseExt( text, &tok, NO );
-		if (token[0]==0)
-		{
-			[self printWarning:@"WARNING: missing surfacesprite grow height in shader '%s'\n", shader.name];
-			return;
-		}
-		value = atof(token);
-		if (value < 0)
-		{
-			[self printWarning:@"WARNING: invalid surfacesprite grow height in shader '%s'\n", shader.name];
-			return;
-		}
-		stage->ss.fxGrow[1]=value;
-		return;
-	}
-
-	//
-	// fxalpharange
-	//
-	if (!Q_stricmp(param, "ssFXAlphaRange"))
-	{
-		token = COM_ParseExt( text, &tok, NO );
-		if (token[0]==0)
-		{
-			[self printWarning:@"WARNING: missing surfacesprite fxalpha start in shader '%s'\n", shader.name];
-			return;
-		}
-		value = atof(token);
-		if (value < 0 || value > 1.0)
-		{
-			[self printWarning:@"WARNING: invalid surfacesprite fxalpha start in shader '%s'\n", shader.name];
-			return;
-		}
-		stage->ss.fxAlphaStart=value;
-
-		token = COM_ParseExt( text, &tok, NO );
-		if (token[0]==0)
-		{
-			[self printWarning:@"WARNING: missing surfacesprite fxalpha end in shader '%s'\n", shader.name];
-			return;
-		}
-		value = atof(token);
-		if (value < 0 || value > 1.0)
-		{
-			[self printWarning:@"WARNING: invalid surfacesprite fxalpha end in shader '%s'\n", shader.name];
-			return;
-		}
-		stage->ss.fxAlphaEnd=value;
-		return;
-	}
-
-	//
-	// fxweather
-	//
-	if (!Q_stricmp(param, "ssFXWeather"))
-	{
-		if (stage->ss.surfaceSpriteType != SURFSPRITE_EFFECT)
-		{
-			[self printWarning:@"WARNING: weather applied to non-effect surfacesprite in shader '%s'\n", shader.name];
-			return;
-		}
-		stage->ss.surfaceSpriteType = SURFSPRITE_WEATHERFX;
-		return;
-	}
-
-	//
-	// invalid ss command.
-	//
-	[self printWarning:@"WARNING: invalid optional surfacesprite param '%s' in shader '%s'\n", param, shader.name];
-	return;
 }
 
 
@@ -2168,7 +1802,6 @@ ParseStage
 				if (!shader.noPicMip)
 					flags |= IMGFLAG_PICMIP;
 
-				// JKA: R_FindImageFile( token, !shader.noMipMaps, !shader.noPicMip, !shader.noTC, GL_REPEAT )
 				if ( isJKA && shader.noTC )
 					flags |= IMGFLAG_NO_COMPRESSION;
 
@@ -2200,7 +1833,6 @@ ParseStage
 			if (!shader.noPicMip)
 				flags |= IMGFLAG_PICMIP;
 
-			// JKA: R_FindImageFile( token, !shader.noMipMaps, !shader.noPicMip, !shader.noTC, GL_CLAMP )
 			if ( isJKA && shader.noTC )
 				flags |= IMGFLAG_NO_COMPRESSION;
 
@@ -2212,24 +1844,22 @@ ParseStage
 		}
 		//
 		// animMap <frequency> <image1> .... <imageN>
-		// (JKA: clampanimMap, oneshotanimMap too)
+		// clampanimMap, oneshotanimMap (Jedi Academy's): clamped, played once
 		//
-		else if ( !Q_stricmp( token, "animMap" )
-				 || ( isJKA && ( !Q_stricmp( token, "clampanimMap" ) || !Q_stricmp( token, "oneshotanimMap" ) ) ) )
+		else if ( !Q_stricmp( token, "animMap" ) ||
+				  ( isJKA && ( !Q_stricmp( token, "clampanimMap" ) || !Q_stricmp( token, "oneshotanimMap" ) ) ) )
 		{
-			int	totalImages = 0;
-			BOOL bClamp = !Q_stricmp( token, "clampanimMap" );
-			BOOL oneShot = !Q_stricmp( token, "oneshotanimMap" );
+			BOOL bClamp = isJKA && !Q_stricmp( token, "clampanimMap" );
+			BOOL oneShot = isJKA && !Q_stricmp( token, "oneshotanimMap" );
+			int totalImages = 0;
 
 			token = COM_ParseExt( text, &tok, NO );
 			if ( !token[0] )
 			{
-				if ( isJKA ) {
-					// (its names swapped, as JKA's has them)
-					[self printWarning:@"WARNING: missing parameter for '%s' keyword in shader '%s'\n", (bClamp ? "animMap":"clampanimMap"), shader.name];
-				} else {
-					[self printWarning:@"WARNING: missing parameter for 'animMap' keyword in shader '%s'\n", shader.name];
-				}
+				// Jedi Academy names the other keyword: clampanimMap's
+				// animMap, the others' clampanimMap
+				const char *named = !isJKA || bClamp ? "animMap" : "clampanimMap";
+				[self printWarning:@"WARNING: missing parameter for '%s' keyword in shader '%s'\n", named, shader.name];
 				return NO;
 			}
 			stage->bundle[0].imageAnimationSpeed = atof( token );
@@ -2253,7 +1883,6 @@ ParseStage
 					if (!shader.noPicMip)
 						flags |= IMGFLAG_PICMIP;
 
-					// JKA: R_FindImageFile( token, !shader.noMipMaps, !shader.noPicMip, !shader.noTC, bClamp?GL_CLAMP:GL_REPEAT )
 					if ( isJKA && shader.noTC )
 						flags |= IMGFLAG_NO_COMPRESSION;
 					if ( bClamp )
@@ -2269,6 +1898,7 @@ ParseStage
 				totalImages++;
 			}
 
+			// (Jedi Academy drops the frames past its limit without a word)
 			if ( !isJKA && totalImages > MAX_IMAGE_ANIMATIONS ) {
 				[self printWarning:@"WARNING: ignoring excess images for 'animMap' (found %d, max is %d) in shader '%s'\n",
 						totalImages, MAX_IMAGE_ANIMATIONS, shader.name];
@@ -2288,6 +1918,7 @@ ParseStage
 				strncpy( stage->bundle[0].videoMapName, token, MAX_QPATH - 1 );
 				UDSetImage( &stage->bundle[0].image[0], "*scratch" );
 			} else if ( !isJKA ) {
+				// (Jedi Academy says nothing: the stage has no image)
 				[self printWarning:@"WARNING: could not load '%s' for 'videoMap' keyword in shader '%s'\n", token, shader.name];
 			}
 		}
@@ -2460,9 +2091,10 @@ ParseStage
 			}
 			else if ( isJKA && !Q_stricmp( token, "lightingDiffuseEntity" ) )
 			{
-				if (shader.lightmapIndex != LIGHTMAP_NONE)
+				if ( shader.lightmapIndex != LIGHTMAP_NONE )
 				{
-					[self addDiagnostic:[NSString stringWithFormat:@"ERROR: rgbGen lightingDiffuseEntity used on a misc_model! in shader '%s'\n", shader.name] error:YES];
+					[self addDiagnostic:[NSString stringWithFormat:@"rgbGen lightingDiffuseEntity is for models, and this shader has a lightmap (shader '%s')",
+										 shader.name] error:YES];
 				}
 				stage->rgbGen = CGEN_LIGHTING_DIFFUSE_ENTITY;
 			}
@@ -2645,65 +2277,36 @@ ParseStage
 
 			continue;
 		}
-		// If this stage has glow...	GLOWXXX (JKA)
-		else if ( isJKA && Q_stricmp( token, "glow" ) == 0 )
+		//
+		// glow, surfaceSprites and the ss options (Jedi Academy)
+		//
+		else if ( isJKA && !Q_stricmp( token, "glow" ) )
 		{
 			stage->glow = YES;
-
 			continue;
 		}
-		//
-		// surfaceSprites <type> ... (JKA)
-		//
-		else if ( isJKA && !Q_stricmp( token, "surfaceSprites" ) )
+		else if ( isJKA && ( !Q_stricmp( token, "surfaceSprites" ) || !Q_stricmpn( token, "ss", 2 ) ) )
 		{
+			char keyword[MAX_QPATH];
 			char buffer[1024] = "";
 
+			strncpy( keyword, token, sizeof( keyword ) - 1 );
+			keyword[sizeof( keyword ) - 1] = 0;
+			// the rest of the line, as tcMod reads it
 			while ( 1 )
 			{
 				token = COM_ParseExt( text, &tok, NO );
 				if ( token[0] == 0 )
 					break;
-				Q_strcat( buffer, sizeof( buffer ), token );
-				Q_strcat( buffer, sizeof( buffer ), " " );
+				Q_strcat( buffer, sizeof (buffer), token );
+				Q_strcat( buffer, sizeof (buffer), " " );
 			}
 
-			[self parseSurfaceSprites:buffer stage:stage];
-
-			continue;
-		}
-		//
-		// ssFademax <fademax>
-		// ssFadescale <fadescale>
-		// ssVariance <varwidth> <varheight>
-		// ssHangdown
-		// ssAnyangle
-		// ssFaceup
-		// ssWind <wind>
-		// ssWindIdle <windidle>
-		// ssDuration <duration>
-		// ssGrow <growwidth> <growheight>
-		// ssWeather
-		// (JKA)
-		//
-		else if (isJKA && !Q_stricmpn(token, "ss", 2))	// <--- NOTE ONLY COMPARING FIRST TWO LETTERS
-		{
-			char buffer[1024] = "";
-			char param[128];
-			strncpy(param, token, sizeof(param) - 1);
-			param[sizeof(param) - 1] = 0;
-
-			while ( 1 )
-			{
-				token = COM_ParseExt( text, &tok, NO );
-				if ( token[0] == 0 )
-					break;
-				Q_strcat( buffer, sizeof( buffer ), token );
-				Q_strcat( buffer, sizeof( buffer ), " " );
+			if ( !Q_stricmp( keyword, "surfaceSprites" ) ) {
+				[self parseSurfaceSprites:buffer stage:stage];
+			} else {
+				[self parseSurfaceSpriteOption:keyword buffer:buffer stage:stage];
 			}
-
-			[self parseSurfaceSpritesOptional:param text:buffer stage:stage];
-
 			continue;
 		}
 		else
@@ -2715,7 +2318,7 @@ ParseStage
 
 	//
 	// if cgen isn't explicitly specified, use either identity or identitylighting
-	// (JKA's: not for blendSrcBits 0)
+	// (Jedi Academy: identity for a stage that does not blend)
 	//
 	if ( stage->rgbGen == CGEN_BAD ) {
 		if ( ( !isJKA && blendSrcBits == 0 ) ||
@@ -2981,21 +2584,20 @@ skyParms <outerbox> <cloudheight> <innerbox>
 
 /*
 ===============
-ParseSkyParms (JKA's)
-
-skyParms <outerbox> <cloudheight> <innerbox>
+Jedi Academy's skyParms <outerbox> <cloudheight> <innerbox>: a sky as soon
+as it is read; a face not found takes the one before; no inner box.
 ===============
 */
 - (void)parseJKASkyParms:(idLexer *)text {
 	const char	*token;
 	idToken		tok;
-	static const char	*suf[6] = {"rt", "lf", "bk", "ft", "up", "dn"};
 	char		pathname[MAX_QPATH];
-	int			i;
-	imgFlags_t	imgFlags = IMGFLAG_MIPMAP | IMGFLAG_PICMIP | IMGFLAG_CLAMPTOEDGE | ( shader.noTC ? IMGFLAG_NO_COMPRESSION : 0 );
+	imgFlags_t	imgFlags = IMGFLAG_MIPMAP | IMGFLAG_PICMIP | IMGFLAG_CLAMPTOEDGE;
 
-	// shader.sky = Hunk_Alloc( … )
 	shader.isSky = YES;
+	if ( shader.noTC ) {
+		imgFlags |= IMGFLAG_NO_COMPRESSION;
+	}
 
 	// outerbox
 	token = COM_ParseExt( text, &tok, NO );
@@ -3004,13 +2606,13 @@ skyParms <outerbox> <cloudheight> <innerbox>
 		return;
 	}
 	if ( strcmp( token, "-" ) ) {
-		for (i=0 ; i<6 ; i++) {
-			snprintf( pathname, sizeof(pathname), "%s_%s", token, suf[i] );
+		for ( int i = 0; i < 6; i++ ) {
+			snprintf( pathname, sizeof( pathname ), "%s_%s", token, jkaSkySuffixes[i] );
 			if ( ![self findImageFile:pathname type:IMGTYPE_COLORALPHA flags:imgFlags image:&shader.sky.outerbox[i]] ) {
-				if (i) {
-					shader.sky.outerbox[i] = shader.sky.outerbox[i-1];//not found, so let's use the previous image
-				} else {
+				if ( i == 0 ) {
 					UDSetImage( &shader.sky.outerbox[i], "*default" );
+				} else {
+					shader.sky.outerbox[i] = shader.sky.outerbox[i - 1];
 				}
 			}
 		}
@@ -3020,20 +2622,29 @@ skyParms <outerbox> <cloudheight> <innerbox>
 	// cloudheight
 	token = COM_ParseExt( text, &tok, NO );
 	if ( token[0] == 0 ) {
-		[self printWarning:@"WARNING: 'skyParms' missing cloudheight in shader '%s'\n", shader.name];
+		[self printWarning:@"skyParms is missing its cloud height (shader '%s')", shader.name];
 		return;
 	}
 	shader.sky.cloudHeight = atof( token );
 	if ( !shader.sky.cloudHeight ) {
 		shader.sky.cloudHeight = 512;
 	}
-	// (R_InitSkyTexCoords( shader.sky->cloudHeight ): the renderer's)
 
-	// innerbox
+	// innerbox: none drawn, whatever it says
 	token = COM_ParseExt( text, &tok, NO );
 	if ( strcmp( token, "-" ) ) {
-		[self printWarning:@"WARNING: in shader '%s' 'skyParms', innerbox is not supported!", shader.name];
+		[self printWarning:@"skyParms: Jedi Academy draws no inner box, so the third value is ignored (shader '%s')", shader.name];
 	}
+}
+
+/// Jedi Academy's sort named @a name; -1 for none.
+- (int)jkaSortNamed:(const char *)name {
+	for ( size_t i = 0; i < sizeof( jkaSortKeywords ) / sizeof( jkaSortKeywords[0] ); i++ ) {
+		if ( !Q_stricmp( name, jkaSortKeywords[i].keyword ) ) {
+			return jkaSortKeywords[i].sort;
+		}
+	}
+	return -1;
 }
 
 
@@ -3070,16 +2681,9 @@ ParseSort
 		shader.sort = SORT( SS_NEAREST );
 	} else if ( !Q_stricmp( token, "underwater" ) ) {
 		shader.sort = SORT( SS_UNDERWATER );
-	} else if ( isJKA && !Q_stricmp( token, "inside" ) ) {
-		shader.sort = JKA_SS_INSIDE;
-	} else if ( isJKA && !Q_stricmp( token, "mid_inside" ) ) {
-		shader.sort = JKA_SS_MID_INSIDE;
-	} else if ( isJKA && !Q_stricmp( token, "middle" ) ) {
-		shader.sort = JKA_SS_MIDDLE;
-	} else if ( isJKA && !Q_stricmp( token, "mid_outside" ) ) {
-		shader.sort = JKA_SS_MID_OUTSIDE;
-	} else if ( isJKA && !Q_stricmp( token, "outside" ) ) {
-		shader.sort = JKA_SS_OUTSIDE;
+	} else if ( isJKA && [self jkaSortNamed:token] >= 0 ) {
+		// the body-part sorts
+		shader.sort = [self jkaSortNamed:token];
 	} else {
 		shader.sort = atof( token );
 	}
@@ -3212,79 +2816,25 @@ static const infoParm_t	rtcwInfoParms[] = {
 
 };
 
-// JKA's: clearSolid a mask the contents are and'ed with (its surfaceflags.h's values)
-typedef struct {
-	const char	*name;
-	uint32_t	clearSolid, surfaceFlags, contents;
-} jkaInfoParm_t;
-
-static const jkaInfoParm_t	jkaInfoParms[] = {
-	// Game content Flags
-	{ "nonsolid",		~0x00000001u,				0,			0 },					// special hack to clear solid flag (CONTENTS_SOLID)
-	{ "nonopaque",		~0x00008000u,				0,			0 },					// special hack to clear opaque flag (CONTENTS_OPAQUE)
-	{ "lava",			~0x00000001u,				0,			0x00000002u },			// very damaging (CONTENTS_LAVA)
-	{ "slime",			~0x00000001u,				0,			0x00020000u },			// mildly damaging (CONTENTS_SLIME)
-	{ "water",			~0x00000001u,				0,			0x00000004u },			// CONTENTS_WATER
-	{ "fog",			~0x00000001u,				0,			0x00000008u },			// carves surfaces entering (CONTENTS_FOG)
-	{ "shotclip",		~0x00000001u,				0,			0x00000080u },			// block shots, but not people (CONTENTS_SHOTCLIP)
-	{ "playerclip",		~(0x00000001u|0x00008000u),	0,			0x00000010u },			// block only the player (CONTENTS_PLAYERCLIP)
-	{ "monsterclip",	~(0x00000001u|0x00008000u),	0,			0x00000020u },			// CONTENTS_MONSTERCLIP
-	{ "botclip",		~(0x00000001u|0x00008000u),	0,			0x00000040u },			// for bots (CONTENTS_BOTCLIP)
-	{ "trigger",		~(0x00000001u|0x00008000u),	0,			0x00000400u },			// CONTENTS_TRIGGER
-	{ "nodrop",			~(0x00000001u|0x00008000u),	0,			0x00000800u },			// don't drop items or leave bodies (death fog, lava, etc) (CONTENTS_NODROP)
-	{ "terrain",		~(0x00000001u|0x00008000u),	0,			0x00001000u },			// use special terrain collsion (CONTENTS_TERRAIN)
-	{ "ladder",			~(0x00000001u|0x00008000u),	0,			0x00002000u },			// climb up in it like water (CONTENTS_LADDER)
-	{ "abseil",			~(0x00000001u|0x00008000u),	0,			0x00004000u },			// can abseil down this brush (CONTENTS_ABSEIL)
-	{ "outside",		~(0x00000001u|0x00008000u),	0,			0x00010000u },			// volume is considered to be in the outside (i.e. not indoors) (CONTENTS_OUTSIDE)
-	{ "inside",			~(0x00000001u|0x00008000u),	0,			0x10000000u },			// volume is considered to be inside (i.e. indoors) (CONTENTS_INSIDE)
-
-	{ "detail",			0xFFFFFFFFu,				0,			0x08000000u },			// don't include in structural bsp (CONTENTS_DETAIL)
-	{ "trans",			0xFFFFFFFFu,				0,			0x80000000u },			// surface has an alpha component (CONTENTS_TRANSLUCENT)
-
-	/* Game surface flags */
-	{ "sky",			0xFFFFFFFFu,				0x00002000u,	0 },				// emit light from an environment map (SURF_SKY)
-	{ "slick",			0xFFFFFFFFu,				0x00004000u,	0 },				// SURF_SLICK
-
-	{ "nodamage",		0xFFFFFFFFu,				0x00040000u,	0 },				// SURF_NODAMAGE
-	{ "noimpact",		0xFFFFFFFFu,				0x00080000u,	0 },				// don't make impact explosions or marks (SURF_NOIMPACT)
-	{ "nomarks",		0xFFFFFFFFu,				0x00100000u,	0 },				// don't make impact marks, but still explode (SURF_NOMARKS)
-	{ "nodraw",			0xFFFFFFFFu,				0x00200000u,	0 },				// don't generate a drawsurface (or a lightmap) (SURF_NODRAW)
-	{ "nosteps",		0xFFFFFFFFu,				0x00400000u,	0 },				// SURF_NOSTEPS
-	{ "nodlight",		0xFFFFFFFFu,				0x00800000u,	0 },				// don't ever add dynamic lights (SURF_NODLIGHT)
-	{ "metalsteps",		0xFFFFFFFFu,				0x00008000u,	0 },				// SURF_METALSTEPS
-	{ "nomiscents",		0xFFFFFFFFu,				0x01000000u,	0 },				// No misc ents on this surface (SURF_NOMISCENTS)
-	{ "forcefield",		0xFFFFFFFFu,				0x00010000u,	0 },				// SURF_FORCEFIELD
-	{ "forcesight",		0xFFFFFFFFu,				0x02000000u,	0 },				// only visible with force sight (SURF_FORCESIGHT)
-};
 
 /*
-=================
-ParseMaterial (JKA)
-=================
+===============
+Jedi Academy's material <name> (or q3map_material): the name's number into
+the surface flags; an unknown name adds nothing.
+===============
 */
-static const char *materialNames[MATERIAL_LAST] =
-{
-	MATERIALS
-};
-
-- (void)parseMaterial:(idLexer *)text
-{
-	const char	*token;
+- (void)parseMaterial:(idLexer *)text {
 	idToken		tok;
-	int		i;
+	const char	*token = COM_ParseExt( text, &tok, NO );
 
-	token = COM_ParseExt( text, &tok, NO );
-	if ( token[0] == 0 )
-	{
-		[self printWarning:@"WARNING: missing material in shader '%s'\n", shader.name];
+	if ( token[0] == 0 ) {
+		[self printWarning:@"material needs a material name (shader '%s')", shader.name];
 		return;
 	}
-	for(i = 0; i < MATERIAL_LAST; i++)
-	{
-		if ( !Q_stricmp( token, materialNames[i] ) )
-		{
-			shader.surfaceFlags |= i;
-			break;
+	for ( int i = 0; i < (int)( sizeof( jkaMaterials ) / sizeof( jkaMaterials[0] ) ); i++ ) {
+		if ( !Q_stricmp( token, jkaMaterials[i] ) ) {
+			shader.surfaceFlags |= i & JKA_MATERIAL_MASK;
+			return;
 		}
 	}
 }
@@ -3305,12 +2855,13 @@ surfaceparm <name>
 	int		i;
 
 	token = COM_ParseExt( text, &tok, NO );
+	// Jedi Academy's: a name adds its bits, then clears the contents it says
 	if ( isJKA ) {
-		for ( i = 0 ; i < (int)( sizeof( jkaInfoParms ) / sizeof( jkaInfoParms[0] ) ) ; i++ ) {
-			if ( !Q_stricmp( token, jkaInfoParms[i].name ) ) {
-				shader.surfaceFlags |= jkaInfoParms[i].surfaceFlags;
-				shader.contentFlags |= jkaInfoParms[i].contents;
-				shader.contentFlags &= jkaInfoParms[i].clearSolid;
+		for ( size_t k = 0; k < sizeof( jkaInfoParms ) / sizeof( jkaInfoParms[0] ); k++ ) {
+			if ( !Q_stricmp( token, jkaInfoParms[k].name ) ) {
+				shader.surfaceFlags |= jkaInfoParms[k].surfaceFlags;
+				shader.contentFlags |= jkaInfoParms[k].contents;
+				shader.contentFlags &= ~jkaInfoParms[k].clears;
 				break;
 			}
 		}
@@ -3558,15 +3109,13 @@ will optimize it.
 			SkipRestOfLine( text );
 			continue;
 		}
-		// material deprecated as of 11 Jan 01
-		// material undeprecated as of 7 May 01 - q3map_material deprecated
-		// (JKA)
-		else if ( isJKA && ( !Q_stricmp( token, "material" ) || !Q_stricmp( token, "q3map_material" ) ) )
-		{
+		// the surface's material (Jedi Academy), before q3map's are skipped
+		else if ( isJKA && ( !Q_stricmp( token, "material" ) || !Q_stricmp( token, "q3map_material" ) ) ) {
 			[self parseMaterial:text];
+			continue;
 		}
-		// sun parms (JKA: sun too)
-		else if ( ( isJKA && !Q_stricmp( token, "sun" ) ) || !Q_stricmp( token, "q3map_sun" ) || !Q_stricmp( token, "q3map_sunExt" ) ) {
+		// sun parms (Jedi Academy's sun too)
+		else if ( !Q_stricmp( token, "q3map_sun" ) || ( isJKA && !Q_stricmp( token, "sun" ) ) ) {
 			float	a, b;
 
 			token = COM_ParseExt( text, &tok, NO );
@@ -3600,24 +3149,18 @@ will optimize it.
 			SkipRestOfLine( text );
 			continue;
 		}
-		// q3map_surfacelight deprecated as of 16 Jul 01 (JKA)
-		else if ( isJKA && ( !Q_stricmp( token, "surfacelight" ) || !Q_stricmp( token, "q3map_surfacelight" ) ) )
-		{
+		// surfacelight <amount> (Jedi Academy), before q3map's are skipped
+		else if ( isJKA && ( !Q_stricmp( token, "surfacelight" ) || !Q_stricmp( token, "q3map_surfacelight" ) ) ) {
 			token = COM_ParseExt( text, &tok, NO );
 			sunSurfaceLight = atoi( token );
+			continue;
 		}
-		else if ( isJKA && !Q_stricmp( token, "lightColor" ) )
-		{
-			/*
-			if ( !ParseVector( text, 3, tr.sunAmbient ) )
-			{
-				return qfalse;
-			}
-			*/
-			//SP skips this so I'm skipping it here too.
+		// lightColor (Jedi Academy): passed over
+		else if ( isJKA && !Q_stricmp( token, "lightColor" ) ) {
 			SkipRestOfLine( text );
 			continue;
 		}
+		// deformVertexes (Jedi Academy's deform too)
 		else if ( !Q_stricmp( token, "deformVertexes" ) || ( isJKA && !Q_stricmp( token, "deform" ) ) ) {
 			[self parseDeform:text];
 			continue;
@@ -3655,9 +3198,10 @@ will optimize it.
 			shader.noPicMip = YES;
 			continue;
 		}
-		else if ( isJKA && !Q_stricmp( token, "noglfog" ) )
+		// no texture compression (Jedi Academy): the images read from now on
+		else if ( isJKA && !Q_stricmp( token, "noTC" ) )
 		{
-			shader.fogPass = FP_NONE;
+			shader.noTC = YES;
 			continue;
 		}
 		// character picmip adjustment (RTCW)
@@ -3671,9 +3215,10 @@ will optimize it.
 			shader.polygonOffset = YES;
 			continue;
 		}
-		else if ( isJKA && !Q_stricmp( token, "noTC" ) )
+		// no hardware fog pass (Jedi Academy)
+		else if ( isJKA && !Q_stricmp( token, "noglfog" ) )
 		{
-			shader.noTC = YES;
+			shader.fogPass = FP_NONE;
 			continue;
 		}
 		// entityMergable, allowing sprite surfaces from multiple entities
@@ -3790,12 +3335,13 @@ will optimize it.
 	//
 	// ignore shaders that don't have any stages, unless it is a sky or fog
 	//
-	if ( s == 0 && !shader.isSky && !(shader.contentFlags & ( isJKA ? JKA_CONTENTS_FOG : CONTENTS_FOG ) ) ) {
+	if ( s == 0 && !shader.isSky && !( shader.contentFlags & ( isJKA ? (int)JKA_CONTENTS_FOG : CONTENTS_FOG ) ) ) {
 		return NO;
 	}
 
 	shader.explicitlyDefined = YES;
 
+	// Jedi Academy corrects two of its retail shaders
 	if ( isJKA ) {
 		[self fixRetailShader:text];
 	}
@@ -3803,23 +3349,14 @@ will optimize it.
 	return YES;
 }
 
-// JKA's hashes of the retail shaders it fixes
-#define RETAIL_ROCKET_WEDGE_SHADER_HASH (1217042)
-#define RETAIL_ARROW_W_SHADER_HASH (1650186)
-
-/// generateHashValueForText (JKA's)
-static uint32_t generateHashValueForText( const char *string, size_t length )
-{
-	int i = 0;
+/// Jedi Academy's hash of a shader's compressed text: each byte, signed,
+/// times its place plus an offset, summed in 32 bits, then folded.
+static uint32_t generateHashValueForText( const char *text, int length ) {
 	uint32_t hash = 0;
-
-	while ( length-- )
-	{
-		hash += string[i] * (i + 119);
-		i++;
+	for ( int i = 0; i < length; i++ ) {
+		hash += (uint32_t)(int32_t)(signed char)text[i] * (uint32_t)( i + JKA_HASH_OFFSET );
 	}
-
-	return (hash ^ (hash >> 10) ^ (hash >> 20));
+	return hash ^ ( hash >> JKA_HASH_SHIFT1 ) ^ ( hash >> JKA_HASH_SHIFT2 );
 }
 
 /// COM_CompressShader (JKA's): the text as ScanAndLoadShaderFiles keeps
@@ -3843,7 +3380,7 @@ static int COM_CompressShader( char *data_p )
 					in++;
 				}
 			}
-			// skip number sign comments
+			// skip '#' comments (Jedi Academy's)
 			else if ( c == '#' )
 			{
 				while ( *in && *in != '\n' )
@@ -3960,34 +3497,12 @@ either is taken.
 	}
 }
 
-- (void)fixRetailShaderWithHash:(uint32_t)shaderHash {
-
-	// The basejka rocket lock wedge shader uses the incorrect blending mode.
-	// It only worked because the shader state was not being set, and relied
-	// on previous state to be multiplied by alpha. Since fixing RB_RotatePic,
-	// the shader needs to be fixed here to render correctly.
-	//
-	// We match against the retail version of gfx/2d/wedge by calculating the
-	// hash value of the shader text, and comparing it against a precalculated
-	// value.
-	if ( shaderHash == RETAIL_ROCKET_WEDGE_SHADER_HASH &&
-		Q_stricmp( shader.name, "gfx/2d/wedge" ) == 0 )
-	{
-		stages[0].stateBits &= ~(GLS_SRCBLEND_BITS | GLS_DSTBLEND_BITS);
-		stages[0].stateBits |= GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA;
-	}
-
-	// The basejka radar arrow contains an incorrect rgbGen of identity
-	// It only worked because the original code didn't check shaders at all,
-	// thus setcolor worked fine but with fixing RB_RotatePic it no longer
-	// functioned because rgbGen identity doesn't work with setcolor.
-	//
-	// We match against retail version of gfx/menus/radar/arrow_w by calculating
-	// the hash value of the shader text, and comparing it against a
-	// precalculated value.
-	if ( shaderHash == RETAIL_ARROW_W_SHADER_HASH &&
-		Q_stricmp( shader.name, "gfx/menus/radar/arrow_w" ) == 0 )
-	{
+/// The retail corrections: the wedge's blend, the radar arrow's colour.
+- (void)fixRetailShaderWithHash:(uint32_t)hash {
+	if ( hash == JKA_FIX_WEDGE_HASH && !Q_stricmp( shader.name, JKA_FIX_WEDGE_NAME ) ) {
+		stages[0].stateBits = ( stages[0].stateBits & ~( GLS_SRCBLEND_BITS | GLS_DSTBLEND_BITS ) )
+							  | GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA;
+	} else if ( hash == JKA_FIX_ARROW_HASH && !Q_stricmp( shader.name, JKA_FIX_ARROW_NAME ) ) {
 		stages[0].rgbGen = CGEN_VERTEX;
 		stages[0].alphaGen = AGEN_VERTEX;
 	}
@@ -4119,8 +3634,8 @@ coordinates and fog adjustment, the stages it turns off.
 				// see through item, like a grill or grate
 				if ( pStage->stateBits & GLS_DEPTHMASK_TRUE ) {
 					shader.sort = SS_SEE_THROUGH;
-				} else if ( isJKA && ( blendSrcBits == GLS_SRCBLEND_ONE ) && ( blendDstBits == GLS_DSTBLEND_ONE ) ) {
-					// GL_ONE GL_ONE needs to come a bit later (JKA)
+				} else if ( isJKA && blendSrcBits == GLS_SRCBLEND_ONE && blendDstBits == GLS_DSTBLEND_ONE ) {
+					// Jedi Academy: additive blends a little later
 					shader.sort = JKA_SS_BLEND1;
 				} else {
 					shader.sort = SORT( SS_BLEND0 );
@@ -4128,8 +3643,9 @@ coordinates and fog adjustment, the stages it turns off.
 			}
 		}
 
+		// Jedi Academy: the colour the stage's hardware fog takes
 		if ( isJKA ) {
-			[self setGLFogColorOverride:stage];
+			pStage->mGLFogColorOverride = [self glFogColorOfStage:stage];
 		}
 
 		stage++;
@@ -4155,54 +3671,36 @@ coordinates and fog adjustment, the stages it turns off.
 		shader.sort = SORT( SS_FOG );
 }
 
-/// JKA's FinishShader: the hardware fog's color for a stage
-/// (rww - begin hw fog).
-- (void)setGLFogColorOverride:(int)stage {
-	shaderStage_t *pStage = &stages[stage];
+/// Jedi Academy's hardware-fog colour of the stage at @a k, by its blend:
+/// black for what adds light, white for what multiplies.
+- (int)glFogColorOfStage:(int)k {
+	const shaderStage_t *pStage = &stages[k];
+	unsigned src = pStage->stateBits & GLS_SRCBLEND_BITS, dst = pStage->stateBits & GLS_DSTBLEND_BITS;
+	BOOL blends = src || dst;
+	BOOL lightmap = pStage->bundle[0].isLightmap;
 
-	if ((pStage->stateBits & (GLS_SRCBLEND_BITS|GLS_DSTBLEND_BITS)) == (GLS_SRCBLEND_ONE|GLS_DSTBLEND_ONE))
-	{
-		pStage->mGLFogColorOverride = GLFOGOVERRIDE_BLACK;
+	if ( src == GLS_SRCBLEND_ONE && dst == GLS_DSTBLEND_ONE ) {
+		return GLFOGOVERRIDE_BLACK;
 	}
-	else if ((pStage->stateBits & (GLS_SRCBLEND_BITS|GLS_DSTBLEND_BITS)) == (GLS_SRCBLEND_SRC_ALPHA|GLS_DSTBLEND_ONE) &&
-		pStage->alphaGen == AGEN_LIGHTING_SPECULAR && stage)
-	{
-		pStage->mGLFogColorOverride = GLFOGOVERRIDE_BLACK;
+	if ( src == GLS_SRCBLEND_SRC_ALPHA && dst == GLS_DSTBLEND_ONE && pStage->alphaGen == AGEN_LIGHTING_SPECULAR && k > 0 ) {
+		return GLFOGOVERRIDE_BLACK;
 	}
-	else if ((pStage->stateBits & (GLS_SRCBLEND_BITS|GLS_DSTBLEND_BITS)) == (GLS_SRCBLEND_ZERO|GLS_DSTBLEND_ZERO))
-	{
-		pStage->mGLFogColorOverride = GLFOGOVERRIDE_WHITE;
+	if ( ( src == GLS_SRCBLEND_ZERO || src == GLS_SRCBLEND_ONE ) && dst == GLS_DSTBLEND_ZERO ) {
+		return GLFOGOVERRIDE_WHITE;
 	}
-	else if ((pStage->stateBits & (GLS_SRCBLEND_BITS|GLS_DSTBLEND_BITS)) == (GLS_SRCBLEND_ONE|GLS_DSTBLEND_ZERO))
-	{
-		pStage->mGLFogColorOverride = GLFOGOVERRIDE_WHITE;
+	if ( !blends && k > 0 ) {
+		return GLFOGOVERRIDE_WHITE;
 	}
-	else if ((pStage->stateBits & (GLS_SRCBLEND_BITS|GLS_DSTBLEND_BITS)) == 0 && stage)
-	{	//
-		pStage->mGLFogColorOverride = GLFOGOVERRIDE_WHITE;
+	if ( !blends && lightmap && k + 1 < MAX_SHADER_STAGES && stages[k + 1].bundle[0].isLightmap ) {
+		return GLFOGOVERRIDE_WHITE;
 	}
-	else if ((pStage->stateBits & (GLS_SRCBLEND_BITS|GLS_DSTBLEND_BITS)) == 0 && pStage->bundle[0].isLightmap && stage < MAX_SHADER_STAGES-1 &&
-		stages[stage+1].bundle[0].isLightmap)
-	{	// multiple light map blending
-		pStage->mGLFogColorOverride = GLFOGOVERRIDE_WHITE;
+	if ( src == GLS_SRCBLEND_DST_COLOR && dst == GLS_DSTBLEND_ZERO ) {
+		return lightmap ? GLFOGOVERRIDE_WHITE : GLFOGOVERRIDE_BLACK;
 	}
-	else if ((pStage->stateBits & (GLS_SRCBLEND_BITS|GLS_DSTBLEND_BITS)) == (GLS_SRCBLEND_DST_COLOR|GLS_DSTBLEND_ZERO) && pStage->bundle[0].isLightmap)
-	{ //I don't know, it works. -rww
-		pStage->mGLFogColorOverride = GLFOGOVERRIDE_WHITE;
+	if ( src == GLS_SRCBLEND_ONE && dst == GLS_DSTBLEND_ONE_MINUS_SRC_COLOR ) {
+		return GLFOGOVERRIDE_BLACK;
 	}
-	else if ((pStage->stateBits & (GLS_SRCBLEND_BITS|GLS_DSTBLEND_BITS)) == (GLS_SRCBLEND_DST_COLOR|GLS_DSTBLEND_ZERO))
-	{ //I don't know, it works. -rww
-		pStage->mGLFogColorOverride = GLFOGOVERRIDE_BLACK;
-	}
-	else if ((pStage->stateBits & (GLS_SRCBLEND_BITS|GLS_DSTBLEND_BITS)) == (GLS_SRCBLEND_ONE|GLS_DSTBLEND_ONE_MINUS_SRC_COLOR))
-	{ //I don't know, it works. -rww
-		pStage->mGLFogColorOverride = GLFOGOVERRIDE_BLACK;
-	}
-	else
-	{
-		pStage->mGLFogColorOverride = GLFOGOVERRIDE_NONE;
-	}
-	//rww - end hw fog
+	return GLFOGOVERRIDE_NONE;
 }
 
 /*
@@ -4230,8 +3728,8 @@ failed one is its default), FinishShader.
 	COM_StripExtension( name.UTF8String ?: "", strippedName, sizeof( strippedName ) );
 	[self initShader:strippedName lightmapIndex:lightmapIndex];
 	if ( isJKA ) {
-		// ClearGlobalShader's
-		shader.contentFlags = JKA_CONTENTS_SOLID | JKA_CONTENTS_OPAQUE;
+		// a text shader's first contents
+		shader.contentFlags = (int)JKA_CONTENTS_INITIAL;
 	}
 
 	// FindShaderInShaderText: the text after the name, when it has one

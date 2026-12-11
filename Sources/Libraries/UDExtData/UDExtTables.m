@@ -1,90 +1,83 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * UDExtTables.m — the games' tables (UDExtDataTables.inc), and the names
- * each kind of value is one of.
+ * UDExtTables.m — the data (Data/extdata.json, compiled in as
+ * UDExtKeyTables.inc by Scripts/gen-ext-data-tables.py): the keys of each
+ * kind of file, the names each kind of value is one of in each game.
  */
 
-#import "UDExtTables.h"
 #import "UDExtFileReading.h"
+#include <math.h>
 
-#include "UDExtDataTables.inc"
+#include "UDExtKeyTables.inc"
 
 #define UD_ARRAY_LEN(a) (sizeof(a) / sizeof((a)[0]))
 
-const UDExtFieldRow *UDExtVehicleFieldRows(BOOL weapons, size_t *count) {
-    *count = weapons ? UD_ARRAY_LEN(UDExtVehicleWeaponFieldTable) : UD_ARRAY_LEN(UDExtVehicleFieldTable);
-    return weapons ? UDExtVehicleWeaponFieldTable : UDExtVehicleFieldTable;
-}
-
-const UDExtSaberRow *UDExtSaberRows(size_t *count) {
-    *count = UD_ARRAY_LEN(UDExtSaberKeyTable);
-    return UDExtSaberKeyTable;
-}
-
-const UDExtNPCRow *UDExtNPCRows(size_t *count) {
-    *count = UD_ARRAY_LEN(UDExtNPCKeyTable);
-    return UDExtNPCKeyTable;
-}
-
-const UDExtDatRow *UDExtDatRows(BOOL items, size_t *count) {
-    *count = items ? UD_ARRAY_LEN(UDExtItemsDatKeyTable) : UD_ARRAY_LEN(UDExtWeaponsDatKeyTable);
-    return items ? UDExtItemsDatKeyTable : UDExtWeaponsDatKeyTable;
-}
-
-static NSArray<NSString *> *UDNames(const char *const *names, size_t count);
-
-NSArray<NSString *> *UDExtSiegeTableNames(UDExtSiegeTable table) {
-    switch (table) {
-        case UDExtSiegeTableClassFlags: return UDNames(UDExtSiegeClassFlagNames, UD_ARRAY_LEN(UDExtSiegeClassFlagNames));
-        case UDExtSiegeTableStances: return UDNames(UDExtSiegeStanceNames, UD_ARRAY_LEN(UDExtSiegeStanceNames));
-        case UDExtSiegeTableHoldables: return UDNames(UDExtSiegeHoldableNames, UD_ARRAY_LEN(UDExtSiegeHoldableNames));
-        case UDExtSiegeTablePowerups: return UDNames(UDExtSiegePowerupNames, UD_ARRAY_LEN(UDExtSiegePowerupNames));
-    }
-    return @[];
-}
-
-static NSArray<NSString *> *UDNames(const char *const *names, size_t count) {
-    NSMutableArray<NSString *> *list = [NSMutableArray arrayWithCapacity:count];
-    for (size_t i = 0; i < count; i++) [list addObject:@(names[i])];
-    return list;
-}
-
-#define UD_NAMES(table) UDNames(table, UD_ARRAY_LEN(table))
-
-NSArray<NSString *> *UDExtNamesOfValueKind(UDExtValueKind kind, UDExtGame game) {
-    static NSDictionary<NSNumber *, NSArray<NSString *> *> *names;
-    static NSArray<NSString *> *animsSP, *animsMP, *teamsSP, *teamsMP, *classesSP, *classesMP, *weaponsSP, *weaponsMP,
-                               *powersSP, *powersMP;
+NSArray<NSString *> *UDExtNamesOfTable(int table) {
+    static NSMutableDictionary<NSNumber *, NSArray<NSString *> *> *made;
+    static NSLock *lock;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        animsSP = UD_NAMES(UDExtAnimNamesSinglePlayer);
-        animsMP = UD_NAMES(UDExtAnimNamesMultiplayer);
-        teamsSP = UD_NAMES(UDExtTeamNamesSinglePlayer);
-        teamsMP = UD_NAMES(UDExtTeamNamesMultiplayer);
-        classesSP = UD_NAMES(UDExtClassNamesSinglePlayer);
-        classesMP = UD_NAMES(UDExtClassNamesMultiplayer);
-        weaponsSP = UD_NAMES(UDExtWeaponNamesSinglePlayer);
-        weaponsMP = UD_NAMES(UDExtWeaponNamesMultiplayer);
-        powersSP = UD_NAMES(UDExtForcePowerNames);
-        powersMP = UD_NAMES(UDExtForcePowerNamesMultiplayer);
-        names = @{
-            @(UDExtValueVehicleType): UD_NAMES(UDExtVehicleTypeNames),
-            @(UDExtValueSaberType): UD_NAMES(UDExtSaberTypeNames),
-            @(UDExtValueSaberMove): UD_NAMES(UDExtSaberMoveNames),
-            @(UDExtValueRank): UD_NAMES(UDExtRankNames),
-            @(UDExtValueMoveType): UD_NAMES(UDExtMoveTypeNames),
-            @(UDExtValueSaberColor): UD_NAMES(UDExtSaberColorNames),
-            @(UDExtValueSaberStyle): UD_NAMES(UDExtSaberStyleNames),
+        made = [NSMutableDictionary dictionary];
+        lock = [[NSLock alloc] init];
+    });
+    if (table < 0 || (size_t)table >= UD_ARRAY_LEN(UDExtTableNames)) return nil;
+    [lock lock];
+    NSArray<NSString *> *names = made[@(table)];
+    if (names == nil) {
+        NSMutableArray<NSString *> *list = [NSMutableArray array];
+        for (const char *const *name = UDExtTableNames[table]; *name; name++) [list addObject:@(*name)];
+        names = [list copy];
+        made[@(table)] = names;
+    }
+    [lock unlock];
+    return names;
+}
+
+NSArray<NSString *> *UDExtRandomTintNames(void) {
+    return UDExtNamesOfTable(UDExtTableRgbaRandomNames);
+}
+
+NSArray<NSString *> *UDExtNamesOfValueKind(UDExtValueKind kind, UDExtGame game) {
+    for (size_t i = 0; i < UD_ARRAY_LEN(UDExtValueTableRows); i++) {
+        const UDExtValueTableRow *row = &UDExtValueTableRows[i];
+        if (row->kind == kind) return UDExtNamesOfTable(game == UDExtGameSinglePlayer ? row->tableSP : row->tableMP);
+    }
+    return nil;
+}
+
+const UDExtFamilyRow *UDExtSaberFamilies(size_t *count) {
+    *count = UD_ARRAY_LEN(UDExtSaberFamilyRows);
+    return UDExtSaberFamilyRows;
+}
+
+const UDExtSiegeKeyRow *UDExtSiegeKeys(size_t *count) {
+    *count = UD_ARRAY_LEN(UDExtSiegeKeyRows);
+    return UDExtSiegeKeyRows;
+}
+
+static NSArray<UDExtKey *> *UDKeysOfRows(const UDExtKeyRow *rows, size_t count, NSMutableArray<UDExtKey *> *keys) {
+    for (size_t i = 0; i < count; i++) [keys addObject:UDExtKeyOfRow(&rows[i])];
+    return keys;
+}
+
+#define UD_KEYS(rows, keys) UDKeysOfRows(rows, UD_ARRAY_LEN(rows), keys)
+
+NSArray<UDExtKey *> *UDExtAllKeys(UDExtKind kind) {
+    static NSDictionary<NSNumber *, NSArray<UDExtKey *> *> *all;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        // an NPC's keys: then the force powers' levels
+        NSMutableArray<UDExtKey *> *npc = [NSMutableArray array];
+        UD_KEYS(UDExtNPCKeyRows, npc);
+        UD_KEYS(UDExtForcePowerKeyRows, npc);
+        all = @{
+            @(UDExtKindVehicle): UD_KEYS(UDExtVehicleKeyRows, [NSMutableArray array]),
+            @(UDExtKindVehicleWeapon): UD_KEYS(UDExtVehicleWeaponKeyRows, [NSMutableArray array]),
+            @(UDExtKindSaber): UD_KEYS(UDExtSaberKeyRows, [NSMutableArray array]),
+            @(UDExtKindNPC): npc,
+            @(UDExtKindWeapons): UD_KEYS(UDExtWeaponsDatKeyRows, [NSMutableArray array]),
+            @(UDExtKindItems): UD_KEYS(UDExtItemsDatKeyRows, [NSMutableArray array]),
         };
     });
-    BOOL sp = game == UDExtGameSinglePlayer;
-    switch (kind) {
-        case UDExtValueAnim: return sp ? animsSP : animsMP;
-        case UDExtValueTeam: return sp ? teamsSP : teamsMP;
-        case UDExtValueClass: return sp ? classesSP : classesMP;
-        case UDExtValueWeapon: return sp ? weaponsSP : weaponsMP;
-        case UDExtValueForcePower: return sp ? powersSP : powersMP;
-        default: break;
-    }
-    return names[@(kind)];
+    return all[@(kind)] ?: @[];
 }

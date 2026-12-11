@@ -1,10 +1,10 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * UDEffectDialect.h — what one of Jedi Academy's effects systems knows
- * (Raven's single player code/cgame/FxTemplate.cpp and FxScheduler.cpp,
- * multiplayer's codemp/client): the primitives' types, the keys a primitive
- * and its groups take, the flags, and where the two differ. Both read the
- * same files (the game's base has one effects/ for both).
+ * UDEffectDialect.h — the words of Jedi Academy's effect files as one of the
+ * two games knows them (single player, multiplayer): the primitives' types,
+ * the keys a primitive and its value groups take, the flags, and where the
+ * games differ. Both read the same files (one effects/ folder for both).
+ * The words are the data's (Data/effects.json; docs/specs/jka/effects.md).
  */
 
 #import <Foundation/Foundation.h>
@@ -13,7 +13,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// EPrimType.
+/// A primitive's type (the data's primitiveTypes[].value).
 typedef NS_ENUM(NSInteger, UDEffectPrimitiveType) {
     UDEffectPrimitiveNone = 0,
     UDEffectPrimitiveParticle,          ///< a sprite
@@ -31,7 +31,7 @@ typedef NS_ENUM(NSInteger, UDEffectPrimitiveType) {
     UDEffectPrimitiveScreenFlash,
 };
 
-// The flags (FxPrimitives.h): a primitive's, its groups' (shifted), its spawn flags (FxScheduler.h).
+// The flags (the data's bits): a primitive's, its value groups' (shifted into the primitive's), its spawn flags.
 enum {
     UDFxLinear = 0x1, UDFxRand = 0x2, UDFxNonLinear = 0x4, UDFxWave = 0x8, UDFxClamp = 0xC,
     UDFxGenericMask = 0xF, UDFxParmMask = 0xC,
@@ -130,25 +130,24 @@ enum {
 /// The type of @a group, a primitive's (its name: particle, light, …);
 /// UDEffectPrimitiveNone for a name that is none of the dialect's.
 - (UDEffectPrimitiveType)typeOfGroup:(UDGPGroup *)group;
-/// The keys, value groups and lists CreateEffect makes a primitive of
-/// @a type with, as the dialect's FxScheduler does (FX_AddParticle's
-/// arguments, …): those any type is made with (name, count, delay, origin,
-/// radius and height for orgOnSphere and orgOnCylinder, flags, spawnFlags,
-/// single player's cullrange), and its own (life, velocity, rgb, shaders,
-/// …), each under the name it is known by for the type (a camera shake's
-/// bounce is its intensity).
+/// The keys, value groups and lists a primitive of @a type is played
+/// with in the dialect's game: those any type uses (name, count, delay,
+/// origin, radius and height for orgOnSphere and orgOnCylinder, flags,
+/// spawnFlags, single player's cullrange), and its own (life, velocity,
+/// rgb, shaders, …), each under the name it is known by for the type (a
+/// camera shake's bounce is its intensity).
 - (NSArray<NSString *> *)keysReadByType:(UDEffectPrimitiveType)type;
 /// Whether @a key (a name keysReadByType: gives) is one @a type is made with.
 - (BOOL)type:(UDEffectPrimitiveType)type reads:(NSString *)key;
 /// @a group's pair of @a key, under any of its names (vel, velocity;
-/// flag, flags): the first, as the game's FindPair; nil for none.
+/// flag, flags): the first; nil for none.
 - (nullable UDGPValue *)pairOfKey:(NSString *)key inGroup:(UDGPGroup *)group;
 /// A primitive's value group @a name (rgb, alpha, size, size2, length),
 /// under any of its names (width, size); nil for none.
 - (nullable UDGPGroup *)valueGroupNamed:(NSString *)name inPrimitive:(UDGPGroup *)primitive;
 
 /// Where the game looks for the effect a primitive names (playfx env/fire):
-/// RegisterEffect's file, "effects/env/fire.efx".
+/// "effects/env/fire.efx".
 - (NSString *)pathOfEffectNamed:(NSString *)name;
 
 // What differs
@@ -161,8 +160,7 @@ enum {
 /// The largest effect file the game reads (multiplayer's buffer, 65535
 /// bytes); 0, any.
 @property (nonatomic, readonly) NSUInteger maxFileLength;
-/// "Effect file load failed: %s" or "RegisterEffect: failed to load: %s"
-/// (a format of the path).
+/// "there is no effect file %@" (a format of the path): the same in both.
 @property (nonatomic, readonly, copy) NSString *loadFailedFormat;
 
 @end

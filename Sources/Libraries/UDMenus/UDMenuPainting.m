@@ -128,29 +128,27 @@ static void GradientBar_Paint(UDMenuRect *rect, const float *color, UDMenuDispla
 		GradientBar_Paint(&fillRect, backColor, dc);
 		// gradient bar
 	} else if (style == WINDOW_STYLE_SHADER) {
-		// Jedi Academy's player color (the UI's: the cgame has no ui_char_color)
-		BOOL playerColor = [dc is:UDMenuJA] && (flags & WINDOW_PLAYERCOLOR)
-			&& ([dc is:UDMenuJASP] || dc.module == UDMenuModuleUI);
-		if (playerColor) {
-			float color[4];
-			color[0] = (int)[dc cvarValue:@"ui_char_color_red"]/255.0f;
-			color[1] = (int)[dc cvarValue:@"ui_char_color_green"]/255.0f;
-			color[2] = (int)[dc cvarValue:@"ui_char_color_blue"]/255.0f;
-			color[3] = 1;
-			[dc setColor:color];
+		// Jedi Academy's player colour (single player's, multiplayer's UI)
+		BOOL player = (flags & WINDOW_PLAYERCOLOR)
+		              && ([dc is:UDMenuJASP] || ([dc is:UDMenuJAMP] && dc.module == UDMenuModuleUI));
+		if (player) {
+			float playerColor[4] = {
+				atoi([dc cvarString:@"ui_char_color_red"].UTF8String) / 255.0f,
+				atoi([dc cvarString:@"ui_char_color_green"].UTF8String) / 255.0f,
+				atoi([dc cvarString:@"ui_char_color_blue"].UTF8String) / 255.0f,
+				1.0f
+			};
+			[dc setColor:playerColor];
 		}
-		// single player's: one or the other
-		if ((flags & WINDOW_FORECOLORSET) && !(playerColor && [dc is:UDMenuJASP])) {
+		if ((flags & WINDOW_FORECOLORSET) && !(player && [dc is:UDMenuJASP])) {
 			[dc setColor:foreColor];
 		}
 		[dc drawHandlePicX:fillRect.x y:fillRect.y w:fillRect.w h:fillRect.h shader:hBackground];
 		[dc setColor:NULL];
-	} else if ([dc is:UDMenuJASP]) {
-		// Jedi Academy single player's: no team color, no cinematic
-	} else if (style == WINDOW_STYLE_TEAMCOLOR) {
+	} else if (style == WINDOW_STYLE_TEAMCOLOR && ![dc is:UDMenuJASP]) {
 		[dc getTeamColor:color];
 		[dc fillRectX:fillRect.x y:fillRect.y w:fillRect.w h:fillRect.h color:color];
-	} else if (style == WINDOW_STYLE_CINEMATIC) {
+	} else if (style == WINDOW_STYLE_CINEMATIC && ![dc is:UDMenuJASP]) {
 		if (cinematic == -1) {
 			// DC->playCinematic gives -1: no cinematic is played here
 			cinematic = -2;
@@ -212,6 +210,28 @@ static void GradientBar_Paint(UDMenuRect *rect, const float *color, UDMenuDispla
 	if (enableCvar.length && cvarTest.length) {
 		NSString *buff = [dc cvarString:cvarTest];
 
+		// Jedi Academy single player's cvarSubString: the first word listed
+		// looked for among the cvar's words
+		if (cvarFlags & CVAR_SUBSTRING) {
+			NSData *list = UDBytes(enableCvar);
+			const char *l = list.bytes;
+			NSString *first = UD_String_Parse(&l);
+			while (first && [first isEqualToString:@";"]) first = UD_String_Parse(&l);
+			BOOL found = NO;
+			if (first) {
+				NSData *words = UDBytes(buff);
+				const char *w = words.bytes;
+				NSString *word;
+				while ((word = UD_String_Parse(&w))) {
+					if ([word caseInsensitiveCompare:first] == NSOrderedSame) {
+						found = YES;
+						break;
+					}
+				}
+			}
+			return (cvarFlags & flag) ? found : !found;
+		}
+
 		NSData *script = UDBytes(enableCvar);
 		const char *p = script.bytes;
 		while (1) {
@@ -256,8 +276,7 @@ Item_SetTextExtents
 
 	// keeps us from computing the widths and heights more than once
 	if (*width == 0 || (type == ITEM_TYPE_OWNERDRAW && textalignment == ITEM_ALIGN_CENTER)) {
-		// Jedi Academy's: the text shown (an @ reference's string)
-		int originalWidth = [dc textWidth:[self is:UDMenuJA] ? textPtr : text font:font scale:textscale limit:0];
+		int originalWidth = [dc textWidth:(text ? [dc resolvedText:text] : nil) font:font scale:textscale limit:0];
 
 		if (type == ITEM_TYPE_OWNERDRAW && (textalignment == ITEM_ALIGN_CENTER || textalignment == ITEM_ALIGN_RIGHT)) {
 			originalWidth += [dc ownerDrawWidth:ownerDraw scale:textscale];
@@ -290,20 +309,16 @@ Item_TextColor
 
 	[self fade:&foreColor[3] clamp:menu->fadeClamp offsetTime:menu->fadeCycle flags:YES amount:menu->fadeAmount display:dc];
 
-	BOOL sp = [self is:UDMenuJASP];
-	// Jedi Academy single player's: an auto-wrapped text does not pulse, nor blink
-	if (!(sp && type == ITEM_TYPE_TEXT && (flags & WINDOW_AUTOWRAPPED)) && (flags & WINDOW_HASFOCUS)) {
+	// Jedi Academy single player's: an auto-wrapped text does not pulse,
+	// nothing blinks
+	BOOL sp = [dc is:UDMenuJASP];
+	if ((flags & WINDOW_HASFOCUS) && !(sp && (flags & WINDOW_AUTOWRAPPED))) {
 		UDPulse(menu->focusColor, newColor, dc);
-	} else if (!sp && textStyle == ITEM_TEXTSTYLE_BLINK && !((dc.realTime/BLINK_DIVISOR) & 1)) {
+	} else if (textStyle == ITEM_TEXTSTYLE_BLINK && !sp && !((dc.realTime/BLINK_DIVISOR) & 1)) {
 		UDPulse(foreColor, newColor, dc);
 	} else {
 		memcpy(newColor, foreColor, sizeof(float) * 4);
 		// items can be enabled and disabled based on cvars
-	}
-
-	// Jedi Academy multiplayer's: a disabled item
-	if ([self is:UDMenuJAMP] && disabled) {
-		memcpy(newColor, menu->disableColor, sizeof(float) * 4);
 	}
 
 	if (enableCvar.length && cvarTest.length) {
@@ -312,9 +327,13 @@ Item_TextColor
 		}
 	}
 
+	// Jedi Academy multiplayer's disable, single player's inactive items
+	if ([dc is:UDMenuJAMP] && disabled) {
+		memcpy(newColor, menu->disableColor, sizeof(float) * 4);
+	}
 	if (sp && (flags & WINDOW_INACTIVE)) {
-		const float greyColor[4] = { .5, .5, .5, 1 };
-		memcpy(newColor, greyColor, sizeof(float) * 4);
+		const float grey[4] = { 0.5f, 0.5f, 0.5f, 1.0f };
+		memcpy(newColor, grey, sizeof(grey));
 	}
 }
 
@@ -332,7 +351,7 @@ Item_TextColor
 		NSString *value = [dc cvarString:cvar];
 		return value.length > 1023 ? [value substringToIndex:1023] : value;
 	}
-	// Jedi Academy's: a string reference
+	// Jedi Academy's @ reference: its string
 	return [dc resolvedText:text];
 }
 
@@ -353,16 +372,12 @@ Item_Text_AutoWrapped_Paint
 	if (textPtr == nil || textPtr.length == 0) {
 		return;
 	}
-	if ([self is:UDMenuJASP]) {
-		[self jaspTextAutoWrappedPaint:dc text:textPtr];
+	if ([dc is:UDMenuJASP]) {
+		[self singlePlayerAutoWrappedPaint:textPtr display:dc];
 		return;
 	}
 	[self textColor:color display:dc];
-	if ([self is:UDMenuJA]) {
-		height = [dc textHeight:textPtr font:font scale:textscale limit:0];
-	} else {
-		[self setTextExtents:&width height:&height text:textPtr display:dc];
-	}
+	[self setTextExtents:&width height:&height text:textPtr display:dc];
 
 	NSData *bytes = UDBytes(textPtr);
 	y = textaligny;
@@ -453,8 +468,7 @@ Item_Text_Wrapped_Paint
 		strncpy(buff, start, length - 1);
 		buff[length - 1] = 0;
 		[dc drawTextX:x y:y font:font scale:textscale color:color text:UDLatin1(buff) adjust:0 limit:0 style:textStyle];
-		// Jedi Academy multiplayer's lines are closer
-		y += height + ([self is:UDMenuJAMP] ? 2 : 5);
+		y += height + ([dc is:UDMenuJAMP] ? 2 : 5);   // Jedi Academy multiplayer's lines closer
 		start += length;
 		p = strchr(p+1, '\r');
 	}
@@ -493,12 +507,10 @@ Item_Text_Paint
 
 	[dc drawTextX:textRect.x y:textRect.y font:font scale:textscale color:color text:textPtr adjust:0 limit:0 style:textStyle];
 
-	// Jedi Academy's second line of text
-	if ([self is:UDMenuJA] && text2) {
-		textPtr = [dc resolvedText:text2];
-		[self textColor:color display:dc];
-		[dc drawTextX:textRect.x + text2alignx y:textRect.y + text2aligny font:font scale:textscale color:color text:textPtr
-		       adjust:0 limit:0 style:textStyle];
+	// Jedi Academy's second text, after the first
+	if ([dc is:UDMenuJA] && text2.length) {
+		[dc drawTextX:textRect.x + text2alignx y:textRect.y + text2aligny font:font scale:textscale color:color
+		         text:[dc resolvedText:text2] adjust:0 limit:0 style:textStyle];
 	}
 }
 
@@ -525,17 +537,38 @@ Item_TextField_Paint
 
 	if (cvar) {
 		buff = [dc cvarString:cvar];
-		// Jedi Academy multiplayer's: a string reference
-		if ([self is:UDMenuJAMP]) buff = [dc resolvedText:buff];
+		if ([dc is:UDMenuJAMP]) {
+			buff = [dc resolvedText:buff];
+		}
 	}
 
 	[self valueColor:newColor display:dc];
 
 	int paintOffset = editPtr ? editPtr->paintOffset : 0;
-	// Jedi Academy's: as many pixels as its rect is wide
-	int maxPaintChars = [self is:UDMenuJA] ? (int)rect.w : (editPtr ? editPtr->maxPaintChars : 0);
-	NSString *shown = paintOffset > 0 ? (paintOffset < (int)buff.length ? [buff substringFromIndex:paintOffset] : @"") : buff;
-	offset = ([self is:UDMenuJASP] || text.length) ? 8 : 0;
+	int maxPaintChars = editPtr ? editPtr->maxPaintChars : 0;
+	if ([dc is:UDMenuJA]) {
+		// single player's value always after the text's place; the limit in pixels
+		offset = ([dc is:UDMenuJASP] || text.length) ? 8 : 0;
+		maxPaintChars = (int)rect.w;
+	} else {
+		// NOTE: offset from the editfield prefix (like "Say: " in limbo menu)
+		offset = text.length ? 8 : 0;
+	}
+	if ([self is:UDMenuWolfMP]) {
+		// RTCW multiplayer's: characters dropped at the start until the
+		// value fits in the window, the rest placed against its right edge
+		int fieldOffset = -1, textLen;
+		do {
+			fieldOffset++;
+			NSUInteger from = (NSUInteger)MAX(paintOffset + fieldOffset, 0);
+			textLen = [dc textWidth:(from < buff.length ? [buff substringFromIndex:from] : @"") font:font scale:textscale limit:0];
+		} while (textLen + textRect.x + textRect.w + offset > rect.x + rect.w && paintOffset + fieldOffset < (int)buff.length);
+		if (fieldOffset) {
+			offset += rect.x + rect.w - (textLen + textRect.x + textRect.w + offset);
+		}
+		paintOffset += fieldOffset;
+	}
+	NSString *shown = paintOffset >= 0 && paintOffset < (int)buff.length ? [buff substringFromIndex:(NSUInteger)paintOffset] : @"";
 	if (flags & WINDOW_HASFOCUS && dc.editingField) {
 		char cursor = dc.overstrikeMode ? '_' : '|';
 		[dc drawTextWithCursorX:textRect.x + textRect.w + offset y:textRect.y font:font scale:textscale color:newColor text:shown
@@ -556,8 +589,8 @@ Item_YesNo_Paint
 	value = (cvar) ? [dc cvarValue:cvar] : 0;
 
 	NSString *yes = @"Yes", *no = @"No";
-	if ([self is:UDMenuJA]) {
-		// SE_GetString( "MENUS_YES" ), its text color, inverted where asked
+	if ([dc is:UDMenuJA]) {
+		// the strings' words, swapped by invertyesno, in the text colour
 		yes = [dc stringEdString:@"MENUS_YES"];
 		no = [dc stringEdString:@"MENUS_NO"];
 		if (invertYesNo) {
@@ -590,13 +623,12 @@ Item_YesNo_Paint
 	float value = 0;
 	int i;
 	UDMenuMulti *multiPtr = self.multi;
-	BOOL ja = [self is:UDMenuJA];
 	if (multiPtr) {
-		// Jedi Academy's: only where a cvar was given
+		// Jedi Academy's cvar read only where the item has one
 		if (multiPtr->strDef) {
-			if (!ja || cvar) buff = [dc cvarString:cvar ?: @""];
+			buff = cvar ? [dc cvarString:cvar] : @"";
 		} else {
-			if (!ja || cvar) value = [dc cvarValue:cvar ?: @""];
+			value = cvar ? [dc cvarValue:cvar] : 0;
 		}
 		for (i = 0; i < multiPtr->count; i++) {
 			if (multiPtr->strDef) {
@@ -610,7 +642,8 @@ Item_YesNo_Paint
 			}
 		}
 	}
-	return ja ? @"@MENUS_CUSTOM" : @"";
+	// Jedi Academy's: a value no row has is "custom"
+	return [dc is:UDMenuJA] ? @"@MENUS_CUSTOM" : @"";
 }
 
 /*
@@ -621,15 +654,15 @@ Item_Multi_Paint
 
 	NSString *setting = [self multiSetting:dc];
 	float x = textRect.x;
-	if ([self is:UDMenuJA]) {
-		// a string reference; multiplayer's "*cvar" names the cvar it shows
-		if ([setting hasPrefix:@"@"]) {
-			setting = [dc resolvedText:setting];
-		} else if ([self is:UDMenuJAMP] && [setting hasPrefix:@"*"]) {
+	if ([dc is:UDMenuJA]) {
+		// a setting's @ reference resolved; multiplayer's *cvar its value
+		if ([dc is:UDMenuJAMP] && [setting hasPrefix:@"*"]) {
 			setting = [dc cvarString:[setting substringFromIndex:1]];
+		} else {
+			setting = [dc resolvedText:setting];
 		}
-		[self textColor:newColor display:dc];
 		x += xoffset;
+		[self textColor:newColor display:dc];
 	} else {
 		[self valueColor:newColor display:dc];
 	}
@@ -690,11 +723,13 @@ Item_Slider_Paint
 		x = rect.x;
 	}
 	[dc setColor:newColor];
-	BOOL sp = [self is:UDMenuJASP];
-	[dc drawHandlePicX:x y:sp ? y + 2 : y w:SLIDER_WIDTH h:SLIDER_HEIGHT shader:dc.sliderBar];
+	// Jedi Academy single player's bar and thumb 2 lower
+	float lower = [dc is:UDMenuJASP] ? 2 : 0;
+	[dc drawHandlePicX:x y:y + lower w:SLIDER_WIDTH h:SLIDER_HEIGHT shader:dc.sliderBar];
 
 	x = [self sliderThumbPosition:dc];
-	[dc drawHandlePicX:x - (SLIDER_THUMB_WIDTH / 2) y:sp ? y + 2 : y - 2 w:SLIDER_THUMB_WIDTH h:SLIDER_THUMB_HEIGHT shader:dc.sliderThumb];
+	[dc drawHandlePicX:x - (SLIDER_THUMB_WIDTH / 2) y:([dc is:UDMenuJASP] ? y + 2 : y - 2)
+	                 w:SLIDER_THUMB_WIDTH h:SLIDER_THUMB_HEIGHT shader:dc.sliderThumb];
 }
 
 /*
@@ -722,7 +757,7 @@ Item_Bind_Paint
 			lowLight[3] = 0.8f * menu->focusColor[3];
 		}
 		LerpColor(menu->focusColor, lowLight, newColor, 0.5+0.5*sin(dc.realTime / PULSE_DIVISOR));
-	} else if ([self is:UDMenuJASP]) {
+	} else if ([dc is:UDMenuJASP]) {
 		[self textColor:newColor display:dc];
 	} else {
 		memcpy(newColor, foreColor, sizeof(newColor));
@@ -731,30 +766,27 @@ Item_Bind_Paint
 	if (text) {
 		[self textPaint:dc];
 		NSString *nameBind = [dc nameOfBinding:cvar ?: @""];
-		if ([self is:UDMenuJA]) {
-			// If the text runs past the limit bring the scale down until it fits
-			// (single player's measured in the medium font)
-			int measuredFont = [self is:UDMenuJASP] ? 0 : font;
-			float scale = textscale;
-			float textWidth = [dc textWidth:nameBind font:measuredFont scale:scale limit:0];
-			int startingXPos = (int)(textRect.x + textRect.w + 8);
-			while ((startingXPos + textWidth) >= SCREEN_WIDTH && scale > 0) {
-				scale -= .05f;
-				textWidth = [dc textWidth:nameBind font:measuredFont scale:scale limit:0];
+		if ([dc is:UDMenuJA]) {
+			// the binding's name made smaller until it ends before the
+			// screen's edge, and moved down by the height it lost
+			int measureFont = [dc is:UDMenuJASP] ? 0 : font;
+			float x = textRect.x + textRect.w + 8;
+			float bindScale = textscale;
+			while (bindScale > 0 && x + [dc textWidth:nameBind font:measureFont scale:bindScale limit:0] >= SCREEN_WIDTH) {
+				bindScale -= 0.05f;
 			}
-			// Try to adjust it's y placement if the scale has changed.
-			int yAdj = 0;
-			if (scale != textscale) {
-				int textHeight = [dc textHeight:nameBind font:measuredFont scale:textscale limit:0];
-				yAdj = textHeight - [dc textHeight:nameBind font:measuredFont scale:scale limit:0];
-			}
-			[dc drawTextX:startingXPos y:textRect.y + yAdj font:font scale:scale color:newColor text:nameBind adjust:0 limit:maxChars style:textStyle];
+			float down = [dc textHeight:nameBind font:measureFont scale:textscale limit:0]
+			           - [dc textHeight:nameBind font:measureFont scale:bindScale limit:0];
+			[dc drawTextX:x y:textRect.y + down font:font scale:bindScale color:newColor text:nameBind adjust:0 limit:maxChars style:textStyle];
 		} else {
 			[dc drawTextX:textRect.x + textRect.w + 8 y:textRect.y font:font scale:textscale color:newColor text:nameBind adjust:0 limit:maxChars style:textStyle];
 		}
 	} else {
 		NSString *fixme = @"FIXME";
-		if ([self is:UDMenuJASP]) fixme = (cvar && [dc cvarValue:cvar] != 0) ? @"FIXME 1" : @"FIXME 0";
+		if ([dc is:UDMenuJASP]) {
+			// the placeholder and whether the cvar is set
+			fixme = [NSString stringWithFormat:@"FIXME %d", (cvar && [dc cvarValue:cvar] != 0) ? 1 : 0];
+		}
 		[dc drawTextX:textRect.x y:textRect.y font:font scale:textscale color:newColor text:fixme adjust:0 limit:maxChars style:textStyle];
 	}
 }
@@ -1048,7 +1080,8 @@ Item_OwnerDraw_Paint
 		color[3] *= [dc cvarValue:@"cg_hudAlpha"];
 	}
 
-	if ([self is:UDMenuJAMP] && disabled) {
+	// Jedi Academy multiplayer's disable
+	if ([dc is:UDMenuJAMP] && disabled) {
 		memcpy(color, menu->disableColor, sizeof(color));
 	}
 
@@ -1076,356 +1109,251 @@ Item_OwnerDraw_Paint
 	}
 }
 
-#pragma mark - Jedi Academy's
+/// Rect_ContainsPoint
+static BOOL UDRectContains(const UDMenuRect *r, float x, float y) {
+	return x > r->x && x < r->x + r->w && y > r->y && y < r->y + r->h;
+}
 
 /*
-Item_Text_AutoWrapped_Paint (Jedi Academy single player's): its lines from
-the cursorPos-th (its scroll), "..." where the box ends, value the lines it
-would take at its width
+Jedi Academy's auto-wrapped text, single player's: broken at blanks into the
+box's width, scrolled by its cursor position, an ellipsis where cut
 */
-- (void)jaspTextAutoWrappedPaint:(UDMenuDisplay *)dc text:(NSString *)textString {
-	char buff[1024 + 4];
-	const char *p, *newLinePtr = NULL;
-	int height, len, textWidth = 0, newLine, newLineWidth;
-	float y;
+- (void)singlePlayerAutoWrappedPaint:(NSString *)textPtr display:(UDMenuDisplay *)dc {
 	float color[4];
-
+	const int medium = 0;
 	[self textColor:color display:dc];
-	if (value == 0) {
-		value = (int)(0.5 + (float)[dc textWidth:textString font:font scale:textscale limit:0] / rect.w);
+
+	if (value == 0 && rect.w > 0) {
+		value = (int)lroundf([dc textWidth:textPtr font:medium scale:textscale limit:0] / rect.w);
 	}
-	height = [dc textHeight:textString font:font scale:textscale limit:0];
-	special = 0;
 
-	NSData *bytes = UDBytes(textString);
-	y = textaligny;
-	len = 0;
-	buff[0] = '\0';
-	newLine = 0;
-	newLineWidth = 0;
-	p = bytes.bytes;
-	int line = 1;
-	while (1) {
-		if (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\0') {
-			newLine = len;
-			newLinePtr = p+1;
-			newLineWidth = textWidth;
-		}
-		textWidth = [dc textWidth:UDLatin1(buff) font:0 scale:textscale limit:0];
-		if ( (newLine && textWidth >= rect.w - textalignx) || *p == '\n' || *p == '\0') {
-			if (line > cursorPos) {	// scroll
-				if (len) {
-					if (textalignment == ITEM_ALIGN_LEFT) {
-						textRect.x = textalignx;
-					} else if (textalignment == ITEM_ALIGN_RIGHT) {
-						textRect.x = textalignx - newLineWidth;
-					} else if (textalignment == ITEM_ALIGN_CENTER) {
-						textRect.x = textalignx - newLineWidth / 2;
-					}
-					textRect.y = y;
-					[self toWindowCoordsX:&textRect.x y:&textRect.y];
-					//
-					buff[newLine] = '\0';
-
-					if ( *p && y + height + 4 > rect.h - height) {
-						special = 1;
-						strcat(buff, "...");	// uhh, let's render some ellipses
-					}
-					[dc drawTextX:textRect.x y:textRect.y font:font scale:textscale color:color text:UDLatin1(buff) adjust:0 limit:0 style:textStyle];
-				}
-				y += height + 4;
-				if ( y > rect.h - height) {
-					// reached the bottom of the box, so stop
-					break;
-				}
-				len = 0;
-			} else {
-				strcpy(buff, "...");
-				len = 3;
+	// the lines
+	NSData *bytes = UDBytes(textPtr);
+	const char *s = bytes.bytes;
+	int length = (int)strlen(s);
+	float maxWidth = rect.w - textalignx;
+	NSMutableArray<NSString *> *lines = [NSMutableArray array];
+	char buff[1024];
+	int start = 0;
+	while (start < length) {
+		int lastBlank = -1, len = 0, i;
+		for (i = start; i < length && len < 1023; i++) {
+			if (s[i] == ' ') {
+				lastBlank = i;
 			}
-			if (*p == '\0') {
-				// end of string
+			buff[len++] = s[i];
+			buff[len] = 0;
+			if (lastBlank > start && [dc textWidth:UDLatin1(buff) font:medium scale:textscale limit:0] > maxWidth) {
 				break;
 			}
-			p = newLinePtr;
-			newLine = 0;
-			newLineWidth = 0;
-			line++;
 		}
-		if (len >= 1023) {
-			// the engine's buff overruns here; a line this long is cut
+		if (i < length && len < 1023 && lastBlank > start) {
+			// up to the last blank
+			buff[lastBlank - start] = 0;
+			[lines addObject:UDLatin1(buff)];
+			start = lastBlank + 1;
+		} else {
+			[lines addObject:UDLatin1(buff)];
+			start = i;
+		}
+	}
+
+	int height = [dc textHeight:textPtr font:medium scale:textscale limit:0];
+	float y = textaligny;
+	for (NSUInteger n = (NSUInteger)MAX(cursorPos, 0); n < lines.count; n++) {
+		NSString *line = lines[n];
+		if (n == (NSUInteger)cursorPos && cursorPos > 0) {
+			line = [@"..." stringByAppendingString:line];
+		}
+		float nextY = y + height + 4;
+		BOOL last = n + 1 < lines.count && nextY + height > rect.h - height;
+		if (last) {
+			line = [line stringByAppendingString:@"..."];
+		}
+		int lineWidth = [dc textWidth:line font:medium scale:textscale limit:0];
+		textRect.x = textalignx;
+		if (textalignment == ITEM_ALIGN_RIGHT) {
+			textRect.x = textalignx - lineWidth;
+		} else if (textalignment == ITEM_ALIGN_CENTER) {
+			textRect.x = textalignx - lineWidth / 2;
+		}
+		textRect.y = y;
+		[self toWindowCoordsX:&textRect.x y:&textRect.y];
+		[dc drawTextX:textRect.x y:textRect.y font:font scale:textscale color:color text:line adjust:0 limit:0 style:textStyle];
+		if (last) {
+			special = 1;
 			break;
 		}
-		buff[len++] = *p++;
-		buff[len] = '\0';
+		y = nextY;
 	}
-	textRect = rect;
 }
 
 /*
-Item_TextScroll_MaxScroll
+Jedi Academy's text scroll: its text broken into lines no wider than the
+item less its scroll bar
 */
-- (int)textScrollMaxScroll {
+- (void)textScrollMakeLines:(nullable NSString *)source display:(UDMenuDisplay *)dc {
 	UDMenuTextScroll *scrollPtr = self.textScroll;
-	int count = scrollPtr->iLineCount;
-	int max = count - (int)(rect.h / scrollPtr->lineHeight) + 1;
-	if (max < 0) {
-		return 0;
-	}
-	return max;
-}
-
-/*
-Item_TextScroll_ThumbPosition
-*/
-- (int)textScrollThumbPosition {
-	float max, pos, size;
-	UDMenuTextScroll *scrollPtr = self.textScroll;
-
-	max = [self textScrollMaxScroll];
-	size = rect.h - (SCROLLBAR_SIZE * 2) - 2;
-	if (max > 0) {
-		pos = (size-SCROLLBAR_SIZE) / (float) max;
-	} else {
-		pos = 0;
-	}
-	pos *= scrollPtr->startPos;
-	return rect.y + 1 + SCROLLBAR_SIZE + pos;
-}
-
-/*
-Item_TextScroll_ThumbDrawPosition
-*/
-- (int)textScrollThumbDrawPosition:(UDMenuDisplay *)dc {
-	int min, max;
-	if (dc.captureItem == self) {
-		min = rect.y + SCROLLBAR_SIZE + 1;
-		max = rect.y + rect.h - 2*SCROLLBAR_SIZE - 1;
-		if (dc.cursorY >= min + SCROLLBAR_SIZE/2 && dc.cursorY <= max + SCROLLBAR_SIZE/2) {
-			return dc.cursorY - SCROLLBAR_SIZE/2;
-		}
-		return [self textScrollThumbPosition];
-	}
-	return [self textScrollThumbPosition];
-}
-
-/*
-Item_TextScroll_BuildLines: @a source (its text, or its cvar's) broken into
-lines as wide as the box less its scroll bar, at spaces and punctuation
-*/
-- (void)textScrollBuildLines:(UDMenuDisplay *)dc text:(nullable NSString *)source {
-	UDMenuTextScroll *scrollPtr = self.textScroll;
-	int iBoxWidth = rect.w - SCROLLBAR_SIZE - 10;
-	const char *psCurrentTextReadPos;
-	const char *psReadPosAtLineStart;
-	const char *psBestLineBreakSrcPos;
-	const char *psLastGood_s = NULL;	// needed if we get a full screen of chars with no punctuation or space
-	BOOL bIsTrailingPunctuation;
-	unsigned int uiLetter;
-
-	scrollPtr->iLineCount = 0;
-	scrollPtr->pLines = [NSMutableArray array];
-	// single player's: no text, no lines
-	if (source == nil) {
+	NSMutableArray<NSString *> *lines = [NSMutableArray array];
+	scrollPtr->lines = lines;
+	if (source.length == 0) {
 		return;
 	}
+	float maxWidth = rect.w - SCROLLBAR_SIZE - 10;
 	NSData *bytes = UDBytes([dc resolvedText:source]);
-	const char *psText = bytes.bytes;
-
-	psCurrentTextReadPos = psText;
-	psReadPosAtLineStart = psCurrentTextReadPos;
-	psBestLineBreakSrcPos = psCurrentTextReadPos;
-
-	while (*psCurrentTextReadPos && (scrollPtr->iLineCount < UD_MAX_TEXTSCROLL_LINES)) {
-		char sLineForDisplay[2048];	// ott
-		NSString *lineText = nil;
-
-		// construct a line...
-		psCurrentTextReadPos = psReadPosAtLineStart;
-		sLineForDisplay[0] = '\0';
-		while ( *psCurrentTextReadPos ) {
-			psLastGood_s = psCurrentTextReadPos;
-
-			// read letter... (AnyLanguage_ReadCharFromString's, a Western language's)
-			uiLetter = (unsigned char)*psCurrentTextReadPos;
-			bIsTrailingPunctuation = (uiLetter == '!' || uiLetter == '?' || uiLetter == ',' || uiLetter == '.'
-			                          || uiLetter == ';' || uiLetter == ':');
-			psCurrentTextReadPos++;
-
-			// concat onto string so far...
-			if (uiLetter == 32 && sLineForDisplay[0] == '\0') {
-				psReadPosAtLineStart++;
-				continue;	// unless it's a space at the start of a line, in which case ignore it.
-			}
-			size_t n = strlen(sLineForDisplay);
-			if (n + 1 < sizeof(sLineForDisplay)) {
-				sLineForDisplay[n] = (char)uiLetter;
-				sLineForDisplay[n + 1] = '\0';
-			}
-
-			if (uiLetter == '\n') {
-				// explicit new line...
-				sLineForDisplay[ strlen(sLineForDisplay)-1 ] = '\0';	// kill the CR
-				psReadPosAtLineStart = psCurrentTextReadPos;
-				psBestLineBreakSrcPos = psCurrentTextReadPos;
-				lineText = UDLatin1(sLineForDisplay);
-				break;	// print this line
-			} else if ( [dc textWidth:UDLatin1(sLineForDisplay) font:font scale:textscale limit:0] >= iBoxWidth ) {
-				// reached screen edge, so cap off string at bytepos after last good position...
-				if (psBestLineBreakSrcPos == psReadPosAtLineStart) {
-					// a garbage string, without a single space or punctuation mark across the line
-					psBestLineBreakSrcPos = psLastGood_s;	// force a break after last good letter
-				}
-				sLineForDisplay[ psBestLineBreakSrcPos - psReadPosAtLineStart ] = '\0';
-				psReadPosAtLineStart = psCurrentTextReadPos = psBestLineBreakSrcPos;
-				lineText = UDLatin1(sLineForDisplay);
-				break;	// print this line
-			}
-
-			// record last-good linebreak pos...  (ie if we've just concat'd a punctuation point or space)
-			if (bIsTrailingPunctuation || uiLetter == ' ') {
-				psBestLineBreakSrcPos = psCurrentTextReadPos;
-			}
+	const char *p = bytes.bytes;
+	char line[1024];
+	int len = 0, lastBreak = 0;
+	line[0] = 0;
+	while (*p && lines.count < UD_MAX_TEXTSCROLL_LINES) {
+		char c = *p;
+		if (c == '\n') {
+			[lines addObject:UDLatin1(line)];
+			len = lastBreak = 0;
+			line[0] = 0;
+			p++;
+			continue;
 		}
-
-		if (lineText == nil && strlen(sLineForDisplay)) {
-			// then this is the last line and we've just run out of text, no CR, no overflow etc...
-			lineText = UDLatin1(sLineForDisplay);
+		if (len == 0 && c == ' ') {
+			p++;
+			continue;
 		}
-		[scrollPtr->pLines addObject:lineText ?: (id)[NSNull null]];
-		scrollPtr->iLineCount++;
+		line[len++] = c;
+		line[len] = 0;
+		p++;
+		if (c == ' ' || strchr("!?,.;:", c)) {
+			lastBreak = len;
+		}
+		if ([dc textWidth:UDLatin1(line) font:font scale:textscale limit:0] >= maxWidth || len >= 1023) {
+			// after the last blank or punctuation, else before the
+			// character that made it too wide; the rest read again
+			int cut = lastBreak > 0 ? lastBreak : len - 1;
+			if (cut <= 0) {
+				cut = len;
+			}
+			p -= len - cut;
+			line[cut] = 0;
+			[lines addObject:UDLatin1(line)];
+			len = lastBreak = 0;
+			line[0] = 0;
+		}
+	}
+	if (len > 0 && lines.count < UD_MAX_TEXTSCROLL_LINES) {
+		[lines addObject:UDLatin1(line)];
 	}
 }
 
+/// The most the text scroll's first line can be: the lines less those that
+/// fit, plus one, at least 0.
+- (int)textScrollMaxScroll {
+	UDMenuTextScroll *scrollPtr = self.textScroll;
+	int fit = scrollPtr->lineHeight > 0 ? (int)(rect.h / scrollPtr->lineHeight) : 0;
+	int max = (int)scrollPtr->lines.count - fit + 1;
+	return max < 0 ? 0 : max;
+}
+
+/// Where the text scroll's thumb is (and follows the pointer while dragged).
+- (float)textScrollThumbPosition:(UDMenuDisplay *)dc {
+	UDMenuTextScroll *scrollPtr = self.textScroll;
+	if (dc.captureItem == self) {
+		float min = rect.y + SCROLLBAR_SIZE + 1;
+		float max = rect.y + rect.h - 2 * SCROLLBAR_SIZE - 1;
+		if (dc.cursorY >= min + SCROLLBAR_SIZE / 2 && dc.cursorY <= max + SCROLLBAR_SIZE / 2) {
+			return dc.cursorY - SCROLLBAR_SIZE / 2;
+		}
+	}
+	float size = rect.h - (SCROLLBAR_SIZE * 2) - 2;
+	int max = [self textScrollMaxScroll];
+	float pos = max > 0 ? (size - SCROLLBAR_SIZE) / (float)max : 0;
+	return rect.y + 1 + SCROLLBAR_SIZE + pos * scrollPtr->startLine;
+}
+
 /*
-Item_TextScroll_Paint: multiplayer's builds its lines where they come from
-a cvar (its text's when its type was set); single player's builds them
-each frame, its scroll bar drawn only where they run past its bottom
+Jedi Academy's text scroll painted: its scroll bar, then its lines from the
+first shown
 */
 - (void)textScrollPaint:(UDMenuDisplay *)dc {
-	float x, y, size, count, thumb;
-	int i;
 	UDMenuTextScroll *scrollPtr = self.textScroll;
 	if (scrollPtr == nil) {
 		return;
 	}
-	BOOL sp = [self is:UDMenuJASP];
 
-	if (sp) {
-		size = rect.h - 2;
-		[self textScrollBuildLines:dc text:cvar ? [dc cvarString:cvar] : text];
-	} else if (scrollPtr->pLines == nil) {
-		// Item_ValidateTypeData's (Item_SetupKeywordHash's ITEM_TYPE_TEXTSCROLL): its text's lines
-		[self textScrollBuildLines:dc text:text];
+	if ([dc is:UDMenuJASP]) {
+		[self textScrollMakeLines:(cvar ? [dc cvarString:cvar] : text) display:dc];
+	} else if (cvar) {
+		[self textScrollMakeLines:[dc cvarString:cvar] display:dc];
+	} else if (scrollPtr->lines == nil) {
+		[self textScrollMakeLines:text display:dc];
 	}
 
-	count = scrollPtr->iLineCount;
-
-	// draw scrollbar to right side of the window (single player's: if text goes beyond bottom)
-	if (!sp || ( scrollPtr->iLineCount * scrollPtr->lineHeight ) > rect.h - 2) {
-		x = rect.x + rect.w - SCROLLBAR_SIZE - 1;
-		y = rect.y + 1;
+	int count = (int)scrollPtr->lines.count;
+	if ([dc is:UDMenuJAMP] || count * scrollPtr->lineHeight > rect.h - 2) {
+		float x = rect.x + rect.w - SCROLLBAR_SIZE - 1;
+		float y = rect.y + 1;
 		[dc drawHandlePicX:x y:y w:SCROLLBAR_SIZE h:SCROLLBAR_SIZE shader:dc.scrollBarArrowUp];
 		y += SCROLLBAR_SIZE - 1;
-
-		scrollPtr->endPos = scrollPtr->startPos;
-		size = rect.h - (SCROLLBAR_SIZE * 2);
-		[dc drawHandlePicX:x y:y w:SCROLLBAR_SIZE h:size+1 shader:dc.scrollBar];
+		float size = rect.h - (SCROLLBAR_SIZE * 2);
+		[dc drawHandlePicX:x y:y w:SCROLLBAR_SIZE h:size + 1 shader:dc.scrollBar];
 		y += size - 1;
 		[dc drawHandlePicX:x y:y w:SCROLLBAR_SIZE h:SCROLLBAR_SIZE shader:dc.scrollBarArrowDown];
-
-		// thumb
-		thumb = [self textScrollThumbDrawPosition:dc];
+		float thumb = [self textScrollThumbPosition:dc];
 		if (thumb > y - SCROLLBAR_SIZE - 1) {
 			thumb = y - SCROLLBAR_SIZE - 1;
 		}
 		[dc drawHandlePicX:x y:thumb w:SCROLLBAR_SIZE h:SCROLLBAR_SIZE shader:dc.scrollBarThumb];
 	}
 
-	if (!sp && cvar) {
-		[self textScrollBuildLines:dc text:[dc cvarString:cvar]];
-		count = scrollPtr->iLineCount;
-	}
-
-	// adjust size for item painting
-	size = rect.h - 2;
-	x = rect.x + textalignx + 1;
-	y = rect.y + textaligny + 1;
-
-	for (i = scrollPtr->startPos; i < count; i++) {
-		id line = i < (int)scrollPtr->pLines.count ? scrollPtr->pLines[(NSUInteger)i] : nil;
-		if (![line isKindOfClass:[NSString class]]) {
-			continue;
-		}
-
-		[dc drawTextX:x + 4 y:y font:font scale:textscale color:foreColor text:line adjust:0 limit:0 style:textStyle];
-
-		size -= scrollPtr->lineHeight;
-		if (size < scrollPtr->lineHeight) {
-			scrollPtr->drawPadding = scrollPtr->lineHeight - size;
+	float x = rect.x + textalignx + 5;
+	float y = rect.y + textaligny + 1;
+	float bottom = rect.y + rect.h;
+	scrollPtr->endLine = scrollPtr->startLine;
+	for (int i = MAX(scrollPtr->startLine, 0); i < count; i++) {
+		if (y + scrollPtr->lineHeight > bottom) {
 			break;
 		}
-
-		scrollPtr->endPos++;
+		[dc drawTextX:x y:y font:font scale:textscale color:foreColor text:scrollPtr->lines[(NSUInteger)i]
+		       adjust:0 limit:0 style:textStyle];
+		scrollPtr->endLine = i;
 		y += scrollPtr->lineHeight;
+		if (scrollPtr->lineHeight <= 0) {
+			break;
+		}
 	}
+	scrollPtr->drawPadding = (int)(bottom - y);
 }
 
 /*
-Item_Paint's description (Jedi Academy's): the item the mouse is over says
-what it is at its menu's desc position, in the small2 font, its scale cut
-down until a centred one fits the screen
+Jedi Academy's description: while the pointer is over the item, its desctext
+at the menu's place, in its colour and scale
 */
-- (void)descTextPaint:(UDMenuDisplay *)dc {
+- (void)descriptionPaint:(UDMenuDisplay *)dc {
 	UDMenu *menu = parent;
-	BOOL sp = [self is:UDMenuJASP];
-	if (!descText || dc.waitingForKey) {
+	const int small2 = 4, medium = 0;
+	if (descText.length == 0 || dc.waitingForKey || !UDRectContains(&rect, dc.cursorX, dc.cursorY)) {
 		return;
 	}
-	// single player's: items can be enabled and disabled based on cvars
-	if (sp && (cvarFlags & (CVAR_ENABLE | CVAR_DISABLE)) && ![self enableShowViaCvar:CVAR_ENABLE display:dc]) {
+	if ([dc is:UDMenuJASP] && (cvarFlags & (CVAR_ENABLE | CVAR_DISABLE)) && ![self enableShowViaCvar:CVAR_ENABLE display:dc]) {
 		return;
 	}
-	NSString *textPtr = [dc resolvedText:descText];
-	float color[4] = {1, 1, 1, 1};
-	[self textColor:color display:dc];
-
-	// FONT_SMALL2, measured in the medium font (single player's
-	// UI_MenuFontToReal( 4 ), qhMediumFont)
-	int descFont = 4, mediumFont = sp ? 0 : 2;
-	float fDescScale = menu->descScale ? menu->descScale : 1;
-	float fDescScaleCopy = fDescScale;
-	int iYadj = 0;
-	int xPos;
-	while (1) {
-		int textWidth = [dc textWidth:textPtr font:descFont scale:fDescScale limit:0];
-
-		if (menu->descAlignment == ITEM_ALIGN_RIGHT) {
-			xPos = menu->descX - textWidth;	// Right justify
-		} else if (menu->descAlignment == ITEM_ALIGN_CENTER) {
-			xPos = menu->descX - (textWidth/2);	// Center justify
-		} else {
-			xPos = menu->descX;	// Left justify
+	NSString *desc = [dc resolvedText:descText];
+	float scale = menu->descScale != 0 ? menu->descScale : 1;
+	float x = menu->descX, y = menu->descY;
+	int width = [dc textWidth:desc font:small2 scale:scale limit:0];
+	if (menu->descAlignment == ITEM_ALIGN_CENTER) {
+		float original = scale;
+		while (scale > 0 && x + width / 2 > 636) {
+			scale -= 0.001f;
+			width = [dc textWidth:desc font:small2 scale:scale limit:0];
 		}
-
-		if (menu->descAlignment == ITEM_ALIGN_CENTER) {
-			// only this one will auto-shrink the scale until we eventually fit...
-			if (xPos + textWidth > (SCREEN_WIDTH-4) && fDescScale > 0) {
-				fDescScale -= 0.001f;
-				continue;
-			}
+		if (scale != original) {
+			y += [dc textHeight:desc font:medium scale:original limit:0] - [dc textHeight:desc font:medium scale:scale limit:0];
 		}
-
-		// Try to adjust it's y placement if the scale has changed...
-		if (fDescScale != fDescScaleCopy) {
-			int iOriginalTextHeight = [dc textHeight:textPtr font:mediumFont scale:fDescScaleCopy limit:0];
-			iYadj = iOriginalTextHeight - [dc textHeight:textPtr font:mediumFont scale:fDescScale limit:0];
-		}
-
-		[dc drawTextX:xPos y:menu->descY + iYadj font:descFont scale:fDescScale color:menu->descColor text:textPtr adjust:0 limit:0
-		        style:sp ? menu->descTextStyle : textStyle];
-		break;
+		x -= width / 2;
+	} else if (menu->descAlignment == ITEM_ALIGN_RIGHT) {
+		x -= width;
 	}
+	int descStyle = [dc is:UDMenuJASP] ? menu->descTextStyle : textStyle;
+	[dc drawTextX:x y:y font:small2 scale:scale color:menu->descColor text:desc adjust:0 limit:0 style:descStyle];
 }
 
 /*
@@ -1483,20 +1411,20 @@ static void UDTransitionStep(float *client, float effect, float step, int *done)
 	[self paint:dc draw:YES];
 }
 
-/*
-Item_Paint: Jedi Academy single player's says whether it would paint (with
-bDraw NO, it only steps its effects)
-*/
-- (BOOL)paint:(UDMenuDisplay *)dc draw:(BOOL)bDraw {
+/// Item_Paint, which may step its effects without drawing (@a draw NO):
+/// whether it would paint (it is visible).
+- (BOOL)paint:(UDMenuDisplay *)dc draw:(BOOL)draw {
 	UDMenu *menu = parent;
+	if (menu == nil) {
+		return NO;
+	}
 
-	// single player's: a delayed script runs on once its time is up
-	if ([self is:UDMenuJASP] && (flags & WINDOW_SCRIPTWAITING)) {
-		if (dc.realTime > delayTime) {
-			// Time has elapsed, resume running whatever script we saved
-			flags &= ~WINDOW_SCRIPTWAITING;
-			[self runScript:delayedScript display:dc];
-		}
+	// Jedi Academy single player's script waiting for its time
+	if ([dc is:UDMenuJASP] && (flags & WINDOW_SCRIPTWAITING) && dc.realTime >= delayTime) {
+		flags &= ~WINDOW_SCRIPTWAITING;
+		NSString *rest = delayedScript;
+		delayedScript = nil;
+		[self runScript:rest display:dc];
 	}
 
 	if (flags & WINDOW_ORBITING) {
@@ -1554,13 +1482,12 @@ bDraw NO, it only steps its effects)
 		return NO;
 	}
 
-	if (!bDraw) {
+	if (!draw) {
 		return YES;
 	}
 
-	// Jedi Academy's: the item the mouse is over described
-	if ([self is:UDMenuJA] && (flags & WINDOW_MOUSEOVER)) {
-		[self descTextPaint:dc];
+	if ([dc is:UDMenuJA]) {
+		[self descriptionPaint:dc];
 	}
 
 	// paint the rect first..
@@ -1568,7 +1495,7 @@ bDraw NO, it only steps its effects)
 
 	// the types the games add, numbered alike: RTCW's menu model and file
 	// name field, Jedi Academy's text scroll
-	if (type == ITEM_TYPE_TEXTSCROLL && [self is:UDMenuJA]) {
+	if (type == ITEM_TYPE_TEXTSCROLL && [dc is:UDMenuJA]) {
 		[self textScrollPaint:dc];
 		return YES;
 	}
@@ -1628,24 +1555,20 @@ bDraw NO, it only steps its effects)
 @implementation UDMenu (UDMenuPainting)
 
 - (void)paint:(UDMenuDisplay *)dc force:(BOOL)forcePaint {
-	BOOL sp = [self is:UDMenuJASP];
-
-	// Jedi Academy single player's: a delayed script runs on once its time is up
-	if (sp && (flags & WINDOW_SCRIPTWAITING)) {
-		if (dc.realTime > delayTime) {
-			// Time has elapsed, resume running whatever script we saved
-			UDMenuItem *item = [[UDMenuItem alloc] init];
-			item->parent = self;
-			item->flags = 0;	// clear before calling RunScript
-			flags &= ~WINDOW_SCRIPTWAITING;
-			[item runScript:delayedScript display:dc];
-
-			// Could have hit another delay. Need to hoist from fake item
-			if (item->flags & WINDOW_SCRIPTWAITING) {
-				flags |= WINDOW_SCRIPTWAITING;
-				delayedScript = item->delayedScript;
-				delayTime = item->delayTime;
-			}
+	// Jedi Academy single player's menu waiting for its script
+	if ([dc is:UDMenuJASP] && (flags & WINDOW_SCRIPTWAITING) && dc.realTime >= delayTime
+	    && ((flags & WINDOW_VISIBLE) || forcePaint)) {
+		flags &= ~WINDOW_SCRIPTWAITING;
+		NSString *rest = delayedScript;
+		delayedScript = nil;
+		UDMenuItem *item = [[UDMenuItem alloc] init];
+		item->parent = self;
+		item.dialect = self.dialect;
+		[item runScript:rest display:dc];
+		if (item->flags & WINDOW_SCRIPTWAITING) {
+			flags |= WINDOW_SCRIPTWAITING;
+			delayTime = item->delayTime;
+			delayedScript = item->delayedScript;
 		}
 	}
 
@@ -1653,7 +1576,8 @@ bDraw NO, it only steps its effects)
 		return;
 	}
 
-	if (!sp && ownerDrawFlags && ![dc ownerDrawVisible:ownerDrawFlags]) {
+	// Jedi Academy single player's ignores the ownerdraw flags
+	if (ownerDrawFlags && ![dc is:UDMenuJASP] && ![dc ownerDrawVisible:ownerDrawFlags]) {
 		return;
 	}
 
@@ -1663,11 +1587,11 @@ bDraw NO, it only steps its effects)
 
 	// draw the background if necessary
 	if (fullScreen) {
-		if (sp) {
-			// in its back color; no background shader given? Make it blank
+		if ([dc is:UDMenuJASP]) {
+			// its back colour over its background, or the white shader
 			[dc setColor:backColor];
-			id shader = [dc shaderNamed:background] ?: dc.whiteShader;
-			[dc drawHandlePicX:0 y:0 w:SCREEN_WIDTH h:SCREEN_HEIGHT shader:shader];
+			[dc drawHandlePicX:0 y:0 w:SCREEN_WIDTH h:SCREEN_HEIGHT shader:([dc shaderNamed:background] ?: dc.whiteShader)];
+			[dc setColor:NULL];
 		} else {
 			// implies a background shader
 			// FIXME: make sure we have a default shader if fullscreen is set with no background
@@ -1678,37 +1602,26 @@ bDraw NO, it only steps its effects)
 	// paint the background and or border
 	[self paint:dc fadeAmount:fadeAmount fadeClamp:fadeClamp fadeCycle:fadeCycle];
 
-	if (![self is:UDMenuJA]) {
-		for (UDMenuItem *item in self.items) {
+	// the items; Jedi Academy's slotted ones as their turns come up
+	BOOL sp = [dc is:UDMenuJASP], mp = [dc is:UDMenuJAMP];
+	int wouldPaint = 0;
+	for (UDMenuItem *item in [self.items copy]) {
+		if (item->appearanceSlot <= 0 || !(sp || mp)) {
 			[item paint:dc];
+			continue;
 		}
-		return;
-	}
-
-	// Jedi Academy's: an item of an appearance slot shows once its slot has come
-	int iSlotsVisible = 0;
-	for (UDMenuItem *item in self.items) {
-		if (!item->appearanceSlot) {
-			[item paint:dc draw:YES];
-		} else {
-			// Timed order of appearance
-			if (sp) {
-				if ([item paint:dc draw:NO]) {
-					iSlotsVisible++;	// It would paint
-				}
-			} else if (appearanceTime < dc.realTime) {
-				// Time to show another item
-				appearanceTime = dc.realTime + appearanceIncrement;
+		if (mp) {
+			if (appearanceTime < dc.realTime) {
+				appearanceTime = dc.realTime + (int)appearanceIncrement;
 				appearanceCnt++;
 			}
-			if (item->appearanceSlot <= appearanceCnt) {
-				[item paint:dc draw:YES];
-			}
+			[item paint:dc draw:item->appearanceSlot <= appearanceCnt];
+		} else if ([item paint:dc draw:item->appearanceSlot <= appearanceCnt]) {
+			wouldPaint++;
 		}
 	}
-	if (sp && iSlotsVisible && appearanceTime < dc.realTime && appearanceCnt < (int)self.items.count) {
-		// Time to show another item
-		appearanceTime = dc.realTime + appearanceIncrement;
+	if (sp && wouldPaint && appearanceTime < dc.realTime && appearanceCnt < (int)self.items.count) {
+		appearanceTime = dc.realTime + (int)appearanceIncrement;
 		appearanceCnt++;
 	}
 }

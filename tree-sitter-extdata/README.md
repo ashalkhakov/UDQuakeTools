@@ -8,12 +8,12 @@ here. The extension compiles `src/parser.c` in (`UQExtension`'s `extdata`
 language); `UDCodeExtension/Resources/highlights-extdata.scm` is its
 highlights query, `outline-extdata.scm` its outline's.
 
-`grammar.js` reads a file a token at a time, as the games do
-(`COM_ParseExt`): words, quoted strings, and comments between them. A
+`grammar.js` reads a file a token at a time, as the games do:
+words, quoted strings, and comments between them. A
 block is a name and its braces (`weapons.dat`'s and `items.dat`'s have no
 name; a siege group is a block too), and a pair is a key and the tokens
 after it on its line, so a line break is a token here. Which keys there
-are, and what their values are, is left to the games' readers, ported in
+are, and what their values are, is left to the games' readers in
 UDExtData (`UDExtFile`, `UDSiegeFile`).
 
 The generated `src/` is committed. After changing `grammar.js`:

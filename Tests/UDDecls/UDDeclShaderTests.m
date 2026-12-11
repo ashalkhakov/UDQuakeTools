@@ -222,7 +222,7 @@ static NSString *const UDShaderFixture =
         @"base/shaders/ud_test.shader":
             @"textures/ud_test/grass\n"
              "{\n"
-             "# a comment, to OpenJK\n"
+             "# a comment, to Jedi Academy\n"
              "\tsurfaceparm forcefield\n"
              "\t{\n"
              "\t\tmap textures/ud_test/grass\n"
@@ -232,7 +232,7 @@ static NSString *const UDShaderFixture =
              "}\n"}];
     UDDeclShader *grass = [self shader:@"textures/ud_test/grass" in:[self contextOf:workspace]];
     XCTAssertEqual(grass.ud_game, UDGameTypeJediAcademy);
-    XCTAssertEqualObjects(grass.tokens.tokens[1].leading, @"\n# a comment, to OpenJK\n\t", @"a comment, not a keyword");
+    XCTAssertEqualObjects(grass.tokens.tokens[1].leading, @"\n# a comment, to Jedi Academy\n\t", @"a comment, not a keyword");
     XCTAssertEqualObjects([grass valueForKey:@"surfaceparmForcefield"], @YES);
     XCTAssertEqual(grass.stages.count, 1u);
     XCTAssertEqualObjects([grass.stages[0] valueForKey:@"glow"], @YES);

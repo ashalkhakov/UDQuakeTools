@@ -9,6 +9,8 @@
 
 #import <XCTest/XCTest.h>
 #import "UDMenuDisplay.h"
+#import "UDMenuPainting.h"
+#import "UDMenuJAFont.h"
 #import "UDGameWorkspace.h"
 #import "idFileSystem.h"
 
@@ -95,6 +97,34 @@
     UDGameWorkspace *workspace = [self workspaceOf:@{ @"game": @"jka", @"gamedir": @"base" } install:install];
     for (UDMenuDialect *dialect in [UDMenuDialect dialectsOfGame:UDGameTypeJediAcademy]) {
         [self check:dialect in:workspace];
+    }
+
+    // its strings and fonts, read as the painting reads them
+    UDMenuDisplay *display = [[UDMenuDisplay alloc] initWithFileSystem:workspace.fileSystem module:UDMenuModuleUI
+                                                               dialect:[UDMenuDialect jediAcademyMultiplayer]];
+    XCTAssertGreaterThan([display stringEdString:@"MENUS_YES"].length, 0u);
+    XCTAssertEqual(display.problems.count, 0u, @"%@", [display.problems valueForKey:@"message"]);
+    for (NSString *name in @[ @"anewhope", @"arialnb", @"aurabesh", @"ergoec", @"ocr_a" ]) {
+        void *buffer = NULL;
+        int len = [workspace.fileSystem readFile:[UDMenuJAFont fileNameOf:name] buffer:&buffer timestamp:NULL error:NULL];
+        XCTAssertEqual(len, UD_JA_FONTDAT_SIZE, @"%@", name);
+        if (len <= 0) continue;
+        UDMenuJAFont *font = [[UDMenuJAFont alloc] initWithData:[NSData dataWithBytes:buffer length:(NSUInteger)len] name:name];
+        [workspace.fileSystem freeFile:buffer error:NULL];
+        XCTAssertGreaterThan(font.pointSize, 0, @"%@", name);
+        XCTAssertGreaterThan([font widthOf:"Jedi" scale:1], 0, @"%@", name);
+    }
+
+    // every menu painted (nothing drawn without a renderer, the text measured)
+    for (UDMenuDialect *dialect in [UDMenuDialect dialectsOfGame:UDGameTypeJediAcademy]) {
+        for (UDMenuList *list in dialect.menuLists) {
+            UDMenuDisplay *painted = [[UDMenuDisplay alloc] initWithFileSystem:workspace.fileSystem module:list.module
+                                                                       dialect:dialect];
+            [painted loadMenus:list.path reset:YES];
+            for (UDMenu *menu in painted.menus) {
+                [menu paint:painted force:YES];
+            }
+        }
     }
     [workspace shutdown];
 }

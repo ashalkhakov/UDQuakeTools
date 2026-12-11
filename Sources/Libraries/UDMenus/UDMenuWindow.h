@@ -35,9 +35,10 @@ NS_ASSUME_NONNULL_BEGIN
     float borderColor[4];           // border color
     float outlineColor[4];          // border color
     NSString *_Nullable background; // background asset: the shader's name
-    // Jedi Academy single player's
-    int delayTime;                      // time when delay expires
-    NSString *_Nullable delayedScript;  // what is left of a script while delaying
+    // Jedi Academy single player's delay: when the script goes on, and
+    // what is left of it to run then
+    int delayTime;
+    NSString *_Nullable delayedScript;
 }
 
 /// Window_Init: a border of 1, white, no cinematic.
@@ -59,9 +60,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// Jedi Academy single player's names (a type, a style, an alignment): the
 /// string read looked up by @a handle's dialect's @a lookUp (its
-/// -…Named: method) into @a value; one it doesn't know is PC_ParseWarning's
-/// @a warning (a format taking the name), @a value kept. NO only where no
-/// string was read.
+/// -…Named: method) into @a value; one it doesn't know a warning in
+/// @a warning's words (a format taking the name), @a value kept. NO only
+/// where no string was read.
 - (BOOL)parseName:(UDMenuSource *)handle into:(int *)value lookUp:(SEL)lookUp warning:(NSString *)warning;
 
 /// The keyword just read (its token @a keyword at @a start) read on with

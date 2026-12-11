@@ -1,20 +1,10 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
  * UDMenuItem.m — Item_Parse and its keywords' functions (ioq3's
- * code/ui/ui_shared.c, ItemParse_*), each the method of its name; a
- * keyword's function is the same in each game that has it (iortcw's,
- * OpenJK's), but where its dialect's differs (UDMenuDialect).
- *
- * Where C writes a keyword's value through typeData of another type than
- * the keyword's (a list box's "cvar" writes an edit field's limits into
- * the list box's memory) or through none (crashing), the value is read
- * and dropped here; where C checks that there is typeData, so does this.
- * ioq3's and OpenJK's Item_ApplyHacks are not here: they change what the
- * games' menus say (a field's length, the video modes) for the ports' own
- * runs, not what the files say, which is what an editor shows. What the
- * game knows as it runs (Jedi Academy's species and languages for a
- * cvarStrList feeder, its renderer's anisotropy for a cvarFloat) is not
- * known here: the list is empty, the value the file's.
+ * code/ui/ui_shared.c, ItemParse_*), Item_ValidateTypeData,
+ * Item_InitControls, Item_SetScreenCoords; RTCW's keywords (iortcw's) and
+ * Jedi Academy's (docs/specs/jka/menus.md), where a game reads one
+ * differently its dialect's.
  */
 
 #import "UDMenuItem.h"
@@ -129,15 +119,12 @@ Item_SetScreenCoords
     textRect.w = 0;
     textRect.h = 0;
 
-    // Jedi Academy multiplayer's text scroll at its top, its lines built
-    // again (where next painted: they are measured in the display's fonts)
-    if ([self is:UDMenuJAMP] && type == ITEM_TYPE_TEXTSCROLL) {
-        UDMenuTextScroll *scrollPtr = self.textScroll;
-        if (scrollPtr) {
-            scrollPtr->startPos = 0;
-            scrollPtr->endPos = 0;
-            scrollPtr->pLines = nil;
-        }
+    // Jedi Academy multiplayer's text scroll: its lines made again, from
+    // the first, where next painted
+    UDMenuTextScroll *scrollPtr = self.textScroll;
+    if (scrollPtr && [self is:UDMenuJAMP]) {
+        scrollPtr->startLine = 0;
+        scrollPtr->lines = nil;
     }
 }
 
@@ -188,9 +175,7 @@ Item_UpdatePosition
     return [handle parseString:&group];
 }
 
-// asset_model <string>: RTCW's registers the first alone, keeps the angle;
-// Jedi Academy's takes ui_char_model for the player's model, a Ghoul2 model
-// (.glm) or an MD3
+// asset_model <string>
 - (BOOL)ItemParse_asset_model:(UDMenuSource *)handle {
     NSString *temp;
     [self validateTypeData];
@@ -200,11 +185,8 @@ Item_UpdatePosition
         return NO;
     }
     if ([self is:UDMenuJA]) {
-        if ([temp caseInsensitiveCompare:@"ui_char_model"] == NSOrderedSame && ([self is:UDMenuJASP] || handle.module == UDMenuModuleUI)) {
-            // the cvar's value: the game's (ui_char_model, single player's g_char_model), none here
-            temp = @"models/players//model.glm";
-        }
-        return [self asset_model_go:temp];
+        [self setJAModel:temp module:handle.module];
+        return YES;
     }
     if ([self is:UDMenuWolf]) {
         if (!asset) {
@@ -219,98 +201,21 @@ Item_UpdatePosition
     return YES;
 }
 
-/// Jedi Academy's ItemParse_asset_model_go: a Ghoul2 model (.glm, its
-/// instance made where drawn, its animation and skin the model's data's),
-/// else the first MD3 registered.
-- (BOOL)asset_model_go:(NSString *)name {
-    [self validateTypeData];
-    if (name.length >= 4 && [[name substringFromIndex:name.length - 4] caseInsensitiveCompare:@".glm"] == NSOrderedSame) {
-        //it's a ghoul2 model then
-        asset = name;           // G2API_InitGhoul2Model( &item->ghoul2, name, … )
+/// Jedi Academy's asset_model: the player's model word its path, a Ghoul2
+/// model (.glm) always the item's, another only where it has none.
+- (void)setJAModel:(NSString *)modelName module:(UDMenuModule)module {
+    if (([self is:UDMenuJASP] || module == UDMenuModuleUI) && [modelName caseInsensitiveCompare:@"ui_char_model"] == NSOrderedSame) {
+        modelName = @"models/players//model.glm";
+    }
+    if ([modelName.pathExtension caseInsensitiveCompare:@"glm"] == NSOrderedSame) {
+        asset = modelName;          // the Ghoul2 model, registered where drawn
         assetIsModel = YES;
         itemFlags |= ITF_G2VALID;
     } else if (!asset) {
-        //guess it's just an md3
-        asset = name;           // DC->registerModel(name)
+        asset = modelName;          // DC->registerModel(modelName)
         assetIsModel = YES;
         itemFlags &= ~ITF_G2VALID;
     }
-    return YES;
-}
-
-// model_g2mins, model_g2maxs, model_g2scale <number> <number> <number>
-- (BOOL)parseVector:(float *)v from:(UDMenuSource *)handle {
-    float f[3];
-    if ([handle parseFloat:&f[0]]) {
-        if ([handle parseFloat:&f[1]]) {
-            if ([handle parseFloat:&f[2]]) {
-                memcpy(v, f, sizeof(f));
-                return YES;
-            }
-        }
-    }
-    return NO;
-}
-
-- (BOOL)ItemParse_model_g2mins:(UDMenuSource *)handle {
-    [self validateTypeData];
-    float v[3];
-    if (![self parseVector:v from:handle]) return NO;
-    if (self.model) memcpy(self.model->g2mins, v, sizeof(v));
-    return YES;
-}
-
-- (BOOL)ItemParse_model_g2maxs:(UDMenuSource *)handle {
-    [self validateTypeData];
-    float v[3];
-    if (![self parseVector:v from:handle]) return NO;
-    if (self.model) memcpy(self.model->g2maxs, v, sizeof(v));
-    return YES;
-}
-
-- (BOOL)ItemParse_model_g2scale:(UDMenuSource *)handle {
-    [self validateTypeData];
-    float v[3];
-    if (![self parseVector:v from:handle]) return NO;
-    if (self.model) memcpy(self.model->g2scale, v, sizeof(v));
-    return YES;
-}
-
-// model_g2skin <string>: multiplayer's registered (an empty one none);
-// single player's ItemParse_model_g2skin_go (an empty one turns it off)
-- (BOOL)ItemParse_model_g2skin:(UDMenuSource *)handle {
-    [self validateTypeData];
-    NSString *skinName;
-    if (![handle parseString:&skinName]) {
-        return NO;
-    }
-    if (skinName.length == 0) {
-        //it was parsed correctly so still return true.
-        if ([self is:UDMenuJASP] && self.model) self.model->g2skin = nil;
-        return YES;
-    }
-    if (self.model) self.model->g2skin = skinName;     // R_RegisterSkin
-    return YES;
-}
-
-// model_g2anim <animation>: animTable's (UDMenuDialect)
-- (BOOL)ItemParse_model_g2anim:(UDMenuSource *)handle {
-    [self validateTypeData];
-    NSString *animName;
-    if (![handle parseString:&animName]) {
-        return NO;
-    }
-    if (animName.length == 0) {
-        //it was parsed correctly so still return true.
-        return YES;
-    }
-    int anim = [self.dialect animationNamed:animName.UTF8String];
-    if (anim < 0) {
-        [handle warning:@"Could not find '%@' in the anim table", animName];
-        return YES;
-    }
-    if (self.model) self.model->g2anim = anim;
-    return YES;
 }
 
 // RTCW's model_animplay <startframe> <numframes> <loopframes> <fps>
@@ -415,16 +320,15 @@ Item_UpdatePosition
     return [handle parseRect:&rectClient];
 }
 
-/// Jedi Academy single player's reading of a value by its name (styles[],
-/// types[], alignment[]): the name's index into @a value, a warning where
-/// it has none (the value kept).
-// style <integer>; Jedi Academy single player's by name
+// style <integer>; Jedi Academy single player's a name
 - (BOOL)ItemParse_style:(UDMenuSource *)handle {
-    if ([self is:UDMenuJASP]) {
-        return [self parseName:handle into:&style lookUp:@selector(windowStyleNamed:) warning:@"Unknown item style value '%@'"];
+    if ([handle.dialect readsValueByNameOfKeyword:@"style"]) {
+        return [self parseName:handle into:&style lookUp:@selector(windowStyleNamed:) warning:@"%@: no such window style"];
     }
     if (![handle parseInt:&style]) {
-        if ([self is:UDMenuJAMP]) [handle warning:@"Unknown item style value"];
+        if ([self is:UDMenuJAMP]) {
+            [handle warning:@"style needs a number"];
+        }
         return NO;
     }
     return YES;
@@ -464,15 +368,15 @@ Item_UpdatePosition
     return YES;
 }
 
-// type <integer>; Jedi Academy single player's by name
+// type <integer>; Jedi Academy single player's a name
 - (BOOL)ItemParse_type:(UDMenuSource *)handle {
-    if ([self is:UDMenuJASP]) {
-        int found = -1;
-        if (![self parseName:handle into:&found lookUp:@selector(itemTypeNamed:) warning:@"Unknown item type value '%@'"]) {
+    if ([handle.dialect readsValueByNameOfKeyword:@"type"]) {
+        int named = -1;
+        if (![self parseName:handle into:&named lookUp:@selector(itemTypeNamed:) warning:@"%@: no such item type"]) {
             return NO;
         }
-        if (found >= 0) {
-            type = found;
+        if (named >= 0) {
+            type = named;
             [self validateTypeData];
         }
         return YES;
@@ -488,7 +392,9 @@ Item_UpdatePosition
 // uses textalignx for storage
 - (BOOL)ItemParse_elementwidth:(UDMenuSource *)handle {
     [self validateTypeData];
-    if ([self is:UDMenuJAMP] && !typeData) return NO;
+    if ([self is:UDMenuJAMP] && !typeData) {
+        return NO;
+    }
     float f;
     if (![handle parseFloat:&f]) {
         return NO;
@@ -501,7 +407,9 @@ Item_UpdatePosition
 // uses textaligny for storage
 - (BOOL)ItemParse_elementheight:(UDMenuSource *)handle {
     [self validateTypeData];
-    if ([self is:UDMenuJAMP] && !typeData) return NO;
+    if ([self is:UDMenuJAMP] && !typeData) {
+        return NO;
+    }
     float f;
     if (![handle parseFloat:&f]) {
         return NO;
@@ -593,12 +501,15 @@ Item_UpdatePosition
     return [handle parseInt:&alignment];
 }
 
+// textalign <integer>; Jedi Academy single player's a name
 - (BOOL)ItemParse_textalign:(UDMenuSource *)handle {
-    if ([self is:UDMenuJASP]) {
-        return [self parseName:handle into:&textalignment lookUp:@selector(alignmentNamed:) warning:@"Unknown text alignment value '%@'"];
+    if ([handle.dialect readsValueByNameOfKeyword:@"textalign"]) {
+        return [self parseName:handle into:&textalignment lookUp:@selector(alignmentNamed:) warning:@"%@: no such alignment"];
     }
     if (![handle parseInt:&textalignment]) {
-        if ([self is:UDMenuJAMP]) [handle warning:@"Unknown text alignment value"];
+        if ([self is:UDMenuJAMP]) {
+            [handle warning:@"textalign needs a number"];
+        }
         return NO;
     }
     return YES;
@@ -641,8 +552,9 @@ Item_UpdatePosition
         if (![handle parseFloat:&f]) {
             return NO;
         }
-        if ([self is:UDMenuJA] && f < 0) {
-            // the player's color
+        // Jedi Academy's: a negative number is the player's colour, the
+        // numbers before it kept
+        if (f < 0 && [self is:UDMenuJA]) {
             flags |= WINDOW_PLAYERCOLOR;
             return YES;
         }
@@ -795,20 +707,12 @@ Item_UpdatePosition
     return NO;
 }
 
-/// Jedi Academy's lists the game fills (cvarStrList feeder): its species'
-/// or its languages', where the item's feeder is theirs (each side's
-/// menudef.h's FEEDER_PLAYER_SPECIES, FEEDER_LANGUAGES).
-- (BOOL)isGameFilledFeeder {
-    BOOL sp = [self is:UDMenuJASP];
-    return special == (sp ? 0x10 : 0x13) || special == (sp ? 0x17 : 0x28);
-}
-
 // cvarStrList { <text> <value> … } (the dialect's MAX_MULTI_CVARS of them);
 // Jedi Academy's "feeder" the game's species or languages
 - (BOOL)ItemParse_cvarStrList:(UDMenuSource *)handle {
     NSString *token;
     int pass;
-    BOOL warns = !handle.dialect.readsWithPrecompiler;
+    BOOL warns = handle.dialect.warnsInsteadOfErrors;
 
     [self validateTypeData];
     if (!typeData)
@@ -821,8 +725,8 @@ Item_UpdatePosition
 
     if (![handle parseString:&token])
         return NO;
-    if ([self is:UDMenuJA] && [token caseInsensitiveCompare:@"feeder"] == NSOrderedSame && [self isGameFilledFeeder]) {
-        // uiInfo.playerSpecies, the languages: the game's
+    // Jedi Academy's: the game fills the list of some feeders
+    if ([token caseInsensitiveCompare:@"feeder"] == NSOrderedSame && [self.dialect gameFillsFeeder:(int)special]) {
         return YES;
     }
     if (![token hasPrefix:@"{"]) {
@@ -832,7 +736,8 @@ Item_UpdatePosition
     pass = 0;
     while ( 1 ) {
         if (![handle parseString:&token]) {
-            if (warns) [handle warning:@"end of file inside menu item"]; else [handle error:@"end of file inside menu item"];
+            if (warns) [handle warning:@"the file ends inside an item"];
+            else [handle error:@"end of file inside menu item"];
             return NO;
         }
 
@@ -881,7 +786,8 @@ Item_UpdatePosition
 
     while ( 1 ) {
         if (![handle parseString:&token]) {
-            if (warns) [handle warning:@"end of file inside menu item"]; else [handle error:@"end of file inside menu item"];
+            if (warns) [handle warning:@"the file ends inside an item"];
+            else [handle error:@"end of file inside menu item"];
             return NO;
         }
 
@@ -1043,38 +949,144 @@ Item_UpdatePosition
 #pragma mark - Jedi Academy's keywords
 
 // appearance_slot <integer>
-- (BOOL)ItemParse_Appearance_slot:(UDMenuSource *)handle {
+- (BOOL)ItemParse_appearance_slot:(UDMenuSource *)handle {
     return [handle parseInt:&appearanceSlot];
 }
 
-// flag <name>: itemFlags[]'s (WINDOW_INACTIVE)
+// desctext <string>: kept as written, an @ reference resolved where painted
+- (BOOL)ItemParse_desctext:(UDMenuSource *)handle {
+    return [handle parseString:&descText];
+}
+
+// flag <name>: an item flag's bit added
 - (BOOL)ItemParse_flag:(UDMenuSource *)handle {
-    NSString *tempStr;
-    if (![handle parseString:&tempStr]) {
+    int bit = -1;
+    if (![self parseName:handle into:&bit lookUp:@selector(itemFlagNamed:) warning:@"%@: no such item flag"]) {
         return NO;
     }
-    int value = [self.dialect itemFlagNamed:tempStr.UTF8String];
-    if (value < 0) {
-        [handle warning:[self is:UDMenuJASP] ? @"Unknown item flag value '%@'" : @"Unknown item style value '%@'", tempStr];
-        return YES;
+    if (bit >= 0) {
+        flags |= bit;
     }
-    flags |= value;
     return YES;
 }
 
-// font <integer>: FONT_SMALL, FONT_MEDIUM, FONT_LARGE, FONT_SMALL2 (single
-// player's UI_MenuFontToReal makes it a font's handle where drawn)
+// font <integer>
 - (BOOL)ItemParse_font:(UDMenuSource *)handle {
     [self validateTypeData];
     return [handle parseInt:&font];
 }
 
-// desctext <string>
-- (BOOL)ItemParse_descText:(UDMenuSource *)handle {
-    return [handle parseString:&descText];
+/// A model item flag set (not 0) or cleared (0) by the number read.
+- (BOOL)parseItemFlag:(int)bit from:(UDMenuSource *)handle {
+    int i;
+    if (![handle parseInt:&i]) {
+        return NO;
+    }
+    if (i) {
+        itemFlags |= bit;
+    } else {
+        itemFlags &= ~bit;
+    }
+    return YES;
 }
 
-// text2 <string>
+- (BOOL)ItemParse_isCharacter:(UDMenuSource *)handle {
+    return [self parseItemFlag:ITF_ISCHARACTER from:handle];
+}
+
+// multiplayer's cgame does not know the sabers
+- (BOOL)ItemParse_isSaber:(UDMenuSource *)handle {
+    if ([self is:UDMenuJAMP] && handle.module == UDMenuModuleCGame) {
+        return NO;
+    }
+    return [self parseItemFlag:ITF_ISSABER from:handle];
+}
+
+- (BOOL)ItemParse_isSaber2:(UDMenuSource *)handle {
+    if ([self is:UDMenuJAMP] && handle.module == UDMenuModuleCGame) {
+        return NO;
+    }
+    return [self parseItemFlag:ITF_ISSABER2 from:handle];
+}
+
+/// Three numbers into @a out, where it is not NULL.
+static BOOL UDParseVector(UDMenuSource *handle, float *out) {
+    float v[3];
+    if (![handle parseFloat:&v[0]] || ![handle parseFloat:&v[1]] || ![handle parseFloat:&v[2]]) {
+        return NO;
+    }
+    if (out) {
+        memcpy(out, v, sizeof(v));
+    }
+    return YES;
+}
+
+- (BOOL)ItemParse_model_g2mins:(UDMenuSource *)handle {
+    [self validateTypeData];
+    UDMenuModel *modelPtr = self.model;
+    return UDParseVector(handle, modelPtr ? modelPtr->g2mins : NULL);
+}
+
+- (BOOL)ItemParse_model_g2maxs:(UDMenuSource *)handle {
+    [self validateTypeData];
+    UDMenuModel *modelPtr = self.model;
+    return UDParseVector(handle, modelPtr ? modelPtr->g2maxs : NULL);
+}
+
+- (BOOL)ItemParse_model_g2scale:(UDMenuSource *)handle {
+    [self validateTypeData];
+    UDMenuModel *modelPtr = self.model;
+    return UDParseVector(handle, modelPtr ? modelPtr->g2scale : NULL);
+}
+
+// model_g2skin <string>: empty, none (single player's clears it)
+- (BOOL)ItemParse_model_g2skin:(UDMenuSource *)handle {
+    NSString *skin;
+    [self validateTypeData];
+    UDMenuModel *modelPtr = self.model;
+    if (![handle parseString:&skin]) {
+        return NO;
+    }
+    if (skin.length == 0) {
+        if (modelPtr && [self is:UDMenuJASP]) {
+            modelPtr->g2skin = nil;
+        }
+        return YES;
+    }
+    if (modelPtr) {
+        modelPtr->g2skin = skin;    // the skin registered where drawn
+    }
+    return YES;
+}
+
+// model_g2anim <animation>: its place in the game's list
+- (BOOL)ItemParse_model_g2anim:(UDMenuSource *)handle {
+    NSString *animName;
+    [self validateTypeData];
+    UDMenuModel *modelPtr = self.model;
+    if (![handle parseString:&animName]) {
+        return NO;
+    }
+    if (animName.length == 0) {
+        return YES;
+    }
+    int anim = [self.dialect animationNamed:animName.UTF8String];
+    if (anim < 0) {
+        [handle warning:@"%@: no such animation", animName];
+        return YES;
+    }
+    if (modelPtr) {
+        modelPtr->g2anim = anim;
+    }
+    return YES;
+}
+
+// rectcvar <cvar>: the rect is the cvar's while the game runs
+- (BOOL)ItemParse_rectcvar:(UDMenuSource *)handle {
+    idToken token;
+    return [handle readToken:&token];
+}
+
 - (BOOL)ItemParse_text2:(UDMenuSource *)handle {
     return [handle parseString:&text2];
 }
@@ -1087,71 +1099,45 @@ Item_UpdatePosition
     return [handle parseFloat:&text2aligny];
 }
 
-/// isCharacter, isSaber, isSaber2 <integer>: @a flag set or cleared. (The
-/// multiplayer cgame reads no saber: it fails there.)
-- (BOOL)parseItemFlag:(int)flag from:(UDMenuSource *)handle {
+/// A text scroll's number: the type data made first; NO without any.
+- (BOOL)parseTextScrollValue:(int *)value from:(UDMenuSource *)handle {
     int i;
-    if (![handle parseInt:&i]) {
-        return NO;
-    }
-    if (i) {
-        itemFlags |= flag;
-    } else {
-        itemFlags &= ~flag;
-    }
-    return YES;
-}
-
-- (BOOL)ItemParse_isCharacter:(UDMenuSource *)handle {
-    return [self parseItemFlag:ITF_ISCHARACTER from:handle];
-}
-
-- (BOOL)ItemParse_isSaber:(UDMenuSource *)handle {
-    if ([self is:UDMenuJAMP] && handle.module == UDMenuModuleCGame) return NO;
-    return [self parseItemFlag:ITF_ISSABER from:handle];        // UI_CacheSaberGlowGraphics, UI_SaberLoadParms
-}
-
-- (BOOL)ItemParse_isSaber2:(UDMenuSource *)handle {
-    if ([self is:UDMenuJAMP] && handle.module == UDMenuModuleCGame) return NO;
-    return [self parseItemFlag:ITF_ISSABER2 from:handle];
-}
-
-// xoffset <integer>: multiplayer's fails where it reads one (but no file
-// says it: its table's "xoffset\t\t" matches none)
-- (BOOL)ItemParse_xoffset:(UDMenuSource *)handle {
-    if ([handle parseInt:&xoffset]) {
-        return ![self is:UDMenuJAMP];
-    }
-    return [self is:UDMenuJAMP];
-}
-
-// lineHeight <integer>: a text scroll's (multiplayer's typeData a union:
-// any type's data passes)
-- (BOOL)ItemParse_lineHeight:(UDMenuSource *)handle {
-    int height;
     [self validateTypeData];
     if (!typeData) {
         return NO;
     }
-    if (![handle parseInt:&height]) {
+    if (![handle parseInt:&i]) {
         return NO;
     }
-    if (self.textScroll) self.textScroll->lineHeight = height;
+    if (self.textScroll) {
+        *value = i;
+    }
     return YES;
 }
 
-// maxLineChars <integer>: a text scroll's (multiplayer's)
 - (BOOL)ItemParse_maxLineChars:(UDMenuSource *)handle {
-    int chars;
-    [self validateTypeData];
-    if (!typeData || ![handle parseInt:&chars]) {
+    int i = 0;
+    if (![self parseTextScrollValue:&i from:handle]) {
         return NO;
     }
-    if (self.textScroll) self.textScroll->maxLineChars = chars;
+    if (self.textScroll) self.textScroll->maxLineChars = i;
     return YES;
 }
 
-// scrollhidden: a list box's scroll bar hidden
+- (BOOL)ItemParse_lineHeight:(UDMenuSource *)handle {
+    int i = 0;
+    if (![self parseTextScrollValue:&i from:handle]) {
+        return NO;
+    }
+    if (self.textScroll) self.textScroll->lineHeight = i;
+    return YES;
+}
+
+- (BOOL)ItemParse_invertyesno:(UDMenuSource *)handle {
+    return [handle parseInt:&invertYesNo];
+}
+
+// scrollhidden: a list box without its scroll bar
 - (BOOL)ItemParse_scrollhidden:(UDMenuSource *)handle {
     [self validateTypeData];
     UDMenuListBox *listPtr = self.listBox;
@@ -1161,35 +1147,22 @@ Item_UpdatePosition
     return YES;
 }
 
-// invertyesno <integer>
-- (BOOL)ItemParse_invertyesno:(UDMenuSource *)handle {
-    return [handle parseInt:&invertYesNo];
-}
-
-// rectcvar <cvar> (multiplayer's): the rect the cvar's four numbers, where
-// it has them (the game's cvars: none here)
-- (BOOL)ItemParse_rectcvar:(UDMenuSource *)handle {
-    idToken token;
-    if (![handle readToken:&token]) {
-        return NO;
-    }
-    // There may be no cvar built for this, and that's okay. . . I guess.
-    return YES;
-}
-
-// selectNext, selectPrev <script> (single player's)
-- (BOOL)ItemParse_selectionNext:(UDMenuSource *)handle {
+- (BOOL)ItemParse_selectNext:(UDMenuSource *)handle {
     return [handle parseScript:&selectionNext];
 }
 
-- (BOOL)ItemParse_selectionPrev:(UDMenuSource *)handle {
+- (BOOL)ItemParse_selectPrev:(UDMenuSource *)handle {
     return [handle parseScript:&selectionPrev];
 }
 
-// cvarSubString (single player's): the enable cvar's value a part of the cvar's
-- (BOOL)ItemParse_cvarsubstring:(UDMenuSource *)handle {
+// cvarSubString: the cvar test looks among the cvar's words
+- (BOOL)ItemParse_cvarSubString:(UDMenuSource *)handle {
     cvarFlags |= CVAR_SUBSTRING;
     return YES;
+}
+
+- (BOOL)ItemParse_xoffset:(UDMenuSource *)handle {
+    return [handle parseInt:&xoffset];
 }
 
 /*
@@ -1199,17 +1172,17 @@ Item_Parse
 */
 - (BOOL)parse:(UDMenuSource *)handle {
     idToken token;
-    BOOL sp = !handle.dialect.readsWithPrecompiler;     // Jedi Academy single player's
+    BOOL warns = handle.dialect.warnsInsteadOfErrors;
 
-    self.dialect = handle.dialect;
-    if (![handle readWord:&token])
+    if (![handle readToken:&token])
         return NO;
     if (*token.text != '{') {
         return NO;
     }
     while ( 1 ) {
-        if (![handle readWord:&token]) {
-            if (sp) [handle warning:@"End of file inside menu item"]; else [handle error:@"end of file inside menu item"];
+        if (![handle readToken:&token]) {
+            if (warns) [handle warning:@"the file ends inside an item"];
+            else [handle error:@"end of file inside menu item"];
             return NO;
         }
 
@@ -1217,9 +1190,13 @@ Item_Parse
             return YES;
         }
 
-        if (![self parseKeyword:token.text start:handle.tokenStart line:handle.line from:handle
-                  unknownFormat:sp ? @"Unknown item keyword '%s'" : @"unknown menu item keyword %s"
-                   failedFormat:sp ? @"Couldn't parse item keyword '%s'" : @"couldn't parse menu item keyword %s"]) {
+        if (warns) {
+            if (![self parseKeyword:token.text start:handle.tokenStart line:handle.line from:handle
+                      unknownFormat:@"%s: no such item keyword" failedFormat:@"%s: its value cannot be read"]) {
+                return NO;
+            }
+        } else if (![self parseKeyword:token.text start:handle.tokenStart line:handle.line from:handle
+                         unknownFormat:@"unknown menu item keyword %s" failedFormat:@"couldn't parse menu item keyword %s"]) {
             return NO;
         }
     }

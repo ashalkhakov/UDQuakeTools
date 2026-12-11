@@ -26,9 +26,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (nullable UDMenuFontInfo *)registerFont:(NSString *)fontName pointSize:(int)pointSize;
 
 @optional
-/// Jedi Academy's RE_RegisterFont( name ): the font of fonts/<name>.fontdat
-/// (CFontInfo), its shader fonts/<name> registered; the same one for the
-/// same name. A font of no height where the file is not there.
+/// A Jedi Academy font: the one of fonts/<name's last component>.fontdat,
+/// its shader fonts/<that name> registered; the same one for the same name.
+/// A font whose every number is 0 where the file is not there.
 - (UDMenuJAFont *)registerJAFont:(NSString *)fontName;
 
 @required

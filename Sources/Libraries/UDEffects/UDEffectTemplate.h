@@ -1,10 +1,10 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * UDEffectTemplate.h — an effect file as one of Jedi Academy's effects
- * systems reads it (CFxScheduler::RegisterEffect and ParseEffect,
- * CPrimitiveTemplate::ParsePrimitive): its primitives' templates, each
- * with the values the game takes from it (CFxRange, the flags, the media's
- * names), and what the game prints reading it, where it is in the text.
+ * UDEffectTemplate.h — an effect file as one of Jedi Academy's two games
+ * reads it (docs/specs/jka/effects.md, section d): its primitives'
+ * templates, each with the values the game takes from it (ranges, flags,
+ * the media's names), and the problems of the reading, where they are in
+ * the text.
  *
  * UDEffectFile reads a file as both games read it.
  */
@@ -15,7 +15,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// CFxRange: a value picked between min and max.
+/// A value picked between min and max as an effect plays.
 typedef struct {
     float min, max;
 } UDFxRange;
@@ -23,17 +23,17 @@ typedef struct {
 /// The effects a template's effect names: whether the game finds them.
 @protocol UDEffectFiles <NSObject>
 /// The length of the file at @a path ("effects/env/fire.efx"), or -1 when
-/// there is none: theFxHelper.OpenFile.
+/// there is none.
 - (long)lengthOfEffectFileAtPath:(NSString *)path;
 @end
 
-/// CPrimitiveTemplate: one primitive of an effect, as the game holds it.
+/// One primitive of an effect, as the game holds it.
 @interface UDPrimitiveTemplate : NSObject
 
 @property (nonatomic, readonly) UDEffectPrimitiveType type;
 /// Its group in the text.
 @property (nonatomic, readonly) UDGPGroup *group;
-/// mName ("name"), or empty.
+/// Its name key's value, or empty.
 @property (nonatomic, readonly, copy) NSString *name;
 
 @property (nonatomic, readonly) UDFxRange spawnDelay, spawnCount, life;
@@ -56,7 +56,7 @@ typedef struct {
 
 /// The media's names, as the text has them (the game registers each).
 @property (nonatomic, readonly) NSArray<NSString *> *shaders, *models, *sounds;
-/// mMediaHandles: all of them, in the order read (a primitive draws, or
+/// All of them, in the order read (a primitive draws, or
 /// plays, one picked from these).
 @property (nonatomic, readonly) NSArray<NSString *> *media;
 /// The effects' names (impactfx, deathfx, emitfx, playfx) the game found.
@@ -64,7 +64,7 @@ typedef struct {
 
 @end
 
-/// SEffectTemplate: a file as one game reads it.
+/// A file as one game reads it.
 @interface UDEffectTemplate : NSObject
 
 /// @a top read as @a dialect reads it; @a files says which effects it names
@@ -73,12 +73,11 @@ typedef struct {
                              files:(nullable id<UDEffectFiles>)files;
 
 @property (nonatomic, readonly) UDEffectDialect *dialect;
-/// mRepeatDelay: the first pair's, if it is repeatDelay; 0 otherwise.
+/// The first pair's, if it is repeatDelay; 0 otherwise.
 @property (nonatomic, readonly) int repeatDelay;
-/// The primitives the game makes, at most FX_MAX_EFFECT_COMPONENTS (24).
+/// The primitives the game makes, at most 24.
 @property (nonatomic, readonly) NSArray<UDPrimitiveTemplate *> *primitives;
-/// What the game prints (warnings), and what it reads differently from
-/// what is written (a value it ignores: warnings too), in the text's order.
+/// What the reading found wrong (warnings, section g's), in the text's order.
 @property (nonatomic, readonly) NSArray<UDConfigProblem *> *problems;
 
 /// The primitive of @a group, or nil (not one the game makes).

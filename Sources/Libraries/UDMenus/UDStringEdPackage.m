@@ -1,400 +1,236 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * UDStringEdPackage.m — CStringEdPackage's parse (OpenJK's
- * qcommon/stringed_ingame.cpp): ReadLine, REMKill, InsideQuotes,
- * ConvertCRLiterals_Read, CopeWithDumbStringData, ParseLine, AddEntry,
- * SetString; SE_Load and SE_LoadLanguage. The flags are read past (no menu
- * asks for them); sp_leet's leetifying and the debug strings are left out.
+ * UDStringEdPackage.m — StringEd's .str files read line by line.
  */
 
 #import "UDStringEdPackage.h"
 #import "idFileSystem.h"
 
-#define iSE_VERSION                 1
-#define sSE_KEYWORD_VERSION         "VERSION"
-#define sSE_KEYWORD_CONFIG          "CONFIG"
-#define sSE_KEYWORD_FILENOTES       "FILENOTES"
-#define sSE_KEYWORD_REFERENCE       "REFERENCE"
-#define sSE_KEYWORD_FLAGS           "FLAGS"
-#define sSE_KEYWORD_NOTES           "NOTES"
-#define sSE_KEYWORD_LANG            "LANG_"
-#define sSE_KEYWORD_ENDMARKER       "ENDMARKER"
-#define sSE_EXPORT_FILE_EXTENSION   ".ste"
-#define sSE_INGAME_FILE_EXTENSION   ".str"
-#define sSE_EXPORT_SAME             "#same"
-#define sSE_STRINGS_DIR             "strings"
+/// The languages whose texts get plain punctuation.
+static NSArray<NSString *> *UDPlainPunctuationLanguages(void) {
+    return @[@"english", @"french", @"german", @"italian", @"spanish", @"polish", @"russian"];
+}
+
+static BOOL UDIsBlank(unsigned char c) {
+    return c == ' ' || c == '\t' || c == '\r';
+}
+
+/// @a line less its blanks at both ends.
+static NSData *UDTrimmed(const unsigned char *start, const unsigned char *end) {
+    while (start < end && UDIsBlank(*start)) start++;
+    while (end > start && UDIsBlank(end[-1])) end--;
+    return [NSData dataWithBytes:start length:(NSUInteger)(end - start)];
+}
+
+/// @a value less its blanks and one quote at each end.
+static NSData *UDUnquoted(NSData *value) {
+    const unsigned char *start = value.bytes, *end = start + value.length;
+    while (start < end && UDIsBlank(*start)) start++;
+    while (end > start && UDIsBlank(end[-1])) end--;
+    if (start < end && *start == '"') start++;
+    if (end > start && end[-1] == '"') end--;
+    return [NSData dataWithBytes:start length:(NSUInteger)(end - start)];
+}
+
+static NSString *UDStringOfBytes(NSData *bytes) {
+    return [[NSString alloc] initWithData:bytes encoding:NSISOLatin1StringEncoding] ?: @"";
+}
+
+/// A text's \n made line feeds and, where @a plain, its typographic
+/// punctuation made plain.
+static NSString *UDTextOf(NSData *raw, BOOL plain) {
+    NSMutableData *text = [NSMutableData dataWithCapacity:raw.length];
+    const unsigned char *s = raw.bytes, *end = s + raw.length;
+    while (s < end) {
+        unsigned char c = *s;
+        if (c == '\\' && s + 1 < end && s[1] == 'n') {
+            [text appendBytes:"\n" length:1];
+            s += 2;
+            continue;
+        }
+        if (plain) {
+            const char *replacement = NULL;
+            switch (c) {
+                case 0x91: case 0x92: replacement = "'"; break;
+                case 0x93: case 0x94: replacement = "\""; break;
+                case 0x0B: replacement = "."; break;
+                case 0x85: replacement = "..."; break;
+                case 0x96: case 0x97: replacement = "-"; break;
+                case '\t': replacement = " "; break;
+                case '?':
+                    if (s + 1 < end && s[1] == '.') {
+                        [text appendBytes:"? " length:2];
+                        s += 2;
+                        continue;
+                    }
+                    break;
+                default: break;
+            }
+            if (replacement) {
+                [text appendBytes:replacement length:strlen(replacement)];
+                s++;
+                continue;
+            }
+        }
+        [text appendBytes:&c length:1];
+        s++;
+    }
+    return UDStringOfBytes(text);
+}
 
 @implementation UDStringEdPackage {
-    NSMutableDictionary<NSString *, NSString *> *_strings;     // by "FILE_REFERENCE", upper-cased
+    NSString *_language;
+    NSMutableDictionary<NSString *, NSString *> *_strings;   // by reference, upper-cased
     NSMutableArray<NSString *> *_problems;
-    // the parse's state
-    NSString *_currentFileRef;          // m_strCurrentFileRef_ParseOnly, eg "OBJECTIVES"
-    NSString *_loadingLanguage;         // m_strLoadingLanguage_ParseOnly
-    BOOL _loadingEnglish;               // m_bLoadingEnglish_ParseOnly
-    NSString *_currentEntryRef;         // m_strCurrentEntryRef_ParseOnly
-    NSString *_currentEntryEnglish;     // m_strCurrentEntryEnglish_ParseOnly
-    BOOL _endMarkerFound;               // m_bEndMarkerFound_ParseOnly
 }
 
 - (instancetype)initWithFileSystem:(id<idFileSystemReading>)fileSystem language:(NSString *)language {
     self = [super init];
     if (self) {
+        _language = [language copy];
         _strings = [NSMutableDictionary dictionary];
         _problems = [NSMutableArray array];
-        [self loadLanguage:language fileSystem:fileSystem];
+        for (NSString *path in [self filesOf:fileSystem]) {
+            [self loadFile:path fileSystem:fileSystem];
+        }
     }
     return self;
 }
 
-- (NSArray<NSString *> *)problems {
-    return [_problems copy];
+/// The language's .str files, sorted.
+- (NSArray<NSString *> *)filesOf:(id<idFileSystemReading>)fileSystem {
+    if (![(NSObject *)fileSystem isKindOfClass:[idFileSystem class]]) return @[];
+    idFileList *list = [(idFileSystem *)fileSystem listFilesTree:@"strings" extension:@".str" sorted:YES inGameDir:nil error:NULL];
+    NSMutableArray<NSString *> *files = [NSMutableArray array];
+    for (NSString *path in list.list) {
+        NSString *folder = path.stringByDeletingLastPathComponent.lastPathComponent;
+        if ([folder caseInsensitiveCompare:_language] == NSOrderedSame) {
+            [files addObject:path];
+        }
+    }
+    return files;
+}
+
+/// The bytes of @a path, nil where it cannot be read.
+static NSData *UDBytesOfFile(id<idFileSystemReading> fileSystem, NSString *path) {
+    void *buffer = NULL;
+    int len = [fileSystem readFile:path buffer:&buffer timestamp:NULL error:NULL];
+    if (len < 0 || buffer == NULL) return nil;
+    NSData *bytes = [NSData dataWithBytes:buffer length:(NSUInteger)len];
+    [fileSystem freeFile:buffer error:NULL];
+    return bytes;
+}
+
+/// @a path read, then its .ste where there is one.
+- (void)loadFile:(NSString *)path fileSystem:(id<idFileSystemReading>)fileSystem {
+    NSData *text = UDBytesOfFile(fileSystem, path);
+    if (text == nil) {
+        [_problems addObject:[NSString stringWithFormat:@"%@: cannot be read", path]];
+        return;
+    }
+    if ([self loadText:text fileName:path] != nil) return;
+    NSData *companion = UDBytesOfFile(fileSystem, [path.stringByDeletingPathExtension stringByAppendingPathExtension:@"ste"]);
+    if (companion) {
+        [self loadText:companion fileName:path];
+    }
+}
+
+- (NSString *)loadText:(NSData *)text fileName:(NSString *)fileName {
+    NSString *message = [self readText:text fileName:fileName];
+    if (message) [_problems addObject:message];
+    return message;
+}
+
+/// The file's lines read into its entries: the first error's message, nil
+/// for none.
+- (NSString *)readText:(NSData *)text fileName:(NSString *)fileName {
+    NSString *prefix = [fileName.lastPathComponent.stringByDeletingPathExtension.uppercaseString stringByAppendingString:@"_"];
+    BOOL english = [_language caseInsensitiveCompare:@"english"] == NSOrderedSame;
+    NSString *reference = nil;
+    NSString *englishText = nil;
+    const unsigned char *s = text.bytes, *end = s + text.length;
+
+    while (s < end) {
+        const unsigned char *lineEnd = memchr(s, '\n', (size_t)(end - s));
+        if (lineEnd == NULL) lineEnd = end;
+        const unsigned char *next = lineEnd < end ? lineEnd + 1 : end;
+
+        // a // outside quotes ends the line
+        BOOL quoted = NO;
+        for (const unsigned char *p = s; p < lineEnd; p++) {
+            if (*p == '"') {
+                quoted = !quoted;
+            } else if (!quoted && *p == '/' && p + 1 < lineEnd && p[1] == '/') {
+                lineEnd = p;
+                break;
+            }
+        }
+        NSData *line = UDTrimmed(s, lineEnd);
+        s = next;
+        if (line.length == 0) continue;
+
+        // its first word, and the rest
+        const unsigned char *l = line.bytes, *lend = l + line.length, *w = l;
+        while (w < lend && !UDIsBlank(*w)) w++;
+        NSString *word = UDStringOfBytes([NSData dataWithBytes:l length:(NSUInteger)(w - l)]);
+        NSData *rest = [NSData dataWithBytes:w length:(NSUInteger)(lend - w)];
+
+        if ([word caseInsensitiveCompare:@"VERSION"] == NSOrderedSame) {
+            int version = atoi(UDStringOfBytes(UDUnquoted(rest)).UTF8String);
+            if (version != 1) {
+                return [NSString stringWithFormat:@"%@: version %d, not 1", fileName, version];
+            }
+        } else if ([word caseInsensitiveCompare:@"CONFIG"] == NSOrderedSame
+                   || [word caseInsensitiveCompare:@"FILENOTES"] == NSOrderedSame
+                   || [word caseInsensitiveCompare:@"NOTES"] == NSOrderedSame) {
+            continue;
+        } else if ([word caseInsensitiveCompare:@"REFERENCE"] == NSOrderedSame) {
+            reference = [prefix stringByAppendingString:UDStringOfBytes(UDUnquoted(rest)).uppercaseString];
+            englishText = nil;
+            if (_strings[reference] == nil) _strings[reference] = @"";
+        } else if ([word caseInsensitiveCompare:@"FLAGS"] == NSOrderedSame) {
+            if (reference == nil) {
+                return [NSString stringWithFormat:@"%@: FLAGS before any REFERENCE", fileName];
+            }
+        } else if ([word caseInsensitiveCompare:@"ENDMARKER"] == NSOrderedSame) {
+            return nil;
+        } else if (word.length > 5 && [[word substringToIndex:5] caseInsensitiveCompare:@"LANG_"] == NSOrderedSame) {
+            if (reference == nil) {
+                return [NSString stringWithFormat:@"%@: a text before any REFERENCE", fileName];
+            }
+            NSString *language = [word substringFromIndex:5];
+            BOOL plain = NO;
+            for (NSString *each in UDPlainPunctuationLanguages()) {
+                if ([each caseInsensitiveCompare:language] == NSOrderedSame) plain = YES;
+            }
+            NSString *value = UDTextOf(UDUnquoted(rest), plain);
+            if (english) {
+                _strings[reference] = value;
+            } else if ([language caseInsensitiveCompare:@"english"] == NSOrderedSame) {
+                englishText = value;
+                _strings[reference] = value;
+            } else if ([language caseInsensitiveCompare:_language] == NSOrderedSame) {
+                _strings[reference] = [value caseInsensitiveCompare:@"#same"] == NSOrderedSame ? (englishText ?: @"") : value;
+            } else {
+                return [NSString stringWithFormat:@"%@: a text in %@ in a file of %@", fileName, language, _language];
+            }
+        } else {
+            return [NSString stringWithFormat:@"%@: %@: not a StringEd line", fileName, word];
+        }
+    }
+    return [NSString stringWithFormat:@"%@: no ENDMARKER (the file may be cut short)", fileName];
+}
+
+- (NSString *)stringOf:(NSString *)reference {
+    return _strings[reference.uppercaseString] ?: @"";
 }
 
 - (NSUInteger)count {
     return _strings.count;
 }
 
-#pragma mark - Loading
-
-/// Filename_WithoutPath( Filename_PathOnly( psFileName ) ): the folder a
-/// file is in ("english" of "strings/english/obj.str").
-static NSString *UDLanguageOfPath(NSString *path) {
-    return path.stringByDeletingLastPathComponent.lastPathComponent;
-}
-
-/*
-SE_LoadLanguage: SE_BuildFileList( "strings" ) (SE_R_ListFiles: every .str
-under it), each of the language's loaded (SE_Load)
-*/
-- (void)loadLanguage:(NSString *)language fileSystem:(id<idFileSystemReading>)fileSystem {
-    if (![(NSObject *)fileSystem isKindOfClass:[idFileSystem class]]) return;
-    idFileList *list = [(idFileSystem *)fileSystem listFilesTree:@sSE_STRINGS_DIR extension:@sSE_INGAME_FILE_EXTENSION
-                                                         sorted:YES inGameDir:nil error:NULL];
-    for (int i = 0; i < list.numFiles; i++) {
-        NSString *path = [list fileByIndex:i];
-        if ([language caseInsensitiveCompare:UDLanguageOfPath(path)] == NSOrderedSame) {
-            [self load:path fileSystem:fileSystem];
-        }
-    }
-}
-
-/*
-SE_Load: the file, then its .ste (speculatively)
-*/
-- (void)load:(NSString *)fileName fileSystem:(id<idFileSystemReading>)fileSystem {
-    NSString *message = [self loadActual:fileName fileSystem:fileSystem speculative:NO];
-    if (message == nil) {
-        NSString *ste = [fileName.stringByDeletingPathExtension stringByAppendingString:@sSE_EXPORT_FILE_EXTENSION];
-        message = [self loadActual:ste fileSystem:fileSystem speculative:YES];
-    }
-    if (message) {
-        // Com_Error( ERR_DROP, "SE_Load(): Couldn't load \"%s\"!\n\nError: \"%s\"\n", psFileName, psErrorMessage )
-        [_problems addObject:[NSString stringWithFormat:@"SE_Load(): Couldn't load \"%@\"! Error: \"%@\"", fileName, message]];
-    }
-}
-
-/*
-SE_Load_Actual
-*/
-- (nullable NSString *)loadActual:(NSString *)fileName fileSystem:(id<idFileSystemReading>)fileSystem speculative:(BOOL)speculative {
-    void *buffer = NULL;
-    int len = [fileSystem readFile:fileName buffer:&buffer timestamp:NULL error:NULL];
-    if (len < 0 || buffer == NULL) {
-        return speculative ? nil : [NSString stringWithFormat:@"Unable to load \"%@\"!", fileName];
-    }
-    NSData *data = [NSData dataWithBytes:buffer length:(NSUInteger)len];
-    [fileSystem freeFile:buffer error:NULL];
-    return [self loadText:data fileName:fileName];
-}
-
-- (NSString *)loadText:(NSData *)text fileName:(NSString *)fileName {
-    // SetupNewFileParse
-    _currentFileRef = fileName.lastPathComponent.stringByDeletingPathExtension.uppercaseString;
-    _loadingLanguage = UDLanguageOfPath(fileName);
-    _loadingEnglish = [_loadingLanguage caseInsensitiveCompare:@"english"] == NSOrderedSame;
-    _currentEntryRef = @"";
-    _endMarkerFound = NO;
-
-    NSMutableData *terminated = [text mutableCopy];
-    [terminated appendBytes:"" length:1];
-    const char *psParsePos = terminated.bytes;
-    NSString *psErrorMessage = nil;
-    NSMutableData *line = [NSMutableData dataWithLength:text.length + 1];
-    while (!psErrorMessage && [self readLine:&psParsePos into:line.mutableBytes]) {
-        if (strlen(line.bytes)) {
-            psErrorMessage = [self parseLine:line.bytes];
-        }
-    }
-    if (!psErrorMessage && !_endMarkerFound) {
-        psErrorMessage = @"Truncated file, failed to find \"" sSE_KEYWORD_ENDMARKER "\" at file end!";
-    }
-    return psErrorMessage;
-}
-
-#pragma mark - The parse
-
-/*
-REMKill: kill off any "//" onwards part in the line, but NOT if it's inside a quoted string...
-*/
-static void REMKill(char *psBuffer) {
-    char *psScanPos = psBuffer;
-    char *p;
-    int iDoubleQuotesSoFar = 0;
-
-    // scan forwards in case there are more than one (and the first is inside quotes)...
-    while ((p = strstr(psScanPos, "//")) != NULL) {
-        // count the number of double quotes before this point, if odd number, then we're inside quotes...
-        int iDoubleQuoteCount = iDoubleQuotesSoFar;
-
-        for (int i = 0; i < p - psScanPos; i++) {
-            if (psScanPos[i] == '"') {
-                iDoubleQuoteCount++;
-            }
-        }
-        if (!(iDoubleQuoteCount & 1)) {
-            // not inside quotes, so kill line here...
-            *p = '\0';
-            // and remove any trailing whitespace...
-            if (psScanPos[0]) {
-                int iWhiteSpaceScanPos = (int)strlen(psScanPos) - 1;
-                while (iWhiteSpaceScanPos >= 0 && isspace((unsigned char)psScanPos[iWhiteSpaceScanPos])) {
-                    psScanPos[iWhiteSpaceScanPos--] = '\0';
-                }
-            }
-            return;
-        } else {
-            // inside quotes (blast), oh well, skip past and keep scanning...
-            psScanPos = p + 1;
-            iDoubleQuotesSoFar = iDoubleQuoteCount;
-        }
-    }
-}
-
-/*
-ReadLine: returns YES while new lines available to be read...
-*/
-- (BOOL)readLine:(const char **)psParsePos into:(char *)psDest {
-    if ((*psParsePos)[0]) {
-        const char *psLineEnd = strchr(*psParsePos, '\n');
-        if (psLineEnd) {
-            size_t iCharsToCopy = (size_t)(psLineEnd - *psParsePos);
-            strncpy(psDest, *psParsePos, iCharsToCopy);
-            psDest[iCharsToCopy] = '\0';
-            *psParsePos += iCharsToCopy;
-            while (**psParsePos && strchr("\r\n", **psParsePos)) {
-                (*psParsePos)++;     // skip over CR or CR/LF pairs
-            }
-        } else {
-            // last line...
-            strcpy(psDest, *psParsePos);
-            *psParsePos += strlen(*psParsePos);
-        }
-
-        // clean up the line...
-        if (psDest[0]) {
-            int iWhiteSpaceScanPos = (int)strlen(psDest) - 1;
-            while (iWhiteSpaceScanPos >= 0 && isspace((unsigned char)psDest[iWhiteSpaceScanPos])) {
-                psDest[iWhiteSpaceScanPos--] = '\0';
-            }
-            REMKill(psDest);
-        }
-        return YES;
-    }
-    return NO;
-}
-
-/*
-CheckLineForKeyword: YES if the keyword starts the line (case ignored), the
-line then past it and the whitespace after it
-*/
-static BOOL CheckLineForKeyword(const char *psKeyword, const char **psLine) {
-    if (!strncasecmp(psKeyword, *psLine, strlen(psKeyword))) {
-        *psLine += strlen(psKeyword);
-        // skip whitespace to arrive at next item...
-        while (**psLine == '\t' || **psLine == ' ') {
-            (*psLine)++;
-        }
-        return YES;
-    }
-    return NO;
-}
-
-/*
-InsideQuotes: the line without its outside quotes, or any leading or trailing whitespace
-*/
-static NSMutableData *InsideQuotes(const char *psLine) {
-    // skip any leading whitespace...
-    while (*psLine == ' ' || *psLine == '\t') {
-        psLine++;
-    }
-    // skip any leading quote...
-    if (*psLine == '"') {
-        psLine++;
-    }
-    NSMutableData *str = [NSMutableData dataWithBytes:psLine length:strlen(psLine)];
-    if (psLine[0]) {
-        char *s = str.mutableBytes;
-        NSUInteger n = str.length;
-        // lose any trailing whitespace...
-        while (n > 0 && (s[n - 1] == ' ' || s[n - 1] == '\t')) n--;
-        // lose any trailing quote...
-        if (n > 0 && s[n - 1] == '"') n--;
-        str.length = n;
-    }
-    [str appendBytes:"" length:1];
-    return str;
-}
-
-/*
-ConvertCRLiterals_Read: "\n" (the two characters) made a newline
-*/
-static void ConvertCRLiterals_Read(NSMutableData *str) {
-    char *s = str.mutableBytes;
-    char *p;
-    while ((p = strstr(s, "\\n")) != NULL) {
-        p[0] = '\n';
-        memmove(p + 1, p + 2, strlen(p + 2) + 1);
-    }
-    str.length = strlen(s) + 1;
-}
-
-/*
-CopeWithDumbStringData: the Western languages' "smart" punctuation made plain
-*/
-static NSMutableData *CopeWithDumbStringData(const char *psSentence, const char *psThisLanguage) {
-    size_t iBufferSize = strlen(psSentence) * 3 + 1;
-    NSMutableData *buffer = [NSMutableData dataWithLength:iBufferSize];
-    char *psNewString = buffer.mutableBytes;
-    strcpy(psNewString, psSentence);
-
-    if (!strcasecmp(psThisLanguage, "ENGLISH") || !strcasecmp(psThisLanguage, "FRENCH") || !strcasecmp(psThisLanguage, "GERMAN")
-        || !strcasecmp(psThisLanguage, "ITALIAN") || !strcasecmp(psThisLanguage, "SPANISH") || !strcasecmp(psThisLanguage, "POLISH")
-        || !strcasecmp(psThisLanguage, "RUSSIAN")) {
-        char *p;
-        while ((p = strchr(psNewString, (char)0x92)) != NULL) *p = 0x27;   // "rich" (and illegal) apostrophe
-        while ((p = strchr(psNewString, (char)0x93)) != NULL) *p = '"';    // smart quotes -> '"'
-        while ((p = strchr(psNewString, (char)0x94)) != NULL) *p = '"';
-        while ((p = strchr(psNewString, (char)0x0B)) != NULL) *p = '.';    // full stop
-        while ((p = strchr(psNewString, (char)0x85)) != NULL) {            // "..."-char -> 3-char "..."
-            memmove(p + 2, p, strlen(p) + 1);
-            *p++ = '.';
-            *p++ = '.';
-            *p = '.';
-        }
-        while ((p = strchr(psNewString, (char)0x91)) != NULL) *p = 0x27;   // "'"
-        while ((p = strchr(psNewString, (char)0x96)) != NULL) *p = 0x2D;   // "-"
-        while ((p = strchr(psNewString, (char)0x97)) != NULL) *p = 0x2D;   // "-"
-        // bug fix for picky grammatical errors, replace "?." with "? "
-        while ((p = strstr(psNewString, "?.")) != NULL) p[1] = ' ';
-        // StripEd and our print code don't support tabs...
-        while ((p = strchr(psNewString, 0x09)) != NULL) *p = ' ';
-    }
-    return buffer;
-}
-
-static NSString *UDLatin1String(const char *s) {
-    return [[NSString alloc] initWithCString:s encoding:NSISOLatin1StringEncoding] ?: @"";
-}
-
-- (NSString *)keyOf:(NSString *)localReference {
-    return [NSString stringWithFormat:@"%@_%@", _currentFileRef, localReference].uppercaseString;
-}
-
-/*
-AddEntry
-*/
-- (void)addEntry:(NSString *)localReference {
-    NSString *key = [self keyOf:localReference];
-    if (_strings[key] == nil) _strings[key] = @"";
-    _currentEntryRef = localReference;
-}
-
-/*
-SetString
-*/
-- (void)setString:(NSString *)newString reference:(NSString *)localReference englishDebug:(BOOL)bEnglishDebug {
-    NSString *key = [self keyOf:localReference];
-    if (_strings[key] == nil) return;   // should never happen
-    if (bEnglishDebug || _loadingEnglish) {
-        // the leading english text of a foreign sentence pair, or the only text when it's english being loaded...
-        _strings[key] = newString;
-        _currentEntryEnglish = newString;   // for possible "#same" resolving in foreign later
-    } else if ([newString caseInsensitiveCompare:@sSE_EXPORT_SAME] == NSOrderedSame) {
-        _strings[key] = _currentEntryEnglish ?: @"";    // foreign "#same" is now english
-    } else {
-        _strings[key] = newString;      // foreign is just foreign
-    }
-}
-
-/*
-ParseLine: nil for good, else the error
-*/
-- (nullable NSString *)parseLine:(const char *)psLine {
-    if (CheckLineForKeyword(sSE_KEYWORD_VERSION, &psLine)) {
-        // VERSION "1"
-        int iVersionNumber = atoi(InsideQuotes(psLine).bytes);
-        if (iVersionNumber != iSE_VERSION) {
-            return [NSString stringWithFormat:@"Unexpected version number %d, expecting %d!", iVersionNumber, iSE_VERSION];
-        }
-    } else if (CheckLineForKeyword(sSE_KEYWORD_CONFIG, &psLine) || CheckLineForKeyword(sSE_KEYWORD_FILENOTES, &psLine)
-               || CheckLineForKeyword(sSE_KEYWORD_NOTES, &psLine)) {
-        // not used ingame, but need to absorb the token
-    } else if (CheckLineForKeyword(sSE_KEYWORD_REFERENCE, &psLine)) {
-        // REFERENCE GUARD_GOOD_TO_SEE_YOU
-        [self addEntry:UDLatin1String(InsideQuotes(psLine).bytes)];
-    } else if (CheckLineForKeyword(sSE_KEYWORD_FLAGS, &psLine)) {
-        // FLAGS FLAG_CAPTION FLAG_TYPEMATIC: not asked for here
-        if (_currentEntryRef.length == 0) {
-            return @"Error parsing file: Unexpected \"" sSE_KEYWORD_FLAGS "\"";
-        }
-    } else if (CheckLineForKeyword(sSE_KEYWORD_ENDMARKER, &psLine)) {
-        // ENDMARKER
-        _endMarkerFound = YES;  // the only major error checking I bother to do (for file truncation)
-    } else if (!strncasecmp(sSE_KEYWORD_LANG, psLine, strlen(sSE_KEYWORD_LANG))) {
-        // LANG_ENGLISH "GUARD:  Good to see you, sir."
-        if (_currentEntryRef.length == 0) {
-            return @"Error parsing file: Unexpected \"" sSE_KEYWORD_LANG "\"";
-        }
-        psLine += strlen(sSE_KEYWORD_LANG);
-
-        // what language is this?...
-        const char *psWordEnd = psLine;
-        while (*psWordEnd && *psWordEnd != ' ' && *psWordEnd != '\t') {
-            psWordEnd++;
-        }
-        char sThisLanguage[1024] = {0};
-        size_t iCharsToCopy = (size_t)(psWordEnd - psLine);
-        if (iCharsToCopy > sizeof(sThisLanguage) - 1) {
-            iCharsToCopy = sizeof(sThisLanguage) - 1;
-        }
-        strncpy(sThisLanguage, psLine, iCharsToCopy);
-
-        psLine += strlen(sThisLanguage);
-        NSMutableData *sentence = InsideQuotes(psLine);
-        ConvertCRLiterals_Read(sentence);
-        NSString *psSentence = UDLatin1String(CopeWithDumbStringData(sentence.bytes, sThisLanguage).bytes);
-
-        if (_loadingEnglish) {
-            // if loading just "english", then go ahead and store it...
-            [self setString:psSentence reference:_currentEntryRef englishDebug:NO];
-        } else {
-            // if loading a foreign language...
-            BOOL bSentenceIsEnglish = !strcasecmp(sThisLanguage, "english");
-            if (!bSentenceIsEnglish && [_loadingLanguage caseInsensitiveCompare:UDLatin1String(sThisLanguage)] != NSOrderedSame) {
-                return [NSString stringWithFormat:@"Language \"%s\" found when expecting \"%@\"!", sThisLanguage, _loadingLanguage];
-            }
-            [self setString:psSentence reference:_currentEntryRef englishDebug:bSentenceIsEnglish];
-        }
-    } else {
-        return [NSString stringWithFormat:@"Unknown keyword at linestart: \"%@\"", UDLatin1String(psLine)];
-    }
-    return nil;
-}
-
-#pragma mark - Strings
-
-- (NSString *)stringOf:(NSString *)reference {
-    return _strings[reference.uppercaseString] ?: @"";
+- (NSArray<NSString *> *)problems {
+    return [_problems copy];
 }
 
 @end

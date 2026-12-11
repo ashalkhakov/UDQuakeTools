@@ -10,8 +10,9 @@ UDLIBS_DIR = ..
 include $(UDLIBS_DIR)/Libraries.make
 
 UDExtData_OBJC_FILES = \
-    UDExtReader.m \
+    UDExtTokenizer.m \
     UDExtFile.m \
+    UDExtBlockReader.m \
     UDExtTables.m \
     UDExtVehicles.m \
     UDExtSabers.m \
@@ -26,7 +27,6 @@ UDExtData_INCLUDE_DIRS = $(call ud_own_includes,UDExtData)
 
 UDExtData_HEADER_FILES_DIR = .
 UDExtData_HEADER_FILES = \
-    UDExtReader.h \
     UDExtFile.h \
     UDSiegeFile.h \
     UDExtSource.h \

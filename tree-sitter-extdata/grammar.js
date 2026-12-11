@@ -5,9 +5,9 @@
  * weapons.dat and items.dat, and the siege classes, teams and maps
  * (ext_data/Siege/Classes/*.scl, Siege/Teams/*.team, maps/*.siege).
  *
- * Their games read them a token at a time (COM_ParseExt): a word up to a
+ * Their games read them a token at a time: a word up to a
  * blank, a quoted string, '//' and '/* *\/' comments between them; a key's
- * values are the tokens on its line (COM_ParseExt without line breaks), so
+ * values are the tokens on its line, so
  * a line break here is a token, not a blank. A block is a name and its
  * braces (weapons.dat's and items.dat's have no name); a siege group is
  * one too. Which keys there are, and what their values are, is each

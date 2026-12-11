@@ -1,123 +1,112 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * UDMenuJAFont.m — CFontInfo's constructor and measures (OpenJK's
- * rd-common/tr_font.cpp), the font variants (OpenJK's own) and Asian
- * languages left out.
+ * UDMenuJAFont.m — a .fontdat file read and its text measured.
  */
 
 #import "UDMenuJAFont.h"
+#include <math.h>
+#include <string.h>
 
-/// dfontdat_t's size: 256 glyphs of 28 bytes, 5 shorts, padded to 4.
-#define UD_DFONTDAT_SIZE 7180
+#define UD_JA_GLYPH_SIZE 28
+#define UD_JA_HEADER_OFFSET 7168
 
-static int Round(float value) {
-    return (int)floorf(value + 0.5f);
+static int16_t UDReadInt16(const uint8_t *p) {
+    return (int16_t)(p[0] | (p[1] << 8));
 }
 
-static short UDShort(const unsigned char *p) {
-    return (short)(p[0] | (p[1] << 8));
+static int32_t UDReadInt32(const uint8_t *p) {
+    return (int32_t)((uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24));
 }
 
-static int UDLong(const unsigned char *p) {
-    return (int)((unsigned)p[0] | ((unsigned)p[1] << 8) | ((unsigned)p[2] << 16) | ((unsigned)p[3] << 24));
-}
-
-static float UDFloat(const unsigned char *p) {
-    union { int i; float f; } u;
-    u.i = UDLong(p);
-    return u.f;
-}
-
-/// COM_SkipPath
-static NSString *UDSkipPath(NSString *path) {
-    NSRange slash = [path rangeOfString:@"/" options:NSBackwardsSearch];
-    return slash.location == NSNotFound ? path : [path substringFromIndex:NSMaxRange(slash)];
+static float UDReadFloat32(const uint8_t *p) {
+    uint32_t bits = (uint32_t)UDReadInt32(p);
+    float f;
+    memcpy(&f, &bits, sizeof(f));
+    return f;
 }
 
 @implementation UDMenuJAFont {
     UDMenuJAGlyph _glyphs[UD_JA_GLYPH_COUNT];
 }
 
++ (NSString *)shaderNameOf:(NSString *)name {
+    return [@"fonts" stringByAppendingPathComponent:name.lastPathComponent];
+}
+
++ (NSString *)fileNameOf:(NSString *)name {
+    return [[self shaderNameOf:name] stringByAppendingPathExtension:@"fontdat"];
+}
+
 - (instancetype)initWithData:(NSData *)data name:(NSString *)name {
     self = [super init];
     if (self) {
-        _isFakeAlienLanguage = [name isEqualToString:@"aurabesh"];
-        if (data.length == UD_DFONTDAT_SIZE) {
-            const unsigned char *p = data.bytes;
-            for (int i = 0; i < UD_JA_GLYPH_COUNT; i++, p += 28) {
-                _glyphs[i].width = UDShort(p);
-                _glyphs[i].height = UDShort(p + 2);
-                _glyphs[i].horizAdvance = UDShort(p + 4);
-                _glyphs[i].horizOffset = UDShort(p + 6);
-                _glyphs[i].baseline = UDLong(p + 8);
-                _glyphs[i].s = UDFloat(p + 12);
-                _glyphs[i].t = UDFloat(p + 16);
-                _glyphs[i].s2 = UDFloat(p + 20);
-                _glyphs[i].t2 = UDFloat(p + 24);
-            }
-            _pointSize = UDShort(p);
-            _height = UDShort(p + 2);
-            _ascender = UDShort(p + 4);
-            _descender = UDShort(p + 6);
-
-            // cope with bad fontdat headers...
-            if (_height == 0) {
-                _height = _pointSize;
-                _ascender = _pointSize - Round(((float)_pointSize / 10.0f) + 2);   // have to completely guess at the baseline... sigh.
-                _descender = _height - _ascender;
-            }
+        _name = [name copy];
+        _shaderName = [[[self class] shaderNameOf:name] copy];
+        _isAlienAlphabet = [name.lastPathComponent caseInsensitiveCompare:@"aurabesh"] == NSOrderedSame;
+        memset(_glyphs, 0, sizeof(_glyphs));
+        if (data.length == UD_JA_FONTDAT_SIZE) {
+            [self readGlyphs:data.bytes];
         }
-        // FontDatPath's name, its extension stripped
-        _fontName = [@"fonts/" stringByAppendingString:UDSkipPath(name)];
     }
     return self;
 }
 
-- (const UDMenuJAGlyph *)glyphOf:(unsigned int)letter {
-    return &_glyphs[letter & 0xff];
+/// The glyphs and the header, from the file's bytes.
+- (void)readGlyphs:(const uint8_t *)bytes {
+    for (int i = 0; i < UD_JA_GLYPH_COUNT; i++) {
+        const uint8_t *p = bytes + i * UD_JA_GLYPH_SIZE;
+        UDMenuJAGlyph *glyph = &_glyphs[i];
+        glyph->width = UDReadInt16(p);
+        glyph->height = UDReadInt16(p + 2);
+        glyph->advance = UDReadInt16(p + 4);
+        glyph->xOffset = UDReadInt16(p + 6);
+        glyph->baseline = UDReadInt32(p + 8);
+        glyph->s1 = UDReadFloat32(p + 12);
+        glyph->t1 = UDReadFloat32(p + 16);
+        glyph->s2 = UDReadFloat32(p + 20);
+        glyph->t2 = UDReadFloat32(p + 24);
+    }
+    const uint8_t *header = bytes + UD_JA_HEADER_OFFSET;
+    _pointSize = UDReadInt16(header);
+    _height = UDReadInt16(header + 2);
+    _ascender = UDReadInt16(header + 4);
+    _descender = UDReadInt16(header + 6);
+    if (_height == 0) {
+        // older files give the point size alone
+        _height = _pointSize;
+        _ascender = _pointSize - (int)lroundf(_pointSize / 10.0f + 2.0f);
+        _descender = _height - _ascender;
+    }
 }
 
-- (int)horizAdvanceOf:(unsigned int)letter {
-    const UDMenuJAGlyph *pGlyph = [self glyphOf:letter];
-    return pGlyph->horizAdvance ? pGlyph->horizAdvance : _glyphs[(unsigned)'.'].horizAdvance;
+- (const UDMenuJAGlyph *)glyphOf:(unsigned char)byte {
+    return &_glyphs[byte];
 }
 
-/*
-RE_Font_StrLenPixels (mbRoundCalcs is false: no font is an SBCS override)
-*/
-- (int)strLenPixels:(const char *)psText scale:(float)fScale {
-    float maxLineWidth = 0.0f;
-    float thisLineWidth = 0.0f;
-    if (psText == NULL) return 0;
-    while (*psText) {
-        unsigned int uiLetter = (unsigned char)*psText++;
+- (int)advanceOf:(unsigned char)byte {
+    int advance = _glyphs[byte].advance;
+    return advance ? advance : _glyphs['.'].advance;
+}
 
-        if (uiLetter == '^') {
-            if (*psText >= '0' && *psText <= '9') {
-                psText++;
-                continue;
-            }
-        }
-
-        if (uiLetter == '\n') {
-            thisLineWidth = 0.0f;
+- (int)widthOf:(const char *)text scale:(float)scale {
+    if (text == NULL) return 0;
+    float widest = 0, line = 0;
+    for (const unsigned char *s = (const unsigned char *)text; *s; s++) {
+        if (*s == '\n') {
+            if (line > widest) widest = line;
+            line = 0;
+        } else if (*s == '^' && s[1] >= '0' && s[1] <= '9') {
+            s++;
         } else {
-            float iPixelAdvance = (float)[self horizAdvanceOf:uiLetter];
-            thisLineWidth += iPixelAdvance * fScale;
-            if (thisLineWidth > maxLineWidth) {
-                maxLineWidth = thisLineWidth;
-            }
+            line += [self advanceOf:*s] * scale;
         }
     }
-    return (int)ceilf(maxLineWidth);
+    if (line > widest) widest = line;
+    return (int)ceilf(widest);
 }
 
-/*
-RE_Font_HeightPixels
-*/
-- (int)heightPixelsAtScale:(float)fScale {
-    float fValue = self.pointSize * fScale;
-    return (int)fValue;
+- (int)heightAtScale:(float)scale {
+    return (int)(_pointSize * scale);
 }
 
 @end

@@ -37,8 +37,8 @@
 + (NSArray<UDGame *> *)allGames {
     static NSArray<UDGame *> *games = nil;
     if (!games) {
-        // the folders are each engine's BASEGAME (Doom 3, ioq3, iortcw
-        // and OpenJK's q_shared.h / Licensee.h), the paks its file system's
+        // the folders are each engine's BASEGAME (Doom 3, ioq3, iortcw;
+        // Jedi Academy's is base), the paks its file system's
         games = @[
             [[UDGame alloc] initWithType:UDGameTypeUnknown displayName:@"Auto Detect" identifier:@"unknown"
                     defaultGameDirectory:@"" pakFileExtension:@"pak"],

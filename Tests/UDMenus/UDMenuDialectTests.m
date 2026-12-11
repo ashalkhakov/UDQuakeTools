@@ -2,8 +2,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * UDMenuDialectTests — the games' menus read and run as each reads and
  * runs them (UDMenuDialect): Return to Castle Wolfenstein's (iortcw's
- * ui_shared.c), Jedi Academy's (OpenJK's codemp and code), against Team
- * Arena's.
+ * ui_shared.c), Jedi Academy's multiplayer and single player (as
+ * docs/specs/jka/menus.md describes them), against Team Arena's.
  */
 
 #import <XCTest/XCTest.h>
@@ -101,7 +101,7 @@
     UDMenuDisplay *display = [self displayOf:files module:UDMenuModuleUI dialect:[UDMenuDialect jediAcademyMultiplayer]];
     UDMenu *main = [display parseMenuFile:@"ui/jamp/ud_main.menu"].firstObject;
     XCTAssertEqual(display.problems.count, 0u, @"%@", display.problems);
-    XCTAssertEqual(main->descX, 320, @"ui/jamp/menudef.h's, loaded before the file (trap->PC_LoadGlobalDefines)");
+    XCTAssertEqual(main->descX, 320, @"ui/jamp/menudef.h's, its defines read before the file's");
     XCTAssertEqualWithAccuracy(main->descColor[1], 0.5f, 1e-6);
     XCTAssertTrue(main->flags & WINDOW_PLAYERCOLOR, @"a negative forecolor is the player's");
     XCTAssertFalse(main->flags & WINDOW_FORECOLORSET);
@@ -151,9 +151,9 @@
     XCTAssertEqual(play->type, ITEM_TYPE_BUTTON);
     XCTAssertEqual(play->textalignment, ITEM_ALIGN_RIGHT);
     XCTAssertEqualObjects(play->text, @"Play");
-    // PC_ParseWarning's: warnings, the parse going on
-    XCTAssertEqualObjects([self messagesOf:display], (@[ @"Unknown menu keyword udunknown",
-                                                         @"Unknown item style value 'WINDOW_STYLE_UD'" ]));
+    // warnings, the parse going on
+    XCTAssertEqualObjects([self messagesOf:display], (@[ @"udunknown: no such menu keyword",
+                                                         @"WINDOW_STYLE_UD: no such window style" ]));
     XCTAssertFalse(display.problems.firstObject.isError);
 }
 

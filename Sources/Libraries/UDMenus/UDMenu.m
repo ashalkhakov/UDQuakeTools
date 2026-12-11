@@ -2,7 +2,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * UDMenu.m — Menu_Parse and its keywords' functions (ioq3's
  * code/ui/ui_shared.c, MenuParse_*), each the method of its name; where a
- * game's differs (iortcw's, OpenJK's), its dialect's.
+ * game's differs (iortcw's; Jedi Academy's, docs/specs/jka/menus.md), its
+ * dialect's.
  */
 
 #import "UDMenu.h"
@@ -80,12 +81,14 @@ Menu_PostParse
         return NO;
     }
     UDMenuAssets *assets = self.assets;
+    // Jedi Academy single player's font list has every font named
+    if ([self is:UDMenuJASP]) {
+        [assets listFont:font];
+    }
     if (!assets->fontRegistered) {
         if ([self is:UDMenuJA]) {
-            // DC->Assets.qhMediumFont = DC->RegisterFont(menu->font) (single
-            // player's UI_RegisterFont)
+            // the medium font, its point size not used
             [assets registerFont:font pointSize:0 as:UDMenuFontMedium];
-            if ([self is:UDMenuJASP]) [assets uiRegisterFont:font];
         } else {
             // DC->registerFont(menu->font, 48, &DC->Assets.textFont)
             [assets registerFont:font pointSize:48 as:UDMenuFontText];
@@ -107,13 +110,15 @@ Menu_PostParse
     return [handle parseRect:&rect];
 }
 
-// style <integer>; Jedi Academy single player's by name
 - (BOOL)MenuParse_style:(UDMenuSource *)handle {
-    if ([self is:UDMenuJASP]) {
-        return [self parseName:handle into:&style lookUp:@selector(windowStyleNamed:) warning:@"Unknown menu style value '%@'"];
+    // Jedi Academy single player's: a name
+    if ([handle.dialect readsValueByNameOfKeyword:@"style"]) {
+        return [self parseName:handle into:&style lookUp:@selector(windowStyleNamed:) warning:@"%@: no such window style"];
     }
     if (![handle parseInt:&style]) {
-        if ([self is:UDMenuJAMP]) [handle warning:@"Unknown menu style value"];
+        if ([self is:UDMenuJAMP]) {
+            [handle warning:@"style needs a number"];
+        }
         return NO;
     }
     return YES;
@@ -172,8 +177,9 @@ Menu_PostParse
         if (![handle parseFloat:&f]) {
             return NO;
         }
-        if ([self is:UDMenuJA] && f < 0) {
-            // the player's color
+        // Jedi Academy's: a negative number is the player's colour, the
+        // numbers before it kept
+        if (f < 0 && [self is:UDMenuJA]) {
             flags |= WINDOW_PLAYERCOLOR;
             return YES;
         }
@@ -297,7 +303,7 @@ Menu_PostParse
         item->parent = self;
         [self.items addObject:item];
     } else if ([self is:UDMenuJASP]) {
-        [handle warning:@"Exceeded item/menu max of %d", maxItems];
+        [handle warning:@"a menu holds at most %d items: this one is read as menu keywords", maxItems];
     }
     return YES;
 }
@@ -351,10 +357,26 @@ Menu_PostParse
     return YES;
 }
 
-// Jedi Academy's
+#pragma mark - Jedi Academy's keywords
 
-- (BOOL)MenuParse_onAccept:(UDMenuSource *)handle {
-    return [handle parseScript:&onAccept];
+- (BOOL)MenuParse_appearanceIncrement:(UDMenuSource *)handle {
+    return [handle parseFloat:&appearanceIncrement];
+}
+
+// descAlignment: single player's a name, multiplayer's a number
+- (BOOL)MenuParse_descAlignment:(UDMenuSource *)handle {
+    if ([handle.dialect readsValueByNameOfKeyword:@"descAlignment"]) {
+        return [self parseName:handle into:&descAlignment lookUp:@selector(alignmentNamed:) warning:@"%@: no such alignment"];
+    }
+    if (![handle parseInt:&descAlignment]) {
+        [handle warning:@"descAlignment needs a number"];
+        return NO;
+    }
+    return YES;
+}
+
+- (BOOL)MenuParse_desccolor:(UDMenuSource *)handle {
+    return [handle parseColor:descColor];
 }
 
 - (BOOL)MenuParse_descX:(UDMenuSource *)handle {
@@ -373,33 +395,8 @@ Menu_PostParse
     return [handle parseInt:&descTextStyle];
 }
 
-- (BOOL)MenuParse_appearanceIncrement:(UDMenuSource *)handle {
-    return [handle parseFloat:&appearanceIncrement];
-}
-
-// descAlignment <integer>; single player's by name
-- (BOOL)MenuParse_descAlignment:(UDMenuSource *)handle {
-    if ([self is:UDMenuJASP]) {
-        return [self parseName:handle into:&descAlignment lookUp:@selector(alignmentNamed:) warning:@"Unknown desc alignment value '%@'"];
-    }
-    if (![handle parseInt:&descAlignment]) {
-        [handle warning:@"Unknown desc alignment value"];
-        return NO;
-    }
-    return YES;
-}
-
-- (BOOL)MenuParse_descColor:(UDMenuSource *)handle {
-    int i;
-    float f;
-
-    for (i = 0; i < 4; i++) {
-        if (![handle parseFloat:&f]) {
-            return NO;
-        }
-        descColor[i] = f;
-    }
-    return YES;
+- (BOOL)MenuParse_onAccept:(UDMenuSource *)handle {
+    return [handle parseScript:&onAccept];
 }
 
 - (BOOL)MenuParse_ignoreescape:(UDMenuSource *)handle {
@@ -420,20 +417,19 @@ Menu_Parse
 */
 - (BOOL)parse:(UDMenuSource *)handle {
     idToken token;
-    // Jedi Academy single player's reads words (PC_ParseExt), warning
-    BOOL com = !handle.dialect.readsWithPrecompiler;
+    BOOL warns = handle.dialect.warnsInsteadOfErrors;
 
     if (![handle readToken:&token])
         return NO;
     if (*token.text != '{') {
-        if (com) [handle warning:@"Misplaced {"];
+        if (warns) [handle warning:@"a menu starts with {"];
         return NO;
     }
 
     while ( 1 ) {
 
         if (![handle readToken:&token]) {
-            if (com) [handle warning:@"End of file inside menu."];
+            if (warns) [handle warning:@"the file ends inside a menu"];
             else [handle error:@"end of file inside menu"];
             return NO;
         }
@@ -442,9 +438,9 @@ Menu_Parse
             return YES;
         }
 
-        if (com) {
+        if (warns) {
             if (![self parseKeyword:token.text start:handle.tokenStart line:handle.line from:handle
-                      unknownFormat:@"Unknown menu keyword %s" failedFormat:@"Couldn't parse menu keyword %s as %s"]) {
+                      unknownFormat:@"%s: no such menu keyword" failedFormat:@"%s: its value cannot be read"]) {
                 return NO;
             }
         } else if (![self parseKeyword:token.text start:handle.tokenStart line:handle.line from:handle

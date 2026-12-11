@@ -1,0 +1,222 @@
+{
+  "about": "Jedi Academy's additions to the idTech 3 shader language and the numbers its renderer draws with, for UDDecls (UDShaderParser), UDImages and UDRenderer (UDShaderRenderer). Names are the words of the game's shader files; numbers are the game's; every description is ours. See docs/specs/jka/renderer.md.",
+  "games": ["jka"],
+
+  "sorts": {
+    "description": "Jedi Academy numbers its sorts differently from Quake 3 and RTCW: five body-part sorts follow banner, so everything after banner is five higher. A shader's sort is one of these numbers or any number written after 'sort'.",
+    "values": [
+      { "name": "bad", "value": 0, "keyword": null, "description": "No sort decided yet." },
+      { "name": "portal", "value": 1, "keyword": "portal", "description": "Mirrors and portals, drawn first." },
+      { "name": "environment", "value": 2, "keyword": "sky", "description": "The sky box." },
+      { "name": "opaque", "value": 3, "keyword": "opaque", "description": "Solid surfaces; the default when nothing else decides." },
+      { "name": "decal", "value": 4, "keyword": "decal", "description": "Marks on surfaces; polygonOffset shaders without a sort get it." },
+      { "name": "seeThrough", "value": 5, "keyword": "seeThrough", "description": "Blended surfaces that still write depth (grates)." },
+      { "name": "banner", "value": 6, "keyword": "banner", "description": "Banners." },
+      { "name": "inside", "value": 7, "keyword": "inside", "description": "The innermost of a body's layers." },
+      { "name": "midInside", "value": 8, "keyword": "mid_inside", "description": "A body layer between inside and middle." },
+      { "name": "middle", "value": 9, "keyword": "middle", "description": "A body's middle layer." },
+      { "name": "midOutside", "value": 10, "keyword": "mid_outside", "description": "A body layer between middle and outside." },
+      { "name": "outside", "value": 11, "keyword": "outside", "description": "The outermost of a body's layers." },
+      { "name": "fog", "value": 12, "keyword": null, "description": "A fog volume's shader with no stages." },
+      { "name": "underwater", "value": 13, "keyword": "underwater", "description": "Surfaces seen under water." },
+      { "name": "blend0", "value": 14, "keyword": null, "description": "Blended stages without depth writes." },
+      { "name": "blend1", "value": 15, "keyword": "additive", "description": "Additive blends (one, one) come here, a little after the other blends." },
+      { "name": "blend2", "value": 16, "keyword": null, "description": "A later blend." },
+      { "name": "blend3", "value": 17, "keyword": null, "description": "A later blend." },
+      { "name": "blend6", "value": 18, "keyword": null, "description": "A late blend." },
+      { "name": "stencilShadow", "value": 19, "keyword": null, "description": "Stencil shadows." },
+      { "name": "almostNearest", "value": 20, "keyword": null, "description": "Just before the nearest." },
+      { "name": "nearest", "value": 21, "keyword": "nearest", "description": "Drawn last, over everything." }
+    ]
+  },
+
+  "contents": {
+    "description": "Jedi Academy's content bits (what a brush is to the game). A shader read from text starts as solid and opaque.",
+    "bits": {
+      "solid": 1, "lava": 2, "water": 4, "fog": 8, "playerclip": 16, "monsterclip": 32, "botclip": 64,
+      "shotclip": 128, "trigger": 1024, "nodrop": 2048, "terrain": 4096, "ladder": 8192, "abseil": 16384,
+      "opaque": 32768, "outside": 65536, "slime": 131072, "detail": 134217728, "inside": 268435456,
+      "translucent": 2147483648
+    },
+    "initial": ["solid", "opaque"]
+  },
+
+  "surfaceFlags": {
+    "description": "Jedi Academy's surface bits. The low five bits hold the material's number.",
+    "bits": {
+      "sky": 8192, "slick": 16384, "metalsteps": 32768, "forcefield": 65536, "nodamage": 262144,
+      "noimpact": 524288, "nomarks": 1048576, "nodraw": 2097152, "nosteps": 4194304, "nodlight": 8388608,
+      "nomiscents": 16777216, "forcesight": 33554432
+    },
+    "materialMask": 31
+  },
+
+  "surfaceParms": {
+    "description": "surfaceparm NAME, in the order the game's table has them (the editor lists them in this order). Each adds its surface flags and contents, then clears the content bits named in 'clears'. An unknown name does nothing and says nothing.",
+    "values": [
+      { "name": "nonsolid", "surfaceFlags": [], "contents": [], "clears": ["solid"], "description": "Players and shots pass through." },
+      { "name": "nonopaque", "surfaceFlags": [], "contents": [], "clears": ["opaque"], "description": "Light and sight pass through." },
+      { "name": "lava", "surfaceFlags": [], "contents": ["lava"], "clears": ["solid"], "description": "Hurts a lot; not solid." },
+      { "name": "slime", "surfaceFlags": [], "contents": ["slime"], "clears": ["solid"], "description": "Hurts a little; not solid." },
+      { "name": "water", "surfaceFlags": [], "contents": ["water"], "clears": ["solid"], "description": "Swimmable; not solid." },
+      { "name": "fog", "surfaceFlags": [], "contents": ["fog"], "clears": ["solid"], "description": "A fog volume; not solid." },
+      { "name": "shotclip", "surfaceFlags": [], "contents": ["shotclip"], "clears": ["solid"], "description": "Stops shots, not people." },
+      { "name": "playerclip", "surfaceFlags": [], "contents": ["playerclip"], "clears": ["solid", "opaque"], "description": "Stops only players." },
+      { "name": "monsterclip", "surfaceFlags": [], "contents": ["monsterclip"], "clears": ["solid", "opaque"], "description": "Stops only NPCs." },
+      { "name": "botclip", "surfaceFlags": [], "contents": ["botclip"], "clears": ["solid", "opaque"], "description": "Stops only bots." },
+      { "name": "trigger", "surfaceFlags": [], "contents": ["trigger"], "clears": ["solid", "opaque"], "description": "A trigger volume." },
+      { "name": "nodrop", "surfaceFlags": [], "contents": ["nodrop"], "clears": ["solid", "opaque"], "description": "Nothing dropped stays here (death pits)." },
+      { "name": "terrain", "surfaceFlags": [], "contents": ["terrain"], "clears": ["solid", "opaque"], "description": "Collides as terrain." },
+      { "name": "ladder", "surfaceFlags": [], "contents": ["ladder"], "clears": ["solid", "opaque"], "description": "Climbable." },
+      { "name": "abseil", "surfaceFlags": [], "contents": ["abseil"], "clears": ["solid", "opaque"], "description": "Can be roped down." },
+      { "name": "outside", "surfaceFlags": [], "contents": ["outside"], "clears": ["solid", "opaque"], "description": "A volume counted as outdoors (weather)." },
+      { "name": "inside", "surfaceFlags": [], "contents": ["inside"], "clears": ["solid", "opaque"], "description": "A volume counted as indoors." },
+      { "name": "detail", "surfaceFlags": [], "contents": ["detail"], "clears": [], "description": "Left out of the map's structure." },
+      { "name": "trans", "surfaceFlags": [], "contents": ["translucent"], "clears": [], "description": "See-through to the map compiler." },
+      { "name": "sky", "surfaceFlags": ["sky"], "contents": [], "clears": [], "description": "Lets the sky's light in." },
+      { "name": "slick", "surfaceFlags": ["slick"], "contents": [], "clears": [], "description": "Slippery." },
+      { "name": "nodamage", "surfaceFlags": ["nodamage"], "contents": [], "clears": [], "description": "No falling damage." },
+      { "name": "noimpact", "surfaceFlags": ["noimpact"], "contents": [], "clears": [], "description": "No impact effects or marks." },
+      { "name": "nomarks", "surfaceFlags": ["nomarks"], "contents": [], "clears": [], "description": "Impacts leave no marks." },
+      { "name": "nodraw", "surfaceFlags": ["nodraw"], "contents": [], "clears": [], "description": "Never drawn." },
+      { "name": "nosteps", "surfaceFlags": ["nosteps"], "contents": [], "clears": [], "description": "Silent footsteps." },
+      { "name": "nodlight", "surfaceFlags": ["nodlight"], "contents": [], "clears": [], "description": "No dynamic lights on it." },
+      { "name": "metalsteps", "surfaceFlags": ["metalsteps"], "contents": [], "clears": [], "description": "Metal footsteps." },
+      { "name": "nomiscents", "surfaceFlags": ["nomiscents"], "contents": [], "clears": [], "description": "No placed models on it." },
+      { "name": "forcefield", "surfaceFlags": ["forcefield"], "contents": [], "clears": [], "description": "A force field." },
+      { "name": "forcesight", "surfaceFlags": ["forcesight"], "contents": [], "clears": [], "description": "Seen only with force sight." }
+    ]
+  },
+
+  "materials": {
+    "description": "material NAME (or q3map_material NAME): the name's number goes into the low bits of the surface flags. Compared ignoring case; an unknown name adds nothing.",
+    "names": [
+      "none", "solidwood", "hollowwood", "solidmetal", "hollowmetal", "shortgrass", "longgrass", "dirt",
+      "sand", "gravel", "glass", "concrete", "marble", "water", "snow", "ice",
+      "flesh", "mud", "bpglass", "dryleaves", "greenleaves", "fabric", "canvas", "rock",
+      "rubber", "plastic", "tiles", "carpet", "plaster", "shatterglass", "armor", "computer"
+    ]
+  },
+
+  "shaderKeywords": [
+    { "name": "material", "alias": null, "syntax": "material <name>", "description": "The surface's material (footsteps, impacts), by name." },
+    { "name": "q3map_material", "alias": "material", "syntax": "q3map_material <name>", "description": "The older spelling of material." },
+    { "name": "sun", "alias": "q3map_sun", "syntax": "sun <red> <green> <blue> <intensity> <degrees> <elevation>", "description": "The sun's colour and direction, as q3map_sun." },
+    { "name": "surfacelight", "alias": null, "syntax": "surfacelight <amount>", "description": "The light the surface gives off, a whole number." },
+    { "name": "q3map_surfacelight", "alias": "surfacelight", "syntax": "q3map_surfacelight <amount>", "description": "The older spelling of surfacelight." },
+    { "name": "lightColor", "alias": null, "syntax": "lightColor ( <r> <g> <b> )", "description": "Read and ignored: the rest of its line is passed over." },
+    { "name": "deform", "alias": "deformVertexes", "syntax": "deform <kind> …", "description": "The short spelling of deformVertexes." },
+    { "name": "noglfog", "alias": null, "syntax": "noglfog", "description": "No hardware fog pass for this shader." },
+    { "name": "noTC", "alias": null, "syntax": "noTC", "description": "Its images are never texture-compressed (skies, gradients)." },
+    { "name": "skyParms", "alias": null, "syntax": "skyParms <box> <cloudheight> -", "description": "A sky: its box's six images (no extension), its cloud height; Jedi Academy has no inner box." }
+  ],
+
+  "stageKeywords": [
+    { "name": "clampanimMap", "syntax": "clampanimMap <frequency> <image> …", "description": "animMap whose frames are clamped at their edges." },
+    { "name": "oneshotanimMap", "syntax": "oneshotanimMap <frequency> <image> …", "description": "animMap that plays once and stays on its last frame." },
+    { "name": "glow", "syntax": "glow", "description": "The stage glows (the game blurs what it draws over the picture)." },
+    { "name": "surfaceSprites", "syntax": "surfaceSprites <type> <width> <height> <density> <fadedist>", "description": "Sprites the game scatters over the surface (grass, weeds, weather), drawn after the other stages." }
+  ],
+
+  "stageValues": {
+    "alphaFunc": [ { "name": "GE192", "bits": 2147483648, "description": "Draws a pixel whose alpha is at least 0.75." } ],
+    "depthFunc": [ { "name": "disable", "bits": 65536, "description": "No depth test." } ],
+    "rgbGen": [ { "name": "lightingDiffuseEntity", "description": "Model lighting multiplied by the entity's colour, alpha the entity's; for models only." } ],
+    "alphaGen": [
+      { "name": "dot", "description": "Accepted; this renderer leaves the alpha as the colour left it." },
+      { "name": "oneMinusDot", "description": "Accepted; this renderer leaves the alpha as the colour left it." }
+    ],
+    "waveFunctions": [ { "name": "random", "description": "Base, or base plus amplitude when a noise value of the moment is at most the frequency." } ]
+  },
+
+  "surfaceSprites": {
+    "types": [
+      { "name": "none", "value": 0, "keyword": null, "description": "No sprites." },
+      { "name": "vertical", "value": 1, "keyword": "vertical", "description": "Upright sprites standing on the surface (grass)." },
+      { "name": "oriented", "value": 2, "keyword": "oriented", "description": "Sprites that turn to face the viewer." },
+      { "name": "effect", "value": 3, "keyword": "effect", "description": "Short-lived sprites that grow and fade (splashes)." },
+      { "name": "weatherfx", "value": 4, "keyword": null, "description": "Effect sprites tied to the weather; made from effect by ssFXWeather." },
+      { "name": "flattened", "value": 5, "keyword": "flattened", "description": "Sprites lying flat along the surface." }
+    ],
+    "facings": [
+      { "name": "normal", "value": 0, "keyword": null, "description": "Along the surface's normal (the default)." },
+      { "name": "up", "value": 1, "keyword": "ssFaceup", "description": "Straight up." },
+      { "name": "down", "value": 2, "keyword": "ssHangdown", "description": "Hanging down." },
+      { "name": "any", "value": 3, "keyword": "ssAnyangle", "description": "Any angle." }
+    ],
+    "required": [
+      { "name": "type", "read": "word", "allowed": ["vertical", "oriented", "effect", "flattened"] },
+      { "name": "width", "read": "number", "rule": "above 0" },
+      { "name": "height", "read": "number", "rule": "above 0" },
+      { "name": "density", "read": "number", "rule": "above 0" },
+      { "name": "fadeDist", "read": "number", "rule": "at least 32", "minimum": 32 }
+    ],
+    "defaults": {
+      "fadeMaxFactor": 1.33, "fadeScale": 0, "wind": 0, "windIdle": 0, "variance": [0, 0], "facing": "normal",
+      "vertSkew": 0, "fxDuration": 1000, "fxGrow": [0, 0], "fxAlphaStart": 1, "fxAlphaEnd": 0
+    },
+    "options": [
+      { "name": "ssFademax", "values": ["fademax"], "field": "fadeMax", "rule": "above the fade distance", "description": "Where the sprites are gone entirely." },
+      { "name": "ssFadescale", "values": ["fadescale"], "field": "fadeScale", "rule": "any", "description": "How the sprites shrink as they fade." },
+      { "name": "ssVariance", "values": ["width", "height"], "field": "variance", "rule": "each at least 0", "description": "How much each sprite's size may vary." },
+      { "name": "ssHangdown", "values": [], "field": "facing", "rule": "facing still normal", "description": "The sprites hang down." },
+      { "name": "ssAnyangle", "values": [], "field": "facing", "rule": "facing still normal", "description": "The sprites face any way." },
+      { "name": "ssFaceup", "values": [], "field": "facing", "rule": "facing still normal", "description": "The sprites face straight up." },
+      { "name": "ssWind", "values": ["wind"], "field": "wind", "rule": "at least 0", "description": "How much the wind sways them; also the idle sway while that is 0 or less." },
+      { "name": "ssWindidle", "values": ["windidle"], "field": "windIdle", "rule": "at least 0", "description": "How much they sway with no wind." },
+      { "name": "ssVertskew", "values": ["skew"], "field": "vertSkew", "rule": "at least 0", "description": "How far vertical sprites lean." },
+      { "name": "ssFXDuration", "values": ["duration"], "field": "fxDuration", "rule": "above 0", "description": "An effect sprite's life, in milliseconds." },
+      { "name": "ssFXGrow", "values": ["width", "height"], "field": "fxGrow", "rule": "each at least 0", "description": "How much an effect sprite grows over its life." },
+      { "name": "ssFXAlphaRange", "values": ["start", "end"], "field": "fxAlphaStart, fxAlphaEnd", "rule": "each from 0 to 1", "description": "An effect sprite's opacity at its start and end." },
+      { "name": "ssFXWeather", "values": [], "field": "surfaceSpriteType", "rule": "type is effect", "description": "Makes effect sprites weather sprites." }
+    ]
+  },
+
+  "glFogOverride": [
+    { "name": "none", "value": 0, "description": "The stage fogs with the fog's own colour." },
+    { "name": "black", "value": 1, "description": "The stage fogs towards black (it adds light)." },
+    { "name": "white", "value": 2, "description": "The stage fogs towards white (it multiplies)." }
+  ],
+
+  "images": {
+    "loaders": ["jpg", "png", "tga"],
+    "builtins": ["*dlight", "*fog", "*default", "*white", "*screen", "*identitylight"],
+    "scratchCount": 16,
+    "scratchPrefix": "*scratch",
+    "maxAnimations": 32,
+    "videoFolder": "video/",
+    "videoExtension": ".roq",
+    "skySuffixes": ["rt", "lf", "bk", "ft", "up", "dn"],
+    "description": "How Jedi Academy finds an image: by its extension's loader, else without its extension by the others in this order; built-in names compared lower-cased without extension; sides must be powers of two."
+  },
+
+  "retailFixes": {
+    "description": "Two retail shaders the game recognises by a hash of their text and corrects.",
+    "hash": { "offset": 119, "shifts": [10, 20] },
+    "fixes": [
+      { "shader": "gfx/2d/wedge", "hash": 1217042, "fix": "the first stage's blend becomes GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA" },
+      { "shader": "gfx/menus/radar/arrow_w", "hash": 1650186, "fix": "the first stage's rgbGen and alphaGen become vertex" }
+    ]
+  },
+
+  "renderer": {
+    "noiseSeed": 1001,
+    "rendererRandomSeed": 2309737967,
+    "batchMaxVertices": 1000,
+    "batchMaxIndexes": 6000,
+    "cylinder": { "maxSegments": 32, "minSegments": 8, "detailDistance": 1024 },
+    "electricity": {
+      "step": 20,
+      "startOffset": [10, 10, 10],
+      "forwardJitter": 3,
+      "sideJitter": 7,
+      "shapeLevels": 1,
+      "shapeLengthFactor": 0.7,
+      "shape1": { "forward": [0.66, 0.1], "right": [0.07, 0.025], "up": [0.07, 0.025] },
+      "shape2": { "forward": [0.33, 0.1], "rightNoise": 0.02, "upNoise": 0.02 },
+      "radiusMix": [0.666, 0.333]
+    },
+    "entityLCG": { "multiplier": 69069, "increment": 1 },
+    "rendererLCG": { "multiplier": 214013, "increment": 2531011, "shift": 17 }
+  }
+}

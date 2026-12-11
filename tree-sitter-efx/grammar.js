@@ -1,17 +1,16 @@
 /**
  * Jedi Academy's effect files (effects/<name>.efx), as both of its effects
- * systems read them: Raven's GenericParser2 (CGPGroup::Parse,
- * CGPValue::Parse, GetToken). A file is a group's body: pairs, lists and
+ * systems read them (docs/specs/jka/effects.md). A file is a group's body: pairs, lists and
  * groups, each a name and what follows it.
  *
- * GetToken reads a name as a word (up to whitespace) or a quoted string;
- * what follows a name it reads to the line's end (readUntilEOL), across the
+ * A name is a word (up to whitespace) or a quoted string;
+ * what follows a name is read to the line's end, across the
  * blank lines before it: that line is a "{", a group's, a "[", a list's, or
  * else the pair's value, all of it. A list's values are a line each, to a
  * line that is "]". So "{ " with a blank after it is a value, not a brace,
  * as the game reads it: tree-sitter's lexer takes the longer token there too.
  * '//' and '/* *\/' comments end a line. Which names there are is each
- * system's (UDEffects ports them); here a pair is a name and its line.
+ * system's (UDEffects reads them); here a pair is a name and its line.
  */
 
 module.exports = grammar({

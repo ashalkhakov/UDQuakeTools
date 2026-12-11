@@ -1,911 +1,670 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * UDIcarusScript.m — Interpreter.cpp (OpenJK's codemp/icarus, IBIze's
- * interpreter), ported: each statement read token by token and its block
- * written, the first error stopping it as it stops IBIze. What differs: the
- * error is a problem at the token it was found at, not a line printed; the
- * tokens IBIze leaked are freed.
+ * UDIcarusScript.m — an ICARUS script's text compiled to the blocks of its
+ * .IBI (docs/specs/jka/icarus.md, sections c to e).
  */
 
 #import "UDIcarusScript.h"
 #import "UDIcarusTokenizer.h"
 
-#define UD_TK_EOF UDIcarusTK_EOF
+#pragma mark - Words
 
-@implementation UDIcarusToken
+typedef struct UDIcarusWord {
+    const char *word;
+    int code;
+} UDIcarusWord;
 
-- (instancetype)initWithType:(int)type text:(NSString *)text range:(NSRange)range {
-    self = [super init];
-    if (self) {
-        _type = type;
-        _text = [text copy];
-        _range = range;
+/// The statements' names (Data/icarus.json's statementWords): a block's
+/// code, a value function's, or a variable's type.
+static const UDIcarusWord UDStatementWords[] = {
+    { "affect", UDIcarusID_AFFECT }, { "sound", UDIcarusID_SOUND }, { "move", UDIcarusID_MOVE },
+    { "rotate", UDIcarusID_ROTATE }, { "wait", UDIcarusID_WAIT }, { "set", UDIcarusID_SET },
+    { "loop", UDIcarusID_LOOP }, { "print", UDIcarusID_PRINT }, { "tag", UDIcarusID_TAG },
+    { "use", UDIcarusID_USE }, { "flush", UDIcarusID_FLUSH }, { "run", UDIcarusID_RUN },
+    { "kill", UDIcarusID_KILL }, { "remove", UDIcarusID_REMOVE }, { "camera", UDIcarusID_CAMERA },
+    { "get", UDIcarusID_GET }, { "random", UDIcarusID_RANDOM }, { "if", UDIcarusID_IF },
+    { "else", UDIcarusID_ELSE }, { "rem", UDIcarusID_REM }, { "float", UDIcarusTK_FLOAT },
+    { "vector", UDIcarusTK_VECTOR }, { "string", UDIcarusTK_STRING }, { "task", UDIcarusID_TASK },
+    { "do", UDIcarusID_DO }, { "declare", UDIcarusID_DECLARE }, { "free", UDIcarusID_FREE },
+    { "dowait", UDIcarusID_DOWAIT }, { "signal", UDIcarusID_SIGNAL }, { "waitsignal", UDIcarusID_WAITSIGNAL },
+    { "play", UDIcarusID_PLAY },
+};
+
+/// The words written as numbers (typeWords).
+static const UDIcarusWord UDTypeWords[] = {
+    { "ANGLES", UDIcarusTYPE_ANGLES }, { "ORIGIN", UDIcarusTYPE_ORIGIN }, { "INSERT", UDIcarusTYPE_INSERT },
+    { "FLUSH", UDIcarusTYPE_FLUSH }, { "FLOAT", UDIcarusTK_FLOAT }, { "INT", UDIcarusTK_INT },
+    { "VECTOR", UDIcarusTK_VECTOR }, { "STRING", UDIcarusTK_STRING }, { "PAN", UDIcarusTYPE_PAN },
+    { "ZOOM", UDIcarusTYPE_ZOOM }, { "MOVE", UDIcarusTYPE_MOVE }, { "FADE", UDIcarusTYPE_FADE },
+    { "PATH", UDIcarusTYPE_PATH }, { "ENABLE", UDIcarusTYPE_ENABLE }, { "DISABLE", UDIcarusTYPE_DISABLE },
+    { "SHAKE", UDIcarusTYPE_SHAKE }, { "ROLL", UDIcarusTYPE_ROLL }, { "TRACK", UDIcarusTYPE_TRACK },
+    { "FOLLOW", UDIcarusTYPE_FOLLOW }, { "DISTANCE", UDIcarusTYPE_DISTANCE },
+};
+
+/// @a word's code among @a words (case ignored); 0 for none.
+static int UDCodeOfWord(NSString *word, const UDIcarusWord *words, size_t count) {
+    const char *text = word.UTF8String;
+    for (size_t i = 0; i < count; i++) {
+        if (strcasecmp(text, words[i].word) == 0) return words[i].code;
     }
-    return self;
+    return 0;
 }
 
-- (NSString *)description {
-    return [NSString stringWithFormat:@"<%d %@ %@>", _type, _text, NSStringFromRange(_range)];
+static int UDStatementCode(NSString *word) {
+    return UDCodeOfWord(word, UDStatementWords, sizeof UDStatementWords / sizeof UDStatementWords[0]);
 }
 
-@end
+static int UDTypeCode(NSString *word) {
+    return UDCodeOfWord(word, UDTypeWords, sizeof UDTypeWords / sizeof UDTypeWords[0]);
+}
+
+static BOOL UDIsWord(UDIcarusToken *token, const char *word) {
+    return token.type == UDIcarusTK_IDENTIFIER && strcasecmp(token.text.UTF8String, word) == 0;
+}
+
+/// What a token is, in a message.
+static NSString *UDKindOfToken(UDIcarusToken *token) {
+    switch (token.type) {
+        case UDIcarusTK_STRING: return @"a string";
+        case UDIcarusTK_CHAR: return @"a character";
+        case UDIcarusTK_IDENTIFIER: return @"a name";
+        case UDIcarusTK_FLOAT: return @"a decimal number";
+        case UDIcarusTK_INT: return @"an integer";
+        default: return @"something else";
+    }
+}
+
+/// A string literal's or character literal's bytes as a member holds
+/// them: each '#' a line break, then a zero byte.
+static NSData *UDStringMemberData(UDIcarusToken *token) {
+    NSMutableData *data = [(token.bytes ?: [token.text dataUsingEncoding:NSISOLatin1StringEncoding
+                                                       allowLossyConversion:YES] ?: [NSData data]) mutableCopy];
+    unsigned char *bytes = data.mutableBytes;
+    for (NSUInteger i = 0; i < data.length; i++) {
+        if (bytes[i] == '#') bytes[i] = '\n';
+    }
+    [data appendBytes:"" length:1];
+    return data;
+}
+
+#pragma mark - The compilation
 
 @interface UDIcarusCompilation ()
-@property (nonatomic, readwrite) NSArray<UDIcarusBlock *> *blocks;
-@property (nonatomic, readwrite, nullable) NSData *data;
-@property (nonatomic, readwrite) NSArray<UDConfigProblem *> *problems;
-@property (nonatomic, readwrite) int badBlock;
+- (instancetype)initWithBlocks:(NSArray<UDIcarusBlock *> *)blocks
+                      problems:(NSArray<UDConfigProblem *> *)problems
+                      badBlock:(int)badBlock;
 @end
 
 @implementation UDIcarusCompilation
-@end
 
-#pragma mark - The tables
-
-// m_symbolKeywords
-static const UDIcarusKeyword UDSymbolKeywords[] = {
-    { "{", UDIcarusTK_BLOCK_START },
-    { "}", UDIcarusTK_BLOCK_END },
-    { "<", UDIcarusTK_VECTOR_START },
-    { ">", UDIcarusTK_VECTOR_END },
-    { "(", UDIcarusTK_OPEN_PARENTHESIS },
-    { ")", UDIcarusTK_CLOSED_PARENTHESIS },
-    { "=", UDIcarusTK_EQUALS },
-    { "!", UDIcarusTK_NOT },
-    { "", UDIcarusTK_EOF },
-};
-
-// m_IDKeywords
-static const UDIcarusKeyword UDIDKeywords[] = {
-    { "AFFECT", UDIcarusID_AFFECT },
-    { "SOUND", UDIcarusID_SOUND },
-    { "MOVE", UDIcarusID_MOVE },
-    { "ROTATE", UDIcarusID_ROTATE },
-    { "WAIT", UDIcarusID_WAIT },
-    { "SET", UDIcarusID_SET },
-    { "LOOP", UDIcarusID_LOOP },
-    { "PRINT", UDIcarusID_PRINT },
-    { "TAG", UDIcarusID_TAG },
-    { "USE", UDIcarusID_USE },
-    { "FLUSH", UDIcarusID_FLUSH },
-    { "RUN", UDIcarusID_RUN },
-    { "KILL", UDIcarusID_KILL },
-    { "REMOVE", UDIcarusID_REMOVE },
-    { "CAMERA", UDIcarusID_CAMERA },
-    { "GET", UDIcarusID_GET },
-    { "RANDOM", UDIcarusID_RANDOM },
-    { "IF", UDIcarusID_IF },
-    { "ELSE", UDIcarusID_ELSE },
-    { "REM", UDIcarusID_REM },
-    { "FLOAT", UDIcarusTK_FLOAT },
-    { "VECTOR", UDIcarusTK_VECTOR },
-    { "STRING", UDIcarusTK_STRING },
-    { "TASK", UDIcarusID_TASK },
-    { "DO", UDIcarusID_DO },
-    { "DECLARE", UDIcarusID_DECLARE },
-    { "FREE", UDIcarusID_FREE },
-    { "DOWAIT", UDIcarusID_DOWAIT },
-    { "SIGNAL", UDIcarusID_SIGNAL },
-    { "WAITSIGNAL", UDIcarusID_WAITSIGNAL },
-    { "PLAY", UDIcarusID_PLAY },
-    { "", UDIcarusID_EOF },
-};
-
-// m_typeKeywords
-static const UDIcarusKeyword UDTypeKeywords[] = {
-    { "ANGLES", UDIcarusTYPE_ANGLES },
-    { "ORIGIN", UDIcarusTYPE_ORIGIN },
-    { "INSERT", UDIcarusTYPE_INSERT },
-    { "FLUSH", UDIcarusTYPE_FLUSH },
-    { "FLOAT", UDIcarusTK_FLOAT },
-    { "INT", UDIcarusTK_INT },
-    { "VECTOR", UDIcarusTK_VECTOR },
-    { "STRING", UDIcarusTK_STRING },
-    { "PAN", UDIcarusTYPE_PAN },
-    { "ZOOM", UDIcarusTYPE_ZOOM },
-    { "MOVE", UDIcarusTYPE_MOVE },
-    { "FADE", UDIcarusTYPE_FADE },
-    { "PATH", UDIcarusTYPE_PATH },
-    { "ENABLE", UDIcarusTYPE_ENABLE },
-    { "DISABLE", UDIcarusTYPE_DISABLE },
-    { "SHAKE", UDIcarusTYPE_SHAKE },
-    { "ROLL", UDIcarusTYPE_ROLL },
-    { "TRACK", UDIcarusTYPE_TRACK },
-    { "FOLLOW", UDIcarusTYPE_FOLLOW },
-    { "DISTANCE", UDIcarusTYPE_DISTANCE },
-    { "", UDIcarusTYPE_EOF },
-};
-
-#define MAX_STRING_SIZE 256
-#define MAX_STRING_LENGTH UD_ICARUS_MAX_STRING_LENGTH
-
-#pragma mark - The interpreter (CInterpreter)
-
-@interface UDIcarusInterpreter : NSObject {
-@public
-    UDIcarusTokenizer *_tokenizer;
-    NSMutableArray<UDIcarusBlock *> *_blocks;
-    NSMutableArray<UDConfigProblem *> *_problems;
-    NSMutableSet<NSString *> *_vars;
-    int _badBlock;
-}
-@end
-
-static void UDTokenizerError(void *context, const char *message, size_t location) {
-    UDIcarusInterpreter *interpreter = (__bridge UDIcarusInterpreter *)context;
-    NSString *text = [[NSString alloc] initWithBytes:message length:strlen(message) encoding:NSISOLatin1StringEncoding];
-    [interpreter->_problems addObject:[[UDConfigProblem alloc] initWithMessage:text location:location error:YES]];
-}
-
-@implementation UDIcarusInterpreter
-
-- (instancetype)init {
-    self = [super init];
-    if (self) {
-        _blocks = [NSMutableArray array];
-        _problems = [NSMutableArray array];
-        _vars = [NSMutableSet set];
+- (instancetype)initWithBlocks:(NSArray<UDIcarusBlock *> *)blocks
+                      problems:(NSArray<UDConfigProblem *> *)problems
+                      badBlock:(int)badBlock {
+    if ((self = [super init])) {
+        _blocks = [blocks copy];
+        _problems = [problems copy];
+        _badBlock = badBlock;
+        _data = badBlock == 0 ? [UDIcarusBlockStream dataOfBlocks:_blocks] : nil;
     }
     return self;
 }
 
-/// IBIze's Error(): what it prints, at the token it was reading; always false.
-- (BOOL)stop:(NSString *)format, ... NS_FORMAT_FUNCTION(1, 2) {
-    va_list arguments;
-    va_start(arguments, format);
-    NSString *message = [[NSString alloc] initWithFormat:format arguments:arguments];
-    va_end(arguments);
-    size_t location = 0, end = 0;
-    UDIcarusTokenizerLastToken(_tokenizer, &location, &end);
-    message = [message stringByTrimmingCharactersInSet:[NSCharacterSet newlineCharacterSet]];
-    [_problems addObject:[[UDConfigProblem alloc] initWithMessage:message location:location error:YES]];
-    if (_badBlock == 0) _badBlock = 1;
+@end
+
+#pragma mark - The compiler
+
+/// Reads a text's statements and writes their blocks.
+@interface UDIcarusCompiler : NSObject
+- (instancetype)initWithText:(NSData *)text;
+- (UDIcarusCompilation *)compile;
+@end
+
+@implementation UDIcarusCompiler {
+    UDIcarusTokenizer *_tokenizer;
+    /// The token given back, to be read again.
+    UDIcarusToken *_givenBack;
+    /// Where the last token read starts: where a problem is.
+    NSUInteger _location;
+    NSMutableArray<UDIcarusBlock *> *_blocks;
+    NSMutableArray<UDConfigProblem *> *_problems;
+    /// The block being read.
+    UDIcarusBlock *_block;
+    /// The variables declared by float, vector and string.
+    NSMutableSet<NSString *> *_variables;
+}
+
+- (instancetype)initWithText:(NSData *)text {
+    if ((self = [super init])) {
+        _tokenizer = [[UDIcarusTokenizer alloc] initWithText:text];
+        _blocks = [NSMutableArray array];
+        _problems = [NSMutableArray array];
+        _variables = [NSMutableSet set];
+    }
+    return self;
+}
+
+#pragma mark Tokens
+
+- (UDIcarusToken *)takeWithLineBreaks:(BOOL)lineBreaks {
+    UDIcarusToken *token = _givenBack;
+    _givenBack = nil;
+    if (token == nil) token = [_tokenizer nextTokenWithLineBreaks:lineBreaks];
+    _location = token.range.location;
+    return token;
+}
+
+/// The next token of a statement's arguments (line breaks among the blanks).
+- (UDIcarusToken *)take {
+    return [self takeWithLineBreaks:NO];
+}
+
+- (void)giveBack:(UDIcarusToken *)token {
+    _givenBack = token;
+}
+
+- (UDIcarusToken *)look {
+    UDIcarusToken *token = [self take];
+    [self giveBack:token];
+    return token;
+}
+
+/// Whether the top level has more to read: text, or a name or a symbol
+/// given back.
+- (BOOL)hasMore {
+    if (_givenBack != nil) {
+        switch (_givenBack.type) {
+            case UDIcarusTK_INT:
+            case UDIcarusTK_FLOAT:
+            case UDIcarusTK_STRING:
+            case UDIcarusTK_CHAR:
+            case UDIcarusTK_EOF:
+                break;
+            default:
+                return YES;
+        }
+    }
+    return _tokenizer.hasUnreadText;
+}
+
+/// Reports @a message at the last token read; NO, for the reader to return.
+- (BOOL)fail:(NSString *)message {
+    [_problems addObject:[[UDConfigProblem alloc] initWithMessage:message location:_location error:YES]];
     return NO;
 }
 
-- (void)writeBlock:(UDIcarusBlock *)block {
-    [_blocks addObject:block];
-}
+#pragma mark The top level
 
-static NSString *UDString(const char *bytes) {
-    return [[NSString alloc] initWithBytes:bytes length:strlen(bytes) encoding:NSISOLatin1StringEncoding] ?: @"";
-}
-
-/// CBlock::Write( TK_STRING …): the bytes and their 0.
-static void UDWriteString(UDIcarusBlock *block, int memberID, const char *string) {
-    [block addMember:[[UDIcarusMember alloc] initWithID:memberID data:[NSData dataWithBytes:string length:strlen(string) + 1]]];
-}
-
-- (UDIcarusTok *)getToken {
-    return UDIcarusGetToken(_tokenizer, 0, 0);
-}
-
-- (void)putBack:(UDIcarusTok *)token {
-    UDIcarusPutBackToken(_tokenizer, token, false, NULL, false);
-}
-
-#pragma mark Variables
-
-- (BOOL)getVariable:(int)type {
-    UDIcarusTok *token = [self getToken];
-    NSString *varName = UDString(UDIcarusTokenStringValue(token));
-    if ([_vars containsObject:varName]) {
-        UDIcarusTokenDelete(token);
-        return [self stop:@"\"%@\" : already exists", varName];
+- (UDIcarusCompilation *)compile {
+    int statements = 0, braces = 0, parentheses = 0;
+    int badBlock = 0;
+    NSString *stop = nil;
+    [_tokenizer preReadLine];
+    while (stop == nil && badBlock == 0 && [self hasMore]) {
+        UDIcarusToken *token = [self takeWithLineBreaks:YES];
+        switch (token.type) {
+            case UDIcarusTK_EOL:
+                [_tokenizer preReadLine];
+                break;
+            case UDIcarusTK_IDENTIFIER:
+                statements++;
+                if (![self readStatement:token]) badBlock = statements;
+                break;
+            case UDIcarusTK_STRING:
+            case UDIcarusTK_CHAR:
+                stop = @"a string cannot start a statement";
+                break;
+            case UDIcarusTK_INT:
+                stop = @"an integer cannot start a statement";
+                break;
+            case UDIcarusTK_FLOAT:
+                stop = @"a decimal number cannot start a statement";
+                break;
+            case UDIcarusTK_BLOCK_START:
+                if (parentheses > 0) stop = @"a brace inside parentheses";
+                else braces++;
+                break;
+            case UDIcarusTK_BLOCK_END:
+                if (parentheses > 0) {
+                    stop = @"a brace inside parentheses";
+                } else {
+                    [_blocks addObject:[[UDIcarusBlock alloc] initWithID:UDIcarusID_BLOCK_END]];
+                    braces--;
+                }
+                break;
+            case UDIcarusTK_OPEN_PARENTHESIS:
+                braces++;
+                parentheses++;
+                break;
+            case UDIcarusTK_CLOSED_PARENTHESIS:
+                braces--;
+                parentheses--;
+                if (parentheses < 0) stop = @"')' closes no '('";
+                break;
+            case UDIcarusTK_VECTOR_START:
+            case UDIcarusTK_VECTOR_END:
+                stop = @"a vector cannot start a statement";
+                break;
+            default:
+                break;
+        }
     }
-    [_vars addObject:varName];
-    UDIcarusBlock *block = [[UDIcarusBlock alloc] initWithID:UDIcarusTYPE_VARIABLE];
-    [block writeID:UDIcarusTK_FLOAT float:(float)type];
-    UDWriteString(block, UDIcarusTK_STRING, UDIcarusTokenStringValue(token));
-    [self writeBlock:block];
-    UDIcarusTokenDelete(token);
-    return YES;
-}
-
-#pragma mark Matching
-
-static int FindSymbol(const char *name, const UDIcarusKeyword *table) {
-    for (const UDIcarusKeyword *ids = table; strcmp(ids->keyword, "") != 0; ids++) {
-        if (strcasecmp(name, ids->keyword) == 0) return ids->value;
+    if (stop == nil && badBlock == 0) {
+        if (braces != 0) stop = @"the braces do not balance: a '{' is not closed or a '}' closes none";
+        else if (parentheses != 0) stop = @"a '(' is not closed";
     }
-    return -1;
-}
-
-/// MatchTag, MatchGet, MatchRandom: the next token that ID, consumed.
-- (BOOL)matchID:(int)wanted {
-    UDIcarusTok *token = [self getToken];
-    int found = FindSymbol(UDIcarusTokenStringValue(token), UDIDKeywords);
-    if (found != wanted) {
-        [self putBack:token];
-        return NO;
+    if (stop != nil) {
+        [self fail:stop];
+        badBlock = statements == 0 ? 1 : -statements;
     }
-    UDIcarusTokenDelete(token);
-    return YES;
-}
-
-- (BOOL)matchTag {
-    return [self matchID:UDIcarusID_TAG];
-}
-
-- (BOOL)matchGet {
-    return [self matchID:UDIcarusID_GET];
-}
-
-- (BOOL)matchRandom {
-    return [self matchID:UDIcarusID_RANDOM];
-}
-
-- (BOOL)match:(int)tokenID {
-    UDIcarusTok *token = [self getToken];
-    if (UDIcarusTokenType(token) != tokenID) {
-        [self putBack:token];
-        return NO;
-    }
-    UDIcarusTokenDelete(token);
-    return YES;
-}
-
-- (int)getNextType {
-    UDIcarusTok *token = [self getToken];
-    int type = UDIcarusTokenType(token);
-    [self putBack:token];
-    return type;
-}
-
-- (BOOL)lookAhead:(int)tokenID {
-    UDIcarusTok *token = [self getToken];
-    BOOL found = UDIcarusTokenType(token) == tokenID;
-    [self putBack:token];
-    return found;
-}
-
-static const char *GetTokenName(int tokenID) {
-    switch (tokenID) {
-        case UDIcarusTK_STRING: return "STRING";
-        case UDIcarusTK_CHAR: return "CHARACTER";
-        case UDIcarusTK_IDENTIFIER: return "IDENTIFIER";
-        case UDIcarusTK_FLOAT: return "FLOAT";
-        case UDIcarusTK_INT: return "INTEGER";
-        default: return "UNKNOWN";
-    }
-}
-
-#pragma mark Values
-
-- (BOOL)getVector:(UDIcarusBlock *)block {
-    if ([self matchTag]) return [self getTag:block];
-    if ([self matchGet]) return [self getGet:block];
-    if ([self match:UDIcarusTK_VECTOR_START]) {
-        [block writeID:UDIcarusTK_VECTOR float:(float)UDIcarusTK_VECTOR];
-        for (int i = 0; i < 3; i++) [self getFloat:block];
-        if (![self match:UDIcarusTK_VECTOR_END]) return [self stop:@"syntax error : expected end of vector"];
-        return YES;
-    }
-    return NO;
-}
-
-- (BOOL)getFloat:(UDIcarusBlock *)block {
-    if ([self matchGet]) return [self getGet:block];
-    if ([self matchRandom]) return [self getRandom:block];
-    UDIcarusTok *token = [self getToken];
-    int type = UDIcarusTokenType(token);
-    // floats can accept either int or float values
-    if (type != UDIcarusTK_FLOAT && type != UDIcarusTK_INT) {
-        UDIcarusTokenDelete(token);
-        return [self stop:@"syntax error : expected float; found %s", GetTokenName(type)];
-    }
-    if (type == UDIcarusTK_FLOAT) [block writeID:UDIcarusTK_FLOAT float:UDIcarusTokenFloatValue(token)];
-    else [block writeID:UDIcarusTK_FLOAT float:(float)UDIcarusTokenIntValue(token)];
-    UDIcarusTokenDelete(token);
-    return YES;
-}
-
-- (BOOL)getInteger:(UDIcarusBlock *)block {
-    return [self getFloat:block];
-}
-
-- (BOOL)getString:(UDIcarusBlock *)block {
-    if ([self matchGet]) return [self getGet:block];
-    if ([self matchRandom]) return [self getRandom:block];
-    UDIcarusTok *token = [self getToken];
-    int type = UDIcarusTokenType(token);
-    if (type != UDIcarusTK_STRING && type != UDIcarusTK_CHAR) {
-        UDIcarusTokenDelete(token);
-        return [self stop:@"syntax error : expected string; found %s", GetTokenName(type)];
-    }
-    // UGLY HACK!!! (a # is a line break)
-    const char *temptr = UDIcarusTokenStringValue(token);
-    char temp[1024];
-    if (strlen(temptr) + 1 > sizeof temp) {
-        UDIcarusTokenDelete(token);
-        return NO;
-    }
-    size_t length = strlen(temptr);
-    for (size_t i = 0; i < length; i++) temp[i] = temptr[i] == '#' ? '\n' : temptr[i];
-    temp[length] = 0;
-    UDWriteString(block, UDIcarusTK_STRING, temp);
-    UDIcarusTokenDelete(token);
-    return YES;
-}
-
-- (BOOL)getIdentifier:(UDIcarusBlock *)block {
-    if ([self matchGet]) return [self getGet:block];
-    UDIcarusTok *token = [self getToken];
-    int type = UDIcarusTokenType(token);
-    if (type != UDIcarusTK_IDENTIFIER) {
-        UDIcarusTokenDelete(token);
-        return [self stop:@"syntax error : expected indentifier; found %s", GetTokenName(type)];
-    }
-    UDWriteString(block, UDIcarusTK_IDENTIFIER, UDIcarusTokenStringValue(token));
-    UDIcarusTokenDelete(token);
-    return YES;
-}
-
-- (BOOL)getEvaluator:(UDIcarusBlock *)block {
-    if ([self matchGet]) return NO;
-    if ([self matchRandom]) return NO;
-    UDIcarusTok *token = [self getToken];
-    int type = UDIcarusTokenType(token);
-    UDIcarusTokenDelete(token);
-    switch (type) {
-        case UDIcarusTK_GREATER_THAN:
-        case UDIcarusTK_LESS_THAN:
-        case UDIcarusTK_EQUALS:
-        case UDIcarusTK_NOT:
-            break;
-        case UDIcarusTK_VECTOR_START:
-            type = UDIcarusTK_LESS_THAN;
-            break;
-        case UDIcarusTK_VECTOR_END:
-            type = UDIcarusTK_GREATER_THAN;
-            break;
-        default:
-            return [self stop:@"syntax error : expected operator type, found %s", GetTokenName(type)];
-    }
-    [block writeID:type int:0];
-    return YES;
-}
-
-- (BOOL)getAny:(UDIcarusBlock *)block {
-    if ([self matchGet]) return [self getGet:block];
-    if ([self matchRandom]) return [self getRandom:block];
-    if ([self matchTag]) return [self getTag:block];
-    UDIcarusTok *token = [self getToken];
-    switch (UDIcarusTokenType(token)) {
-        case UDIcarusTK_FLOAT:
-            [self putBack:token];
-            return [self getFloat:block];
-        case UDIcarusTK_INT:
-            [self putBack:token];
-            return [self getInteger:block];
-        case UDIcarusTK_VECTOR_START:
-            [self putBack:token];
-            return [self getVector:block];
-        case UDIcarusTK_STRING:
-        case UDIcarusTK_CHAR:
-            [self putBack:token];
-            return [self getString:block];
-        case UDIcarusTK_IDENTIFIER:
-            [self putBack:token];
-            return [self getIdentifier:block];
-        default:
-            UDIcarusTokenDelete(token);
-            return NO;
-    }
-}
-
-/// GetType: an identifier's name into @a get.
-- (BOOL)getType:(char *)get {
-    UDIcarusTok *token = [self getToken];
-    int type = UDIcarusTokenType(token);
-    if (type != UDIcarusTK_IDENTIFIER) {
-        UDIcarusTokenDelete(token);
-        return [self stop:@"syntax error : expected identifier; found %s", GetTokenName(type)];
-    }
-    const char *string = UDIcarusTokenStringValue(token);
-    if (strlen(string) + 1 > MAX_STRING_LENGTH) {
-        UDIcarusTokenDelete(token);
-        [self stop:@"string exceeds 256 character limit"];
-        return NO;
-    }
-    strcpy(get, string);
-    UDIcarusTokenDelete(token);
-    return YES;
+    [_tokenizer finish];
+    [_problems addObjectsFromArray:_tokenizer.problems];
+    [UDConfigProblem sortStably:_problems];
+    return [[UDIcarusCompilation alloc] initWithBlocks:_blocks problems:_problems badBlock:badBlock];
 }
 
 #pragma mark Statements
 
-- (BOOL)getID:(const char *)idName {
-    int identifier = FindSymbol(idName, UDIDKeywords);
-    if (identifier == -1) return [self stop:@"'%s' : unknown identifier", idName];
-    switch (identifier) {
-        case UDIcarusID_AFFECT: return [self getAffect];
-        case UDIcarusID_WAIT: return [self getWait];
-        case UDIcarusID_SET: return [self getSet];
-        case UDIcarusID_LOOP: return [self getLoop];
-        case UDIcarusID_PRINT: return [self getStringStatement:UDIcarusID_PRINT name:"print"];
-        case UDIcarusID_USE: return [self getStringStatement:UDIcarusID_USE name:"use"];
-        case UDIcarusID_FLUSH: return [self getFlush];
-        case UDIcarusID_RUN: return [self getStringStatement:UDIcarusID_RUN name:"run"];
-        case UDIcarusID_KILL: return [self getStringStatement:UDIcarusID_KILL name:"kill"];
-        case UDIcarusID_REMOVE: return [self getStringStatement:UDIcarusID_REMOVE name:"remove"];
-        case UDIcarusID_CAMERA: return [self getCamera];
-        case UDIcarusID_SOUND: return [self getSound];
-        case UDIcarusID_MOVE: return [self getMove];
-        case UDIcarusID_ROTATE: return [self getRotate];
-        case UDIcarusID_IF: return [self getIf];
-        case UDIcarusID_ELSE: return [self getElse];
-        case UDIcarusID_GET: return [self stop:@"syntax error : illegal use of \"get\""];
-        case UDIcarusID_TAG: return [self stop:@"syntax error : illegal use of \"tag\""];
-        case UDIcarusID_TASK: return [self getStringStatement:UDIcarusID_TASK name:"GetTask:"];
-        case UDIcarusID_DO: return [self getStringStatement:UDIcarusID_DO name:"do"];
-        case UDIcarusID_DECLARE: return [self getDeclare];
-        case UDIcarusID_FREE: return [self getStringStatement:UDIcarusID_FREE name:"free"];
-        // these IBIze reads on from whatever they found
-        case UDIcarusID_REM: [self getRem]; break;
-        case UDIcarusID_DOWAIT: [self getDoWait]; break;
-        case UDIcarusID_SIGNAL: [self getStringStatement:UDIcarusID_SIGNAL name:"signal"]; break;
-        case UDIcarusID_WAITSIGNAL: [self getStringStatement:UDIcarusID_WAITSIGNAL name:"waitsignal"]; break;
-        case UDIcarusID_PLAY: [self getPlay]; break;
-        // local variable types
-        case UDIcarusTK_FLOAT:
-        case UDIcarusTK_INT:
-        case UDIcarusTK_STRING:
-        case UDIcarusTK_VECTOR:
-            [self getVariable:identifier];
-            break;
-        default:
-            return [self stop:@"'%s' : unknown identifier", idName];
-    }
-    return YES;
-}
-
-- (BOOL)open {
-    if (![self match:UDIcarusTK_OPEN_PARENTHESIS]) return [self stop:@"syntax error : '(' not found"];
-    return YES;
-}
-
-/// print, use, run, kill, remove, task, do, free, signal, waitsignal:
-/// ( STRING ); its error message names it as IBIze's does.
-- (BOOL)getStringStatement:(int)identifier name:(const char *)name {
-    UDIcarusBlock *block = [[UDIcarusBlock alloc] initWithID:identifier];
-    if (![self open]) return NO;
-    if (![self getString:block]) return NO;
-    if (![self match:UDIcarusTK_CLOSED_PARENTHESIS]) {
-        if (identifier == UDIcarusID_TASK) return [self stop:@"GetTask: too many parameters"];
-        return [self stop:@"%s : too many parameters", name];
-    }
-    [self writeBlock:block];
-    return YES;
-}
-
-- (BOOL)getDeclare {
-    UDIcarusBlock *block = [[UDIcarusBlock alloc] initWithID:UDIcarusID_DECLARE];
-    char typeName[MAX_STRING_LENGTH];
-    if (![self open]) return NO;
-    if (![self getType:typeName]) return NO;
-    int type = FindSymbol(typeName, UDTypeKeywords);
-    switch (type) {
+/// Reads the statement @a name starts; NO where compiling stops.
+- (BOOL)readStatement:(UDIcarusToken *)name {
+    NSString *statement = name.text.lowercaseString;
+    int code = UDStatementCode(name.text);
+    switch (code) {
+        case 0:
+        case UDIcarusID_RANDOM:
+            return [self fail:[NSString stringWithFormat:@"unknown statement '%@'", name.text]];
+        case UDIcarusID_GET:
+            return [self fail:@"get ( … ) is a value, not a statement"];
+        case UDIcarusID_TAG:
+            return [self fail:@"tag ( … ) is a value, not a statement"];
         case UDIcarusTK_FLOAT:
         case UDIcarusTK_VECTOR:
         case UDIcarusTK_STRING:
-            [block writeID:UDIcarusTK_FLOAT float:(float)type];
+            [self readVariableOfType:code];
+            return YES;
+        case UDIcarusID_REM:
+            [self readRem];
+            return YES;
+        case UDIcarusID_DOWAIT:
+            [self readDowait];
+            return YES;
+        case UDIcarusID_SIGNAL:
+        case UDIcarusID_WAITSIGNAL:
+        case UDIcarusID_PLAY:
+            // read on: a failure is reported, and compiling goes on
+            [self readBlock:code statement:statement];
+            return YES;
+        default:
+            return [self readBlock:code statement:statement];
+    }
+}
+
+/// Reads a statement that writes one block of @a code, and writes it.
+- (BOOL)readBlock:(int)code statement:(NSString *)statement {
+    _block = [[UDIcarusBlock alloc] initWithID:code];
+    BOOL read;
+    switch (code) {
+        case UDIcarusID_ELSE:
+            read = YES;
+            break;
+        case UDIcarusID_AFFECT: read = [self readAffect]; break;
+        case UDIcarusID_SOUND: read = [self readSound]; break;
+        case UDIcarusID_MOVE: read = [self readMove]; break;
+        case UDIcarusID_ROTATE: read = [self readRotate]; break;
+        case UDIcarusID_WAIT: read = [self readWait]; break;
+        case UDIcarusID_SET: read = [self readSet]; break;
+        case UDIcarusID_LOOP: read = [self readLoop]; break;
+        case UDIcarusID_FLUSH: read = [self expectOpening:statement] && [self expectClosing:statement]; break;
+        case UDIcarusID_CAMERA: read = [self readCamera]; break;
+        case UDIcarusID_IF: read = [self readIf]; break;
+        case UDIcarusID_DECLARE: read = [self readDeclare]; break;
+        case UDIcarusID_PLAY:
+            read = [self expectOpening:statement] && [self readString] && [self readString] && [self expectClosing:statement];
             break;
         default:
-            return [self stop:@"unknown identifier %s", typeName];
-    }
-    if (![self getString:block]) return NO;
-    if (![self match:UDIcarusTK_CLOSED_PARENTHESIS]) return [self stop:@"declare : too many parameters"];
-    [self writeBlock:block];
-    return YES;
-}
-
-// if ( ANY EVALUATOR ANY )
-- (BOOL)getIf {
-    UDIcarusBlock *block = [[UDIcarusBlock alloc] initWithID:UDIcarusID_IF];
-    if (![self open]) return NO;
-    if (![self getAny:block]) return NO;
-    if (![self getEvaluator:block]) return NO;
-    if (![self getAny:block]) return NO;
-    if (![self match:UDIcarusTK_CLOSED_PARENTHESIS]) return [self stop:@"if : too many parameters"];
-    [self writeBlock:block];
-    return YES;
-}
-
-- (BOOL)getElse {
-    [self writeBlock:[[UDIcarusBlock alloc] initWithID:UDIcarusID_ELSE]];
-    return YES;
-}
-
-// get( TYPE, NAME )
-- (BOOL)getGet:(UDIcarusBlock *)block {
-    char typeName[MAX_STRING_LENGTH];
-    [block writeID:UDIcarusID_GET float:(float)UDIcarusID_GET];
-    if (![self open]) return NO;
-    if (![self getType:typeName]) return NO;
-    int type = FindSymbol(typeName, UDTypeKeywords);
-    switch (type) {
-        case UDIcarusTK_FLOAT:
-        case UDIcarusTK_INT:
-        case UDIcarusTK_VECTOR:
-        case UDIcarusTK_STRING:
-            [block writeID:UDIcarusTK_FLOAT float:(float)type];
+            // print, use, run, kill, remove, task, do, free, signal, waitsignal
+            read = [self expectOpening:statement] && [self readString] && [self expectClosing:statement];
             break;
-        default:
-            return [self stop:@"unknown identifier %s", typeName];
     }
-    if (![self getString:block]) return NO;
-    if (![self match:UDIcarusTK_CLOSED_PARENTHESIS]) return [self stop:@"affect : too many parameters"];
-    return YES;
+    if (read) [_blocks addObject:_block];
+    return read;
 }
 
-/// The value of random's member: the sources write (float) ID_RANDOM, but
-/// the IBIze that compiled Jedi Academy's scripts wrote 2^24 (each of the 169
-/// randoms in them has it). The game reads only the member's ID and copies
-/// the value (Sequence.cpp: "//(float) ID_RANDOM").
-static const float UDIcarusRandomMarker = 16777216.0f;
-
-// random( low, high )
-- (BOOL)getRandom:(UDIcarusBlock *)block {
-    [block writeID:UDIcarusID_RANDOM float:UDIcarusRandomMarker];
-    if (![self open]) return NO;
-    if (![self getFloat:block]) return NO;
-    if (![self getFloat:block]) return NO;
-    if (![self match:UDIcarusTK_CLOSED_PARENTHESIS]) return [self stop:@"affect : too many parameters"];
-    return YES;
+- (BOOL)expectOpening:(NSString *)name {
+    UDIcarusToken *token = [self take];
+    if (token.type == UDIcarusTK_OPEN_PARENTHESIS) return YES;
+    [self giveBack:token];
+    return [self fail:[NSString stringWithFormat:@"%@: expected '(' after its name", name]];
 }
 
-// sound( CHANNEL, NAME )
-- (BOOL)getSound {
-    UDIcarusBlock *block = [[UDIcarusBlock alloc] initWithID:UDIcarusID_SOUND];
-    if (![self open]) return NO;
-    if (![self getIdentifier:block]) return NO;
-    if (![self getString:block]) return NO;
-    if (![self match:UDIcarusTK_CLOSED_PARENTHESIS]) return [self stop:@"sound : too many parameters"];
-    [self writeBlock:block];
-    return YES;
+- (BOOL)expectClosing:(NSString *)name {
+    UDIcarusToken *token = [self take];
+    if (token.type == UDIcarusTK_CLOSED_PARENTHESIS) return YES;
+    [self giveBack:token];
+    return [self fail:[NSString stringWithFormat:@"%@: expected ')' after its arguments", name]];
 }
 
-// move( ORIGIN, [ANGLES,] DURATION )
-- (BOOL)getMove {
-    UDIcarusBlock *block = [[UDIcarusBlock alloc] initWithID:UDIcarusID_MOVE];
-    if (![self open]) return NO;
-    if (![self getVector:block]) return NO;
-    // angles are optional
-    if ([self lookAhead:UDIcarusTK_VECTOR_START] || [self lookAhead:UDIcarusTK_IDENTIFIER]) {
-        if (![self getVector:block]) return NO;
+- (BOOL)readAffect {
+    if (![self expectOpening:@"affect"] || ![self readString]) return NO;
+    UDIcarusToken *mode = [self take];
+    if (mode.type != UDIcarusTK_IDENTIFIER) return [self fail:@"affect: expected FLUSH or INSERT"];
+    if (UDIsWord(mode, "get")) return [self fail:@"affect: the mode cannot be a get ( … )"];
+    int code = UDTypeCode(mode.text);
+    if (code != UDIcarusTYPE_FLUSH && code != UDIcarusTYPE_INSERT) {
+        return [self fail:[NSString stringWithFormat:@"affect: '%@' is neither FLUSH nor INSERT", mode.text]];
     }
-    if (![self getFloat:block]) return NO;
-    if (![self match:UDIcarusTK_CLOSED_PARENTHESIS]) return [self stop:@"move : too many parameters"];
-    [self writeBlock:block];
+    if (![self expectClosing:@"affect"]) return NO;
+    if ([self look].type != UDIcarusTK_BLOCK_START) return [self fail:@"affect: expected '{' after it"];
+    [_block writeID:UDIcarusTK_FLOAT float:(float)code];
     return YES;
 }
 
-// rotate( ANGLES, DURATION )
-- (BOOL)getRotate {
-    UDIcarusBlock *block = [[UDIcarusBlock alloc] initWithID:UDIcarusID_ROTATE];
-    if (![self open]) return NO;
-    if (![self getVector:block]) return NO;
-    if (![self getFloat:block]) return NO;
-    if (![self match:UDIcarusTK_CLOSED_PARENTHESIS]) return [self stop:@"move : too many parameters"];
-    [self writeBlock:block];
-    return YES;
+- (BOOL)readSound {
+    return [self expectOpening:@"sound"] && [self readName] && [self readString] && [self expectClosing:@"sound"];
 }
 
-// affect( NAME, TYPE ) {
-- (BOOL)getAffect {
-    UDIcarusBlock *block = [[UDIcarusBlock alloc] initWithID:UDIcarusID_AFFECT];
-    char typeName[MAX_STRING_SIZE];
-    if (![self open]) return NO;
-    if (![self getString:block]) return NO;
-    if (![self lookAhead:UDIcarusTK_IDENTIFIER]) return [self stop:@"syntax error : identifier not found"];
-    if ([self matchGet]) return [self stop:@"syntax error : illegal use of \"get\""];
-    if (![self getType:typeName]) return NO;
-    int type = FindSymbol(typeName, UDTypeKeywords);
-    switch (type) {
-        case UDIcarusTYPE_INSERT:
-        case UDIcarusTYPE_FLUSH:
-            [block writeID:UDIcarusTK_FLOAT float:(float)type];
-            break;
-        default:
-            return [self stop:@"'%s': unknown affect type", typeName];
+- (BOOL)readMove {
+    if (![self expectOpening:@"move"] || ![self readVector]) return NO;
+    UDIcarusToken *next = [self look];
+    if (next.type == UDIcarusTK_VECTOR_START || next.type == UDIcarusTK_IDENTIFIER) {
+        if (![self readVector]) return NO;
     }
-    if (![self match:UDIcarusTK_CLOSED_PARENTHESIS]) return [self stop:@"affect : too many parameters"];
-    if (![self lookAhead:UDIcarusTK_BLOCK_START]) return [self stop:@"syntax error : '{' not found"];
-    [self writeBlock:block];
-    return YES;
+    return [self readNumber] && [self expectClosing:@"move"];
 }
 
-- (BOOL)getWait {
-    UDIcarusBlock *block = [[UDIcarusBlock alloc] initWithID:UDIcarusID_WAIT];
-    if (![self open]) return NO;
-    if ([self lookAhead:UDIcarusTK_STRING]) {
-        if (![self getString:block]) return NO;
+- (BOOL)readRotate {
+    return [self expectOpening:@"rotate"] && [self readVector] && [self readNumber] && [self expectClosing:@"rotate"];
+}
+
+- (BOOL)readWait {
+    if (![self expectOpening:@"wait"]) return NO;
+    BOOL read = [self look].type == UDIcarusTK_STRING ? [self readString] : [self readNumber];
+    return read && [self expectClosing:@"wait"];
+}
+
+- (BOOL)readSet {
+    if (![self expectOpening:@"set"] || ![self readString]) return NO;
+    UDIcarusToken *value = [self take];
+    if (UDIsWord(value, "get")) {
+        if (![self readGet]) return NO;
+    } else if (value.type == UDIcarusTK_INT || value.type == UDIcarusTK_FLOAT) {
+        [self giveBack:value];
+        if (![self readNumber]) return NO;
+    } else if (value.type == UDIcarusTK_STRING) {
+        [self giveBack:value];
+        if (![self readString]) return NO;
+    } else if (value.type == UDIcarusTK_VECTOR_START) {
+        [self giveBack:value];
+        if (![self readVector]) return NO;
+    } else if (UDIsWord(value, "tag")) {
+        [self readTag];  // a failure is reported; the statement goes on
+    } else if (UDIsWord(value, "random")) {
+        [self readRandom];
     } else {
-        if (![self getFloat:block]) return NO;
+        return [self fail:@"set: the value must be a number, a string, a vector, get, tag or random"];
     }
-    if (![self match:UDIcarusTK_CLOSED_PARENTHESIS]) return [self stop:@"wait : too many parameters"];
-    [self writeBlock:block];
-    return YES;
+    return [self expectClosing:@"set"];
 }
 
-- (BOOL)getSet {
-    UDIcarusBlock *block = [[UDIcarusBlock alloc] initWithID:UDIcarusID_SET];
-    if (![self open]) return NO;
-    if (![self getString:block]) return NO;
-    // check for get placement
-    if ([self matchGet]) {
-        if (![self getGet:block]) return NO;
-    } else {
-        switch ([self getNextType]) {
-            case UDIcarusTK_INT:
-                if (![self getInteger:block]) return NO;
-                break;
-            case UDIcarusTK_FLOAT:
-                if (![self getFloat:block]) return NO;
-                break;
-            case UDIcarusTK_STRING:
-                if (![self getString:block]) return NO;
-                break;
-            case UDIcarusTK_VECTOR_START:
-                if (![self getVector:block]) return NO;
-                break;
-            default:
-                if ([self matchTag]) {
-                    [self getTag:block];
-                    break;
-                }
-                if ([self matchRandom]) {
-                    [self getRandom:block];
-                    break;
-                }
-                return [self stop:@"unknown parameter type"];
-        }
+- (BOOL)readLoop {
+    if (![self expectOpening:@"loop"]) return NO;
+    if ([self look].type == UDIcarusTK_CLOSED_PARENTHESIS) {
+        [_block writeID:UDIcarusTK_FLOAT float:-1.0f];
+    } else if (![self readNumber]) {
+        return NO;
     }
-    if (![self match:UDIcarusTK_CLOSED_PARENTHESIS]) return [self stop:@"set : too many parameters"];
-    [self writeBlock:block];
-    return YES;
+    return [self expectClosing:@"loop"];
 }
 
-- (BOOL)getLoop {
-    UDIcarusBlock *block = [[UDIcarusBlock alloc] initWithID:UDIcarusID_LOOP];
-    if (![self open]) return NO;
-    if ([self lookAhead:UDIcarusTK_CLOSED_PARENTHESIS]) {
-        // -1 denotes an infinite loop
-        [block writeID:UDIcarusTK_FLOAT float:-1.0f];
-    } else {
-        if (![self getInteger:block]) return NO;
-    }
-    if (![self match:UDIcarusTK_CLOSED_PARENTHESIS]) return [self stop:@"GetLoop : too many parameters"];
-    [self writeBlock:block];
-    return YES;
-}
-
-- (BOOL)getFlush {
-    UDIcarusBlock *block = [[UDIcarusBlock alloc] initWithID:UDIcarusID_FLUSH];
-    if (![self open]) return NO;
-    if (![self match:UDIcarusTK_CLOSED_PARENTHESIS]) return [self stop:@"flush : too many parameters"];
-    [self writeBlock:block];
-    return YES;
-}
-
-// rem( [STRING] ): kept for BehavEd, no block written
-- (BOOL)getRem {
-    UDIcarusBlock *block = [[UDIcarusBlock alloc] initWithID:UDIcarusID_REM];
-    if (![self open]) return NO;
-    if ([self match:UDIcarusTK_CLOSED_PARENTHESIS]) return YES;
-    [self getString:block];
-    if (![self match:UDIcarusTK_CLOSED_PARENTHESIS]) return [self stop:@"rem : function only takes 1 optional parameter"];
-    return YES;
-}
-
-- (BOOL)getCamera {
-    UDIcarusBlock *block = [[UDIcarusBlock alloc] initWithID:UDIcarusID_CAMERA];
-    char typeName[MAX_STRING_SIZE];
-    if (![self open]) return NO;
-    if (![self getType:typeName]) return NO;
-    int type = FindSymbol(typeName, UDTypeKeywords);
-    switch (type) {
-        case UDIcarusTYPE_PAN: // PAN ( ANGLES, ANGLES, DURATION )
-            [block writeID:UDIcarusTK_FLOAT float:(float)type];
-            if (![self getVector:block]) return NO;
-            if (![self getVector:block]) return NO;
-            if (![self getFloat:block]) return NO;
+- (BOOL)readCamera {
+    if (![self expectOpening:@"camera"]) return NO;
+    NSString *command = [self readWord];
+    if (command == nil) return NO;
+    int code = UDTypeCode(command);
+    BOOL read = YES;
+    switch (code) {
+        case UDIcarusTYPE_PAN:
+            [_block writeID:UDIcarusTK_FLOAT float:(float)code];
+            read = [self readVector] && [self readVector] && [self readNumber];
             break;
-        case UDIcarusTYPE_ZOOM: // ZOOM ( FOV, DURATION )
-        case UDIcarusTYPE_SHAKE: // SHAKE ( INTENSITY, DURATION )
-        case UDIcarusTYPE_ROLL: // ROLL ( ANGLE, TIME )
-        case UDIcarusTYPE_DISTANCE: // DISTANCE ( DISTANCE, INITLERP )
-            [block writeID:UDIcarusTK_FLOAT float:(float)type];
-            if (![self getFloat:block]) return NO;
-            if (![self getFloat:block]) return NO;
+        case UDIcarusTYPE_ZOOM:
+        case UDIcarusTYPE_SHAKE:
+        case UDIcarusTYPE_ROLL:
+        case UDIcarusTYPE_DISTANCE:
+            [_block writeID:UDIcarusTK_FLOAT float:(float)code];
+            read = [self readNumber] && [self readNumber];
             break;
-        case UDIcarusTYPE_MOVE: // MOVE ( ORIGIN, DURATION )
-            [block writeID:UDIcarusTK_FLOAT float:(float)type];
-            if (![self getVector:block]) return NO;
-            if (![self getFloat:block]) return NO;
+        case UDIcarusTYPE_MOVE:
+            [_block writeID:UDIcarusTK_FLOAT float:(float)code];
+            read = [self readVector] && [self readNumber];
             break;
-        case UDIcarusTYPE_FADE: // FADE ( SOURCE(R,G,B,A), DEST(R,G,B,A), DURATION )
-            [block writeID:UDIcarusTK_FLOAT float:(float)type];
-            if (![self getVector:block]) return NO;
-            if (![self getFloat:block]) return NO;
-            if (![self getVector:block]) return NO;
-            if (![self getFloat:block]) return NO;
-            if (![self getFloat:block]) return NO;
+        case UDIcarusTYPE_FADE:
+            [_block writeID:UDIcarusTK_FLOAT float:(float)code];
+            read = [self readVector] && [self readNumber] && [self readVector] && [self readNumber] && [self readNumber];
             break;
-        case UDIcarusTYPE_PATH: // PATH ( FILENAME )
-            [block writeID:UDIcarusTK_FLOAT float:(float)type];
-            if (![self getString:block]) return NO;
+        case UDIcarusTYPE_PATH:
+            [_block writeID:UDIcarusTK_FLOAT float:(float)code];
+            read = [self readString];
+            break;
+        case UDIcarusTYPE_TRACK:
+        case UDIcarusTYPE_FOLLOW:
+            [_block writeID:UDIcarusTK_FLOAT float:(float)code];
+            read = [self readString] && [self readNumber] && [self readNumber];
             break;
         case UDIcarusTYPE_ENABLE:
         case UDIcarusTYPE_DISABLE:
-            [block writeID:UDIcarusTK_FLOAT float:(float)type];
+            [_block writeID:UDIcarusTK_FLOAT float:(float)code];
             break;
-        case UDIcarusTYPE_TRACK: // TRACK ( TARGETNAME, SPEED, INITLERP )
-        case UDIcarusTYPE_FOLLOW: // FOLLOW ( CAMERAGROUP, SPEED, INITLERP )
-            [block writeID:UDIcarusTK_FLOAT float:(float)type];
-            if (![self getString:block]) return NO;
-            if (![self getFloat:block]) return NO;
-            if (![self getFloat:block]) return NO;
+        default:
+            // another word: nothing written, nothing more read
             break;
     }
-    if (![self match:UDIcarusTK_CLOSED_PARENTHESIS]) return [self stop:@"camera : too many parameters"];
-    [self writeBlock:block];
+    return read && [self expectClosing:@"camera"];
+}
+
+- (BOOL)readIf {
+    return [self expectOpening:@"if"] && [self readAny] && [self readOperator] && [self readAny]
+        && [self expectClosing:@"if"];
+}
+
+- (BOOL)readDeclare {
+    if (![self expectOpening:@"declare"]) return NO;
+    NSString *type = [self readWord];
+    if (type == nil) return NO;
+    int code = UDTypeCode(type);
+    if (code != UDIcarusTK_FLOAT && code != UDIcarusTK_VECTOR && code != UDIcarusTK_STRING) {
+        return [self fail:[NSString stringWithFormat:@"declare: '%@' is not FLOAT, VECTOR or STRING", type]];
+    }
+    [_block writeID:UDIcarusTK_FLOAT float:(float)code];
+    return [self readString] && [self expectClosing:@"declare"];
+}
+
+/// rem ( [S] ): read on, writes nothing.
+- (void)readRem {
+    _block = [[UDIcarusBlock alloc] initWithID:UDIcarusID_REM];
+    if (![self expectOpening:@"rem"]) return;
+    if ([self look].type == UDIcarusTK_CLOSED_PARENTHESIS) {
+        [self take];
+        return;
+    }
+    [self readString];
+    [self expectClosing:@"rem"];
+}
+
+/// dowait ( S ): read on; a do, then a wait for what it names.
+- (void)readDowait {
+    _block = [[UDIcarusBlock alloc] initWithID:UDIcarusID_DO];
+    if (![self expectOpening:@"dowait"] || ![self readString] || ![self expectClosing:@"dowait"]) return;
+    NSData *named = _block.members.firstObject.data ?: [NSData data];
+    const char *bytes = named.bytes;
+    const char *zero = named.length ? memchr(bytes, 0, named.length) : NULL;
+    NSMutableData *string = [[named subdataWithRange:NSMakeRange(0, zero ? (NSUInteger)(zero - bytes) : named.length)] mutableCopy];
+    [string appendBytes:"" length:1];
+    UDIcarusBlock *wait = [[UDIcarusBlock alloc] initWithID:UDIcarusID_WAIT];
+    [wait addMember:[[UDIcarusMember alloc] initWithID:UDIcarusTK_STRING data:string]];
+    [_blocks addObject:_block];
+    [_blocks addObject:wait];
+}
+
+/// float, vector or string NAME: read on; a variable of that type.
+- (void)readVariableOfType:(int)type {
+    UDIcarusToken *name = [self take];
+    NSString *text = name.text ?: @"";
+    if ([_variables containsObject:text]) {
+        [self fail:[NSString stringWithFormat:@"variable '%@' is declared twice", text]];
+        return;
+    }
+    [_variables addObject:text];
+    UDIcarusBlock *block = [[UDIcarusBlock alloc] initWithID:UDIcarusTYPE_VARIABLE];
+    [block writeID:UDIcarusTK_FLOAT float:(float)type];
+    [block writeID:UDIcarusTK_STRING string:text];
+    [_blocks addObject:block];
+}
+
+#pragma mark Arguments
+
+/// A string, or get or random.
+- (BOOL)readString {
+    UDIcarusToken *token = [self take];
+    if (UDIsWord(token, "get")) return [self readGet];
+    if (UDIsWord(token, "random")) return [self readRandom];
+    if (token.type == UDIcarusTK_STRING || token.type == UDIcarusTK_CHAR) {
+        [_block addMember:[[UDIcarusMember alloc] initWithID:UDIcarusTK_STRING data:UDStringMemberData(token)]];
+        return YES;
+    }
+    return [self fail:[NSString stringWithFormat:@"expected a string, found %@", UDKindOfToken(token)]];
+}
+
+/// A number, or get or random.
+- (BOOL)readNumber {
+    UDIcarusToken *token = [self take];
+    if (UDIsWord(token, "get")) return [self readGet];
+    if (UDIsWord(token, "random")) return [self readRandom];
+    if (token.type == UDIcarusTK_INT) {
+        [_block writeID:UDIcarusTK_FLOAT float:(float)token.intValue];
+        return YES;
+    }
+    if (token.type == UDIcarusTK_FLOAT) {
+        [_block writeID:UDIcarusTK_FLOAT float:token.floatValue];
+        return YES;
+    }
+    return [self fail:[NSString stringWithFormat:@"expected a number, found %@", UDKindOfToken(token)]];
+}
+
+/// A bare name, or get.
+- (BOOL)readName {
+    UDIcarusToken *token = [self take];
+    if (UDIsWord(token, "get")) return [self readGet];
+    if (token.type == UDIcarusTK_IDENTIFIER) {
+        [_block writeID:UDIcarusTK_IDENTIFIER string:token.text];
+        return YES;
+    }
+    return [self fail:[NSString stringWithFormat:@"expected a name, found %@", UDKindOfToken(token)]];
+}
+
+/// < x y z >, or tag or get.
+- (BOOL)readVector {
+    UDIcarusToken *token = [self take];
+    if (UDIsWord(token, "tag")) return [self readTag];
+    if (UDIsWord(token, "get")) return [self readGet];
+    if (token.type != UDIcarusTK_VECTOR_START) {
+        [self giveBack:token];
+        return [self fail:[NSString stringWithFormat:@"expected a vector, found %@", UDKindOfToken(token)]];
+    }
+    [_block writeID:UDIcarusTK_VECTOR float:(float)UDIcarusTK_VECTOR];
+    // a component that fails is reported; the vector goes on
+    for (int i = 0; i < 3; i++) [self readNumber];
+    UDIcarusToken *end = [self take];
+    if (end.type == UDIcarusTK_VECTOR_END) return YES;
+    [self giveBack:end];
+    return [self fail:@"expected '>' to end the vector"];
+}
+
+/// A word, its text; nil where the token is none.
+- (NSString *)readWord {
+    UDIcarusToken *token = [self take];
+    if (token.type == UDIcarusTK_IDENTIFIER) return token.text;
+    [self fail:[NSString stringWithFormat:@"expected a word, found %@", UDKindOfToken(token)]];
+    return nil;
+}
+
+/// Either side of an if: any value.
+- (BOOL)readAny {
+    UDIcarusToken *token = [self take];
+    if (UDIsWord(token, "get")) return [self readGet];
+    if (UDIsWord(token, "random")) return [self readRandom];
+    if (UDIsWord(token, "tag")) return [self readTag];
+    switch (token.type) {
+        case UDIcarusTK_INT:
+        case UDIcarusTK_FLOAT:
+            [self giveBack:token];
+            return [self readNumber];
+        case UDIcarusTK_VECTOR_START:
+            [self giveBack:token];
+            return [self readVector];
+        case UDIcarusTK_STRING:
+        case UDIcarusTK_CHAR:
+            [self giveBack:token];
+            return [self readString];
+        case UDIcarusTK_IDENTIFIER:
+            [self giveBack:token];
+            return [self readName];
+        default:
+            return [self fail:[NSString stringWithFormat:@"if: expected a value, found %@", UDKindOfToken(token)]];
+    }
+}
+
+/// An if's comparison.
+- (BOOL)readOperator {
+    UDIcarusToken *token = [self take];
+    if (UDIsWord(token, "get") || UDIsWord(token, "random")) {
+        return [self fail:@"if: the comparison cannot be a get ( … ) or a random ( … )"];
+    }
+    int code;
+    switch (token.type) {
+        case UDIcarusTK_EQUALS: code = UDIcarusTK_EQUALS; break;
+        case UDIcarusTK_NOT: code = UDIcarusTK_NOT; break;
+        case UDIcarusTK_VECTOR_START: code = UDIcarusTK_LESS_THAN; break;
+        case UDIcarusTK_VECTOR_END: code = UDIcarusTK_GREATER_THAN; break;
+        default:
+            return [self fail:[NSString stringWithFormat:@"expected =, !, < or >, found %@", UDKindOfToken(token)]];
+    }
+    [_block writeID:code int:0];
     return YES;
 }
 
-- (BOOL)getDoWait {
-    // the "do"
-    UDIcarusBlock *block = [[UDIcarusBlock alloc] initWithID:UDIcarusID_DO];
-    if (![self open]) return NO;
-    if (![self getString:block]) return NO;
-    if (![self match:UDIcarusTK_CLOSED_PARENTHESIS]) return [self stop:@"do : too many parameters"];
-    // and the "wait" with it
-    UDIcarusBlock *block2 = [[UDIcarusBlock alloc] initWithID:UDIcarusID_WAIT];
-    UDIcarusMember *name = block.members.firstObject;
-    if (name) [block2 addMember:[[UDIcarusMember alloc] initWithID:UDIcarusTK_STRING data:name.data]];
-    [self writeBlock:block];
-    [self writeBlock:block2];
-    return YES;
+#pragma mark Value functions
+
+/// get ( TYPE , NAME ), its name read.
+- (BOOL)readGet {
+    [_block writeID:UDIcarusID_GET float:(float)UDIcarusID_GET];
+    if (![self expectOpening:@"get"]) return NO;
+    NSString *type = [self readWord];
+    if (type == nil) return NO;
+    int code = UDTypeCode(type);
+    if (code != UDIcarusTK_FLOAT && code != UDIcarusTK_INT && code != UDIcarusTK_VECTOR && code != UDIcarusTK_STRING) {
+        return [self fail:[NSString stringWithFormat:@"get: '%@' is not FLOAT, INT, VECTOR or STRING", type]];
+    }
+    [_block writeID:UDIcarusTK_FLOAT float:(float)code];
+    return [self readString] && [self expectClosing:@"get"];
 }
 
-- (BOOL)getPlay {
-    UDIcarusBlock *block = [[UDIcarusBlock alloc] initWithID:UDIcarusID_PLAY];
-    if (![self open]) return NO;
-    if (![self getString:block]) return NO;
-    if (![self getString:block]) return NO;
-    if (![self match:UDIcarusTK_CLOSED_PARENTHESIS]) return [self stop:@"waitsignal : too many parameters"];
-    [self writeBlock:block];
-    return YES;
+/// random ( LOW , HIGH ), its name read.
+- (BOOL)readRandom {
+    [_block writeID:UDIcarusID_RANDOM float:16777216.0f];
+    return [self expectOpening:@"random"] && [self readNumber] && [self readNumber] && [self expectClosing:@"random"];
 }
 
-// tag( NAME, ORIGIN|ANGLES ): members of the block it is in
-- (BOOL)getTag:(UDIcarusBlock *)block {
-    char typeName[MAX_STRING_SIZE];
-    typeName[0] = 0;
-    [block writeID:UDIcarusID_TAG float:(float)UDIcarusID_TAG];
-    if (![self open]) return NO;
-    if (![self getString:block]) return NO;
-    [self getType:typeName];
-    int typeID = FindSymbol(typeName, UDTypeKeywords);
-    if (typeID != UDIcarusTYPE_ORIGIN && typeID != UDIcarusTYPE_ANGLES) {
-        return [self stop:@"syntax error : 'tag' : %s is not a valid look up identifier", typeName];
+/// tag ( NAME , PART ), its name read.
+- (BOOL)readTag {
+    [_block writeID:UDIcarusID_TAG float:(float)UDIcarusID_TAG];
+    if (![self expectOpening:@"tag"] || ![self readString]) return NO;
+    NSString *part = [self readWord] ?: @"";
+    int code = UDTypeCode(part);
+    if (code != UDIcarusTYPE_ORIGIN && code != UDIcarusTYPE_ANGLES) {
+        return [self fail:[NSString stringWithFormat:@"tag: '%@' is neither ORIGIN nor ANGLES", part]];
     }
-    [block writeID:UDIcarusTK_FLOAT float:(float)typeID];
-    if (![self match:UDIcarusTK_CLOSED_PARENTHESIS]) return [self stop:@"tag : too many parameters"];
-    return YES;
-}
-
-/// Each line read whole and put back (IBIze keeps it to print with an error).
-- (void)readLine {
-    UDIcarusTok *line = UDIcarusGetToEndOfLine(_tokenizer, UDIcarusTK_STRING);
-    if (line) UDIcarusPutBackToken(_tokenizer, line, false, NULL, true);
-}
-
-/// Interpret: 0, or the bad block's number (less than 0 where the error is
-/// between blocks).
-- (int)interpret {
-    int blockLevel = 0, parenthesisLevel = 0;
-    [self readLine];
-    _badBlock = 0;
-    while (UDIcarusTokenizerGetRemainingSize(_tokenizer) > 0) {
-        UDIcarusTok *token = UDIcarusGetToken(_tokenizer, UD_TKF_USES_EOL, 0);
-        int type = UDIcarusTokenType(token);
-        switch (type) {
-            case UDIcarusTK_UNDEFINED:
-                UDIcarusTokenDelete(token);
-                _badBlock = -_badBlock;
-                [self stop:@"%d : undefined token", type];
-                return _badBlock;
-            case UDIcarusTK_EOF:
-                UDIcarusTokenDelete(token);
-                break;
-            case UDIcarusTK_EOL:
-                UDIcarusTokenDelete(token);
-                [self readLine];
-                break;
-            case UDIcarusTK_CHAR:
-            case UDIcarusTK_STRING:
-                UDIcarusTokenDelete(token);
-                _badBlock = -_badBlock;
-                [self stop:@"syntax error : unexpected string"];
-                return _badBlock;
-            case UDIcarusTK_INT:
-                UDIcarusTokenDelete(token);
-                _badBlock = -_badBlock;
-                [self stop:@"syntax error : unexpected integer"];
-                return _badBlock;
-            case UDIcarusTK_FLOAT:
-                UDIcarusTokenDelete(token);
-                _badBlock = -_badBlock;
-                [self stop:@"syntax error : unexpected float"];
-                return _badBlock;
-            case UDIcarusTK_IDENTIFIER:
-                _badBlock++;
-                if (![self getID:UDIcarusTokenStringValue(token)]) {
-                    UDIcarusTokenDelete(token);
-                    return _badBlock;
-                }
-                UDIcarusTokenDelete(token);
-                break;
-            case UDIcarusTK_BLOCK_START:
-                UDIcarusTokenDelete(token);
-                if (parenthesisLevel) {
-                    _badBlock = -_badBlock;
-                    [self stop:@"syntax error : brace inside parenthesis"];
-                    return _badBlock;
-                }
-                blockLevel++;
-                break;
-            case UDIcarusTK_BLOCK_END:
-                UDIcarusTokenDelete(token);
-                if (parenthesisLevel) {
-                    _badBlock = -_badBlock;
-                    [self stop:@"syntax error : brace inside parenthesis"];
-                    return _badBlock;
-                }
-                [self writeBlock:[[UDIcarusBlock alloc] initWithID:UDIcarusID_BLOCK_END]];
-                blockLevel--;
-                break;
-            case UDIcarusTK_OPEN_PARENTHESIS:
-                UDIcarusTokenDelete(token);
-                blockLevel++;
-                parenthesisLevel++;
-                break;
-            case UDIcarusTK_CLOSED_PARENTHESIS:
-                UDIcarusTokenDelete(token);
-                blockLevel--;
-                parenthesisLevel--;
-                if (parenthesisLevel < 0) {
-                    _badBlock = -_badBlock;
-                    [self stop:@"syntax error : closed parenthesis with no opening match"];
-                    return _badBlock;
-                }
-                break;
-            case UDIcarusTK_VECTOR_START:
-            case UDIcarusTK_VECTOR_END:
-                UDIcarusTokenDelete(token);
-                _badBlock = -_badBlock;
-                [self stop:@"syntax error : unexpected vector"];
-                return _badBlock;
-            default:
-                UDIcarusTokenDelete(token);
-                break;
-        }
-    }
-    if (blockLevel) {
-        _badBlock = -_badBlock;
-        [self stop:@"error : open brace was not closed"];
-        return _badBlock;
-    }
-    if (parenthesisLevel) {
-        _badBlock = -_badBlock;
-        [self stop:@"error: open parenthesis"];
-        return _badBlock;
-    }
-    [_vars removeAllObjects];
-    _badBlock = 0;
-    return _badBlock;
+    [_block writeID:UDIcarusTK_FLOAT float:(float)code];
+    return [self expectClosing:@"tag"];
 }
 
 @end
@@ -914,52 +673,17 @@ static const float UDIcarusRandomMarker = 16777216.0f;
 
 @implementation UDIcarusScript
 
-/// The tokenizer as IBIze sets it up (see the header).
-static UDIcarusTokenizer *UDCreateTokenizer(NSData *text, void *context) {
-    UDIcarusTokenizer *tokenizer = UDIcarusTokenizerCreate(0);
-    UDIcarusTokenizerSetSymbols(tokenizer, UDSymbolKeywords);
-    UDIcarusTokenizerSetErrorProc(tokenizer, UDTokenizerError, NULL, context);
-    UDIcarusTokenizerAddParseStream(tokenizer, text.bytes, (long)text.length);
-    return tokenizer;
-}
-
 + (UDIcarusCompilation *)compileText:(NSData *)text {
-    UDIcarusInterpreter *interpreter = [[UDIcarusInterpreter alloc] init];
-    NSData *bytes = [text copy];
-    interpreter->_tokenizer = UDCreateTokenizer(bytes, (__bridge void *)interpreter);
-    int badBlock = [interpreter interpret];
-    UDIcarusTokenizerDelete(interpreter->_tokenizer);
-    interpreter->_tokenizer = NULL;
-    UDIcarusCompilation *compilation = [[UDIcarusCompilation alloc] init];
-    compilation.blocks = interpreter->_blocks;
-    compilation.badBlock = badBlock;
-    compilation.data = badBlock == 0 ? [UDIcarusBlockStream dataOfBlocks:interpreter->_blocks] : nil;
-    NSMutableArray<UDConfigProblem *> *problems = interpreter->_problems;
-    [UDConfigProblem sortStably:problems];
-    compilation.problems = problems;
-    return compilation;
+    return [[[UDIcarusCompiler alloc] initWithText:text] compile];
 }
 
 + (NSArray<UDIcarusToken *> *)tokensOfText:(NSData *)text {
-    NSData *bytes = [text copy];
-    UDIcarusTokenizer *tokenizer = UDCreateTokenizer(bytes, NULL);
-    UDIcarusTokenizerSetErrorProc(tokenizer, NULL, NULL, NULL);
+    UDIcarusTokenizer *tokenizer = [[UDIcarusTokenizer alloc] initWithText:text];
     NSMutableArray<UDIcarusToken *> *tokens = [NSMutableArray array];
-    while (true) {
-        UDIcarusTok *token = UDIcarusGetToken(tokenizer, UD_TKF_USES_EOL, 0);
-        int type = UDIcarusTokenType(token);
-        if (type == UDIcarusTK_EOF) {
-            UDIcarusTokenDelete(token);
-            if (UDIcarusTokenizerGetRemainingSize(tokenizer) > 0) continue;
-            break;
-        }
-        NSUInteger location = MIN(token->location, bytes.length);
-        NSUInteger end = MIN(MAX(token->end, location), bytes.length);
-        [tokens addObject:[[UDIcarusToken alloc] initWithType:type text:UDString(UDIcarusTokenStringValue(token))
-                                                        range:NSMakeRange(location, end - location)]];
-        UDIcarusTokenDelete(token);
+    for (UDIcarusToken *token = [tokenizer nextTokenWithLineBreaks:YES]; token.type != UDIcarusTK_EOF;
+         token = [tokenizer nextTokenWithLineBreaks:YES]) {
+        [tokens addObject:token];
     }
-    UDIcarusTokenizerDelete(tokenizer);
     return tokens;
 }
 

@@ -13,6 +13,10 @@ UDImages_OBJC_FILES = \
     UDImageProgram.m \
     UDIdTech3Images.m
 
+# Jedi Academy's data is compiled in: UDIdTech3ImageTables.inc is made from
+# UDRenderer/Data/renderer.json by Scripts/gen-renderer-tables.py (rerun it
+# after editing the data).
+
 UDImages_INCLUDE_DIRS = $(call ud_own_includes,UDImages)
 
 UDImages_HEADER_FILES_DIR = .

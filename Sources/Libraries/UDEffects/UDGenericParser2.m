@@ -1,151 +1,93 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * UDGenericParser2.m — GetToken, CGPValue::Parse and CGPGroup::Parse, as
- * GenericParser2.cpp has them, with each token's place noted.
+ * UDGenericParser2.m — the group text read as the games read it
+ * (docs/specs/jka/effects.md, section c), every token kept with its place.
  */
 
 #import "UDGenericParser2.h"
+#import "UDEffectData.h"
 
-#define MAX_TOKEN_SIZE 1024
+#include <string.h>
 
 // ---------------------------------------------------------------------------
-// MARK: - GetToken
+// MARK: - Tokens
 // ---------------------------------------------------------------------------
 
-/// Where the reading is: the text (0-terminated) and how far it has come;
-/// NULL once it has met the 0 (GetToken's *text = 0).
+/// Where a reading is: the text (to its first 0 byte) and the next token's start.
 typedef struct {
-    const char *base;
-    const char *pointer;
+    const unsigned char *bytes;
+    NSUInteger length;
+    NSUInteger at;
 } UDGPReader;
 
-/// GetToken: the token's text (empty at the end), and its bytes in the text.
-static NSString *UDGPGetToken(UDGPReader *r, BOOL allowLineBreaks, BOOL readUntilEOL, NSRange *range) {
-    char token[MAX_TOKEN_SIZE + 1];
-    const char *pointer = r->pointer;
-    int length = 0;
-    int c = 0;
-    BOOL foundLineBreak;
+/// A reading of @a bytes (UDConfigTextBytes': kept by the caller while it reads).
+static UDGPReader UDGPReaderOfBytes(NSData *bytes) {
+    const unsigned char *base = bytes.bytes;
+    // the 0 UDConfigTextBytes adds ends it, if none comes before
+    return (UDGPReader){ .bytes = base, .length = strlen((const char *)base), .at = 0 };
+}
 
-    *range = NSMakeRange(pointer ? (NSUInteger)(pointer - r->base) : 0, 0);
-    if (!pointer) {
-        return @"";
-    }
+static BOOL UDGPIsBlank(unsigned char c) {
+    return c >= 0x01 && c <= 0x20;
+}
 
-    while (1) {
-        foundLineBreak = NO;
-        while (1) {
-            c = (unsigned char)*pointer;
-            if (c > ' ') {
-                break;
-            }
-            if (!c) {
-                r->pointer = NULL;
-                *range = NSMakeRange((NSUInteger)(pointer - r->base), 0);
-                return @"";
-            }
-            if (c == '\n') {
-                foundLineBreak = YES;
-            }
-            pointer++;
-        }
-        if (foundLineBreak && !allowLineBreaks) {
-            r->pointer = pointer;
-            *range = NSMakeRange((NSUInteger)(pointer - r->base), 0);
-            return @"";
-        }
-
-        c = (unsigned char)*pointer;
-
-        // skip single line comment
-        if (c == '/' && pointer[1] == '/') {
-            pointer += 2;
-            while (*pointer && *pointer != '\n') {
-                pointer++;
-            }
-        }
-        // skip multi line comments
-        else if (c == '/' && pointer[1] == '*') {
-            pointer += 2;
-            while (*pointer && (*pointer != '*' || pointer[1] != '/')) {
-                pointer++;
-            }
-            if (*pointer) {
-                pointer += 2;
-            }
-        } else {    // found the start of a token
+/// Past the blanks and comments before a token.
+static void UDGPSkipSpace(UDGPReader *reader) {
+    const unsigned char *b = reader->bytes;
+    NSUInteger n = reader->length, i = reader->at;
+    while (i < n) {
+        if (UDGPIsBlank(b[i])) {
+            i++;
+        } else if (b[i] == '/' && i + 1 < n && b[i + 1] == '/') {
+            while (i < n && b[i] != 0x0A) i++;
+        } else if (b[i] == '/' && i + 1 < n && b[i + 1] == '*') {
+            i += 2;
+            while (i + 1 < n && !(b[i] == '*' && b[i + 1] == '/')) i++;
+            i = i + 1 < n ? i + 2 : n;
+        } else {
             break;
         }
     }
-
-    const char *start = pointer;
-    const char *end;
-    if (c == '\"') {    // handle a string
-        pointer++;
-        while (1) {
-            c = (unsigned char)*pointer++;
-            if (c == '\"') {
-                break;
-            } else if (!c) {
-                pointer--;      // the 0 is not past (its token ends before it)
-                break;
-            } else if (length < MAX_TOKEN_SIZE) {
-                token[length++] = (char)c;
-            }
-        }
-        end = pointer;
-        if (!*pointer && c == 0) {
-            // GetToken reads past the 0 here; the next token is the end anyway
-        }
-    } else if (readUntilEOL) {
-        // absorb all characters until EOL
-        const char *last = pointer;
-        while (c != '\n' && c != '\r') {
-            if (c == '/' && (pointer[1] == '/' || pointer[1] == '*')) {
-                break;
-            }
-            if (!c) {
-                break;      // the buffer's 0 (the engine would read past it)
-            }
-            if (length < MAX_TOKEN_SIZE) {
-                token[length++] = (char)c;
-            }
-            pointer++;
-            c = (unsigned char)*pointer;
-        }
-        // remove trailing white space
-        last = pointer;
-        while (length && (unsigned char)token[length - 1] < ' ') {
-            length--;
-            last--;
-        }
-        end = last;
-    } else {
-        while (c > ' ') {
-            if (length < MAX_TOKEN_SIZE) {
-                token[length++] = (char)c;
-            }
-            pointer++;
-            c = (unsigned char)*pointer;
-        }
-        end = pointer;
-    }
-
-    if (length > 0 && token[0] == '\"') {  // remove start quote
-        length--;
-        memmove(token, token + 1, (size_t)length);
-        if (length && token[length - 1] == '\"') {    // remove end quote
-            length--;
-        }
-    }
-
-    if (length >= MAX_TOKEN_SIZE) {
-        length = 0;
-    }
-    r->pointer = pointer;
-    *range = NSMakeRange((NSUInteger)(start - r->base), (NSUInteger)(end - start));
-    return [[NSString alloc] initWithBytes:token length:(NSUInteger)length encoding:NSISOLatin1StringEncoding] ?: @"";
+    reader->at = i;
 }
+
+/// The next token, in value mode (the rest of the line) or name mode (a
+/// word); its text empty at the end of the text, and for one too long.
+static UDConfigToken *UDGPReadToken(UDGPReader *reader, BOOL valueMode) {
+    UDGPSkipSpace(reader);
+    const unsigned char *b = reader->bytes;
+    NSUInteger n = reader->length, start = reader->at, textStart = start, textEnd, next;
+    if (start >= n) return [[UDConfigToken alloc] initWithText:@"" range:NSMakeRange(n, 0)];
+    if (b[start] == '"') {
+        textStart = start + 1;
+        textEnd = textStart;
+        while (textEnd < n && b[textEnd] != '"') textEnd++;
+        next = textEnd < n ? textEnd + 1 : n;
+        reader->at = next;
+        NSRange range = NSMakeRange(start, next - start);
+        if (textEnd - textStart >= (NSUInteger)UDFxLimitTokenBytes) return [[UDConfigToken alloc] initWithText:@"" range:range];
+        NSString *text = [[NSString alloc] initWithBytes:b + textStart length:textEnd - textStart encoding:NSISOLatin1StringEncoding];
+        return [[UDConfigToken alloc] initWithText:text range:range];
+    }
+    if (!valueMode) {
+        textEnd = start;
+        while (textEnd < n && !UDGPIsBlank(b[textEnd])) textEnd++;
+        next = textEnd;
+    } else {
+        textEnd = start;
+        while (textEnd < n && b[textEnd] != 0x0A && b[textEnd] != 0x0D
+               && !(b[textEnd] == '/' && textEnd + 1 < n && (b[textEnd + 1] == '/' || b[textEnd + 1] == '*'))) textEnd++;
+        next = textEnd;
+        // what is below a blank off its end; blanks kept
+        while (textEnd > start && b[textEnd - 1] < 0x20) textEnd--;
+    }
+    reader->at = next;
+    NSRange range = NSMakeRange(start, textEnd - start);
+    if (range.length >= (NSUInteger)UDFxLimitTokenBytes) return [[UDConfigToken alloc] initWithText:@"" range:range];
+    NSString *text = [[NSString alloc] initWithBytes:b + start length:range.length encoding:NSISOLatin1StringEncoding];
+    return [[UDConfigToken alloc] initWithText:text range:range];
+}
+
 
 // ---------------------------------------------------------------------------
 // MARK: - Values
@@ -156,6 +98,7 @@ static NSString *UDGPGetToken(UDGPReader *r, BOOL allowLineBreaks, BOOL readUnti
 @property (nonatomic, strong) NSMutableArray<UDConfigToken *> *mutableValues;
 @property (nonatomic, strong, nullable) UDConfigToken *open;
 @property (nonatomic, strong, nullable) UDConfigToken *close;
+- (instancetype)initWithName:(UDConfigToken *)name;
 - (void)shiftBy:(NSUInteger)offset;
 @end
 
@@ -205,21 +148,13 @@ static NSString *UDGPGetToken(UDGPReader *r, BOOL allowLineBreaks, BOOL readUnti
     return NSMakeRange(_name.range.location, end - _name.range.location);
 }
 
-/// CGPValue::Parse: the list's lines, to its "]".
-- (BOOL)parse:(UDGPReader *)r {
-    while (1) {
-        NSRange range;
-        NSString *token = UDGPGetToken(r, YES, YES, &range);
-        if (token.length == 0) {    // end of data - error!
-            return NO;
-        } else if ([token caseInsensitiveCompare:@"]"] == NSOrderedSame) {    // ending brace for this list
-            _close = [[UDConfigToken alloc] initWithText:token range:range];
-            break;
-        }
-        [_mutableValues addObject:[[UDConfigToken alloc] initWithText:token range:range]];
-    }
-    return YES;
+- (instancetype)initWithName:(UDConfigToken *)name {
+    if (!(self = [super init])) return nil;
+    _name = name;
+    _mutableValues = [NSMutableArray array];
+    return self;
 }
+
 
 @end
 
@@ -247,11 +182,11 @@ static NSString *UDGPGetToken(UDGPReader *r, BOOL allowLineBreaks, BOOL readUnti
 }
 
 + (instancetype)topLevelOfText:(NSData *)text complete:(BOOL *)complete {
-    NSData *bytes = UDConfigTextBytes(text);
-    UDGPReader reader = { .base = bytes.bytes, .pointer = bytes.bytes };
+    __attribute__((objc_precise_lifetime)) NSData *bytes = UDConfigTextBytes(text);
+    UDGPReader reader = UDGPReaderOfBytes(bytes);
     UDGPGroup *top = [[self alloc] init];
     top.textEnd = text.length;
-    BOOL done = [top parse:&reader];
+    BOOL done = [top readBody:&reader];
     if (complete) *complete = done;
     return top;
 }
@@ -346,54 +281,57 @@ static NSString *UDGPGetToken(UDGPReader *r, BOOL allowLineBreaks, BOOL readUnti
     return group;
 }
 
-/// CGPGroup::Parse: pairs and groups, to its "}" (the top level's, to the end).
-- (BOOL)parse:(UDGPReader *)r {
+
+/// The entries of its body read from @a reader, to its "}" or the end: YES
+/// when the reading ends as the text says (a "}" closing it, or the end of
+/// the text at the top level), NO when a group or list is left open.
+- (BOOL)readBody:(UDGPReader *)reader {
     while (1) {
-        NSRange range;
-        NSString *token = UDGPGetToken(r, YES, NO, &range);
-
-        if (token.length == 0) {    // end of data - error!
-            return _parent == nil;
-        } else if ([token caseInsensitiveCompare:@"}"] == NSOrderedSame) {    // ending brace for this group
-            _close = [[UDConfigToken alloc] initWithText:token range:range];
-            break;
+        UDConfigToken *name = UDGPReadToken(reader, NO);
+        if (name.text.length == 0) {
+            if (_name == nil) return YES;
+            _textEnd = reader->at;
+            return NO;
         }
-
-        UDConfigToken *lastToken = [[UDConfigToken alloc] initWithText:token range:range];
-
-        // read ahead to see what we are doing
-        token = UDGPGetToken(r, YES, YES, &range);
-        if ([token caseInsensitiveCompare:@"{"] == NSOrderedSame) {    // new sub group
-            UDGPGroup *newSubGroup = [[UDGPGroup alloc] init];
-            newSubGroup.name = lastToken;
-            newSubGroup.open = [[UDConfigToken alloc] initWithText:token range:range];
-            newSubGroup.parent = self;
-            newSubGroup.textEnd = _textEnd;
-            [_mutableSubGroups addObject:newSubGroup];
-            if (![newSubGroup parse:r]) {
+        if ([name.text isEqualToString:@"}"]) {
+            if (_name != nil) _close = name;
+            return YES;
+        }
+        UDConfigToken *value = UDGPReadToken(reader, YES);
+        if ([value.text isEqualToString:@"{"]) {
+            UDGPGroup *group = [[UDGPGroup alloc] init];
+            group.name = name;
+            group.open = value;
+            group.parent = self;
+            [_mutableSubGroups addObject:group];
+            if (![group readBody:reader]) {
+                if (_name != nil) _textEnd = reader->at;
                 return NO;
             }
-        } else if ([token caseInsensitiveCompare:@"["] == NSOrderedSame) {    // new pair list
-            UDGPValue *newPair = [[UDGPValue alloc] init];
-            newPair.name = lastToken;
-            newPair.mutableValues = [NSMutableArray array];
-            newPair.open = [[UDConfigToken alloc] initWithText:token range:range];
-            [_mutablePairs addObject:newPair];
-            if (![newPair parse:r]) {
-                return NO;
+        } else if ([value.text isEqualToString:@"["]) {
+            UDGPValue *pair = [[UDGPValue alloc] initWithName:name];
+            pair.open = value;
+            [_mutablePairs addObject:pair];
+            while (1) {
+                UDConfigToken *line = UDGPReadToken(reader, YES);
+                if (line.text.length == 0) {
+                    if (_name != nil) _textEnd = reader->at;
+                    return NO;
+                }
+                if ([line.text isEqualToString:@"]"]) {
+                    pair.close = line;
+                    break;
+                }
+                [pair.mutableValues addObject:line];
             }
-        } else {    // new pair
-            UDGPValue *newPair = [[UDGPValue alloc] init];
-            newPair.name = lastToken;
-            newPair.mutableValues = [NSMutableArray array];
-            // CGPValue(name, value): the token is never NULL, so even an
-            // empty one (the text's end) is its value
-            [newPair.mutableValues addObject:[[UDConfigToken alloc] initWithText:token range:range]];
-            [_mutablePairs addObject:newPair];
+        } else {
+            UDGPValue *pair = [[UDGPValue alloc] initWithName:name];
+            [pair.mutableValues addObject:value];
+            [_mutablePairs addObject:pair];
         }
     }
-    return YES;
 }
+
 
 @end
 
@@ -424,7 +362,7 @@ static NSString *UDGPGetToken(UDGPReader *r, BOOL allowLineBreaks, BOOL readUnti
     NSString *pairName = nil;
     NSUInteger i = 0;
     while (1) {
-        // the white space and comments before a token (GetToken's)
+        // the blanks and comments before a token
         BOOL inComment = NO;
         while (i < length) {
             unichar c = buffer[i];
@@ -457,8 +395,8 @@ static NSString *UDGPGetToken(UDGPReader *r, BOOL allowLineBreaks, BOOL readUnti
             break;
         }
 
-        // the token from i (GetToken's): a string, a word, or the rest of a line
-        NSUInteger start = i, end, textStart = i, textEnd;
+        // the token from i: a quoted one, a word, or the rest of a line
+        NSUInteger end, textStart = i, textEnd;
         if (buffer[i] == '"') {
             end = i + 1;
             while (end < length && buffer[end] != '"') end++;

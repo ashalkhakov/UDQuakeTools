@@ -2,9 +2,9 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * UDMenuItem.h — the games' itemDef_t and the data of its types
  * (listBoxDef_t, editFieldDef_t, multiDef_t, modelDef_t, Jedi Academy's
- * textScrollDef_t), with Item_Parse and its keywords' functions (ioq3's
- * code/ui/ui_shared.c; what iortcw's and OpenJK's add, and where theirs
- * differ, UDMenuDialect's). An asset (a shader's or a model's), a sound, a
+ * text scroll), with Item_Parse and its keywords' functions (ioq3's
+ * code/ui/ui_shared.c; what iortcw's and Jedi Academy's add, and where
+ * theirs differ, UDMenuDialect's; docs/specs/jka/menus.md). An asset (a shader's or a model's), a sound, a
  * skin, is its name here, registered where drawn.
  */
 
@@ -40,7 +40,7 @@ typedef struct {
     UDMenuColumnInfo columnInfo[UD_MAX_LB_COLUMNS];
     NSString *_Nullable doubleClick;
     BOOL notselectable;
-    BOOL scrollhidden;          // Jedi Academy
+    BOOL scrollhidden;          // Jedi Academy's: no scroll bar drawn
 }
 @end
 
@@ -88,26 +88,24 @@ typedef struct {
     float backlerp;
     int frameTime;
     // Jedi Academy's Ghoul2 model
-    float g2mins[3];            // required
-    float g2maxs[3];            // required
-    float g2scale[3];           // optional
-    NSString *_Nullable g2skin; // optional: the skin's name
-    int g2anim;                 // optional: UDMenuDialect's animationNamed:
+    float g2mins[3];            // its view box
+    float g2maxs[3];
+    float g2scale[3];           // its size on each axis
+    NSString *_Nullable g2skin;
+    int g2anim;                 // its animation's place in the game's list
 }
 @end
 
-/// Jedi Academy's textScrollDef_t
+/// Jedi Academy's text scroll: its text broken into lines, those from
+/// the first shown drawn.
 @interface UDMenuTextScroll : NSObject {
 @public
-    int startPos;
-    int endPos;
-    float lineHeight;
-    int maxLineChars;
-    int drawPadding;
-    int iLineCount;
-    /// pLines: the lines it shows (Item_TextScroll_BuildLines), NSNull for
-    /// one to skip.
-    NSMutableArray *_Nullable pLines;
+    int startLine;              // the first line shown
+    int endLine;                // the last line shown
+    int lineHeight;
+    int maxLineChars;           // the longest line in characters (kept)
+    int drawPadding;            // what is left below the last line
+    NSMutableArray<NSString *> *_Nullable lines;   // at most UD_MAX_TEXTSCROLL_LINES
 }
 @end
 
@@ -142,25 +140,24 @@ typedef struct {
     float special;                      // used for feeder id's etc.. diff per type
     int cursorPos;                      // cursor position in characters
     id _Nullable typeData;              // type specific data
-    // RTCW's and Jedi Academy's
-    int font;                           // RTCW's textfont; Jedi Academy's iMenuFont (font)
-    NSString *_Nullable accept;         // RTCW's onAccept, Jedi Academy's accept: run when Enter is pressed
     // RTCW's
-    BOOL textSavegameInfo;              // textsavegame
-    int colorRangeType;                 // RANGETYPE_ABSOLUTE or RANGETYPE_RELATIVE
+    int font;                           // textfont (UI_FONT_*); Jedi Academy's font
+    int colorRangeType;                 // its color ranges' RANGETYPE_*
+    BOOL textSavegameInfo;              // its text the save game's info
+    NSString *_Nullable accept;         // run on Enter (Jedi Academy single player's too)
     // Jedi Academy's
-    NSString *_Nullable text2;          // display text, 2nd line
-    float text2alignx;                  // ( optional ) text2 alignment x coord
-    float text2aligny;                  // ( optional ) text2 alignment y coord
-    NSString *_Nullable descText;       // description text
-    int itemFlags;                      // itemDef_t's flags: ITF_ (its window's are flags)
-    NSString *_Nullable selectionNext;  // single player's
+    NSString *_Nullable text2;          // a second text, after the first
+    float text2alignx;
+    float text2aligny;
+    NSString *_Nullable descText;       // shown while the pointer is over it
+    int itemFlags;                      // ITF_*
+    NSString *_Nullable selectionNext;  // run as the selection moves on
     NSString *_Nullable selectionPrev;
-    int appearanceSlot;                 // order of appearance
+    int appearanceSlot;                 // its turn to appear, 0 at once
     int invertYesNo;
-    int xoffset;                        // used for yes/no and multi
-    BOOL disabled;                      // multiplayer's: does not get focus or act on its hotkey
-    int value;                          // single player's: an auto-wrapped text's lines (its scroll), a multi's value without a cvar
+    int xoffset;                        // a multi's setting moved right
+    BOOL disabled;                      // greyed out by disable
+    int value;                          // an auto-wrapped text's box widths
 }
 
 /// Item_Init: a text scale of 0.55, the window's defaults.

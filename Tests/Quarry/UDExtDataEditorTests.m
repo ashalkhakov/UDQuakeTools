@@ -238,7 +238,7 @@ static NSString *const UDTeamPath = @"ext_data/Siege/Teams/ud_rebels.team";
     if (editor == nil) return;
     XCTAssertNotNil(editor.source.siege);
     NSArray<NSString *> *messages = [editor.source.problems valueForKey:@"message"];
-    XCTAssertEqualObjects(messages, @[ @"Invalid class specified: 'UD Nobody'" ], @"the project's classes looked in");
+    XCTAssertEqualObjects(messages, @[ @"there is no siege class named 'UD Nobody' in ext_data/Siege/Classes" ], @"the project's classes looked in");
 
     NSTableView *sections = editor.sectionsTable, *rows = editor.rowsTable;
     XCTAssertEqual(sections.numberOfRows, 2);

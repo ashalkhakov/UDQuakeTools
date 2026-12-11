@@ -64,13 +64,40 @@ static BOOL IsVisible(int flags) {
 	return (flags & WINDOW_VISIBLE && !(flags & WINDOW_FADINGOUT));
 }
 
-/// Script_*'s signature: NO stops the script (Jedi Academy's).
-typedef BOOL (*UDScriptCommand)(id, SEL, const char **, UDMenuDisplay *);
+/// A script command's method run on @a item: NO where it stops the script.
+static BOOL UDRunCommand(UDMenuItem *item, SEL command, const char **args, UDMenuDisplay *dc) {
+	BOOL (*run)(id, SEL, const char **, UDMenuDisplay *) = (BOOL (*)(id, SEL, const char **, UDMenuDisplay *))[item methodForSelector:command];
+	return run(item, command, args, dc);
+}
 
-/// String_Parse whose name may be "*cvar": the cvar's value (Jedi Academy
-/// multiplayer's).
-static NSString *UDNameOrCvar(NSString *name, UDMenuDisplay *dc) {
-	if ([name hasPrefix:@"*"]) {
+/// What is left of a script from @a p, at most @a max bytes.
+static NSString *UDRestOfScript(const char *p, NSUInteger max) {
+	size_t length = strlen(p);
+	if (length > max) length = max;
+	return [[NSString alloc] initWithBytes:p length:length encoding:NSISOLatin1StringEncoding] ?: @"";
+}
+
+/// An item's colour of @a which (backcolor, forecolor, bordercolor, case
+/// ignored) set to @a color.
+static void UDSetColorNamed(UDMenuItem *item, NSString *which, const float *color) {
+	float *out = NULL;
+	if ([which caseInsensitiveCompare:@"backcolor"] == NSOrderedSame) {
+		out = item->backColor;
+	} else if ([which caseInsensitiveCompare:@"forecolor"] == NSOrderedSame) {
+		out = item->foreColor;
+		item->flags |= WINDOW_FORECOLORSET;
+	} else if ([which caseInsensitiveCompare:@"bordercolor"] == NSOrderedSame) {
+		out = item->borderColor;
+	}
+	if (out) {
+		memcpy(out, color, sizeof(float) * 4);
+	}
+}
+
+/// A script's items' name: Jedi Academy multiplayer's "*cvar" the cvar's
+/// value.
+static NSString *UDItemNameOf(NSString *name, UDMenuDisplay *dc) {
+	if ([dc is:UDMenuJAMP] && [name hasPrefix:@"*"]) {
 		return [dc cvarString:[name substringFromIndex:1]];
 	}
 	return name;
@@ -79,9 +106,8 @@ static NSString *UDNameOrCvar(NSString *name, UDMenuDisplay *dc) {
 @implementation UDMenuItem (UDMenuScripting)
 
 /*
-Item_RunScript: each command its dialect's commandList's (Script_*), the
-rest the game's (DC->runScript, ui_main.c's UI_RunMenuScript, whose
-arguments are skipped to its ;). Jedi Academy's commands may stop it.
+Item_RunScript: each command run in turn; a command of Jedi Academy's may
+stop the script (defer, delay), the rest then kept where it said.
 */
 - (void)runScript:(NSString *)s display:(UDMenuDisplay *)dc {
 	if (s.length == 0) {
@@ -100,22 +126,16 @@ arguments are skipped to its ;). Jedi Academy's commands may stop it.
 			continue;
 		}
 
-		SEL handler = [dc.dialect scriptCommand:command.UTF8String];
-		if (handler && [self respondsToSelector:handler]) {
-			UDScriptCommand run = (UDScriptCommand)[self methodForSelector:handler];
-			if (!run(self, handler, &p, dc)) {
+		SEL commandSelector = [dc.dialect scriptCommand:command.UTF8String];
+		if (commandSelector) {
+			if (!UDRunCommand(self, commandSelector, &p, dc)) {
 				return;
 			}
-			continue;
-		}
-		// not in our auto list, pass to handler: the game's reads its own
-		// arguments; here the command's are skipped to its ;
-		while (1) {
-			const char *before = p;
-			NSString *arg = UD_String_Parse(&p);
-			if (arg == nil || [arg isEqualToString:@";"]) {
-				if (arg == nil) p = before;
-				break;
+		} else {
+			// not ours: the game's (DC->runScript), its arguments passed
+			// over to the next ;
+			NSString *word;
+			while ((word = UD_String_Parse(&p)) && ![word isEqualToString:@";"]) {
 			}
 		}
 	}
@@ -166,11 +186,11 @@ arguments are skipped to its ;). Jedi Academy's commands may stop it.
 	return YES;
 }
 
-/// Jedi Academy's closes all for "all"
+/// Jedi Academy's "all" closes every menu
 - (BOOL)Script_Close:(const char **)args display:(UDMenuDisplay *)dc {
 	NSString *name;
 	if ((name = UD_String_Parse(args))) {
-		if ([self is:UDMenuJA] && [name caseInsensitiveCompare:@"all"] == NSOrderedSame) {
+		if ([dc is:UDMenuJA] && [name caseInsensitiveCompare:@"all"] == NSOrderedSame) {
 			[dc closeAll];
 		} else {
 			[dc closeMenuNamed:name];
@@ -225,7 +245,7 @@ arguments are skipped to its ;). Jedi Academy's commands may stop it.
 /// Jedi Academy multiplayer's sets model
 - (BOOL)Script_SetPlayerModel:(const char **)args display:(UDMenuDisplay *)dc {
 	NSString *name;
-	if ((name = UD_String_Parse(args))) [dc setCvar:([self is:UDMenuJAMP] ? @"model" : @"team_model") value:name];
+	if ((name = UD_String_Parse(args))) [dc setCvar:([dc is:UDMenuJAMP] ? @"model" : @"team_model") value:name];
 	return YES;
 }
 
@@ -245,7 +265,7 @@ arguments are skipped to its ;). Jedi Academy's commands may stop it.
 - (BOOL)Script_SetCvar:(const char **)args display:(UDMenuDisplay *)dc {
 	NSString *cvar, *val;
 	if ((cvar = UD_String_Parse(args)) && (val = UD_String_Parse(args))) {
-		if ([self is:UDMenuJASP] && [val caseInsensitiveCompare:@"(NULL)"] == NSOrderedSame) val = @"";
+		if ([dc is:UDMenuJASP] && [val caseInsensitiveCompare:@"(NULL)"] == NSOrderedSame) val = @"";
 		[dc setCvar:cvar value:val];
 	}
 	return YES;
@@ -395,159 +415,103 @@ arguments are skipped to its ;). Jedi Academy's commands may stop it.
 }
 
 // Jedi Academy's
-
-/// the items' rectangle from the cvar's "x y w h", in the menu's
+/// the item's rect the cvar's four numbers, in the menu
 - (BOOL)Script_SetItemRectCvar:(const char **)args display:(UDMenuDisplay *)dc {
 	NSString *itemName, *cvarName;
-	UDMenuItem *item2 = nil;
-	UDMenu *menu = parent;
-
-	// expecting item group and cvar to get value from
 	if ((itemName = UD_String_Parse(args)) && (cvarName = UD_String_Parse(args))) {
-		item2 = [menu itemNamed:itemName];
-		if (item2) {
-			NSData *cvarBuf = UDScriptBytes([dc cvarString:cvarName], 1023);
-			const char *holdBuf = cvarBuf.bytes;
-			NSString *holdVal;
-			if ((holdVal = UD_String_Parse(&holdBuf))) {
-				item2->rectClient.x = holdVal.floatValue + menu->rect.x;
-				if ((holdVal = UD_String_Parse(&holdBuf))) {
-					item2->rectClient.y = holdVal.floatValue + menu->rect.y;
-					if ((holdVal = UD_String_Parse(&holdBuf))) {
-						item2->rectClient.w = holdVal.floatValue;
-						if ((holdVal = UD_String_Parse(&holdBuf))) {
-							item2->rectClient.h = holdVal.floatValue;
-							item2->rect = item2->rectClient;
-							return YES;
-						}
+		UDMenu *menu = parent;
+		UDMenuItem *item = [menu itemNamed:itemName];
+		if (item) {
+			NSData *value = UDScriptBytes([dc cvarString:cvarName], 1023);
+			const char *v = value.bytes;
+			UDMenuRect r;
+			if (Rect_Parse(&v, &r)) {
+				item->rect.x = r.x + menu->rect.x;
+				item->rect.y = r.y + menu->rect.y;
+				item->rect.w = r.w;
+				item->rect.h = r.h;
+			} else {
+				item->rect = (UDMenuRect){ 0, 0, 0, 0 };
+			}
+		}
+	}
+	return YES;
+}
+
+/// group/name
+- (BOOL)Script_SetItemBackground:(const char **)args display:(UDMenuDisplay *)dc {
+	NSString *itemName, *shader;
+	if ((itemName = UD_String_Parse(args)) && (shader = UD_String_Parse(args))) {
+		for (UDMenuItem *item in [parent itemsMatchingGroup:itemName]) {
+			item->background = shader;
+		}
+	}
+	return YES;
+}
+
+/// group/name: "*cvar" shows the cvar
+- (BOOL)Script_SetItemText:(const char **)args display:(UDMenuDisplay *)dc {
+	NSString *itemName, *newText;
+	if ((itemName = UD_String_Parse(args)) && (newText = UD_String_Parse(args))) {
+		for (UDMenuItem *item in [parent itemsMatchingGroup:itemName]) {
+			if ([newText hasPrefix:@"*"]) {
+				item->cvar = [newText substringFromIndex:1];
+				if ([dc is:UDMenuJAMP]) {
+					item->text = nil;
+				}
+				UDMenuEditField *editPtr = item.editField;
+				if (editPtr && ([dc is:UDMenuJASP] || [dc.dialect itemTypeHasEditField:item->type])) {
+					editPtr->minVal = -1;
+					editPtr->maxVal = -1;
+					editPtr->defVal = -1;
+				}
+			} else {
+				item->text = newText;
+				UDMenuTextScroll *scrollPtr = item.textScroll;
+				if (scrollPtr) {
+					scrollPtr->startLine = 0;
+					if ([dc is:UDMenuJAMP]) {
+						scrollPtr->lines = nil;     // made again where next painted
 					}
 				}
 			}
 		}
 	}
-
-	// Default values in case things screw up
-	if (item2) {
-		item2->rectClient = (UDMenuRect){ 0, 0, 0, 0 };
-	}
 	return YES;
 }
 
-/// Menu_SetItemBackground
-- (BOOL)Script_SetItemBackground:(const char **)args display:(UDMenuDisplay *)dc {
-	NSString *itemName, *name;
-	if ((itemName = UD_String_Parse(args)) && (name = UD_String_Parse(args))) {
-		for (UDMenuItem *item in [parent itemsMatchingGroup:itemName]) {
-			item->background = name;
-		}
-	}
-	return YES;
-}
-
-/// Menu_SetItemText: "*cvar" makes it the cvar's
-- (BOOL)Script_SetItemText:(const char **)args display:(UDMenuDisplay *)dc {
-	NSString *itemName, *newText;
-	if ((itemName = UD_String_Parse(args)) && (newText = UD_String_Parse(args))) {
-		for (UDMenuItem *item in [parent itemsMatchingGroup:itemName]) {
-			[item setTextOrCvar:newText display:dc];
-		}
-	}
-	return YES;
-}
-
-/// Menu_SetItemText's, for an item
-- (void)setTextOrCvar:(NSString *)newText display:(UDMenuDisplay *)dc {
-	if ([newText hasPrefix:@"*"]) {
-		if ([self is:UDMenuJAMP]) text = nil;    // would take precedence over the cvar's
-		cvar = [newText substringFromIndex:1];
-		UDMenuEditField *editPtr = self.editField;
-		BOOL edits = [self is:UDMenuJASP] || type == ITEM_TYPE_EDITFIELD || type == ITEM_TYPE_NUMERICFIELD ||
-		             type == ITEM_TYPE_YESNO || type == ITEM_TYPE_BIND || type == ITEM_TYPE_SLIDER || type == ITEM_TYPE_TEXT;
-		if (editPtr && edits) {
-			editPtr->minVal = -1;
-			editPtr->maxVal = -1;
-			editPtr->defVal = -1;
-		}
-		return;
-	}
-	UDMenuTextScroll *scrollPtr = [self.dialect itemTypeHasTextScroll:type] ? self.textScroll : nil;
-	if (scrollPtr) {
-		scrollPtr->startPos = 0;
-		scrollPtr->endPos = 0;
-	}
-	if (scrollPtr && [self is:UDMenuJASP] && cvar) {
-		text = [dc cvarString:cvar];
-	} else {
-		text = newText;
-	}
-	// multiplayer's lines built again (where next painted)
-	if (scrollPtr && [self is:UDMenuJAMP]) {
-		scrollPtr->pLines = nil;
-	}
-}
-
-/// group/name's color from the cvar's "r g b a" (multiplayer's)
+/// group/name (multiplayer's "*cvar"): the colour the cvar's numbers
 - (BOOL)Script_SetItemColorCvar:(const char **)args display:(UDMenuDisplay *)dc {
-	NSString *itemname, *name, *colorCvarName;
-	float color[4] = { 0, 0, 0, 0 };
-
-	// expecting type of color to set and 4 args for the color
-	if ((itemname = UD_String_Parse(args)) && (name = UD_String_Parse(args))) {
-		itemname = UDNameOrCvar(itemname, dc);
-		NSArray<UDMenuItem *> *items = [parent itemsMatchingGroup:itemname];
-
-		// Get the cvar with the color
-		if (!(colorCvarName = UD_String_Parse(args))) {
-			return YES;
+	NSString *itemName, *which, *cvarName;
+	if ((itemName = UD_String_Parse(args)) && (which = UD_String_Parse(args)) && (cvarName = UD_String_Parse(args))) {
+		float color[4] = { 0, 0, 0, 0 };
+		NSData *value = UDScriptBytes([dc cvarString:cvarName], 1023);
+		const char *v = value.bytes;
+		for (int i = 0; i < 4; i++) {
+			float f;
+			if (!Float_Parse(&v, &f)) {
+				break;
+			}
+			color[i] = f;
 		}
-		NSData *cvarBuf = UDScriptBytes([dc cvarString:colorCvarName], 1023);
-		const char *holdBuf = cvarBuf.bytes;
-		NSString *holdVal;
-		for (int i = 0; i < 4 && (holdVal = UD_String_Parse(&holdBuf)); i++) {
-			color[i] = holdVal.floatValue;
-		}
-
-		for (UDMenuItem *item2 in items) {
-			[item2 setColorNamed:name to:color];
+		for (UDMenuItem *item in [parent itemsMatchingGroup:UDItemNameOf(itemName, dc)]) {
+			UDSetColorNamed(item, which, color);
 		}
 	}
 	return YES;
 }
 
-/// backcolor, forecolor (set), bordercolor: Menu_SetItemColor's
-- (void)setColorNamed:(NSString *)name to:(const float *)color {
-	float *out = NULL;
-	if ([name caseInsensitiveCompare:@"backcolor"] == NSOrderedSame) {
-		out = backColor;
-	} else if ([name caseInsensitiveCompare:@"forecolor"] == NSOrderedSame) {
-		out = foreColor;
-		flags |= WINDOW_FORECOLORSET;
-	} else if ([name caseInsensitiveCompare:@"bordercolor"] == NSOrderedSame) {
-		out = borderColor;
-	}
-	if (out) {
-		for (int i = 0; i < 4; i++) {
-			out[i] = color[i];
-		}
-	}
-}
-
-/// group/name's rectangle (multiplayer's in the menu's)
+/// group/name: multiplayer's rect in the menu
 - (BOOL)Script_SetItemRect:(const char **)args display:(UDMenuDisplay *)dc {
-	NSString *itemname;
-	UDMenuRect r;
-	UDMenu *menu = parent;
-
-	if ((itemname = UD_String_Parse(args))) {
-		NSArray<UDMenuItem *> *items = [menu itemsMatchingGroup:itemname];
-		if (!Rect_Parse(args, &r)) {
-			return YES;
-		}
-		for (UDMenuItem *item2 in items) {
-			if ([self is:UDMenuJAMP]) {
-				item2->rect = (UDMenuRect){ r.x + menu->rect.x, r.y + menu->rect.y, r.w, r.h };
-			} else {
-				item2->rect = r;
+	NSString *itemName;
+	UDMenuRect r = { 0, 0, 0, 0 };
+	if ((itemName = UD_String_Parse(args)) && Rect_Parse(args, &r)) {
+		UDMenu *menu = parent;
+		for (UDMenuItem *item in [menu itemsMatchingGroup:itemName]) {
+			item->rect = r;
+			if ([dc is:UDMenuJAMP]) {
+				item->rect.x += menu->rect.x;
+				item->rect.y += menu->rect.y;
 			}
 		}
 	}
@@ -555,145 +519,120 @@ arguments are skipped to its ;). Jedi Academy's commands may stop it.
 }
 
 - (BOOL)Script_SetCvarToCvar:(const char **)args display:(UDMenuDisplay *)dc {
-	NSString *cvar, *val;
-	if ((cvar = UD_String_Parse(args)) && (val = UD_String_Parse(args))) {
-		[dc setCvar:cvar value:[dc cvarString:val]];
+	NSString *cvarName, *fromName;
+	if ((cvarName = UD_String_Parse(args)) && (fromName = UD_String_Parse(args))) {
+		[dc setCvar:cvarName value:[dc cvarString:fromName]];
 	}
 	return YES;
 }
 
-/// group/name scaled at once (a transition of no time)
+/// group/name (multiplayer's "*cvar"): made bigger at once, moved by the
+/// game's arithmetic (half the height's change across, the width's down)
 - (BOOL)Script_Scale:(const char **)args display:(UDMenuDisplay *)dc {
-	NSString *name;
-	float scale;
-	if ((name = UD_String_Parse(args))) {
-		name = UDNameOrCvar(name, dc);
-		NSArray<UDMenuItem *> *items = [parent itemsMatchingGroup:name];
-		if (Float_Parse(args, &scale)) {
-			for (UDMenuItem *itemFound in items) {
-				UDMenuRect rectTo;
-				rectTo.h = itemFound->rect.h * scale;
-				rectTo.w = itemFound->rect.w * scale;
-				rectTo.x = itemFound->rect.x + ((itemFound->rect.h - rectTo.h) / 2);
-				rectTo.y = itemFound->rect.y + ((itemFound->rect.w - rectTo.w) / 2);
-				[self transitionItemsNamed:name from:NULL to:rectTo time:1 amount:1];
-			}
+	NSString *itemName;
+	float factor = 1;
+	if ((itemName = UD_String_Parse(args)) && Float_Parse(args, &factor)) {
+		for (UDMenuItem *item in [parent itemsMatchingGroup:UDItemNameOf(itemName, dc)]) {
+			UDMenuRect from = item->rectClient, to = from;
+			to.w = from.w * factor;
+			to.h = from.h * factor;
+			to.x = from.x + (from.h - to.h) / 2;
+			to.y = from.y + (from.w - to.w) / 2;
+			[item transitionFrom:from to:to time:1 amount:1];
 		}
 	}
 	return YES;
 }
 
-/// Menu_ItemDisable, in the focused menu
+/// group/name (multiplayer's "*cvar") of the focused menu
 - (BOOL)Script_Disable:(const char **)args display:(UDMenuDisplay *)dc {
-	NSString *name;
-	int value;
-	if ((name = UD_String_Parse(args))) {
-		name = UDNameOrCvar(name, dc);
-		if (Int_Parse(args, &value)) {
-			for (UDMenuItem *itemFound in [dc.focusedMenu itemsMatchingGroup:name]) {
-				itemFound->disabled = value != 0;
-				// Just in case it had focus
-				itemFound->flags &= ~WINDOW_MOUSEOVER;
-			}
+	NSString *itemName;
+	int value = 0;
+	if ((itemName = UD_String_Parse(args)) && Int_Parse(args, &value)) {
+		UDMenu *menu = dc.focusedMenu;
+		for (UDMenuItem *item in [menu itemsMatchingGroup:UDItemNameOf(itemName, dc)]) {
+			item->disabled = value != 0;
+			item->flags &= ~WINDOW_MOUSEOVER;
 		}
 	}
 	return YES;
 }
 
-/// UI_DeferMenuScript (ui_main.c): VideoSetup with the video changed, its
-/// warning menu opened; RulesBackout as ui_rules_backout says
-- (BOOL)deferScript:(const char **)args display:(UDMenuDisplay *)dc {
-	NSString *name;
-	// Whats the reason for being deferred?
-	if (!(name = UD_String_Parse(args))) {
-		return NO;
+/// the rest of the script put off where the reason's cvar is set (its
+/// warning menu opened)
+- (BOOL)Script_Defer:(const char **)args display:(UDMenuDisplay *)dc {
+	NSString *reasonName = UD_String_Parse(args);
+	if (reasonName == nil) {
+		return YES;
 	}
-	if ([name caseInsensitiveCompare:@"VideoSetup"] == NSOrderedSame) {
-		NSString *warningMenuName;
-		if (!(warningMenuName = UD_String_Parse(args))) {
-			return NO;
-		}
-		BOOL deferred = (int)[dc cvarValue:@"ui_r_modified"] != 0;
-		if (deferred) {
-			[dc openMenuNamed:warningMenuName];
-		}
-		return deferred;
+	int reason = [dc.dialect deferReasonNamed:reasonName.UTF8String];
+	if (reason < 0) {
+		return YES;
 	}
-	if ([name caseInsensitiveCompare:@"RulesBackout"] == NSOrderedSame) {
-		BOOL deferred = (int)[dc cvarValue:@"ui_rules_backout"] != 0;
-		[dc setCvar:@"ui_rules_backout" value:@"0"];
-		return deferred;
+	NSString *menuName = nil;
+	if ([dc.dialect deferReasonTakesMenu:reason] && (menuName = UD_String_Parse(args)) == nil) {
+		return YES;
 	}
+	NSString *cvarName = [dc.dialect cvarOfDeferReason:reason];
+	BOOL put = [dc cvarValue:cvarName] != 0;
+	[dc setCvar:cvarName value:@"0"];
+	if (!put) {
+		return YES;
+	}
+	if (menuName) {
+		[dc openMenuNamed:menuName];
+	}
+	dc.deferredScript = UDRestOfScript(*args, 1023);
+	dc.deferredScriptItem = self;
 	return NO;
 }
 
-/// the rest put off where the game says so: the script stops
-- (BOOL)Script_Defer:(const char **)args display:(UDMenuDisplay *)dc {
-	if ([self deferScript:args display:dc]) {
-		dc.deferredScriptItem = self;
-		dc.deferredScript = [[NSString alloc] initWithBytes:*args length:MIN(strlen(*args), (size_t)1023)
-		                                           encoding:NSISOLatin1StringEncoding];
-		return NO;
-	}
-	return YES;
-}
-
+/// the script put off run, as its item's
 - (BOOL)Script_RunDeferred:(const char **)args display:(UDMenuDisplay *)dc {
-	UDMenuItem *item = dc.deferredScriptItem;
-	if (dc.deferredScript.length == 0 || !item) {
-		return YES;
+	NSString *script = dc.deferredScript;
+	if (script.length) {
+		UDMenuItem *item = dc.deferredScriptItem ?: self;
+		[item runScript:script display:dc];
 	}
-	[item runScript:dc.deferredScript display:dc];
 	return YES;
 }
 
-/// group/name moved to a rectangle (from where it is)
+/// group/name, from the first one's rect
 - (BOOL)Script_Transition2:(const char **)args display:(UDMenuDisplay *)dc {
-	NSString *name;
+	NSString *itemName = UD_String_Parse(args);
 	UDMenuRect rectTo;
 	int time;
 	float amt;
-	if ((name = UD_String_Parse(args))) {
-		if (Rect_Parse(args, &rectTo) && Int_Parse(args, &time) && Float_Parse(args, &amt)) {
-			[self transitionItemsNamed:name from:NULL to:rectTo time:time amount:amt];
-		} else {
-			[dc print:[NSString stringWithFormat:@"WARNING: Script_Transition2: error parsing '%@'", name] file:@"" isError:NO];
-		}
+	if (itemName == nil) {
+		return YES;
+	}
+	if (Rect_Parse(args, &rectTo) && Int_Parse(args, &time) && Float_Parse(args, &amt)) {
+		[self transitionItemsNamed:itemName from:NULL to:rectTo time:time amount:amt];
+	} else {
+		[dc print:[NSString stringWithFormat:@"transition2 %@: its rect, time or amount cannot be read", itemName]
+		     file:parent.fileName ?: @"" isError:NO];
 	}
 	return YES;
 }
 
-/// a model's: its bounds and field of view (nothing drawn of it here)
-- (BOOL)Script_Transition3:(const char **)args display:(UDMenuDisplay *)dc {
-	NSString *name = UD_String_Parse(args);
-	if (name) {
-		for (int i = 0; i < 10; i++) {
-			if (!UD_String_Parse(args)) {
-				[dc print:[NSString stringWithFormat:@"WARNING: Script_Transition2: error parsing '%@'", name] file:@"" isError:NO];
-				return YES;
-			}
-		}
-	}
-	return YES;
-}
-
-// Jedi Academy single player's
-
-/// Item_ActivateByName: the item no longer inactive
+/// menu item: no longer inactive
 - (BOOL)Script_Activate:(const char **)args display:(UDMenuDisplay *)dc {
-	NSString *menuName, *name;
-	if ((menuName = UD_String_Parse(args)) && (name = UD_String_Parse(args))) {
-		UDMenuItem *item = [[dc menuNamed:menuName] itemNamed:name];
-		if (item) item->flags &= ~WINDOW_INACTIVE;
+	NSString *menuName, *itemName;
+	if ((menuName = UD_String_Parse(args)) && (itemName = UD_String_Parse(args))) {
+		UDMenuItem *item = [[dc menuNamed:menuName] itemNamed:itemName];
+		if (item) {
+			item->flags &= ~WINDOW_INACTIVE;
+		}
 	}
 	return YES;
 }
 
-/// GoToMenu: what the game saved (Menus_SaveGoToMenu, which it no longer calls)
+/// the game's
 - (BOOL)Script_OpenGoToMenu:(const char **)args display:(UDMenuDisplay *)dc {
 	return YES;
 }
 
+/// a sound
 - (BOOL)Script_PlayVoice:(const char **)args display:(UDMenuDisplay *)dc {
 	(void)UD_String_Parse(args);
 	return YES;
@@ -703,55 +642,99 @@ arguments are skipped to its ;). Jedi Academy's commands may stop it.
 	return YES;
 }
 
-/// the item's window flags gain the number's
+/// item number: the number's bits added to its flags
 - (BOOL)Script_SetItemFlag:(const char **)args display:(UDMenuDisplay *)dc {
-	NSString *itemName, *number;
-	if ((itemName = UD_String_Parse(args))) {
+	NSString *itemName, *bits;
+	if ((itemName = UD_String_Parse(args)) && (bits = UD_String_Parse(args))) {
 		UDMenuItem *item = [parent itemNamed:itemName];
-		if ((number = UD_String_Parse(args)) && item) {
-			item->flags |= number.intValue;
+		if (item) {
+			item->flags |= atoi(bits.UTF8String);
 		}
 	}
 	return YES;
 }
 
-/// Menus_ShowItems: the menu visible, focused, its items shown
+/// the menu shown and focused (its onOpen not run), its items shown
 - (BOOL)Script_ShowMenu:(const char **)args display:(UDMenuDisplay *)dc {
-	NSString *name;
-	if ((name = UD_String_Parse(args))) {
-		UDMenu *menu = [dc menuNamed:name];
-		if (!menu) {
-			[dc print:@"WARNING: No menu was found. Could not show items." file:@"" isError:NO];
-			return YES;
-		}
-		menu->flags |= (WINDOW_HASFOCUS | WINDOW_VISIBLE);
-		for (UDMenuItem *item in menu.items) {
-			item->cvarFlags = CVAR_SHOW;
-		}
+	NSString *menuName = UD_String_Parse(args);
+	if (menuName == nil) {
+		return YES;
+	}
+	UDMenu *menu = [dc menuNamed:menuName];
+	if (menu == nil) {
+		[dc print:[NSString stringWithFormat:@"showMenu %@: no such menu", menuName] file:parent.fileName ?: @"" isError:NO];
+		return YES;
+	}
+	menu->flags |= (WINDOW_VISIBLE | WINDOW_HASFOCUS);
+	for (UDMenuItem *item in menu.items) {
+		item->cvarFlags = CVAR_SHOW;
 	}
 	return YES;
 }
 
-/// the rest run after so many milliseconds (as it is painted): the script stops
+/// the rest of the script run once the milliseconds have passed
 - (BOOL)Script_Delay:(const char **)args display:(UDMenuDisplay *)dc {
-	int time;
-	if (Int_Parse(args, &time)) {
-		flags |= WINDOW_SCRIPTWAITING;
-		delayTime = dc.realTime + time;
-		delayedScript = @(*args);
-	} else {
-		[dc print:@"WARNING: Script_Delay: error parsing" file:@"" isError:NO];
+	int milliseconds;
+	if (!Int_Parse(args, &milliseconds)) {
+		[dc print:@"delay needs a number of milliseconds" file:parent.fileName ?: @"" isError:NO];
+		return NO;
 	}
+	flags |= WINDOW_SCRIPTWAITING;
+	delayTime = dc.realTime + milliseconds;
+	delayedScript = UDRestOfScript(*args, (NSUInteger)dc.dialect.scriptLength - 1);
 	return NO;
 }
 
-/// the game's feeders: nothing to step through here
+/// a model's view: read, not drawn here
+- (BOOL)Script_Transition3:(const char **)args display:(UDMenuDisplay *)dc {
+	NSString *itemName = UD_String_Parse(args);
+	if (itemName == nil) {
+		return YES;
+	}
+	for (int i = 0; i < 10; i++) {
+		if (UD_String_Parse(args) == nil) {
+			[dc print:[NSString stringWithFormat:@"transition3 %@: it needs ten numbers", itemName]
+			     file:parent.fileName ?: @"" isError:NO];
+			break;
+		}
+	}
+	return YES;
+}
+
+/// the game's feeders
 - (BOOL)Script_IncrementFeeder:(const char **)args display:(UDMenuDisplay *)dc {
 	return YES;
 }
 
 - (BOOL)Script_DecrementFeeder:(const char **)args display:(UDMenuDisplay *)dc {
 	return YES;
+}
+
+/// Menu_TransitionItemByName's step: from @a from to @a to.
+- (void)transitionFrom:(UDMenuRect)from to:(UDMenuRect)to time:(int)time amount:(float)amt {
+	flags |= (WINDOW_INTRANSITION | WINDOW_VISIBLE);
+	offsetTime = time;
+	rectClient = from;
+	rectEffects = to;
+	rectEffects2.x = fabsf(to.x - from.x) / amt;
+	rectEffects2.y = fabsf(to.y - from.y) / amt;
+	rectEffects2.w = fabsf(to.w - from.w) / amt;
+	rectEffects2.h = fabsf(to.h - from.h) / amt;
+	[self updatePosition];
+}
+
+/// Menu_TransitionItemByName: each matching item from @a rectFrom (NULL:
+/// the first one's place, Jedi Academy's transition2) to @a rectTo.
+- (void)transitionItemsNamed:(NSString *)itemName from:(const UDMenuRect *)rectFrom to:(UDMenuRect)rectTo
+                        time:(int)time amount:(float)amt {
+	NSArray<UDMenuItem *> *items = [parent itemsMatchingGroup:itemName];
+	if (items.count == 0) {
+		return;
+	}
+	UDMenuRect from = rectFrom ? *rectFrom : items.firstObject->rectClient;
+	for (UDMenuItem *item in items) {
+		[item transitionFrom:from to:rectTo time:time amount:amt];
+	}
 }
 
 /// Menu_ShowItemByName
@@ -810,46 +793,20 @@ arguments are skipped to its ;). Jedi Academy's commands may stop it.
 	}
 }
 
-/// Script_SetItemColor (Jedi Academy multiplayer's group may be "*cvar")
+/// Script_SetItemColor: the matching items' colour (Jedi Academy
+/// multiplayer's name may be "*cvar")
 - (void)scriptSetItemColor:(const char **)args display:(UDMenuDisplay *)dc {
-	NSString *itemname, *name;
+	NSString *itemName = UD_String_Parse(args);
+	NSString *colorName;
 	float color[4];
 	// expecting type of color to set and 4 args for the color
-	if ((itemname = UD_String_Parse(args)) && (name = UD_String_Parse(args))) {
-		if ([self is:UDMenuJAMP]) itemname = UDNameOrCvar(itemname, dc);
-		NSArray<UDMenuItem *> *items = [parent itemsMatchingGroup:itemname];
-
+	if (itemName && (colorName = UD_String_Parse(args))) {
 		if (!Color_Parse(args, color)) {
 			return;
 		}
-
-		for (UDMenuItem *item2 in items) {
-			[item2 setColorNamed:name to:color];
+		for (UDMenuItem *item in [parent itemsMatchingGroup:UDItemNameOf(itemName, dc)]) {
+			UDSetColorNamed(item, colorName, color);
 		}
-	}
-}
-
-/// Menu_TransitionItemByName: the group's items from @a from (Jedi
-/// Academy's may give none: the first's rectangle) to @a to.
-- (void)transitionItemsNamed:(NSString *)itemName from:(const UDMenuRect *)from to:(UDMenuRect)rectTo
-                        time:(int)time amount:(float)amt {
-	UDMenuRect rectFrom = { 0, 0, 0, 0 };
-	BOOL hasFrom = from != NULL;
-	if (hasFrom) rectFrom = *from;
-	for (UDMenuItem *item in [parent itemsMatchingGroup:itemName]) {
-		if (!hasFrom) {
-			rectFrom = item->rect;      // the FIRST one's, for all of them
-			hasFrom = YES;
-		}
-		item->flags |= (WINDOW_INTRANSITION | WINDOW_VISIBLE);
-		item->offsetTime = time;
-		item->rectClient = rectFrom;
-		item->rectEffects = rectTo;
-		item->rectEffects2.x = fabs(rectTo.x - rectFrom.x) / amt;
-		item->rectEffects2.y = fabs(rectTo.y - rectFrom.y) / amt;
-		item->rectEffects2.w = fabs(rectTo.w - rectFrom.w) / amt;
-		item->rectEffects2.h = fabs(rectTo.h - rectFrom.h) / amt;
-		[item updatePosition];
 	}
 }
 
@@ -1222,6 +1179,7 @@ static UDMenuRect UDCorrectedTextRect(UDMenuItem *item) {
 	if (flags & WINDOW_VISIBLE && onClose) {
 		UDMenuItem *item = [[UDMenuItem alloc] init];
 		item->parent = self;
+		item.dialect = self.dialect;
 		[item runScript:onClose display:dc];
 	}
 }
@@ -1237,20 +1195,22 @@ static UDMenuRect UDCorrectedTextRect(UDMenuItem *item) {
 	if (menu->onOpen) {
 		UDMenuItem *item = [[UDMenuItem alloc] init];
 		item->parent = menu;
-		item->flags = 0;	// err, item is fake here, but we want a valid flag before calling runscript
+		item.dialect = menu.dialect;
 		[item runScript:menu->onOpen display:self];
-
+		// single player's onOpen stopped at a delay: the menu waits
 		if ([self is:UDMenuJASP] && (item->flags & WINDOW_SCRIPTWAITING)) {
-			// in case runscript set waiting, copy it up to the menu
 			menu->flags |= WINDOW_SCRIPTWAITING;
-			menu->delayedScript = item->delayedScript;
 			menu->delayTime = item->delayTime;
+			menu->delayedScript = item->delayedScript;
 		}
 	}
-	// Jedi Academy's: the next appearance slot's items show now (single
-	// player's from the first slot again)
-	menu->appearanceTime = 0;
-	if ([self is:UDMenuJASP]) menu->appearanceCnt = 0;
+	// Jedi Academy's appearance slots start again
+	if ([self is:UDMenuJA]) {
+		menu->appearanceTime = 0;
+		if ([self is:UDMenuJASP]) {
+			menu->appearanceCnt = 0;
+		}
+	}
 }
 
 - (UDMenu *)openMenuNamed:(NSString *)name {

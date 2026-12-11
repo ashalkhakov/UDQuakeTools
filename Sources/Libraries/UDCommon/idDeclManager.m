@@ -1437,8 +1437,7 @@ static const struct {
 }
 
 +(int)shaderLexerFlagsForGame:(UDGameType)game {
-    // OpenJK's COM_CompressShader also strips '#' comments from the text it
-    // looks shaders up in
+    // Jedi Academy's shader text has '#' line comments too
     return SHADER_LEXER_FLAGS | (game == UDGameTypeJediAcademy ? LEXFL_NUMBERSIGNCOMMENTS : 0);
 }
 
@@ -1717,8 +1716,7 @@ ScanAndLoadShaderFiles' check of a file
 "Do a simple check on the shader structure in that file to make sure one bad
 shader file cannot fuck up all other shaders." NO when the engine ignores the
 file. Each game's own: ioq3 (renderergl1/tr_shader.c), iortcw (SP and MP
-alike), OpenJK's multiplayer renderer (codemp/rd-vanilla/tr_shader.cpp; the
-single-player one checks nothing).
+alike); Jedi Academy's as docs/specs/jka/renderer.md (c.1) says.
 ====================
 */
 static BOOL Q3_ShaderFileIsSound(UDGameType game, NSString *filename, const char *buffer, int length, id<idFileSystemReading> fileSystem) {
@@ -1736,9 +1734,9 @@ static BOOL Q3_ShaderFileIsSound(UDGameType game, NSString *filename, const char
         NSString *shaderName = [NSString stringWithUTF8String:token.text] ?: @"";
         int shaderLine = token.line;
 
-        // OpenJK
+        // Jedi Academy: an old '#' comment where a name would be
         if (game == UDGameTypeJediAcademy && token.text[0] == '#') {
-            NSLog(@"WARNING: Deprecated shader comment \"%@\" on line %d in file %@.  Ignoring line.", shaderName, shaderLine, filename);
+            NSLog(@"WARNING: %@ line %d: '%@' is an old-style '#' comment; the game skips the rest of its line", filename, shaderLine, shaderName);
             [src skipRestOfLine:NULL];
             continue;
         }
@@ -1784,7 +1782,7 @@ static BOOL Q3_ShaderFileIsSound(UDGameType game, NSString *filename, const char
 ====================
 registerShaderFolder:
 
-ScanAndLoadShaderFiles (ioq3, iortcw, OpenJK), on the decl manager: the
+ScanAndLoadShaderFiles (ioq3, iortcw, Jedi Academy), on the decl manager: the
 folder's files as FS_ListFiles gives them (the search paths by priority, a
 pak's files in its order, unsorted), each checked; the engine joins the
 sound ones last file first and looks a shader up at its first definition in

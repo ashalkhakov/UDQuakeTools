@@ -49,8 +49,8 @@ Window_Init
 
 - (BOOL)parseKeyword:(const char *)keyword start:(int)start line:(int)line from:(UDMenuSource *)src
          unknownFormat:(NSString *)unknown failedFormat:(NSString *)failed {
-    // Jedi Academy single player's are PC_ParseWarning's warnings
-    BOOL warns = !src.dialect.readsWithPrecompiler;
+    // Jedi Academy single player's messages are warnings
+    BOOL warns = src.dialect.warnsInsteadOfErrors;
     SEL parse = [[self class] parserForKeyword:keyword dialect:src.dialect];
     if (!parse) {
         NSString *message = [NSString stringWithFormat:unknown, keyword];

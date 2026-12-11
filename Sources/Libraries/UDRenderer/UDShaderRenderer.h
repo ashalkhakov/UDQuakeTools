@@ -2,8 +2,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * UDShaderRenderer.h — an idTech 3 shader drawn as its renderer's
  * RB_StageIteratorGeneric draws a surface with it (tr_shade.c,
- * tr_shade_calc.c: ioq3's renderergl1, iortcw's, OpenJK's rd-vanilla),
- * ported: the deforms, each stage's colors and texture coordinates, its
+ * tr_shade_calc.c: ioq3's renderergl1, iortcw's), ported, with Jedi
+ * Academy's differences from docs/specs/jka/renderer.md: the deforms, each stage's colors and texture coordinates, its
  * image (an animMap's frame) and its GL state. What it draws is a list of
  * triangles (UDTriangleList): GL draws it (UDGuiGLView), or the software
  * renderer (UDSoftwareRenderer's -drawTriangles:).
@@ -16,50 +16,55 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// refEntityType_t (Jedi Academy's tr_types.h): what an entity is drawn as.
+/// What an entity of a scene is drawn as. A zeroed entity is a model.
 typedef NS_ENUM(int, UDRefEntityType) {
-    UDRefEntityModel,
-    UDRefEntityPoly,
+    /// Not drawn here.
+    UDRefEntityModel = 0,
+    /// A square facing the view.
     UDRefEntitySprite,
+    /// A square along the entity's own axes.
     UDRefEntityOrientedQuad,
-    UDRefEntityBeam,
-    UDRefEntitySaberGlow,
-    UDRefEntityElectricity,
-    UDRefEntityPortalSurface,
+    /// A flat band from origin to oldorigin, turned to the view.
     UDRefEntityLine,
-    UDRefEntityOrientedLine,
+    /// A jagged bolt from origin to oldorigin.
+    UDRefEntityElectricity,
+    /// A tube from origin to oldorigin.
     UDRefEntityCylinder,
-    UDRefEntityEntChain
 };
 
-/// renderfx bits the generated surfaces read.
+/// Render-effect bits (an entity's renderfx), combinable.
 enum {
-    UDRenderFxDepthHack = 0x00008,  // RF_DEPTHHACK
-    UDRenderFxForked = 0x04000,     // RF_FORKED: lightning forks
-    UDRenderFxTapered = 0x08000,    // RF_TAPERED: lightning tapers
-    UDRenderFxGrow = 0x10000        // RF_GROW: lightning grows over its life
+    /// Set by the effects; ignored here (there is no depth buffer).
+    UDRenderFxDepthHack = 1 << 0,
+    /// Electricity that would fork (no branches are drawn).
+    UDRenderFxForked = 1 << 1,
+    /// Electricity narrowing toward its end.
+    UDRenderFxTapered = 1 << 2,
+    /// Electricity growing from origin over its duration.
+    UDRenderFxGrow = 1 << 3,
 };
 
-/// miniRefEntity_t: an entity of a scene.
+/// An entity of a scene: a plain struct, copied by the scene.
 typedef struct {
     UDRefEntityType reType;
     int renderfx;
-    /// RT_ORIENTED_QUAD's and RT_CYLINDER's axis; RT_ELECTRICITY's
-    /// axis[0] is its chaos, its duration and its end time.
-    float axis[3][3];
     float origin[3];
-    /// RT_LINE's, RT_CYLINDER's and RT_ELECTRICITY's other end.
+    /// A line's, cylinder's and electricity's other end.
     float oldorigin[3];
-    /// The shader (nil: tr.defaultShader).
+    /// Forward, left, up (an oriented quad's, a cylinder's). Electricity's
+    /// axis[0] is its chaos, its duration (ms) and the time it ends (ms).
+    float axis[3][3];
+    /// nil draws the default shader.
     __unsafe_unretained UDShaderParser *_Nullable customShader;
     unsigned char shaderRGBA[4];
+    /// Carried, not read.
     float shaderTexCoord[2];
     float radius;
-    /// Degrees; RT_CYLINDER's second size.
+    /// Degrees; a cylinder's radius at origin.
     float rotation;
     /// Seconds taken off the scene's time for its shader.
     float shaderTime;
-    /// RT_ELECTRICITY's random seed.
+    /// Electricity's random seed.
     int frame;
 } UDRefEntity;
 
@@ -127,16 +132,16 @@ typedef struct {
 /// The last surface drawn; 2D no more.
 - (void)end2D;
 
-#pragma mark - A scene (tr_scene.cpp, tr_surface.cpp's generated surfaces)
+#pragma mark - A scene (ioquake3's tr_scene.c; the generated surfaces)
 
-/// A 3D scene, as Jedi Academy's multiplayer renderer draws one (OpenJK's
-/// codemp/rd-vanilla): RE_ClearScene, then the entities and polys of a
-/// frame (RE_AddRefEntityToScene, RE_AddPolyToScene), then RE_RenderScene
-/// from a view. Their surfaces are sorted as R_SortDrawSurfs sorts them
-/// (by their shaders' sort, then the order the shaders came in, then the
-/// entity's, polys last), each made as tr_surface.cpp makes it (a sprite,
-/// an oriented quad, a line, a cylinder, a bolt of electricity, a poly)
-/// and drawn with its shader as RB_RenderDrawSurfList draws it: the
+/// A 3D scene (docs/specs/jka/renderer.md, d): RE_ClearScene, then the
+/// entities and polys of a frame (RE_AddRefEntityToScene,
+/// RE_AddPolyToScene), then RE_RenderScene from a view. Their surfaces
+/// are sorted as R_SortDrawSurfs sorts them (by their shaders' sort, then
+/// the order the shaders came in, then the entity's, polys last), each
+/// made as the spec says (a sprite, an oriented quad, a line, a cylinder,
+/// a bolt of electricity, a poly) and drawn with its shader as
+/// RB_RenderDrawSurfList draws it: the
 /// entity's shaderRGBA its rgbGen entity's, its shaderTime taken off the
 /// time. Models are not drawn. There is no depth buffer: what is drawn
 /// later is over what came before.

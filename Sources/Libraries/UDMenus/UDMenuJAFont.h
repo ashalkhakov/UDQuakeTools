@@ -1,61 +1,62 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * UDMenuJAFont.h — Jedi Academy's CFontInfo (OpenJK's rd-common/tr_font.cpp),
- * as RE_RegisterFont reads it from fonts/<name>.fontdat (dfontdat_t,
- * qcommon/qfiles.h): 256 glyphs in one picture, the shader fonts/<name>,
- * and the font's point size, height, ascender and descender. Its measures
- * are RE_Font_StrLenPixels's and RE_Font_HeightPixels's; the display draws
- * it as RE_Font_DrawString does. Western text alone: no Asian glyph pages,
- * no SBCS override (the game's English).
+ * UDMenuJAFont.h — a Jedi Academy font: a .fontdat file's glyphs (256 of
+ * them, one per byte) and its sizes, measured as the menus measure text.
+ * The renderer reads one per name and registers its shader.
  */
 
 #import <Foundation/Foundation.h>
 
 NS_ASSUME_NONNULL_BEGIN
 
+/// The size of a .fontdat file; a file of another size is no font.
+#define UD_JA_FONTDAT_SIZE 7180
 #define UD_JA_GLYPH_COUNT 256
 
-/// glyphInfo_t (Jedi Academy's)
+/// A glyph as the .fontdat file has it.
 typedef struct {
-    short width;            // number of pixels wide
-    short height;           // number of scan lines
-    short horizAdvance;     // number of pixels to advance to the next char
-    short horizOffset;      // x offset into space to render glyph
-    int baseline;           // y offset
-    float s;                // x start tex coord
-    float t;                // y start tex coord
-    float s2;               // x end tex coord
-    float t2;               // y end tex coord
+    int width;          // its picture's size, in pixels
+    int height;
+    int advance;        // how far the next glyph starts
+    int xOffset;        // how far right of the pen it is drawn
+    int baseline;       // how far above the line its top is
+    float s1, t1, s2, t2;   // its corners in the picture, 0 to 1
 } UDMenuJAGlyph;
 
 @interface UDMenuJAFont : NSObject
 
-/// CFontInfo( name ): @a data the file fonts/<name>.fontdat's (nil where
-/// there is none), read where it is sizeof( dfontdat_t ) long; else a font
-/// of no height (it draws nothing that shows).
+/// The font of @a data (a .fontdat file's bytes; nil, or a file of another
+/// size, a font whose every number is 0), named @a name ("fonts/ergoec",
+/// "ergoec": its last path component is the font's).
 - (instancetype)initWithData:(nullable NSData *)data name:(NSString *)name;
 
-/// m_sFontName: "fonts/<name>", the name of its shader.
-@property (nonatomic, copy, readonly) NSString *fontName;
+/// The name it was asked by.
+@property (nonatomic, readonly, copy) NSString *name;
+/// fonts/<the name's last component>: its picture's shader, and the
+/// .fontdat's path less the extension.
+@property (nonatomic, readonly, copy) NSString *shaderName;
++ (NSString *)shaderNameOf:(NSString *)name;
++ (NSString *)fileNameOf:(NSString *)name;
+
 @property (nonatomic, readonly) int pointSize;
 @property (nonatomic, readonly) int height;
 @property (nonatomic, readonly) int ascender;
 @property (nonatomic, readonly) int descender;
-/// m_bIsFakeAlienLanguage: aurabesh's.
-@property (nonatomic, readonly) BOOL isFakeAlienLanguage;
-/// mShader: the renderer's handle of its shader, nil for 0.
+/// Whether it is the alien alphabet (aurabesh).
+@property (nonatomic, readonly) BOOL isAlienAlphabet;
+/// Its picture's shader, as the renderer registered it (nil for none).
 @property (nonatomic, strong, nullable) id shader;
 
-/// GetLetter: the glyph of @a letter (its low byte).
-- (const UDMenuJAGlyph *)glyphOf:(unsigned int)letter;
-/// GetLetterHorizAdvance: its advance, '.''s where it has none.
-- (int)horizAdvanceOf:(unsigned int)letter;
-
-/// RE_Font_StrLenPixels: the widest line of @a text (^ digit colour codes
-/// not counted), at @a scale, rounded up.
-- (int)strLenPixels:(const char *)text scale:(float)scale;
-/// RE_Font_HeightPixels
-- (int)heightPixelsAtScale:(float)scale;
+/// The glyph of @a byte.
+- (const UDMenuJAGlyph *)glyphOf:(unsigned char)byte;
+/// How far @a byte moves the pen: its advance, or the full stop's where
+/// it has none.
+- (int)advanceOf:(unsigned char)byte;
+/// The width of @a text (bytes, NUL-ended) at @a scale: its widest line's
+/// advances, a ^ and a digit counted as nothing, rounded up.
+- (int)widthOf:(nullable const char *)text scale:(float)scale;
+/// The height of a line at @a scale: the point size scaled, truncated.
+- (int)heightAtScale:(float)scale;
 
 @end
 

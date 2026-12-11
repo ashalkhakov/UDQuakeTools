@@ -142,16 +142,16 @@ static NSString *const UDGuardScript =
     XCTAssertEqual(compilation.badBlock, 2);
     XCTAssertEqual(compilation.blocks.count, 1u);
     XCTAssertEqual(compilation.problems.count, 1u);
-    XCTAssertEqualObjects(compilation.problems.firstObject.message, @"'frobnicate' : unknown identifier");
+    XCTAssertEqualObjects(compilation.problems.firstObject.message, @"unknown statement 'frobnicate'");
     XCTAssertEqual([compilation.problems.firstObject lineIn:text], 2);
 }
 
 - (void)testErrorsOnTheFirstLineAreOnIt {
     NSDictionary<NSString *, NSString *> *cases = @{
-        @"wait ( 10, 20 );\n": @"wait : too many parameters",
-        @"print ( 12 );\n": @"syntax error : expected string; found INTEGER",
-        @"affect ( \"a\", BOGUS )\n{\n}\n": @"'BOGUS': unknown affect type",
-        @"\"stray\";\n": @"syntax error : unexpected string",
+        @"wait ( 10, 20 );\n": @"wait: expected ')' after its arguments",
+        @"print ( 12 );\n": @"expected a string, found an integer",
+        @"affect ( \"a\", BOGUS )\n{\n}\n": @"affect: 'BOGUS' is neither FLUSH nor INSERT",
+        @"\"stray\";\n": @"a string cannot start a statement",
     };
     for (NSString *source in cases) {
         NSData *text = UDText(source);
@@ -165,11 +165,11 @@ static NSString *const UDGuardScript =
 - (void)testAnUnbalancedBraceIsAfterTheBlocks {
     UDIcarusCompilation *open = [UDIcarusScript compileText:UDText(@"affect ( \"a\", FLUSH )\n{\n\twait ( 10 );\n")];
     XCTAssertEqual(open.badBlock, -2);
-    XCTAssertEqualObjects(open.problems.firstObject.message, @"error : open brace was not closed");
+    XCTAssertEqualObjects(open.problems.firstObject.message, @"the braces do not balance: a '{' is not closed or a '}' closes none");
     // a brace closing none is the same error in IBIze
     UDIcarusCompilation *closed = [UDIcarusScript compileText:UDText(@"wait ( 10 );\n}\n")];
     XCTAssertEqual(closed.badBlock, -1);
-    XCTAssertEqualObjects(closed.problems.firstObject.message, @"error : open brace was not closed");
+    XCTAssertEqualObjects(closed.problems.firstObject.message, @"the braces do not balance: a '{' is not closed or a '}' closes none");
 }
 
 - (void)testAnEmptyScriptIsAnEmptyStream {
@@ -216,6 +216,100 @@ static NSString *const UDGuardScript =
     XCTAssertFalse([UDIcarusScript isSourcePath:@"maps/kejim.txt"]);
     XCTAssertTrue([UDIcarusScript isCompiledPath:@"scripts/kejim/guard.IBI"]);
     XCTAssertEqualObjects([UDIcarusScript compiledPathOfSource:@"scripts/kejim/guard.txt"], @"scripts/kejim/guard.IBI");
+}
+
+- (void)testWhatFailsSilentlyHasAMessageOfItsLine {
+    NSDictionary<NSString *, NSString *> *cases = @{
+        @"wait ( 1 );\nrotate ( 5, 10 );\n": @"expected a vector, found an integer",
+        @"wait ( 1 );\nif ( = 1 )\n{\n}\n": @"if: expected a value, found something else",
+        @"wait ( 1 );\nif ( 1 random( 1, 2 ) 2 )\n{\n}\n": @"if: the comparison cannot be a get ( … ) or a random ( … )",
+    };
+    for (NSString *source in cases) {
+        NSData *text = UDText(source);
+        UDIcarusCompilation *compilation = [UDIcarusScript compileText:text];
+        XCTAssertEqual(compilation.badBlock, 2, @"%@", source);
+        XCTAssertNil(compilation.data, @"%@", source);
+        XCTAssertEqual(compilation.problems.count, 1u, @"%@", source);
+        XCTAssertEqualObjects(compilation.problems.firstObject.message, cases[source]);
+        XCTAssertEqual([compilation.problems.firstObject lineIn:text], 2, @"%@", source);
+    }
+}
+
+- (void)testValuesAreTheMembersOfTheirStatementsBlock {
+    UDIcarusCompilation *compilation = [UDIcarusScript compileText:UDText(
+        @"if ( get( FLOAT, \"count\" ) = 0 )\n{\n}\nset ( \"SET_ORIGIN\", < 10 -20.25 30 > );\nloop ( )\n{\n}\n"
+        @"wait ( random( 1, 2 ) );\nfloat \"x\";\ncamera ( BOGUS );\n")];
+    XCTAssertEqual(compilation.badBlock, 0);
+    NSArray<UDIcarusBlock *> *blocks = compilation.blocks;
+    XCTAssertEqual(blocks.count, 8u);
+    NSArray<UDIcarusMember *> *members = blocks[0].members;
+    XCTAssertEqualObjects([members valueForKey:@"memberID"],
+                          (@[ @(UDIcarusID_GET), @(UDIcarusTK_FLOAT), @(UDIcarusTK_STRING), @(UDIcarusTK_EQUALS), @(UDIcarusTK_FLOAT) ]));
+    XCTAssertEqual(members[0].floatValue, 36.0f);
+    XCTAssertEqual(members[1].floatValue, 6.0f);
+    XCTAssertEqual(members[3].data.length, 4u);
+    XCTAssertEqual(members[3].intValue, 0);
+    XCTAssertEqual(blocks[1].blockID, UDIcarusID_BLOCK_END);
+    XCTAssertEqual(blocks[2].members[1].floatValue, 14.0f);
+    XCTAssertEqual(blocks[2].members[3].floatValue, -20.25f);
+    XCTAssertEqual(blocks[3].members[0].floatValue, -1.0f);
+    XCTAssertEqual(blocks[5].members[0].memberID, UDIcarusID_RANDOM);
+    XCTAssertEqual(blocks[5].members[0].floatValue, 16777216.0f);
+    XCTAssertEqual(blocks[6].blockID, UDIcarusTYPE_VARIABLE);
+    XCTAssertEqualObjects(blocks[6].members[1].stringValue, @"x");
+    XCTAssertEqual(blocks[7].blockID, UDIcarusID_CAMERA);
+    XCTAssertEqual(blocks[7].members.count, 0u);
+}
+
+- (void)testSomeStatementsReadOnFromAFailure {
+    NSData *text = UDText(@"float \"x\";\nstring \"x\";\nrem ( 12 );\nset ( \"SET_ORIGIN\", < 1 x 3 > );\nwait ( 1 );\n");
+    UDIcarusCompilation *compilation = [UDIcarusScript compileText:text];
+    XCTAssertEqual(compilation.badBlock, 0);
+    XCTAssertNotNil(compilation.data);
+    XCTAssertEqualObjects([compilation.problems valueForKey:@"message"],
+                          (@[ @"variable 'x' is declared twice", @"expected a string, found an integer",
+                              @"expected a number, found a name" ]));
+    XCTAssertEqual([compilation.problems[0] lineIn:text], 2);
+    XCTAssertEqual([compilation.problems[2] lineIn:text], 4);
+    XCTAssertEqualObjects([compilation.blocks valueForKey:@"blockID"],
+                          (@[ @(UDIcarusTYPE_VARIABLE), @(UDIcarusID_SET), @(UDIcarusID_WAIT) ]));
+}
+
+- (void)testTheTokenizerReadsNumbersAndCharacters {
+    NSArray<UDIcarusToken *> *tokens = [UDIcarusScript tokensOfText:UDText(@"010 0x1F 08 5. -.5 0.x 5e3 'a' '\\n' -2")];
+    NSArray *texts = [tokens valueForKey:@"text"];
+    XCTAssertEqualObjects(texts, (@[ @"8", @"31", @"0", @"8", @"5", @"-0.5", @"x", @"5", @"e3", @"a", @"\\n", @"-2" ]));
+    XCTAssertEqual(tokens[4].type, UDIcarusTK_FLOAT);
+    XCTAssertEqual(tokens[9].type, UDIcarusTK_CHAR);
+    XCTAssertTrue(NSEqualRanges(tokens[11].range, NSMakeRange(36, 2)));
+    XCTAssertEqual(UDIcarusFloatOfDigits("0.0001"), [UDIcarusScript compileText:UDText(@"wait ( 0.0001 );")].blocks[0].members[0].floatValue);
+}
+
+- (void)testDirectivesAreObeyed {
+    NSData *text = UDText(@"#define DOOR \"door1\"\n#ifdef DOOR2\nkill ( \"x\" );\n#else\nuse ( DOOR );\n#endif\n#include \"other.txt\"\n#ifndef X\n");
+    UDIcarusCompilation *compilation = [UDIcarusScript compileText:text];
+    XCTAssertEqual(compilation.badBlock, 0);
+    XCTAssertEqual(compilation.blocks.count, 1u);
+    XCTAssertEqual(compilation.blocks[0].blockID, UDIcarusID_USE);
+    XCTAssertEqualObjects(compilation.blocks[0].members[0].stringValue, @"door1");
+    XCTAssertEqualObjects([compilation.problems valueForKey:@"message"],
+                          (@[ @"#include \"other.txt\": included files are not read", @"#ifdef or #ifndef not closed by #endif" ]));
+    XCTAssertEqual([compilation.problems[0] lineIn:text], 7);
+    // the define's tokens are where its name is
+    NSArray<UDIcarusToken *> *tokens = [UDIcarusScript tokensOfText:UDText(@"#define D \"d\"\nuse ( D );\n")];
+    XCTAssertEqual(tokens[2].type, UDIcarusTK_STRING);
+    XCTAssertTrue(NSEqualRanges(tokens[2].range, NSMakeRange(20, 1)));
+}
+
+- (void)testTooLongIsReported {
+    NSString *longString = [@"" stringByPaddingToLength:300 withString:@"a" startingAtIndex:0];
+    UDIcarusCompilation *compilation = [UDIcarusScript compileText:UDText([NSString stringWithFormat:@"wait ( 1 );\nrem ( \"%@\" );\n", longString])];
+    XCTAssertTrue([[compilation.problems valueForKey:@"message"] containsObject:@"string longer than 255 characters"],
+                  @"%@", [compilation.problems valueForKey:@"message"]);
+    // a zero byte hides the rest of its line
+    NSMutableData *text = [UDText(@"wait ( 1 );") mutableCopy];
+    [text appendBytes:"\0 wait ( 2 );\nwait ( 3 );\n" length:26];
+    XCTAssertEqual([UDIcarusScript compileText:text].blocks.count, 2u);
 }
 
 @end

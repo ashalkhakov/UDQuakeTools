@@ -1,74 +1,87 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * UDIcarusBlock.m — BlockStream.cpp (OpenJK's codemp/icarus, IBIze's
- * writer; code/icarus, the game's reader), ported.
+ * UDIcarusBlock.m — a compiled ICARUS script's blocks and its file.
  */
 
 #import "UDIcarusBlock.h"
 
-/// IBI_HEADER_ID and its 0 (IBI_HEADER_ID_LENGTH), IBI_VERSION.
-static const char UDIcarusHeader[4] = { 'I', 'B', 'I', 0 };
+_Static_assert(UDIcarusNUM_USER_TOKENS == 19 && UDIcarusID_EOF == 50 && UDIcarusTYPE_VARIABLE == 69
+               && UDIcarusNUM_TYPES == 71, "the codes are the file's");
+
+/// The file starts with these bytes, then the version.
+static const unsigned char UDIcarusMagic[4] = { 'I', 'B', 'I', 0 };
 static const float UDIcarusVersion = 1.57f;
 
-static uint32_t UDLittle32(uint32_t value) {
-    return NSSwapHostIntToLittle(value);
+static uint32_t UDReadWord(const unsigned char *bytes) {
+    return (uint32_t)bytes[0] | (uint32_t)bytes[1] << 8 | (uint32_t)bytes[2] << 16 | (uint32_t)bytes[3] << 24;
+}
+
+static void UDAppendWord(NSMutableData *data, uint32_t word) {
+    unsigned char bytes[4] = { (unsigned char)word, (unsigned char)(word >> 8), (unsigned char)(word >> 16),
+                               (unsigned char)(word >> 24) };
+    [data appendBytes:bytes length:4];
+}
+
+static uint32_t UDWordOfFloat(float value) {
+    uint32_t word;
+    memcpy(&word, &value, sizeof word);
+    return word;
+}
+
+static float UDFloatOfWord(uint32_t word) {
+    float value;
+    memcpy(&value, &word, sizeof value);
+    return value;
 }
 
 @implementation UDIcarusMember
 
 - (instancetype)initWithID:(int)memberID data:(NSData *)data {
-    self = [super init];
-    if (self) {
+    if ((self = [super init])) {
         _memberID = memberID;
         _data = [data copy];
     }
     return self;
 }
 
++ (instancetype)memberWithID:(int)memberID word:(uint32_t)word {
+    NSMutableData *data = [NSMutableData dataWithCapacity:4];
+    UDAppendWord(data, word);
+    return [[self alloc] initWithID:memberID data:data];
+}
+
 + (instancetype)memberWithID:(int)memberID float:(float)value {
-    uint32_t bits;
-    memcpy(&bits, &value, sizeof bits);
-    bits = UDLittle32(bits);
-    return [[self alloc] initWithID:memberID data:[NSData dataWithBytes:&bits length:sizeof bits]];
+    return [self memberWithID:memberID word:UDWordOfFloat(value)];
 }
 
 + (instancetype)memberWithID:(int)memberID int:(int)value {
-    uint32_t bits = UDLittle32((uint32_t)value);
-    return [[self alloc] initWithID:memberID data:[NSData dataWithBytes:&bits length:sizeof bits]];
+    return [self memberWithID:memberID word:(uint32_t)value];
 }
 
 + (instancetype)memberWithID:(int)memberID string:(NSString *)value {
-    NSMutableData *data = [[value dataUsingEncoding:NSISOLatin1StringEncoding allowLossyConversion:YES] mutableCopy];
+    NSMutableData *data = [[value dataUsingEncoding:NSISOLatin1StringEncoding allowLossyConversion:YES] mutableCopy]
+        ?: [NSMutableData data];
     [data appendBytes:"" length:1];
     return [[self alloc] initWithID:memberID data:data];
 }
 
-- (uint32_t)_bits {
-    uint32_t bits = 0;
-    if (_data.length >= sizeof bits) memcpy(&bits, _data.bytes, sizeof bits);
-    return NSSwapLittleIntToHost(bits);
+- (uint32_t)word {
+    return _data.length >= 4 ? UDReadWord(_data.bytes) : 0;
 }
 
 - (float)floatValue {
-    uint32_t bits = [self _bits];
-    float value;
-    memcpy(&value, &bits, sizeof value);
-    return value;
+    return UDFloatOfWord([self word]);
 }
 
 - (int)intValue {
-    return (int)[self _bits];
+    return (int)[self word];
 }
 
 - (NSString *)stringValue {
     const char *bytes = _data.bytes;
-    NSUInteger length = 0;
-    while (length < _data.length && bytes[length] != 0) length++;
+    const char *zero = _data.length ? memchr(bytes, 0, _data.length) : NULL;
+    NSUInteger length = zero ? (NSUInteger)(zero - bytes) : _data.length;
     return [[NSString alloc] initWithBytes:bytes length:length encoding:NSISOLatin1StringEncoding] ?: @"";
-}
-
-- (NSString *)description {
-    return [NSString stringWithFormat:@"<%d: %@>", _memberID, _data];
 }
 
 @end
@@ -78,8 +91,7 @@ static uint32_t UDLittle32(uint32_t value) {
 }
 
 - (instancetype)initWithID:(int)blockID {
-    self = [super init];
-    if (self) {
+    if ((self = [super init])) {
         _blockID = blockID;
         _members = [NSMutableArray array];
     }
@@ -106,35 +118,21 @@ static uint32_t UDLittle32(uint32_t value) {
     [self addMember:[UDIcarusMember memberWithID:memberID string:value]];
 }
 
-- (NSString *)description {
-    return [NSString stringWithFormat:@"<block %d %@>", _blockID, _members];
-}
-
 @end
 
 @implementation UDIcarusBlockStream
 
-static void UDAppend32(NSMutableData *data, uint32_t value) {
-    value = UDLittle32(value);
-    [data appendBytes:&value length:sizeof value];
-}
-
 + (NSData *)dataOfBlocks:(NSArray<UDIcarusBlock *> *)blocks {
-    NSMutableData *data = [NSMutableData data];
-    // CBlockStream::Create
-    [data appendBytes:UDIcarusHeader length:sizeof UDIcarusHeader];
-    uint32_t version;
-    memcpy(&version, &UDIcarusVersion, sizeof version);
-    UDAppend32(data, version);
-    // WriteBlock, WriteMember
+    NSMutableData *data = [NSMutableData dataWithBytes:UDIcarusMagic length:sizeof UDIcarusMagic];
+    UDAppendWord(data, UDWordOfFloat(UDIcarusVersion));
     for (UDIcarusBlock *block in blocks) {
-        UDAppend32(data, (uint32_t)block.blockID);
-        UDAppend32(data, (uint32_t)block.members.count);
+        UDAppendWord(data, (uint32_t)block.blockID);
+        UDAppendWord(data, (uint32_t)block.members.count);
         unsigned char flags = block.flags;
         [data appendBytes:&flags length:1];
         for (UDIcarusMember *member in block.members) {
-            UDAppend32(data, (uint32_t)member.memberID);
-            UDAppend32(data, (uint32_t)member.data.length);
+            UDAppendWord(data, (uint32_t)member.memberID);
+            UDAppendWord(data, (uint32_t)member.data.length);
             [data appendData:member.data];
         }
     }
@@ -142,61 +140,54 @@ static void UDAppend32(NSMutableData *data, uint32_t value) {
 }
 
 + (BOOL)isBlockStream:(NSData *)data {
-    return data.length >= sizeof UDIcarusHeader && memcmp(data.bytes, UDIcarusHeader, sizeof UDIcarusHeader) == 0;
-}
-
-/// The int at @a pos (LittleLong); NO past the end.
-static BOOL UDRead32(NSData *data, NSUInteger *pos, uint32_t *value) {
-    if (*pos + 4 > data.length) return NO;
-    memcpy(value, (const char *)data.bytes + *pos, 4);
-    *value = NSSwapLittleIntToHost(*value);
-    *pos += 4;
-    return YES;
+    return data.length >= sizeof UDIcarusMagic && memcmp(data.bytes, UDIcarusMagic, sizeof UDIcarusMagic) == 0;
 }
 
 + (NSArray<UDIcarusBlock *> *)blocksOfData:(NSData *)data problem:(NSString **)problem {
-    // Open: the header and the version
-    NSUInteger pos = 0;
-    uint32_t versionBits = 0;
-    if (data.length < sizeof UDIcarusHeader || strncmp(data.bytes, UDIcarusHeader, sizeof UDIcarusHeader) != 0) {
+    if (![self isBlockStream:data]) {
         if (problem) *problem = @"This is no ICARUS script the game reads: it does not start with IBI.";
         return nil;
     }
-    pos = sizeof UDIcarusHeader;
-    float version = 0;
-    if (UDRead32(data, &pos, &versionBits)) memcpy(&version, &versionBits, sizeof version);
-    if (version != UDIcarusVersion) {
-        if (problem) *problem = [NSString stringWithFormat:@"This is no ICARUS script the game reads: its version is %g, not 1.57.", version];
+    const unsigned char *bytes = data.bytes;
+    NSUInteger length = data.length;
+    float version = length >= 8 ? UDFloatOfWord(UDReadWord(bytes + 4)) : 0.0f;
+    if (length < 8 || version != UDIcarusVersion) {
+        if (problem) {
+            *problem = [NSString stringWithFormat:@"This is no ICARUS script the game reads: its version is %g, not 1.57.",
+                                                  (double)version];
+        }
         return nil;
     }
-    // ReadBlock while a block is available
     NSMutableArray<UDIcarusBlock *> *blocks = [NSMutableArray array];
-    while (pos < data.length) {
-        uint32_t blockID, count;
-        if (!UDRead32(data, &pos, &blockID) || !UDRead32(data, &pos, &count) || pos + 1 > data.length) {
-            if (problem) *problem = [NSString stringWithFormat:@"Block %lu runs past the file's end.", (unsigned long)blocks.count + 1];
-            return nil;
-        }
-        unsigned char flags = ((const unsigned char *)data.bytes)[pos++];
-        // a block of no members' count stops the game's reading
-        if ((int)count < 0) break;
-        UDIcarusBlock *block = [[UDIcarusBlock alloc] initWithID:(int)blockID];
+    NSUInteger at = 8;
+    while (at < length) {
+        NSUInteger number = blocks.count + 1;
+        if (length - at < 9) return [self truncatedBlock:number problem:problem];
+        int blockID = (int)UDReadWord(bytes + at);
+        int count = (int)UDReadWord(bytes + at + 4);
+        unsigned char flags = bytes[at + 8];
+        at += 9;
+        if (count < 0) break;
+        UDIcarusBlock *block = [[UDIcarusBlock alloc] initWithID:blockID];
         block.flags = flags;
-        for (uint32_t i = 0; i < count; i++) {
-            uint32_t memberID, size;
-            if (!UDRead32(data, &pos, &memberID) || !UDRead32(data, &pos, &size) || pos + size > data.length) {
-                if (problem) *problem = [NSString stringWithFormat:@"Block %lu runs past the file's end.", (unsigned long)blocks.count + 1];
-                return nil;
-            }
-            // ID_RANDOM's data the game makes Q3_INFINITE (randomised when
-            // first checked); here it is kept as written
-            [block addMember:[[UDIcarusMember alloc] initWithID:(int)memberID
-                                                           data:[data subdataWithRange:NSMakeRange(pos, size)]]];
-            pos += size;
+        for (int i = 0; i < count; i++) {
+            if (length - at < 8) return [self truncatedBlock:number problem:problem];
+            int memberID = (int)UDReadWord(bytes + at);
+            int32_t size = (int32_t)UDReadWord(bytes + at + 4);
+            at += 8;
+            if (size < 0 || (NSUInteger)size > length - at) return [self truncatedBlock:number problem:problem];
+            [block addMember:[[UDIcarusMember alloc] initWithID:memberID
+                                                           data:[data subdataWithRange:NSMakeRange(at, (NSUInteger)size)]]];
+            at += (NSUInteger)size;
         }
         [blocks addObject:block];
     }
     return blocks;
+}
+
++ (nullable NSArray<UDIcarusBlock *> *)truncatedBlock:(NSUInteger)number problem:(NSString **)problem {
+    if (problem) *problem = [NSString stringWithFormat:@"Block %lu runs past the file's end.", (unsigned long)number];
+    return nil;
 }
 
 @end

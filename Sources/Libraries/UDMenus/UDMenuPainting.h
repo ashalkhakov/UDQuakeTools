@@ -33,6 +33,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// Item_Paint: its effects stepped (orbiting, a transition), then, where it
 /// is visible, its window and what its type paints.
 - (void)paint:(UDMenuDisplay *)dc;
+/// The same, its effects stepped without drawing where @a draw is NO
+/// (Jedi Academy's items waiting for their appearance slot): whether it
+/// would paint (it is visible).
+- (BOOL)paint:(UDMenuDisplay *)dc draw:(BOOL)draw;
 /// Item_EnableShowViaCvar: whether its cvarTest's value enables it (or
 /// shows it) by its enableCvar list, for the flag @a flag (CVAR_ENABLE,
 /// CVAR_SHOW).

@@ -1,19 +1,19 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
  * UDSiegeFile.h — a siege file of Jedi Academy's multiplayer as it reads
- * one: a class (ext_data/Siege/Classes/*.scl), a team
- * (ext_data/Siege/Teams/*.team) or a map's (maps/*.siege).
+ * one: a class (ext_data/Siege/Classes/<class>.scl), a team
+ * (ext_data/Siege/Teams/<team>.team) or a map's (maps/<map>.siege).
  *
  * The game does not read these from the start to the end: it asks for a
- * group by its name (BG_SiegeGetValueGroup: the text between its braces,
- * tabs made spaces) and for a key's value in one (BG_SiegeGetPairedValue:
- * the word after it, or what is in quotes), each a scan of the text. A
- * file here is what those scans find: its groups and their pairs, a
- * group's within it, as BG_SiegeGetPairedValue passes over them, each key
- * with the value asking for it gets (which may be on a line after it: the
- * scan for another key takes that for a key, not one here). Its problems are what the game's own asking says
- * (BG_SiegeParseClassFile, BG_SiegeParseTeamFile, InitSiegeMode's): its
- * scans' errors, which stop the game, and its readers'.
+ * group by its name (the text between its braces, tabs made spaces) and
+ * for a key's value in a text (the word after it, or what is in quotes),
+ * each a scan of the text from its start. A file here is what the value
+ * scan passes over: its groups and their pairs, a group's within it, each
+ * key with the value asking for it gets (which may be on a line after it:
+ * the scan for another key takes that for a key, not one here). Its
+ * problems are what the game's own questions run into: the first scan
+ * failure, which stops the game, and what is missing
+ * (docs/specs/jka/extdata.md).
  */
 
 #import <Foundation/Foundation.h>
@@ -25,9 +25,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// What a siege file is, by where the game looks for it.
 typedef NS_ENUM(NSInteger, UDSiegeKind) {
     UDSiegeKindNone,
-    UDSiegeKindClass,           // ext_data/Siege/Classes/*.scl (BG_SiegeLoadClasses)
-    UDSiegeKindTeam,            // ext_data/Siege/Teams/*.team (BG_SiegeLoadTeams)
-    UDSiegeKindMap,             // maps/<map>.siege (InitSiegeMode, CG_InitSiegeMode)
+    UDSiegeKindClass,           // ext_data/Siege/Classes/*.scl
+    UDSiegeKindTeam,            // ext_data/Siege/Teams/*.team
+    UDSiegeKindMap,             // maps/<map>.siege
 };
 
 /// What a group is to the game, by where it is and its name.
@@ -41,7 +41,7 @@ typedef NS_ENUM(NSInteger, UDSiegeRole) {
     UDSiegeRoleOther,           // one the game does not ask for
 };
 
-/// A key and its value as BG_SiegeGetPairedValue finds them.
+/// A key and its value as the game's value scan finds them.
 @interface UDSiegePair : NSObject
 @property (nonatomic, readonly) UDConfigToken *keyToken;
 /// The value as the file has it (its quotes with it), nil where the file
@@ -90,7 +90,7 @@ typedef NS_ENUM(NSInteger, UDSiegeRole) {
 @property (nonatomic, readonly, getter=isRead) BOOL read;
 /// The file's own group: its pairs, and its groups.
 @property (nonatomic, readonly) UDSiegeGroup *file;
-/// What the game printed, or stopped with, asking for what it reads.
+/// What the game's questions ran into, or stopped it.
 @property (nonatomic, readonly) NSArray<UDConfigProblem *> *problems;
 
 @end

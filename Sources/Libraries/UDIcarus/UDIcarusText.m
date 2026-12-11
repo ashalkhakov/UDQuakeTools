@@ -299,7 +299,7 @@ static BOOL UDInOpenString(NSData *data, NSUInteger location) {
         if ((key == nil || key.games == 0) && name.length > 4
             && [[name substringToIndex:4] caseInsensitiveCompare:@"SET_"] == NSOrderedSame) {
             NSString *message = [NSString stringWithFormat:
-                @"\"%@\" is no key either game's Q3_Set knows: it sets the variable of that name", name];
+                @"\"%@\" is no key either game handles: it sets the variable of that name", name];
             [problems addObject:[[UDConfigProblem alloc] initWithMessage:message location:at error:NO]];
             continue;
         }

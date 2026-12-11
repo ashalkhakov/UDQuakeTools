@@ -1,13 +1,12 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * UDGenericParser2.h — Raven's GenericParser2 (Jedi Academy's
- * qcommon/GenericParser2.cpp, which single player's and multiplayer's
- * effects are both read with): a file of groups ("name { … }") and pairs
- * ("name value", the value the rest of its line; "name [ … ]", a list of
- * lines). Each name and value keeps its place in the text, so an editor
- * rewrites a token and nothing else.
+ * UDGenericParser2.h — the group text Jedi Academy's effect files are written
+ * in, read as both games read it (docs/specs/jka/effects.md, section c): a
+ * file of groups ("name { … }") and pairs ("name value", the value the rest
+ * of its line; "name [ … ]", a list of lines). Each name and value keeps its
+ * place in the text, so an editor rewrites a token and nothing else.
  *
- * As the engine has it: a value is read to its line's end or a comment, and
+ * As the games read it: a value is read to its line's end or a comment, and
  * only what is below a blank is taken off its end ("{ " is no group's
  * brace); a value may be on the line after its name; a group or list the
  * text ends in stops the reading, with what came before it kept.
@@ -18,7 +17,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// A pair (CGPValue): its name and its value, or a list's values.
+/// A pair: its name and its value, or a list's values.
 @interface UDGPValue : NSObject
 /// Every token moved as @a edit moves what follows it.
 - (void)followEdit:(UDTextEdit *)edit;
@@ -30,9 +29,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// the text ends in).
 @property (nonatomic, readonly, nullable) UDConfigToken *open;
 @property (nonatomic, readonly, nullable) UDConfigToken *close;
-/// GetTopValue: the first value's text, or nil.
+/// The first value's text, or nil.
 @property (nonatomic, readonly, nullable) NSString *topValue;
-/// IsList: more than one value.
+/// More than one value: a list to the game.
 @property (nonatomic, readonly, getter=isList) BOOL list;
 /// Whether its values are written in [ ] (one of them, maybe: not a list
 /// to the game then, a list to its writer).
@@ -41,11 +40,11 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) NSRange range;
 @end
 
-/// A group (CGPGroup): its pairs and its groups, each in the file's order.
+/// A group: its pairs and its groups, each in the file's order.
 @interface UDGPGroup : NSObject
 /// The text's groups and pairs (the top level, which has no name), and
 /// whether the text was read to its end: NO when a group or list is not
-/// closed (CGenericParser2::Parse's false).
+/// closed.
 + (instancetype)topLevelOfText:(NSData *)text complete:(BOOL *_Nullable)complete;
 /// Nil for the top level.
 @property (nonatomic, readonly, nullable) UDConfigToken *name;
@@ -80,15 +79,15 @@ NS_ASSUME_NONNULL_BEGIN
 - (nullable UDGPGroup *)groupAtIndexPath:(NSArray<NSNumber *> *)indexPath;
 @end
 
-/// What a place in a text is to GenericParser2.
+/// What a place in a text is to the reading.
 typedef NS_ENUM(NSInteger, UDGPPlaceKind) {
     UDGPPlaceName,          ///< a pair's or a group's name (a "}" too)
     UDGPPlaceValue,         ///< a pair's value (a "{" or "[" too)
     UDGPPlaceListValue,     ///< a line of a list (its "]" too)
-    UDGPPlaceComment,       ///< in a comment: nothing to GetToken
+    UDGPPlaceComment,       ///< in a comment: no token
 };
 
-/// A place in a text read as GetToken reads it to there, the way a text
+/// A place in a text read as the games read it to there, the way a text
 /// being written is: what the place is, in which groups, whose value. Read
 /// in the text's characters (an editor's), not its bytes.
 @interface UDGPPlace : NSObject

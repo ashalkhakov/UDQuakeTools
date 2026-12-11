@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * UDEffectFile.m
+ * UDEffectFile.m — an effect file: both games' templates of its groups,
+ * their problems merged, and its edits.
  */
 
 #import "UDEffectFile.h"
@@ -89,7 +90,7 @@
     if ([value rangeOfString:@"//"].location != NSNotFound || [value rangeOfString:@"/*"].location != NSNotFound) return NO;
     unichar first = [value characterAtIndex:0];
     if (first <= ' ' || first == '"') return NO;
-    // what GetToken would take for a group's or list's brace
+    // what the reading would take for a group's or list's brace
     NSString *trimmed = [value stringByTrimmingCharactersInSet:[NSCharacterSet controlCharacterSet]];
     for (NSString *brace in @[ @"{", @"}", @"[", @"]" ]) {
         if ([trimmed isEqualToString:brace]) return NO;
@@ -97,7 +98,7 @@
     return YES;
 }
 
-/// A name GetToken reads as one word.
+/// A name the reading takes as one word.
 static BOOL UDIsName(NSString *name) {
     if (name.length == 0) return NO;
     for (NSUInteger i = 0; i < name.length; i++) {

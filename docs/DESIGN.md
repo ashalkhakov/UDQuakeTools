@@ -9,7 +9,7 @@ they do not work it out again.
 
 Much of the code is the engines' own, ported (Doom 3's idLib, file system,
 decl manager, GUIs and GUI editor; Quake 3's, Team Arena's, RTCW's and Jedi
-Academy's readers and effects). A port keeps the engine's objects and their
+Academy's readers). A port keeps the engine's objects and their
 split of the work, so that it can be checked against the engine line by
 line; what is not in the engine (where a token is, an edit, a preview) is
 added beside it, by the same rules.
@@ -20,7 +20,7 @@ added beside it, by the same rules.
 |---|---|
 | **Information holder** knows facts and answers questions about them | a file as the game reads it (`UDEffectFile`, `UDWolfScript`, `UDAnimationConfig`, `UDSkin`, `UDInfoFile`, `UDExtFile`, `UDSiegeFile`, `UDExtSource`, a menu's `UDMenuWindow`s), its parts (`UDGPGroup`, `UDGPValue`, `UDConfigToken`, `UDExtBlock`, `UDExtEntry`, `UDExtKey`, `UDSiegeGroup`, `UDSiegePair`, `UDExtPlace`, `UDEffectTemplate`, `UDPrimitiveTemplate`), the decls' managed objects (`UDDecl*`), `UDArchive`, `UDGame`, `UDGameProfile`, `UQFileFormat`, a language's words (`UDEffectDialect`, `UDWolfScriptLanguage`, `UDMenuDialect`, `UDMenuScriptCommand`, `UDMenuCvar`), a menu script's statements (`UDMenuScript`) |
 | **Structurer** keeps objects and the links between them | `idFileSystem` (the search paths and paks), `idDeclManager` (the decls by type and name), `UDGameWorkspace` (a game's settings and engine), `UDMenuDisplay` (the menus loaded), `UDArchiveEditor` (a pak's working copy), `UQProject` (a window's project and its URLs), `UDPathTree` |
-| **Service provider** does one kind of work on request | the ported parsers (`idLexer`, `idParser`, `UDShaderParser`, `UDMaterialParser`, `UDMenuSource`, `UDGPGroup`'s reading, `UDExtReader`), the renderers (`UDShaderRenderer`, `UDSoftwareRenderer`, `UDGuiGLView`), `UDEffectSystem`, `UDDeclTextChecker`, `UDScriptIndex`, `UDZipWriter` |
+| **Service provider** does one kind of work on request | the ported parsers (`idLexer`, `idParser`, `UDShaderParser`, `UDMaterialParser`, `UDMenuSource`), the ext_data readers (`UDExtTokenizer`, `UDExtBlockReader`), the effects' reader (`UDGPGroup`'s reading), the renderers (`UDShaderRenderer`, `UDSoftwareRenderer`, `UDGuiGLView`), `UDEffectSystem`, `UDEffectFloor`, `UDDeclTextChecker`, `UDScriptIndex`, `UDZipWriter` |
 | **Coordinator** runs a process by asking others, deciding little | the players (`UDGuiPlayer`, `UDMenuPlayer`, `UDEffectPreview`, `UDShaderPreview`, `UDParticlePreview`), `UQExtension`, `UQCommands`, `UQBuildSystem`, the language servers (`UDGameLanguageServer` and its subclasses) |
 | **Controller** decides how a view answers the user | the editors (`UDBaseEditorViewController`, `UDStructuredTextEditorViewController` and its subclasses, `UDDeclEditorViewController` and its), `UDTransportController`, the canvases (`UDMenuCanvas`, `rvGEWorkspace`), the menu editor's Scripts pane (`UDMenuScriptsController`) |
 | **Interfacer** turns objects into what a person or another program sees, and back | `UQEditorHost` (an editor in a UDCode tab), `UQSourceDocument`, `UQDeclDocument`, `UQPakDocument` (UDCode's documents), `UDDeclIncrementalStore` (Core Data over the decl manager), the timelines (`UDFXTimelineView`, `UDEffectTimelineView`), `UDEffectStageView`, the typed inspectors' views (`UDInspectorColumnView` and its groups, rows, fields, wells, pop-ups and check boxes; the effect editor's and the menu editor's) |
@@ -112,6 +112,30 @@ added beside it, by the same rules.
   changes into it, so each open decl document is its own buffer.
 - **Collaborates with:** `idDeclManager`, `UDDeclDocument`.
 
+### Shader parser (`UDShaderParser`, `UDShaderStageInfo`; ported, Jedi Academy's from docs/specs/jka/renderer.md)
+- **Knows:** a shader as its game reads it: sort, surface flags and
+  contents, sky, deforms, stages (images, generators, state bits; Jedi
+  Academy's surface sprites, glow and hardware-fog colour), its problems
+  and the text it went through.
+- **Decides:** what each keyword means to its game; whether the shader
+  falls back to the default; its sort and each stage's fog colour when it
+  is finished; whether an image is there, as the game finds one.
+- **Does:** parses a shader's text (or makes one of an image), noting each
+  keyword where it is.
+- **Collaborates with:** `idLexer`, `idDeclManager` (the game's lexer
+  flags), the file system, `UDDeclTextRecorder`.
+
+### Shader renderer (`UDShaderRenderer`; ported, Jedi Academy's from docs/specs/jka/renderer.md)
+- **Knows:** a scene's entities and polygons and the order its shaders
+  came in, the view, the batch, its random sequence, the images loaded.
+- **Decides:** the order surfaces are drawn in; each stage's colours,
+  texture coordinates and image at a time; the geometry of each entity
+  kind (sprite, oriented quad, line, cylinder, electricity).
+- **Does:** draws a shader on the preview square, a scene and 2D pictures
+  into a triangle list; says what it does not draw.
+- **Collaborates with:** `UDShaderParser`, `UDImage` (its idTech 3
+  loaders), `UDTriangleList`.
+
 ### Pak (`UDArchive`, `UDArchiveEditor`)
 - **Knows:** its entries and tree; the working copy's changes and their Undo.
 - **Does:** adds, renames and deletes entries; writes the pak (`UDZipWriter`).
@@ -126,18 +150,30 @@ added beside it, by the same rules.
   the file kept as a fresh read, the changed primitives alone read again.
 - **Collaborates with:** `UDGPGroup`, `UDEffectTemplate`, `UDEffectFiles`.
 
-### Groups and pairs (`UDGPGroup`, `UDGPValue`; GenericParser2, ported)
+### Groups and pairs (`UDGPGroup`, `UDGPValue`; docs/specs/jka/effects.md)
 - **Knows:** a group's pairs and groups in the file's order, their tokens'
   places, its index path among the groups; a pair's values, whether it is
   a list to the game and whether it is written as one.
-- **Does:** follows an edit (its places moved), takes in a written snippet's
-  groups and pairs, finds the group holding a place or at an index path.
+- **Decides:** `UDGPGroup`: what its body's text is as the games read it (a
+  name, then a value on its line or a following one: a group's brace, a
+  list's, or the pair's value), and whether the text ends where it says.
+- **Does:** reads a text's groups and pairs, every token with its place;
+  follows an edit (its places moved), takes in a written snippet's groups
+  and pairs, finds the group holding a place or at an index path.
 
-### Effect templates (`UDEffectTemplate`, `UDPrimitiveTemplate`; ParsePrimitive, ported)
+### Effect templates (`UDEffectTemplate`, `UDPrimitiveTemplate`; docs/specs/jka/effects.md)
 - **Knows:** what one game makes of the file: its repeat delay, its
-  primitives' ranges, flags and media, the problems it printed per primitive.
+  primitives' ranges, flags, media and effects, the problems of the
+  reading per primitive and of the effect (too many primitives).
+- **Decides:** `UDPrimitiveTemplate`: how each of its group's pairs and
+  value groups reads in its game (a range, a vector, flags, names), what is
+  kept or dropped and what is a problem. `UDEffectTemplate`: whether an
+  effect a primitive names is found (`UDEffectFiles`), which primitives
+  are made (24 at most).
 - **Does:** reads again only the primitives an edit changed.
-- **Collaborates with:** `UDEffectDialect`.
+- **Collaborates with:** `UDEffectDialect` (the words, from the data
+  compiled in: `Data/effects.json`, `Scripts/gen-effects-tables.py`),
+  `UDEffectFiles`.
 
 ### Effect dialect (`UDEffectDialect`, `UDEffectWord`)
 - **Knows:** single player's or multiplayer's words: the primitives' types,
@@ -151,12 +187,36 @@ added beside it, by the same rules.
   names (vel, width); a key's value as its numbers, and back (a range's
   max its min when not written).
 
-### Effects system (`UDEffectSystem`; FxScheduler and FxPrimitives, ported)
-- **Knows:** the effects alive and scheduled, its time and its random sequence.
-- **Does:** plays an effect at a place, makes what is due, moves and draws
-  every effect into its scene each frame.
-- **Collaborates with:** `UDEffectMedia` (shaders, other effects),
-  `UDEffectWorld` (`UDEffectFloor`: traces, decals), `UDEffectScene`.
+### Effects system (`UDEffectSystem`; docs/specs/jka/effects.md)
+- **Knows:** the primitives alive (a slot each) and scheduled, its clock,
+  its random sequence, the view, the effects and shaders it has asked for,
+  what it said.
+- **Decides:** how many of a primitive an effect makes and when (count,
+  delay, cull range), which slot a new one takes.
+- **Does:** plays an effect at a place, makes what is due, has every piece
+  live its frame, hands the frame's pictures to the scene.
+- **Collaborates with:** `UDEffectPiece`, `UDEffectMedia` (shaders, other
+  effects), `UDEffectWorld` (`UDEffectFloor`: traces, decals),
+  `UDEffectScene` (which takes `UDEffectEntity`, `UDEffectVertex`).
+
+### Effect pieces (`UDEffectPiece` and its kinds, not public)
+- **Knows:** a primitive made: where it is, how it moves, its axes, its
+  life, its value groups picked, its shader or model.
+- **Decides:** where and how it is made from its template (sphere,
+  cylinder, axes, motion, colour); whether it dies (its age, an impact);
+  its colour, size and opacity at a time; whether it is culled.
+- **Does:** moves and collides, plays its impact, death and emitted
+  effects, draws itself as an entity, a light or a picture; a sound, a
+  decal, a runner or a shake does its work as it is made.
+- **Collaborates with:** `UDEffectSystem` (random numbers, traces, the
+  scene), `UDPrimitiveTemplate`.
+
+### Effect floor (`UDEffectFloor`)
+- **Knows:** its height and extent, its decals (a ring of `markCount`)
+  and those fading.
+- **Decides:** where a trace stops on it, whether a decal lands on it.
+- **Does:** cuts a decal to its two triangles, fades decals pushed out,
+  hands them to a scene as polygons.
 
 ### Effect preview (`UDEffectPreview`)
 - **Knows:** the file it plays, the dialect, the seed, the camera, what the
@@ -168,7 +228,9 @@ added beside it, by the same rules.
 - **Does:** plays to a time from the start, frame by frame, drawing the
   last one, so a time is always the same frame; draws the floor, lights'
   dots, 2D pictures and the chosen primitive's mark; shakes the view;
-  gives a shader's picture (its first stage's image) for a list of them.
+  gives a shader's picture (its first stage's image) for a list of them;
+  hands the system's entities, polygons and view to the renderer as its
+  own (`UDRefEntity`, `UDPolyVert`, `UDRefDef`).
 - **Collaborates with:** `UDEffectSystem`, `UDEffectFloor`,
   `UDShaderRenderer`, `UDGuiGLView` (or `UDSoftwareRenderer`), `UDTransportController`.
 
@@ -179,8 +241,8 @@ added beside it, by the same rules.
   marked with the games that have it, a keyword's method named the same in
   each), its limits (MAX_MENUS, MAX_MENUITEMS, the script buffer…), its
   lists and their fallbacks, how it reads (botlib's precompiler, its global
-  defines and StringEd keys; or single player Jedi Academy's COM_ParseExt
-  words), its item types and the names single player Jedi Academy looks up.
+  defines and StringEd keys; or single player Jedi Academy's words, one
+  at a time, a number on its line, every message a warning), its item types and the names single player Jedi Academy looks up.
 - **Decides:** which keywords' values it reads by name (single player Jedi
   Academy's type, style, textalign…), so an editor writes the name there.
 - **Decides (class):** which dialect a profile's menu format names
@@ -190,7 +252,10 @@ added beside it, by the same rules.
   commands its game's UI_RunMenuScript takes after `uiScript`, the cvars
   its game registers (ui, cgame, game, engine; their defaults), which
   keywords hold scripts: the tables `Scripts/gen-menu-game-tables.py`
-  writes from the games' sources (`UDMenuGameTables.inc`), not by hand.
+  writes from the games' sources and, for Jedi Academy, from
+  `Data/jka-menus.json` (`UDMenuGameTables.inc`, `UDMenuJATables.inc`:
+  its keywords, commands, names, flags, defer reasons, animations), not by
+  hand.
 - **Decides:** which command a statement runs (a `uiScript` one, the
   game's).
 - **Collaborates with:** nothing; the menus, items, sources and displays ask
@@ -200,7 +265,7 @@ added beside it, by the same rules.
 ### Menu script (`UDMenuScript`, `UDMenuScriptStatement`)
 - **Knows:** a script keyword's block as its dialect splits it into
   statements (`;` anywhere for the precompiler's, a `;` word alone for
-  COM_ParseExt's), each statement's words and where they are.
+  the word reader's), each statement's words and where they are.
 - **Does:** a statement replaced, added, taken out or moved as text that
   keeps the block's layout (its lines, its indentation, its comments, a
   `;` left as the file has them).
@@ -213,7 +278,7 @@ added beside it, by the same rules.
 - **Does (display):** loads a list as its module of its game does
   (UI_LoadMenus, CG_LoadMenus, Asset_Parse with each game's keywords).
 - **Does (source):** reads a menu file as its dialect reads it (the
-  precompiler, or COM_ParseExt), keeping where each keyword is; its edits
+  precompiler, or a word at a time), keeping where each keyword is; its edits
   (`UDMenuEditing`) write a keyword's tokens. A keyword's value syntax is
   `UDMenuKeyword`'s (its words, a string's quotes, a script's braces).
   Not the engine's: a new menu's or item's text (a type's own look), where
@@ -226,49 +291,69 @@ added beside it, by the same rules.
   descriptions and appearance slots.
 
 ### Jedi Academy's fonts and strings (`UDMenuJAFont`, `UDStringEdPackage`)
-- **Know:** a font's glyphs and metrics as the .fontdat has them (CFontInfo,
-  ported); a language's strings as its .str files have them (the StringEd
-  reader, ported).
-- **Do:** measure a text (RE_Font_StrLenPixels, RE_Font_HeightPixels); look a
-  key up.
-- **Collaborate with:** the renderer, which registers a font's shader; the
-  display, which draws with them.
+- **Know:** a font's glyphs and metrics as the .fontdat has them (written
+  from docs/specs/jka/menus.md); a language's strings as its .str files
+  have them (each entry FILE_NAME, its problems in our words).
+- **Do:** measure a text (its widest line's advances, the point size
+  scaled); look a reference up (case ignored, "" for none).
+- **Collaborate with:** the renderer, which reads a font once per name and
+  registers its shader; the display, which picks a font by an item's
+  number, draws with it (from the text's top, blink and drop shadow) and
+  reads the strings when first asked.
 
 ### Configs (`UDAnimationConfig`, `UDSkin`, `UDInfoFile`)
 - **Knows:** what the game reads of an animation.cfg, a skin or an arena
   file, each token's place, the problems printed.
 - **Does:** writes a value, adds or removes a line, returning its `UDTextEdit`.
 
-### Jedi Academy's ext_data (`UDExtFile`, `UDExtBlock`, `UDExtEntry`, `UDExtKey`; the ParseParms, ported)
+### Jedi Academy's ext_data (`UDExtFile`, `UDExtBlock`, `UDExtEntry`, `UDExtKey`; docs/specs/jka/extdata.md)
 - **Knows:** an .npc, .sab, .veh or .vwp file's named blocks, or single
-  player's weapons.dat or items.dat's, as the game chosen reads each (single
-  player's or multiplayer's ParseParms); each entry's tokens and key; what
-  each key is (`UDExtKey`: its value's kind and names, the games that have
-  it, from OpenJK's tables by Scripts/gen-ext-data-tables.py); the problems
-  printed.
-- **Decides:** a file's kind by its path, the games that read a kind.
-- **Collaborates with:** `UDExtReader` (COM_ParseExt and its helpers,
-  ported, each token kept), `UDConfigToken`, `UDConfigProblem`.
+  player's weapons.dat or items.dat's, as the game chosen reads each; each
+  entry's tokens and key; its problems, block after block. A key knows its
+  value's kind and names, its games, and how each game reads and checks it
+  (its row of Data/extdata.json, compiled in by
+  Scripts/gen-ext-data-tables.py).
+- **Decides:** a file's kind by its path, the games that read a kind, a
+  kind's key of a name in a game; a block, its last entry of a key.
+- **Collaborates with:** `UDExtBlockReader`, which reads its blocks (and
+  one block again as it is edited), `UDConfigToken`, `UDConfigProblem`.
 
-### Siege files (`UDSiegeFile`, `UDSiegeGroup`, `UDSiegePair`; bg_saga.c, ported)
-- **Knows:** a siege class, team or map file's groups and pairs as
-  BG_SiegeGetPairedValue passes over them, each group's role and each
-  pair's key; whether the game reads it at all (its size); what the game's
-  own lookups (BG_SiegeParseClassFile, BG_SiegeParseTeamFile, InitSiegeMode)
-  say of it.
+### Ext_data reading (`UDExtBlockReader`, `UDExtBlockBuilder`, `UDExtTokenizer`)
+- **Knows:** `UDExtTokenizer`: the text, where its next read starts; a
+  token's text and bytes. `UDExtBlockBuilder`: a block as it is read (its
+  braces, entries, problems).
+- **Decides:** `UDExtBlockReader`: where the walk finds the blocks (a
+  name, its braced section passed over; a '{' each in weapons.dat and
+  items.dat), how each kind's block is read in the game (UDExtVehicles.m,
+  UDExtSabers.m, UDExtNPCs.m, UDExtDat.m), what a value missing, failing
+  its check or naming nothing gives.
+- **Does:** reads a file's blocks, or the block at a place alone.
+- **Collaborates with:** `UDExtFile` and `UDExtKey` (the keys of the kind),
+  `UDExtTokenizer`, `UDExtBlockBuilder`.
+
+### Siege files (`UDSiegeFile`, `UDSiegeGroup`, `UDSiegePair`; docs/specs/jka/extdata.md)
+- **Knows:** a siege class, team or map file's groups and pairs as the
+  game's value scan passes over them, each group's role and each pair's
+  key (Data/extdata.json's siege keys); whether the game reads it at all
+  (its size); what the game's own questions run into (the first scan
+  failure stopping it, what is missing).
 - **Decides:** a file's kind by its path, a group's role (ClassInfo,
   Classes, Teams, the teams Teams names, their ObjectiveN).
+- **Collaborates with:** its scan buffer (`UDSiegeBuffer`, private: a
+  text, a group's with its tabs made spaces, each byte's place in the file;
+  finds a group by its name and a key's value as the game does),
+  `UDConfigProblem`.
 
 ### Ext_data and siege source (`UDExtSource`, `UDExtPlace`)
 - **Knows:** a file of either kind as each game that reads it reads it (an
   `UDExtFile` each, or the `UDSiegeFile`), their problems as one list
-  (`UDConfigProblem`'s merge: one where both games print it, else marked
+  (`UDConfigProblem`'s merge: one where both games give it, else marked
   with its game), its blocks' names, and what is at a place in it
   (`UDExtPlace`: a block's name, a key and the keys the block takes, a
   value and what it is).
 - **Decides:** where the blocks a value names are (an NPC's, a saber's, a
-  vehicle weapon's, a siege class's or team's folder); what the games print
-  for a vehicle weapon or a team's class no other file has.
+  vehicle weapon's, a siege class's or team's folder); what is said of a
+  vehicle weapon or a team's class no other file has.
 - **Does:** makes an edit of a section's row (a value's part, a key, a
   key added or taken out) or of a block (added, taken out, put back) in
   its text, re-reading only the block edited in each game (the others
@@ -283,24 +368,51 @@ added beside it, by the same rules.
   until told to forget.
 - **Collaborates with:** `UDExtSource` (which says where each kind is).
 
-### ICARUS script (`UDIcarusScript`, `UDIcarusCompilation`, `UDIcarusBlock`; IBIze's Tokenizer and Interpreter, ported)
-- **Knows:** a source's blocks as IBIze compiles them, the `.IBI` they
-  write (byte for byte the shipped IBIze's), the problems it prints and
-  where; the source a compiled script's blocks make (`UDIcarusSource`,
-  each float written as the shortest decimal IBIze reads back to it).
+### ICARUS script (`UDIcarusScript`, `UDIcarusCompilation`; docs/specs/jka/icarus.md)
+- **Knows:** a source's blocks as compiling makes them, the `.IBI` they
+  write (byte for byte the retail scripts'), the problems it stops at or
+  reads on from and where; the source a compiled script's blocks make
+  (`UDIcarusSource`, each float written as the shortest decimal the
+  tokenizer sums back to it).
 - **Decides:** whether a path is a source (`scripts/…/*.txt`) or a
   compiled script (`.IBI`), and the one's path of the other.
-- **Collaborates with:** `UDIcarusTokenizer`, `UDConfigProblem`.
+- **Collaborates with:** `UDIcarusCompiler`, `UDIcarusTokenizer`,
+  `UDIcarusBlockStream`, `UDConfigProblem`.
+
+### ICARUS compiler (`UDIcarusCompiler`, private to UDIcarusScript.m)
+- **Knows:** the statement being read, the block it builds, the variables
+  declared so far, the last token read (where a problem is).
+- **Decides:** what each statement and value reads and writes, which
+  failures stop compiling and which it reads on from, the statement number
+  it stopped at.
+- **Does:** reads the top level (braces, parentheses, line pre-reads) and
+  each statement's arguments, appending value functions' members to the
+  statement's block.
+- **Collaborates with:** `UDIcarusTokenizer`, `UDIcarusBlock`.
+
+### ICARUS tokenizer (`UDIcarusTokenizer`, `UDIcarusToken`)
+- **Knows:** the text and the define values being read in its place (a
+  stack of inputs, each with the bytes given back to it), the defines, the
+  open `#ifdef` groups, its own problems.
+- **Does:** reads tokens (strings, characters, names, numbers summed as
+  the game's files need, symbols), obeys directives, expands defines,
+  skips what a group skips, and the compiler's line pre-read.
+
+### ICARUS file (`UDIcarusBlockStream`, `UDIcarusBlock`, `UDIcarusMember`)
+- **Knows:** a block's code, flags and members; a member's bytes as a
+  float, an integer or a string.
+- **Does:** writes blocks as an `.IBI`, and reads one as the game does,
+  saying why where it does not.
 
 ### ICARUS language (`UDIcarusLanguage`, `UDIcarusCommand`, `UDIcarusSetKey`)
 - **Knows:** the commands and what each takes, the `set` keys (their
-  kinds, tables, defaults, games, from OpenJK's tables by
+  kinds, tables, defaults, games, from Data/icarus.json compiled in by
   Scripts/gen-icarus-tables.py), the words an argument may be, where the
   game looks for a script by name.
 
 ### ICARUS text (`UDIcarusText`, `UDIcarusCall`, `UDIcarusArgument`, `UDIcarusPlace`)
 - **Knows:** a source's tokens and calls, its compilation, its problems
-  (IBIze's, and those `UDIcarusLanguage` adds: an unknown `set` key, a
+  (the compiler's, and those `UDIcarusLanguage` adds: an unknown `set` key, a
   value outside its table), and what is at a place in it.
 - **Collaborates with:** `UDIcarusScript`, `UDIcarusLanguage`.
 

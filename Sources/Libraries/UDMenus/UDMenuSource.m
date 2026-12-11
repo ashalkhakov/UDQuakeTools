@@ -2,9 +2,10 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * UDMenuSource.m — ui_shared.c's PC_ functions (ioq3, code/ui/ui_shared.c)
  * over idParser, which reads as botlib's precompiler (l_precomp.c) does:
- * #include and #define, strings concatenated, their escapes read; and Jedi
- * Academy single player's (OpenJK, code/ui/ui_shared.cpp) over COM_ParseExt
- * (q_shared.cpp's, which is ioq3's: UDQShared).
+ * its #include and #define, a dialect's global defines read first. Jedi
+ * Academy's single player reads a file a word at a time instead
+ * (UD_COM_ParseExt's words; docs/specs/jka/menus.md, section c): the same
+ * methods read either way, as the dialect says.
  */
 
 #import "UDMenuSource.h"
@@ -48,9 +49,9 @@
     NSData *_text;              // what a memory source reads (the lexer does not copy it); COM_ParseExt's text
     NSMutableArray<NSDictionary *> *_diagnostics;
     NSString *_baseFullName;    // the lexer's name of the file (its full path)
-    // COM_ParseExt's reading (parseData[]'s bufferStart, bufferCurrent, com_lines)
-    const char *_start;
-    const char *_current;
+    // reading a word at a time: where the next word is (NULL at the end),
+    // the lines counted, and the last word's place in the text
+    const char *_cursor;
     UDParseSession _session;
     int _comTokenStart, _comTokenEnd;
 }
@@ -68,25 +69,46 @@
     return self;
 }
 
-/// PC_StartParseSession's: @a text (0 ended) read from its start, line 1.
-- (instancetype)initWithText:(NSData *)terminated name:(NSString *)name comDialect:(UDMenuDialect *)dialect {
-    self = [self initWithParser:nil name:name dialect:dialect];
+/// Whether it reads a word at a time (Jedi Academy single player).
+- (BOOL)readsWords {
+    return _parser == nil;
+}
+
+/// A source read a word at a time from @a text (NUL-ended).
+- (instancetype)initWithWords:(NSData *)text name:(NSString *)name dialect:(UDMenuDialect *)dialect {
+    self = [super init];
     if (self) {
-        _text = terminated;
-        _start = _current = terminated.bytes;
+        _fileName = [name copy];
+        _dialect = dialect;
+        _problems = [NSMutableArray array];
+        _text = text;
+        _cursor = text.bytes;
         UD_COM_BeginParseSession(&_session);
+        _comTokenStart = _comTokenEnd = -1;
     }
     return self;
 }
 
-/// trap_PC_LoadGlobalDefines: @a dialect's defines file read through
-/// @a parser, its defines kept for the file it loads next (the UI's: the
-/// cgame loads none).
+/// A precompiler of the dialect's: '@' starts a name where its files have
+/// StringEd references (both modules).
+static idParser *UDNewParser(id<idFileSystemReading> fileSystem, UDMenuDialect *dialect, NSMutableArray *diagnostics) {
+    idParser *parser = [[idParser alloc] initWithFileSystem:fileSystem];
+    parser.diagnostics = diagnostics;
+    if (dialect.readsStringEdKeys) {
+        [parser setFlags:[parser flags] | LEXFL_ALLOWATSIGNNAMES];
+    }
+    return parser;
+}
+
+/// The UI's global defines (the dialect's file, read through @a parser and
+/// its defines kept for the next source it loads); none for the cgame, or
+/// without a file system.
 static void UDLoadGlobalDefines(idParser *parser, UDMenuDialect *dialect, UDMenuModule module) {
-    if (dialect.readsStringEdKeys) [parser setFlags:[parser flags] | LEXFL_ALLOWATSIGNNAMES];
-    if (!dialect.globalDefinesFile || module != UDMenuModuleUI) return;
-    if (![parser loadFile:dialect.globalDefinesFile isOSPath:NO error:NULL]) return;
+    NSString *file = dialect.globalDefinesFile;
+    if (file == nil || module != UDMenuModuleUI || parser.fileSystem == nil) return;
+    if (![parser loadFile:file isOSPath:NO error:NULL]) return;
     idToken token;
+    idToken_Init(&token);
     while ([parser readToken:&token error:NULL]) {
     }
     [parser freeSource:YES];
@@ -109,23 +131,15 @@ static NSData *UDTerminated(NSData *text) {
 - (instancetype)initWithFile:(NSString *)path fileSystem:(id<idFileSystemReading>)fileSystem
                      dialect:(UDMenuDialect *)dialect module:(UDMenuModule)module {
     if (!dialect.readsWithPrecompiler) {
-        // PC_StartParseSession: ui.FS_ReadFile
         void *buffer = NULL;
         int len = [fileSystem readFile:path buffer:&buffer timestamp:NULL error:NULL];
-        if (len <= 0 || !buffer) {
-            if (buffer) [fileSystem freeFile:buffer error:NULL];
-            return nil;
-        }
-        NSData *text = [NSData dataWithBytes:buffer length:len];
+        if (len < 0 || buffer == NULL) return nil;
+        NSData *text = [NSData dataWithBytes:buffer length:(NSUInteger)len];
         [fileSystem freeFile:buffer error:NULL];
-        self = [self initWithText:UDTerminated(text) name:path comDialect:dialect];
-        _fileSystem = fileSystem;
-        _module = module;
-        return self;
+        return [self initWithText:text name:path fileSystem:fileSystem dialect:dialect module:module];
     }
-    idParser *parser = [[idParser alloc] initWithFileSystem:fileSystem];
     NSMutableArray *diagnostics = [NSMutableArray array];
-    parser.diagnostics = diagnostics;
+    idParser *parser = UDNewParser(fileSystem, dialect, diagnostics);
     UDLoadGlobalDefines(parser, dialect, module);
     [diagnostics removeAllObjects];         // the defines file's, not this one's
     if (![parser loadFile:path isOSPath:NO error:NULL]) return nil;
@@ -140,16 +154,14 @@ static NSData *UDTerminated(NSData *text) {
                      dialect:(UDMenuDialect *)dialect module:(UDMenuModule)module {
     NSData *terminated = UDTerminated(text);
     if (!dialect.readsWithPrecompiler) {
-        self = [self initWithText:terminated name:path comDialect:dialect];
+        self = [self initWithWords:terminated name:path dialect:dialect];
         _fileSystem = fileSystem;
         _module = module;
         return self;
     }
-    idParser *parser = [[idParser alloc] initWithFileSystem:fileSystem];
     NSMutableArray *diagnostics = [NSMutableArray array];
-    parser.diagnostics = diagnostics;
-    if (fileSystem) UDLoadGlobalDefines(parser, dialect, module);
-    else if (dialect.readsStringEdKeys) [parser setFlags:[parser flags] | LEXFL_ALLOWATSIGNNAMES];
+    idParser *parser = UDNewParser(fileSystem, dialect, diagnostics);
+    UDLoadGlobalDefines(parser, dialect, module);
     [diagnostics removeAllObjects];
     [parser loadMemory:terminated.bytes length:(int)text.length name:path error:NULL];
     self = [self initWithParser:parser name:path dialect:dialect];
@@ -185,46 +197,23 @@ static NSData *UDTerminated(NSData *text) {
     [_diagnostics removeAllObjects];
 }
 
-#pragma mark - COM_ParseExt's words (Jedi Academy single player)
-
-/// COM_ParseExt( &bufferCurrent, allowLineBreaks ) into @a token: NO where
-/// the text has ended (bufferCurrent NULL), where the engine's reading would
-/// go on reading "" for ever.
-- (BOOL)comParse:(idToken *)token allowLineBreaks:(BOOL)allowLineBreaks {
-    char com_token[UD_MAX_TOKEN_CHARS];
-    idToken_Clear(token);
-    if (!_current) return NO;
-    UD_COM_ParseExtIn(&_session, &_current, allowLineBreaks, com_token);
-    snprintf(token->text, MAX_TOKEN_CHARS, "%s", com_token);
-    token->length = (int)strlen(token->text);
-    token->type = TT_NAME;
-    if (_session.tokenStart) {
-        _comTokenStart = (int)(_session.tokenStart - _start);
-        _comTokenEnd = _current ? (int)(_current - _start) : (int)(_text.length - 1);
-    }
-    return _current != NULL || token->text[0];
+- (int)tokenStart {
+    return self.readsWords ? _comTokenStart : [_parser baseTokenStart];
 }
 
-/*
-PC_ParseString (ui_shared.cpp): COM_ParseString's word, the line breaks
-before it skipped. (COM_ParseString's check of its EOF compares the pointer,
-never NULL: it never fails, and the empty words of the line breaks are
-skipped until there is one; at the end of the text that is for ever. An
-empty quoted string is skipped too.)
-*/
-- (BOOL)comParseString:(idToken *)token {
-    while ([self comParse:token allowLineBreaks:NO]) {
-        if (token->text[0]) return YES;
-    }
-    return NO;
+- (int)tokenEnd {
+    return self.readsWords ? _comTokenEnd : [_parser baseTokenEnd];
+}
+
+- (int)line {
+    return self.readsWords ? UD_COM_GetCurrentParseLine(&_session) : [_parser lineNum];
 }
 
 #pragma mark - Reading
 
 - (BOOL)readToken:(idToken *)token {
-    if (!_parser) {
-        // PC_ParseExt: COM_ParseExt( &bufferCurrent, qtrue )
-        return [self comParse:token allowLineBreaks:YES];
+    if (self.readsWords) {
+        return [self readWord:token lineBreaks:YES];
     }
     BOOL read = [_parser readToken:token error:NULL];
     if (_diagnostics.count) [self takeDiagnostics];
@@ -232,13 +221,63 @@ empty quoted string is skipped too.)
     return read;
 }
 
-- (BOOL)readWord:(idToken *)token {
-    return _parser ? [self readToken:token] : [self comParseString:token];
+/// The next word (across line breaks where @a lineBreaks): NO, @a token
+/// cleared, where there is none (on the line, or in the text). An empty
+/// quoted string is a word.
+- (BOOL)readWord:(idToken *)token lineBreaks:(BOOL)lineBreaks {
+    idToken_Clear(token);
+    if (_cursor == NULL) {
+        return NO;
+    }
+    char word[UD_MAX_TOKEN_CHARS];
+    UD_COM_ParseExtIn(&_session, &_cursor, lineBreaks, word);
+    if (_session.tokenStart == NULL) {
+        return NO;
+    }
+    const char *base = _text.bytes;
+    _comTokenStart = (int)(_session.tokenStart - base);
+    _comTokenEnd = _cursor ? (int)(_cursor - base) : (int)_text.length - 1;
+    idToken_AssignFromString(token, word);
+    token->type = *_session.tokenStart == '"' ? TT_STRING : TT_NAME;
+    token->line = _session.tokenline;
+    return YES;
 }
 
-- (int)tokenStart { return _parser ? [_parser baseTokenStart] : _comTokenStart; }
-- (int)tokenEnd { return _parser ? [_parser baseTokenEnd] : _comTokenEnd; }
-- (int)line { return _parser ? [_parser lineNum] : UD_COM_GetCurrentParseLine(&_session); }
+- (BOOL)readWord:(idToken *)token {
+    if (!self.readsWords) {
+        return [self readToken:token];
+    }
+    while ([self readWord:token lineBreaks:YES]) {
+        if (token->text[0]) return YES;
+    }
+    return NO;
+}
+
+/// A number's word, on the line (P1 where there is none).
+- (BOOL)readNumberWord:(idToken *)token {
+    if (![self readWord:token lineBreaks:NO]) {
+        [self warning:@"a number is missing at the end of the line"];
+        return NO;
+    }
+    return YES;
+}
+
+- (void)skipNumberOnLine {
+    if (!self.readsWords) return;
+    const char *cursor = _cursor;
+    UDParseSession session = _session;
+    int start = _comTokenStart, end = _comTokenEnd;
+    idToken token;
+    if ([self readWord:&token lineBreaks:NO]) {
+        char c = token.text[0];
+        if ((c >= '0' && c <= '9') || c == '-' || c == '+' || c == '.') return;
+    }
+    // not a number: as it was
+    _cursor = cursor;
+    _session = session;
+    _comTokenStart = start;
+    _comTokenEnd = end;
+}
 
 - (void)problem:(NSString *)message isError:(BOOL)isError {
     NSString *file = _parser ? [self nameOfFile:[_parser fileName]] : self.fileName;
@@ -271,13 +310,10 @@ the word on the line, atof's
     idToken token;
     int negative = NO;
 
-    if (!_parser) {
-        [self comParse:&token allowLineBreaks:NO];
-        if (token.text[0] == 0) {
-            [self warning:@"unexpected EOF in COM_ParseFloat"];
+    if (self.readsWords) {
+        if (![self readNumberWord:&token])
             return NO;
-        }
-        *f = atof(token.text);
+        *f = (float)atof(token.text);
         return YES;
     }
 
@@ -328,12 +364,9 @@ PC_Int_Parse; PC_ParseInt, COM_ParseInt: the word on the line, atoi's
 
     if (!i)
         return NO;
-    if (!_parser) {
-        [self comParse:&token allowLineBreaks:NO];
-        if (token.text[0] == 0) {
-            [self warning:@"unexpected EOF in COM_ParseInt"];
+    if (self.readsWords) {
+        if (![self readNumberWord:&token])
             return NO;
-        }
         *i = atoi(token.text);
         return YES;
     }
@@ -384,8 +417,8 @@ PC_String_Parse; PC_ParseStringMem (PC_ParseString's word)
 - (BOOL)parseString:(NSString *__strong *)out {
     idToken token;
 
-    if (!_parser) {
-        if (![self comParseString:&token])
+    if (self.readsWords) {
+        if (![self readWord:&token])
             return NO;
     } else if (![self readToken:&token])
         return NO;
@@ -407,15 +440,14 @@ static void Q_strcat(char *dest, int size, const char *src) {
 
 /*
 =================
-PC_Script_Parse: the dialect's buffer; Jedi Academy single player's reads
-PC_ParseExt's words, a brace their first character
+PC_Script_Parse; read a word at a time, a brace is a word's first character
 =================
 */
 - (BOOL)parseScript:(NSString *__strong *)out {
     int size = MIN(self.dialect.scriptLength, UD_MAX_SCRIPT_LENGTH);
     char script[UD_MAX_SCRIPT_LENGTH];
     idToken token;
-    BOOL words = (_parser == nil);
+    BOOL words = self.readsWords;
 
     memset(script, 0, sizeof(script));
     // scripts start with { and have ; separated command lists.. commands are command, arg..

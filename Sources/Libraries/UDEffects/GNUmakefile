@@ -14,9 +14,13 @@ UDEffects_OBJC_FILES = \
     UDEffectDialect.m \
     UDEffectTemplate.m \
     UDEffectFile.m \
-    UDEffectPrimitives.m \
+    UDEffectPieces.m \
     UDEffectSystem.m \
     UDEffectFloor.m
+
+# The data is compiled in: UDEffectWords.inc and UDEffectConstants.inc are
+# made from Data/effects.json by Scripts/gen-effects-tables.py (rerun it
+# after editing the data).
 
 UDEffects_INCLUDE_DIRS = $(call ud_own_includes,UDEffects)
 

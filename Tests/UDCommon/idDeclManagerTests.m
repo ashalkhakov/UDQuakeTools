@@ -536,7 +536,7 @@
     XCTAssertNotNil(rtcw, @"%@", error);
     XCTAssertNotNil([self textOfShader:@"textures/ud_test/kept" in:rtcw]);
 
-    // OpenJK: shaders/, and a line starting with '#' skipped
+    // Jedi Academy: shaders/, and a line starting with '#' skipped
     UDGameWorkspace *jka = [self idTech3WorkspaceOfGame:@"jka" fsGame:nil files:@{
         @"base/shaders/ud_test.shader": @"#deprecated comment { here\ntextures/ud_test/jedi\n{\n\t# a comment\n\tsurfaceparm nodraw\n}\n",
         @"base/scripts/ud_test.shader": @"textures/ud_test/notjka\n{\n}\n",

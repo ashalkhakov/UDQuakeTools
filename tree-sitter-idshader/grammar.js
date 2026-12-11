@@ -1,7 +1,7 @@
 /**
  * idTech 3's shader files (Quake 3, Return to Castle Wolfenstein, Jedi
  * Academy), as the renderer reads them (ioq3's code/renderergl1/tr_shader.c,
- * OpenJK's and iortcw's alike): ScanAndLoadShaderFiles takes a shader's
+ * iortcw's and Jedi Academy's alike): ScanAndLoadShaderFiles takes a shader's
  * name and its braced text; ParseShader reads the text a line at a time,
  * a keyword and its arguments, and a '{' starts a stage, which ParseStage
  * reads the same way up to its '}'.
@@ -10,7 +10,7 @@
  * whitespace; '//' and '/* *\/' comments. A keyword's arguments are read with
  * allowLineBreaks false, so they end at the line's end: newlines are tokens
  * here, not extras. Which keywords there are is each game's parser's
- * (UDShaderParser ports them); here a line is a keyword and its arguments.
+ * (UDShaderParser reads them); here a line is a keyword and its arguments.
  */
 
 module.exports = grammar({

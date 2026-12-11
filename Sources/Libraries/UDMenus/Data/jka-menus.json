@@ -1,0 +1,11975 @@
+{
+ "about": "Jedi Academy's menus, for UDMenus: what its two games (multiplayer, jamp; single player, jasp) read and run in a menu file beyond Team Arena's language, the names and numbers its files use, the .fontdat and StringEd formats, and what each game's UI module adds (its uiScript commands, its cvars). Every description is ours. See docs/specs/jka/menus.md.",
+ "games": {
+  "mp": "multiplayer (jamp): dialect bit UDMenuJAMP",
+  "sp": "single player (jasp): dialect bit UDMenuJASP"
+ },
+ "dialects": {
+  "mp": {
+   "name": "Jedi Academy multiplayer",
+   "format": "jka.mpmenu",
+   "folder": "ui/jamp/",
+   "reading": "precompiler",
+   "globalDefinesFile": "ui/jamp/menudef.h",
+   "globalDefinesModules": [
+    "ui"
+   ],
+   "atSignNames": true,
+   "warnsInsteadOfErrors": false,
+   "scriptLength": 2048,
+   "maxMenus": 128,
+   "maxMenuItems": 512,
+   "maxMultiCvars": 64,
+   "maxMenuDefFile": 8192,
+   "menuLists": [
+    {
+     "path": "ui/jampmenus.txt",
+     "module": "ui"
+    },
+    {
+     "path": "ui/jampingame.txt",
+     "module": "ui"
+    },
+    {
+     "path": "ui/jahud.txt",
+     "module": "cgame"
+    }
+   ],
+   "defaultMenuList": "ui/jampmenus.txt",
+   "defaultHUDList": "ui/jahud.txt",
+   "testHUDMenu": "ui/testhud.menu"
+  },
+  "sp": {
+   "name": "Jedi Academy single player",
+   "format": "jka.menu",
+   "folder": "ui/",
+   "reading": "words",
+   "globalDefinesFile": null,
+   "globalDefinesModules": [],
+   "atSignNames": true,
+   "warnsInsteadOfErrors": true,
+   "scriptLength": 4096,
+   "maxMenus": 64,
+   "maxMenuItems": 150,
+   "maxMultiCvars": 64,
+   "maxMenuDefFile": 4096,
+   "menuLists": [
+    {
+     "path": "ui/menus.txt",
+     "module": "ui"
+    },
+    {
+     "path": "ui/ingame.txt",
+     "module": "ui"
+    },
+    {
+     "path": "ui/jahud.txt",
+     "module": "cgame"
+    }
+   ],
+   "defaultMenuList": "ui/menus.txt",
+   "defaultHUDList": "ui/jahud.txt",
+   "testHUDMenu": "ui/testhud.menu"
+  }
+ },
+ "valueKinds": {
+  "int": "a whole number",
+  "float": "a number",
+  "numbers3": "three numbers",
+  "color": "four numbers, red green blue alpha, 0 to 1",
+  "string": "a word or a quoted string",
+  "text": "a string shown to the player; @NAME is a StringEd reference",
+  "script": "a script in braces",
+  "cvar": "a cvar's name",
+  "animation": "an animation name (section animations)",
+  "styleName": "a window style, by name in single player (windowStyles), else a number",
+  "alignName": "an alignment, by name in single player (alignments), else a number",
+  "typeName": "an item type, by name in single player (itemTypes), else a number",
+  "flagName": "an item flag name (itemFlags)",
+  "none": "nothing: the keyword alone"
+ },
+ "itemKeywords": {
+  "note": "Every Team Arena item keyword is in both games' tables too. These are what Jedi Academy adds; 'games' says which game's table has it. Case is ignored when a keyword is looked up.",
+  "keywords": [
+   {
+    "name": "accept",
+    "games": [
+     "sp"
+    ],
+    "value": "script",
+    "description": "Runs when Enter is pressed on the item."
+   },
+   {
+    "name": "appearance_slot",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "value": "int",
+    "description": "The item's turn to appear after the menu opens: slot n shows once n slots have come up; 0 shows at once."
+   },
+   {
+    "name": "desctext",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "value": "text",
+    "description": "A line about the item, shown at the menu's description place while the pointer is over it."
+   },
+   {
+    "name": "flag",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "value": "flagName",
+    "description": "A window flag added by name (WINDOW_INACTIVE is the one name)."
+   },
+   {
+    "name": "font",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "value": "int",
+    "description": "Which font the item's text uses (section fonts)."
+   },
+   {
+    "name": "isCharacter",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "value": "int",
+    "description": "Not 0: a model item showing the player's character."
+   },
+   {
+    "name": "isSaber",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "value": "int",
+    "description": "Not 0: a model item showing the first saber."
+   },
+   {
+    "name": "isSaber2",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "value": "int",
+    "description": "Not 0: a model item showing the second saber."
+   },
+   {
+    "name": "model_g2mins",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "value": "numbers3",
+    "description": "The low corner of a Ghoul2 model item's view box."
+   },
+   {
+    "name": "model_g2maxs",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "value": "numbers3",
+    "description": "The high corner of a Ghoul2 model item's view box."
+   },
+   {
+    "name": "model_g2scale",
+    "games": [
+     "mp"
+    ],
+    "value": "numbers3",
+    "description": "A Ghoul2 model's size on each axis."
+   },
+   {
+    "name": "model_g2skin",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "value": "string",
+    "description": "The skin a Ghoul2 model item wears; empty for none."
+   },
+   {
+    "name": "model_g2anim",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "value": "animation",
+    "description": "The animation a Ghoul2 model item plays."
+   },
+   {
+    "name": "rectcvar",
+    "games": [
+     "mp"
+    ],
+    "value": "cvar",
+    "description": "A cvar holding the item's rect as four numbers, used while the game runs."
+   },
+   {
+    "name": "text2",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "value": "text",
+    "description": "A second text, drawn after the first."
+   },
+   {
+    "name": "text2alignx",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "value": "float",
+    "description": "How far right of the first text the second one starts."
+   },
+   {
+    "name": "text2aligny",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "value": "float",
+    "description": "How far below the first text the second one starts."
+   },
+   {
+    "name": "maxLineChars",
+    "games": [
+     "mp"
+    ],
+    "value": "int",
+    "description": "A text scroll's longest line in characters (kept, not used to break lines)."
+   },
+   {
+    "name": "lineHeight",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "value": "int",
+    "description": "The height of each line of a text scroll."
+   },
+   {
+    "name": "invertyesno",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "value": "int",
+    "description": "Not 0: a yes/no item says No for a value that is not 0, and Yes for 0."
+   },
+   {
+    "name": "scrollhidden",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "value": "none",
+    "description": "A list box drawn without its scroll bar."
+   },
+   {
+    "name": "selectNext",
+    "games": [
+     "sp"
+    ],
+    "value": "script",
+    "description": "Runs when the selection moves on to the next row."
+   },
+   {
+    "name": "selectPrev",
+    "games": [
+     "sp"
+    ],
+    "value": "script",
+    "description": "Runs when the selection moves back to the row before."
+   },
+   {
+    "name": "cvarSubString",
+    "games": [
+     "sp"
+    ],
+    "value": "none",
+    "description": "The cvar test looks for the item's first listed value among the words of the cvar's value."
+   },
+   {
+    "name": "xoffset",
+    "games": [
+     "sp"
+    ],
+    "value": "int",
+    "description": "How far right a multi item's setting is moved."
+   }
+  ]
+ },
+ "menuKeywords": {
+  "note": "Every Team Arena menu keyword is in both games' tables too. These are what Jedi Academy adds.",
+  "keywords": [
+   {
+    "name": "appearanceIncrement",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "value": "float",
+    "description": "Milliseconds between one appearance slot and the next."
+   },
+   {
+    "name": "descAlignment",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "value": "alignName",
+    "description": "How descriptions line up on descX."
+   },
+   {
+    "name": "desccolor",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "value": "color",
+    "description": "The colour descriptions are drawn in."
+   },
+   {
+    "name": "descX",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "value": "int",
+    "description": "Where across the screen descriptions are drawn."
+   },
+   {
+    "name": "descY",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "value": "int",
+    "description": "Where down the screen descriptions are drawn."
+   },
+   {
+    "name": "descScale",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "value": "float",
+    "description": "The text scale of descriptions; 0 means 1."
+   },
+   {
+    "name": "onAccept",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "value": "script",
+    "description": "Runs when Enter is pressed in the menu."
+   },
+   {
+    "name": "descTextStyle",
+    "games": [
+     "sp"
+    ],
+    "value": "int",
+    "description": "The text style of descriptions."
+   },
+   {
+    "name": "ignoreescape",
+    "games": [
+     "sp"
+    ],
+    "value": "int",
+    "description": "Not 0: Escape does not close the menu."
+   }
+  ]
+ },
+ "scriptCommands": {
+  "note": "The menu system's own commands in each game, with their arguments as 'name:kind' ('?' after the kind: may be left out; 'numbersN': N numbers). Kinds: word, number, item, menu, cvar, value, text, command, sound, shader, color (4 numbers), rect (4 numbers), colorname (backcolor, forecolor or bordercolor).",
+  "commands": [
+   {
+    "name": "fadein",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": "item:item",
+    "description": "Fades the named items in."
+   },
+   {
+    "name": "fadeout",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": "item:item",
+    "description": "Fades the named items out."
+   },
+   {
+    "name": "show",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": "item:item",
+    "description": "Makes the named items visible."
+   },
+   {
+    "name": "hide",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": "item:item",
+    "description": "Makes the named items invisible."
+   },
+   {
+    "name": "setcolor",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": "which:colorname color:color",
+    "description": "Changes a colour of the item whose script this is."
+   },
+   {
+    "name": "open",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": "menu:menu",
+    "description": "Opens a menu and focuses it."
+   },
+   {
+    "name": "close",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": "menu:menu",
+    "description": "Closes a menu; the word all closes every menu."
+   },
+   {
+    "name": "setasset",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": "asset:shader",
+    "description": "Accepted and ignored."
+   },
+   {
+    "name": "setbackground",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": "shader:shader",
+    "description": "Changes the background of the item whose script this is."
+   },
+   {
+    "name": "setitemcolor",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": "item:item which:colorname color:color",
+    "description": "Changes a colour of the named items."
+   },
+   {
+    "name": "setteamcolor",
+    "games": [
+     "mp"
+    ],
+    "arguments": "",
+    "description": "Gives the item whose script this is the team's colour as its background colour."
+   },
+   {
+    "name": "setfocus",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": "item:item",
+    "description": "Moves the focus to an item of the menu."
+   },
+   {
+    "name": "setplayermodel",
+    "games": [
+     "mp"
+    ],
+    "arguments": "model:word",
+    "description": "Sets the cvar model to the word."
+   },
+   {
+    "name": "transition",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": "item:item from:rect to:rect time:number amount:number",
+    "description": "Animates the named items from one rect to another."
+   },
+   {
+    "name": "setcvar",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": "cvar:cvar value:value",
+    "description": "Sets a cvar."
+   },
+   {
+    "name": "exec",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": "command:command",
+    "description": "Passes a command to the console."
+   },
+   {
+    "name": "play",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": "sound:sound",
+    "description": "Plays a sound once."
+   },
+   {
+    "name": "playlooped",
+    "games": [
+     "mp"
+    ],
+    "arguments": "sound:sound",
+    "description": "Plays a sound as looping music."
+   },
+   {
+    "name": "orbit",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": "item:item x:number y:number cx:number cy:number time:number",
+    "description": "Moves the named items round a centre."
+   },
+   {
+    "name": "setitemrectcvar",
+    "games": [
+     "mp"
+    ],
+    "arguments": "item:item cvar:cvar",
+    "description": "Places an item at the four numbers a cvar holds, relative to its menu."
+   },
+   {
+    "name": "setitembackground",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": "item:item shader:shader",
+    "description": "Changes the background of the named items."
+   },
+   {
+    "name": "setitemtext",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": "item:item text:text",
+    "description": "Changes the named items' text; *name makes them show that cvar."
+   },
+   {
+    "name": "setitemcolorcvar",
+    "games": [
+     "mp"
+    ],
+    "arguments": "item:item which:colorname cvar:cvar",
+    "description": "Changes a colour of the named items to the four numbers a cvar holds."
+   },
+   {
+    "name": "setitemrect",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": "item:item rect:rect",
+    "description": "Moves and sizes the named items."
+   },
+   {
+    "name": "setcvartocvar",
+    "games": [
+     "mp"
+    ],
+    "arguments": "cvar:cvar from:cvar",
+    "description": "Copies one cvar's value into another."
+   },
+   {
+    "name": "scale",
+    "games": [
+     "mp"
+    ],
+    "arguments": "item:item scale:number",
+    "description": "Resizes the named items by a factor."
+   },
+   {
+    "name": "disable",
+    "games": [
+     "mp"
+    ],
+    "arguments": "item:item disabled:number",
+    "description": "Greys out (1) or restores (0) the named items of the focused menu."
+   },
+   {
+    "name": "defer",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": "reason:word warningMenu:menu?",
+    "description": "Stops the script when the game has a reason to wait; rundeferred carries on from here."
+   },
+   {
+    "name": "rundeferred",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": "",
+    "description": "Runs the rest of the script defer stopped."
+   },
+   {
+    "name": "transition2",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": "item:item to:rect time:number amount:number",
+    "description": "Animates the named items from where they are to a rect."
+   },
+   {
+    "name": "activate",
+    "games": [
+     "sp"
+    ],
+    "arguments": "menu:menu item:item",
+    "description": "Clears an item's inactive flag."
+   },
+   {
+    "name": "openGoToMenu",
+    "games": [
+     "sp"
+    ],
+    "arguments": "",
+    "description": "Opens the menu the game asked for; nothing in an editor."
+   },
+   {
+    "name": "playVoice",
+    "games": [
+     "sp"
+    ],
+    "arguments": "sound:sound",
+    "description": "Plays a spoken line."
+   },
+   {
+    "name": "stopVoice",
+    "games": [
+     "sp"
+    ],
+    "arguments": "",
+    "description": "Stops the spoken line."
+   },
+   {
+    "name": "setitemflag",
+    "games": [
+     "sp"
+    ],
+    "arguments": "item:item flag:word",
+    "description": "Adds a number's bits to an item's window flags."
+   },
+   {
+    "name": "showMenu",
+    "games": [
+     "sp"
+    ],
+    "arguments": "menu:menu",
+    "description": "Makes a menu visible and focused without running its onOpen."
+   },
+   {
+    "name": "delay",
+    "games": [
+     "sp"
+    ],
+    "arguments": "time:number",
+    "description": "Waits so many milliseconds, then runs the rest of the script."
+   },
+   {
+    "name": "transition3",
+    "games": [
+     "sp"
+    ],
+    "arguments": "item:item mins:numbers3 maxs:numbers3 fov:numbers2 time:number amount:number",
+    "description": "Animates a model item's view box and field of view."
+   },
+   {
+    "name": "incrementfeeder",
+    "games": [
+     "sp"
+    ],
+    "arguments": "",
+    "description": "Selects the next row of the item's list."
+   },
+   {
+    "name": "decrementfeeder",
+    "games": [
+     "sp"
+    ],
+    "arguments": "",
+    "description": "Selects the previous row of the item's list."
+   }
+  ],
+  "notInJediAcademy": [
+   "conditionalopen",
+   "setplayerhead"
+  ]
+ },
+ "deferReasons": [
+  {
+   "name": "VideoSetup",
+   "arguments": "warningMenu:menu",
+   "cvar": "ui_r_modified",
+   "description": "Waits when the cvar is not 0, opening the warning menu first."
+  },
+  {
+   "name": "RulesBackout",
+   "arguments": "",
+   "cvar": "ui_rules_backout",
+   "description": "Waits when the cvar is not 0; the cvar is set to 0 either way."
+  }
+ ],
+ "itemTypes": {
+  "note": "Numbers 0 to 13 are Team Arena's. Single player reads the names (the first 15); multiplayer reads numbers, or the names its global defines give.",
+  "types": [
+   {
+    "number": 0,
+    "name": "ITEM_TYPE_TEXT",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "description": "text"
+   },
+   {
+    "number": 1,
+    "name": "ITEM_TYPE_BUTTON",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "description": "text that can be clicked"
+   },
+   {
+    "number": 2,
+    "name": "ITEM_TYPE_RADIOBUTTON",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "description": "a radio button"
+   },
+   {
+    "number": 3,
+    "name": "ITEM_TYPE_CHECKBOX",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "description": "a check box"
+   },
+   {
+    "number": 4,
+    "name": "ITEM_TYPE_EDITFIELD",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "description": "a field editing a cvar's text"
+   },
+   {
+    "number": 5,
+    "name": "ITEM_TYPE_COMBO",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "description": "a drop-down list"
+   },
+   {
+    "number": 6,
+    "name": "ITEM_TYPE_LISTBOX",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "description": "a list of rows from a feeder"
+   },
+   {
+    "number": 7,
+    "name": "ITEM_TYPE_MODEL",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "description": "a model"
+   },
+   {
+    "number": 8,
+    "name": "ITEM_TYPE_OWNERDRAW",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "description": "drawn by the game (ownerdraw)"
+   },
+   {
+    "number": 9,
+    "name": "ITEM_TYPE_NUMERICFIELD",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "description": "a field editing a cvar's number"
+   },
+   {
+    "number": 10,
+    "name": "ITEM_TYPE_SLIDER",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "description": "a slider"
+   },
+   {
+    "number": 11,
+    "name": "ITEM_TYPE_YESNO",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "description": "a yes/no switch"
+   },
+   {
+    "number": 12,
+    "name": "ITEM_TYPE_MULTI",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "description": "a choice among named settings"
+   },
+   {
+    "number": 13,
+    "name": "ITEM_TYPE_BIND",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "description": "a key binding"
+   },
+   {
+    "number": 14,
+    "name": "ITEM_TYPE_TEXTSCROLL",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "description": "text broken into lines that scroll"
+   },
+   {
+    "number": 15,
+    "name": "ITEM_TYPE_INTSLIDER",
+    "games": [
+     "mp"
+    ],
+    "description": "a slider of whole numbers (no name in single player)"
+   }
+  ]
+ },
+ "windowStyles": [
+  {
+   "number": 0,
+   "name": "WINDOW_STYLE_EMPTY"
+  },
+  {
+   "number": 1,
+   "name": "WINDOW_STYLE_FILLED"
+  },
+  {
+   "number": 2,
+   "name": "WINDOW_STYLE_GRADIENT"
+  },
+  {
+   "number": 3,
+   "name": "WINDOW_STYLE_SHADER"
+  },
+  {
+   "number": 4,
+   "name": "WINDOW_STYLE_TEAMCOLOR"
+  },
+  {
+   "number": 5,
+   "name": "WINDOW_STYLE_CINEMATIC"
+  }
+ ],
+ "alignments": [
+  {
+   "number": 0,
+   "name": "ITEM_ALIGN_LEFT"
+  },
+  {
+   "number": 1,
+   "name": "ITEM_ALIGN_CENTER"
+  },
+  {
+   "number": 2,
+   "name": "ITEM_ALIGN_RIGHT"
+  }
+ ],
+ "itemFlags": [
+  {
+   "name": "WINDOW_INACTIVE",
+   "value": 8,
+   "description": "shown grey in single player; activate clears it"
+  }
+ ],
+ "namedValueKeywords": {
+  "note": "Keywords whose value single player reads as a name (case ignored when matching the keyword and the name).",
+  "keywords": [
+   {
+    "keyword": "type",
+    "of": "item",
+    "table": "itemTypes"
+   },
+   {
+    "keyword": "style",
+    "of": "menu and item",
+    "table": "windowStyles"
+   },
+   {
+    "keyword": "textalign",
+    "of": "item",
+    "table": "alignments"
+   },
+   {
+    "keyword": "descAlignment",
+    "of": "menu",
+    "table": "alignments"
+   },
+   {
+    "keyword": "flag",
+    "of": "item",
+    "table": "itemFlags"
+   }
+  ]
+ },
+ "textStyles": {
+  "note": "An item's textstyle number and how Jedi Academy draws it (fontStyles' bits).",
+  "styles": [
+   {
+    "number": 0,
+    "name": "ITEM_TEXTSTYLE_NORMAL",
+    "drawn": {
+     "mp": [],
+     "sp": []
+    }
+   },
+   {
+    "number": 1,
+    "name": "ITEM_TEXTSTYLE_BLINK",
+    "drawn": {
+     "mp": [
+      "blink"
+     ],
+     "sp": []
+    }
+   },
+   {
+    "number": 2,
+    "name": "ITEM_TEXTSTYLE_PULSE",
+    "drawn": {
+     "mp": [
+      "blink"
+     ],
+     "sp": [
+      "blink"
+     ]
+    }
+   },
+   {
+    "number": 3,
+    "name": "ITEM_TEXTSTYLE_SHADOWED",
+    "drawn": {
+     "mp": [
+      "dropShadow"
+     ],
+     "sp": [
+      "dropShadow"
+     ]
+    }
+   },
+   {
+    "number": 4,
+    "name": "ITEM_TEXTSTYLE_OUTLINED",
+    "drawn": {
+     "mp": [
+      "dropShadow"
+     ],
+     "sp": [
+      "dropShadow"
+     ]
+    }
+   },
+   {
+    "number": 5,
+    "name": "ITEM_TEXTSTYLE_OUTLINESHADOWED",
+    "drawn": {
+     "mp": [
+      "dropShadow"
+     ],
+     "sp": [
+      "dropShadow"
+     ]
+    }
+   },
+   {
+    "number": 6,
+    "name": "ITEM_TEXTSTYLE_SHADOWEDMORE",
+    "drawn": {
+     "mp": [
+      "dropShadow"
+     ],
+     "sp": [
+      "dropShadow"
+     ]
+    }
+   }
+  ]
+ },
+ "fontStyles": [
+  {
+   "name": "dropShadow",
+   "value": 2147483648,
+   "description": "drawn first in dark grey, moved down and right"
+  },
+  {
+   "name": "blink",
+   "value": 1073741824,
+   "description": "not drawn every other 128 milliseconds"
+  }
+ ],
+ "windowFlags": {
+  "note": "Window flag bits Jedi Academy adds or gives another meaning (Team Arena's others are unchanged).",
+  "flags": [
+   {
+    "name": "WINDOW_INACTIVE",
+    "value": 8,
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "description": "an item that is there but cannot be used (the same bit as Team Arena's grey)"
+   },
+   {
+    "name": "WINDOW_PLAYERCOLOR",
+    "value": 16777216,
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "description": "a shader background tinted the player's chosen colour"
+   },
+   {
+    "name": "WINDOW_SCRIPTWAITING",
+    "value": 33554432,
+    "games": [
+     "sp"
+    ],
+    "description": "a delay is holding back the rest of a script"
+   },
+   {
+    "name": "WINDOW_INTRANSITIONMODEL",
+    "value": 67108864,
+    "games": [
+     "sp"
+    ],
+    "description": "a model item's view is being animated"
+   },
+   {
+    "name": "WINDOW_IGNORE_ESCAPE",
+    "value": 134217728,
+    "games": [
+     "sp"
+    ],
+    "description": "Escape does not close the menu"
+   }
+  ]
+ },
+ "cvarFlags": [
+  {
+   "name": "CVAR_SUBSTRING",
+   "value": 16,
+   "games": [
+    "sp"
+   ],
+   "description": "the cvar test matches one word of a list"
+  }
+ ],
+ "modelItemFlags": [
+  {
+   "name": "ITF_G2VALID",
+   "value": 1,
+   "description": "the model is a Ghoul2 model (.glm)"
+  },
+  {
+   "name": "ITF_ISCHARACTER",
+   "value": 2,
+   "description": "it shows the player's character"
+  },
+  {
+   "name": "ITF_ISSABER",
+   "value": 4,
+   "description": "it shows the first saber"
+  },
+  {
+   "name": "ITF_ISSABER2",
+   "value": 8,
+   "description": "it shows the second saber"
+  }
+ ],
+ "playerColorCvars": [
+  "ui_char_color_red",
+  "ui_char_color_green",
+  "ui_char_color_blue"
+ ],
+ "playerModelWord": {
+  "word": "ui_char_model",
+  "path": "models/players//model.glm",
+  "description": "asset_model's word for the player's own model; stands for this path"
+ },
+ "gameFilledFeeders": {
+  "note": "cvarStrList's word feeder (case ignored) means the game fills the list, on an item whose feeder is one of these.",
+  "mp": [
+   19,
+   40
+  ],
+  "sp": [
+   16,
+   23
+  ]
+ },
+ "feeders": {
+  "mp": [
+   {
+    "name": "FEEDER_MAPS",
+    "number": 1,
+    "description": "maps of the chosen game type, as text"
+   },
+   {
+    "name": "FEEDER_SERVERS",
+    "number": 2,
+    "description": "servers found"
+   },
+   {
+    "name": "FEEDER_ALLMAPS",
+    "number": 4,
+    "description": "every map, as pictures"
+   },
+   {
+    "name": "FEEDER_REDTEAM_LIST",
+    "number": 5,
+    "description": "the red team's players"
+   },
+   {
+    "name": "FEEDER_BLUETEAM_LIST",
+    "number": 6,
+    "description": "the blue team's players"
+   },
+   {
+    "name": "FEEDER_PLAYER_LIST",
+    "number": 7,
+    "description": "the players"
+   },
+   {
+    "name": "FEEDER_TEAM_LIST",
+    "number": 8,
+    "description": "one's team, for a team vote"
+   },
+   {
+    "name": "FEEDER_MODS",
+    "number": 9,
+    "description": "the mods installed"
+   },
+   {
+    "name": "FEEDER_DEMOS",
+    "number": 10,
+    "description": "the demos recorded"
+   },
+   {
+    "name": "FEEDER_SCOREBOARD",
+    "number": 11,
+    "description": "the scoreboard's rows"
+   },
+   {
+    "name": "FEEDER_Q3HEADS",
+    "number": 12,
+    "description": "player heads"
+   },
+   {
+    "name": "FEEDER_SERVERSTATUS",
+    "number": 13,
+    "description": "a server's status lines"
+   },
+   {
+    "name": "FEEDER_FINDPLAYER",
+    "number": 14,
+    "description": "servers where a player was found"
+   },
+   {
+    "name": "FEEDER_CINEMATICS",
+    "number": 15,
+    "description": "the cinematics"
+   },
+   {
+    "name": "FEEDER_FORCECFG",
+    "number": 16,
+    "description": "saved force power setups"
+   },
+   {
+    "name": "FEEDER_SIEGE_TEAM1",
+    "number": 17,
+    "description": "siege classes of the first team"
+   },
+   {
+    "name": "FEEDER_SIEGE_TEAM2",
+    "number": 18,
+    "description": "siege classes of the second team"
+   },
+   {
+    "name": "FEEDER_PLAYER_SPECIES",
+    "number": 19,
+    "description": "species of player model (filled by the game)"
+   },
+   {
+    "name": "FEEDER_PLAYER_SKIN_HEAD",
+    "number": 20,
+    "description": "heads of the chosen species"
+   },
+   {
+    "name": "FEEDER_PLAYER_SKIN_TORSO",
+    "number": 21,
+    "description": "torsos of the chosen species"
+   },
+   {
+    "name": "FEEDER_PLAYER_SKIN_LEGS",
+    "number": 22,
+    "description": "legs of the chosen species"
+   },
+   {
+    "name": "FEEDER_COLORCHOICES",
+    "number": 23,
+    "description": "colour choices of the chosen species"
+   },
+   {
+    "name": "FEEDER_TEAM1_INFANTRY",
+    "number": 24,
+    "description": "siege team 1: infantry classes"
+   },
+   {
+    "name": "FEEDER_TEAM1_VANGUARD",
+    "number": 25,
+    "description": "siege team 1: vanguard classes"
+   },
+   {
+    "name": "FEEDER_TEAM1_SUPPORT",
+    "number": 26,
+    "description": "siege team 1: support classes"
+   },
+   {
+    "name": "FEEDER_TEAM1_JEDI",
+    "number": 27,
+    "description": "siege team 1: Jedi classes"
+   },
+   {
+    "name": "FEEDER_TEAM1_DEMO",
+    "number": 28,
+    "description": "siege team 1: demolitions classes"
+   },
+   {
+    "name": "FEEDER_TEAM1_HEAVY",
+    "number": 29,
+    "description": "siege team 1: heavy weapons classes"
+   },
+   {
+    "name": "FEEDER_TEAM2_INFANTRY",
+    "number": 30,
+    "description": "siege team 2: infantry classes"
+   },
+   {
+    "name": "FEEDER_TEAM2_VANGUARD",
+    "number": 31,
+    "description": "siege team 2: vanguard classes"
+   },
+   {
+    "name": "FEEDER_TEAM2_SUPPORT",
+    "number": 32,
+    "description": "siege team 2: support classes"
+   },
+   {
+    "name": "FEEDER_TEAM2_JEDI",
+    "number": 33,
+    "description": "siege team 2: Jedi classes"
+   },
+   {
+    "name": "FEEDER_TEAM2_DEMO",
+    "number": 34,
+    "description": "siege team 2: demolitions classes"
+   },
+   {
+    "name": "FEEDER_TEAM2_HEAVY",
+    "number": 35,
+    "description": "siege team 2: heavy weapons classes"
+   },
+   {
+    "name": "FEEDER_SIEGE_BASE_CLASS",
+    "number": 36,
+    "description": "the siege class chosen"
+   },
+   {
+    "name": "FEEDER_SIEGE_CLASS_WEAPONS",
+    "number": 37,
+    "description": "the chosen siege class's weapons"
+   },
+   {
+    "name": "FEEDER_SIEGE_CLASS_INVENTORY",
+    "number": 38,
+    "description": "the chosen siege class's items"
+   },
+   {
+    "name": "FEEDER_SIEGE_CLASS_FORCE",
+    "number": 39,
+    "description": "the chosen siege class's force powers"
+   },
+   {
+    "name": "FEEDER_LANGUAGES",
+    "number": 40,
+    "description": "the languages there are strings for (filled by the game)"
+   },
+   {
+    "name": "FEEDER_MOVES",
+    "number": 41,
+    "description": "the moves of the datapad's moves page"
+   },
+   {
+    "name": "FEEDER_MOVES_TITLES",
+    "number": 42,
+    "description": "the move groups of the datapad's moves page"
+   },
+   {
+    "name": "FEEDER_SABER_SINGLE_INFO",
+    "number": 43,
+    "description": "single sabers"
+   },
+   {
+    "name": "FEEDER_SABER_STAFF_INFO",
+    "number": 44,
+    "description": "staff sabers"
+   },
+   {
+    "name": "FEEDER_XBL_ACCOUNTS",
+    "number": 160,
+    "description": "console version only: accounts"
+   },
+   {
+    "name": "FEEDER_XBL_PLAYERS",
+    "number": 161,
+    "description": "console version only: players met"
+   },
+   {
+    "name": "FEEDER_XBL_FRIENDS",
+    "number": 162,
+    "description": "console version only: friends"
+   },
+   {
+    "name": "FEEDER_XBL_SERVERS",
+    "number": 163,
+    "description": "console version only: servers found"
+   }
+  ],
+  "sp": [
+   {
+    "number": 0,
+    "name": "FEEDER_SAVEGAMES",
+    "description": "the saved games (the retail menus write the name; single player reads it as a number, 0)"
+   },
+   {
+    "number": 9,
+    "name": "FEEDER_MODS",
+    "description": "the mods installed"
+   },
+   {
+    "number": 16,
+    "name": "FEEDER_PLAYER_SPECIES",
+    "description": "species of player model (filled by the game)"
+   },
+   {
+    "number": 17,
+    "name": "FEEDER_PLAYER_SKIN_HEAD",
+    "description": "heads of the chosen species"
+   },
+   {
+    "number": 18,
+    "name": "FEEDER_PLAYER_SKIN_TORSO",
+    "description": "torsos of the chosen species"
+   },
+   {
+    "number": 19,
+    "name": "FEEDER_PLAYER_SKIN_LEGS",
+    "description": "legs of the chosen species"
+   },
+   {
+    "number": 20,
+    "name": "FEEDER_COLORCHOICES",
+    "description": "colour choices of the chosen species"
+   },
+   {
+    "number": 21,
+    "name": "FEEDER_MOVES",
+    "description": "the moves of the datapad's moves page"
+   },
+   {
+    "number": 22,
+    "name": "FEEDER_MOVES_TITLES",
+    "description": "the move groups of the datapad's moves page"
+   },
+   {
+    "number": 23,
+    "name": "FEEDER_LANGUAGES",
+    "description": "the languages there are strings for (filled by the game)"
+   }
+  ]
+ },
+ "ownerdraws": {
+  "note": "Multiplayer's are ui/jamp/menudef.h's (the game's own file); single player's the numbers its retail menus use, named as those files' comments name them. The names stand for themselves.",
+  "mp": [
+   {
+    "name": "CG_PLAYER_ARMOR_ICON",
+    "number": 1,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_PLAYER_ARMOR_VALUE",
+    "number": 2,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_PLAYER_HEAD",
+    "number": 3,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_PLAYER_HEALTH",
+    "number": 4,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_PLAYER_AMMO_ICON",
+    "number": 5,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_PLAYER_AMMO_VALUE",
+    "number": 6,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_SELECTEDPLAYER_HEAD",
+    "number": 7,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_SELECTEDPLAYER_NAME",
+    "number": 8,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_SELECTEDPLAYER_LOCATION",
+    "number": 9,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_SELECTEDPLAYER_STATUS",
+    "number": 10,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_SELECTEDPLAYER_WEAPON",
+    "number": 11,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_SELECTEDPLAYER_POWERUP",
+    "number": 12,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_FLAGCARRIER_HEAD",
+    "number": 13,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_FLAGCARRIER_NAME",
+    "number": 14,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_FLAGCARRIER_LOCATION",
+    "number": 15,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_FLAGCARRIER_STATUS",
+    "number": 16,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_FLAGCARRIER_WEAPON",
+    "number": 17,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_FLAGCARRIER_POWERUP",
+    "number": 18,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_PLAYER_ITEM",
+    "number": 19,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_PLAYER_SCORE",
+    "number": 20,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_BLUE_FLAGHEAD",
+    "number": 21,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_BLUE_FLAGSTATUS",
+    "number": 22,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_BLUE_FLAGNAME",
+    "number": 23,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_RED_FLAGHEAD",
+    "number": 24,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_RED_FLAGSTATUS",
+    "number": 25,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_RED_FLAGNAME",
+    "number": 26,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_BLUE_SCORE",
+    "number": 27,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_RED_SCORE",
+    "number": 28,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_RED_NAME",
+    "number": 29,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_BLUE_NAME",
+    "number": 30,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_HARVESTER_SKULLS",
+    "number": 31,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_ONEFLAG_STATUS",
+    "number": 32,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_PLAYER_LOCATION",
+    "number": 33,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_TEAM_COLOR",
+    "number": 34,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_CTF_POWERUP",
+    "number": 35,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_AREA_POWERUP",
+    "number": 36,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_AREA_LAGOMETER",
+    "number": 37,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_PLAYER_HASFLAG",
+    "number": 38,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_GAME_TYPE",
+    "number": 39,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_SELECTEDPLAYER_ARMOR",
+    "number": 40,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_SELECTEDPLAYER_HEALTH",
+    "number": 41,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_PLAYER_STATUS",
+    "number": 42,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_FRAGGED_MSG",
+    "number": 43,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_PROXMINED_MSG",
+    "number": 44,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_AREA_FPSINFO",
+    "number": 45,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_AREA_SYSTEMCHAT",
+    "number": 46,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_AREA_TEAMCHAT",
+    "number": 47,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_AREA_CHAT",
+    "number": 48,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_GAME_STATUS",
+    "number": 49,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_KILLER",
+    "number": 50,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_PLAYER_ARMOR_ICON2D",
+    "number": 51,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_PLAYER_AMMO_ICON2D",
+    "number": 52,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_ACCURACY",
+    "number": 53,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_ASSISTS",
+    "number": 54,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_DEFEND",
+    "number": 55,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_EXCELLENT",
+    "number": 56,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_IMPRESSIVE",
+    "number": 57,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_PERFECT",
+    "number": 58,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_GAUNTLET",
+    "number": 59,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_SPECTATORS",
+    "number": 60,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_TEAMINFO",
+    "number": 61,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_VOICE_HEAD",
+    "number": 62,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_VOICE_NAME",
+    "number": 63,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_PLAYER_HASFLAG2D",
+    "number": 64,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_HARVESTER_SKULLS2D",
+    "number": 65,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_CAPFRAGLIMIT",
+    "number": 66,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_1STPLACE",
+    "number": 67,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_2NDPLACE",
+    "number": 68,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_CAPTURES",
+    "number": 69,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_PLAYER_FORCE_VALUE",
+    "number": 70,
+    "module": "cgame"
+   },
+   {
+    "name": "UI_HANDICAP",
+    "number": 200,
+    "module": "ui"
+   },
+   {
+    "name": "UI_EFFECTS",
+    "number": 201,
+    "module": "ui"
+   },
+   {
+    "name": "UI_PLAYERMODEL",
+    "number": 202,
+    "module": "ui"
+   },
+   {
+    "name": "UI_CLANNAME",
+    "number": 203,
+    "module": "ui"
+   },
+   {
+    "name": "UI_CLANLOGO",
+    "number": 204,
+    "module": "ui"
+   },
+   {
+    "name": "UI_GAMETYPE",
+    "number": 205,
+    "module": "ui"
+   },
+   {
+    "name": "UI_MAPPREVIEW",
+    "number": 206,
+    "module": "ui"
+   },
+   {
+    "name": "UI_SKILL",
+    "number": 207,
+    "module": "ui"
+   },
+   {
+    "name": "UI_BLUETEAMNAME",
+    "number": 208,
+    "module": "ui"
+   },
+   {
+    "name": "UI_REDTEAMNAME",
+    "number": 209,
+    "module": "ui"
+   },
+   {
+    "name": "UI_BLUETEAM1",
+    "number": 210,
+    "module": "ui"
+   },
+   {
+    "name": "UI_BLUETEAM2",
+    "number": 211,
+    "module": "ui"
+   },
+   {
+    "name": "UI_BLUETEAM3",
+    "number": 212,
+    "module": "ui"
+   },
+   {
+    "name": "UI_BLUETEAM4",
+    "number": 213,
+    "module": "ui"
+   },
+   {
+    "name": "UI_BLUETEAM5",
+    "number": 214,
+    "module": "ui"
+   },
+   {
+    "name": "UI_REDTEAM1",
+    "number": 215,
+    "module": "ui"
+   },
+   {
+    "name": "UI_REDTEAM2",
+    "number": 216,
+    "module": "ui"
+   },
+   {
+    "name": "UI_REDTEAM3",
+    "number": 217,
+    "module": "ui"
+   },
+   {
+    "name": "UI_REDTEAM4",
+    "number": 218,
+    "module": "ui"
+   },
+   {
+    "name": "UI_REDTEAM5",
+    "number": 219,
+    "module": "ui"
+   },
+   {
+    "name": "UI_NETSOURCE",
+    "number": 220,
+    "module": "ui"
+   },
+   {
+    "name": "UI_NETMAPPREVIEW",
+    "number": 221,
+    "module": "ui"
+   },
+   {
+    "name": "UI_NETFILTER",
+    "number": 222,
+    "module": "ui"
+   },
+   {
+    "name": "UI_TIER",
+    "number": 223,
+    "module": "ui"
+   },
+   {
+    "name": "UI_OPPONENTMODEL",
+    "number": 224,
+    "module": "ui"
+   },
+   {
+    "name": "UI_TIERMAP1",
+    "number": 225,
+    "module": "ui"
+   },
+   {
+    "name": "UI_TIERMAP2",
+    "number": 226,
+    "module": "ui"
+   },
+   {
+    "name": "UI_TIERMAP3",
+    "number": 227,
+    "module": "ui"
+   },
+   {
+    "name": "UI_PLAYERLOGO",
+    "number": 228,
+    "module": "ui"
+   },
+   {
+    "name": "UI_OPPONENTLOGO",
+    "number": 229,
+    "module": "ui"
+   },
+   {
+    "name": "UI_PLAYERLOGO_METAL",
+    "number": 230,
+    "module": "ui"
+   },
+   {
+    "name": "UI_OPPONENTLOGO_METAL",
+    "number": 231,
+    "module": "ui"
+   },
+   {
+    "name": "UI_PLAYERLOGO_NAME",
+    "number": 232,
+    "module": "ui"
+   },
+   {
+    "name": "UI_OPPONENTLOGO_NAME",
+    "number": 233,
+    "module": "ui"
+   },
+   {
+    "name": "UI_TIER_MAPNAME",
+    "number": 234,
+    "module": "ui"
+   },
+   {
+    "name": "UI_TIER_GAMETYPE",
+    "number": 235,
+    "module": "ui"
+   },
+   {
+    "name": "UI_ALLMAPS_SELECTION",
+    "number": 236,
+    "module": "ui"
+   },
+   {
+    "name": "UI_OPPONENT_NAME",
+    "number": 237,
+    "module": "ui"
+   },
+   {
+    "name": "UI_VOTE_KICK",
+    "number": 238,
+    "module": "ui"
+   },
+   {
+    "name": "UI_BOTNAME",
+    "number": 239,
+    "module": "ui"
+   },
+   {
+    "name": "UI_BOTSKILL",
+    "number": 240,
+    "module": "ui"
+   },
+   {
+    "name": "UI_REDBLUE",
+    "number": 241,
+    "module": "ui"
+   },
+   {
+    "name": "UI_CROSSHAIR",
+    "number": 242,
+    "module": "ui"
+   },
+   {
+    "name": "UI_SELECTEDPLAYER",
+    "number": 243,
+    "module": "ui"
+   },
+   {
+    "name": "UI_MAPCINEMATIC",
+    "number": 244,
+    "module": "ui"
+   },
+   {
+    "name": "UI_NETGAMETYPE",
+    "number": 245,
+    "module": "ui"
+   },
+   {
+    "name": "UI_NETMAPCINEMATIC",
+    "number": 246,
+    "module": "ui"
+   },
+   {
+    "name": "UI_SERVERREFRESHDATE",
+    "number": 247,
+    "module": "ui"
+   },
+   {
+    "name": "UI_SERVERMOTD",
+    "number": 248,
+    "module": "ui"
+   },
+   {
+    "name": "UI_GLINFO",
+    "number": 249,
+    "module": "ui"
+   },
+   {
+    "name": "UI_KEYBINDSTATUS",
+    "number": 250,
+    "module": "ui"
+   },
+   {
+    "name": "UI_CLANCINEMATIC",
+    "number": 251,
+    "module": "ui"
+   },
+   {
+    "name": "UI_MAP_TIMETOBEAT",
+    "number": 252,
+    "module": "ui"
+   },
+   {
+    "name": "UI_JOINGAMETYPE",
+    "number": 253,
+    "module": "ui"
+   },
+   {
+    "name": "UI_PREVIEWCINEMATIC",
+    "number": 254,
+    "module": "ui"
+   },
+   {
+    "name": "UI_STARTMAPCINEMATIC",
+    "number": 255,
+    "module": "ui"
+   },
+   {
+    "name": "UI_MAPS_SELECTION",
+    "number": 256,
+    "module": "ui"
+   },
+   {
+    "name": "UI_FORCE_SIDE",
+    "number": 257,
+    "module": "ui"
+   },
+   {
+    "name": "UI_FORCE_RANK",
+    "number": 258,
+    "module": "ui"
+   },
+   {
+    "name": "UI_FORCE_RANK_HEAL",
+    "number": 259,
+    "module": "ui"
+   },
+   {
+    "name": "UI_FORCE_RANK_LEVITATION",
+    "number": 260,
+    "module": "ui"
+   },
+   {
+    "name": "UI_FORCE_RANK_SPEED",
+    "number": 261,
+    "module": "ui"
+   },
+   {
+    "name": "UI_FORCE_RANK_PUSH",
+    "number": 262,
+    "module": "ui"
+   },
+   {
+    "name": "UI_FORCE_RANK_PULL",
+    "number": 263,
+    "module": "ui"
+   },
+   {
+    "name": "UI_FORCE_RANK_TELEPATHY",
+    "number": 264,
+    "module": "ui"
+   },
+   {
+    "name": "UI_FORCE_RANK_GRIP",
+    "number": 265,
+    "module": "ui"
+   },
+   {
+    "name": "UI_FORCE_RANK_LIGHTNING",
+    "number": 266,
+    "module": "ui"
+   },
+   {
+    "name": "UI_FORCE_RANK_RAGE",
+    "number": 267,
+    "module": "ui"
+   },
+   {
+    "name": "UI_FORCE_RANK_PROTECT",
+    "number": 268,
+    "module": "ui"
+   },
+   {
+    "name": "UI_FORCE_RANK_ABSORB",
+    "number": 269,
+    "module": "ui"
+   },
+   {
+    "name": "UI_FORCE_RANK_TEAM_HEAL",
+    "number": 270,
+    "module": "ui"
+   },
+   {
+    "name": "UI_FORCE_RANK_TEAM_FORCE",
+    "number": 271,
+    "module": "ui"
+   },
+   {
+    "name": "UI_FORCE_RANK_DRAIN",
+    "number": 272,
+    "module": "ui"
+   },
+   {
+    "name": "UI_FORCE_RANK_SEE",
+    "number": 273,
+    "module": "ui"
+   },
+   {
+    "name": "UI_FORCE_RANK_SABERATTACK",
+    "number": 274,
+    "module": "ui"
+   },
+   {
+    "name": "UI_FORCE_RANK_SABERDEFEND",
+    "number": 275,
+    "module": "ui"
+   },
+   {
+    "name": "UI_FORCE_RANK_SABERTHROW",
+    "number": 276,
+    "module": "ui"
+   },
+   {
+    "name": "UI_VERSION",
+    "number": 277,
+    "module": "ui"
+   },
+   {
+    "name": "UI_TOTALFORCESTARS",
+    "number": 278,
+    "module": "ui"
+   },
+   {
+    "name": "UI_AUTOSWITCHLIST",
+    "number": 279,
+    "module": "ui"
+   },
+   {
+    "name": "UI_BLUETEAM6",
+    "number": 280,
+    "module": "ui"
+   },
+   {
+    "name": "UI_BLUETEAM7",
+    "number": 281,
+    "module": "ui"
+   },
+   {
+    "name": "UI_BLUETEAM8",
+    "number": 282,
+    "module": "ui"
+   },
+   {
+    "name": "UI_REDTEAM6",
+    "number": 283,
+    "module": "ui"
+   },
+   {
+    "name": "UI_REDTEAM7",
+    "number": 284,
+    "module": "ui"
+   },
+   {
+    "name": "UI_REDTEAM8",
+    "number": 285,
+    "module": "ui"
+   },
+   {
+    "name": "UI_FORCE_MASTERY_SET",
+    "number": 286,
+    "module": "ui"
+   },
+   {
+    "name": "UI_SKIN_COLOR",
+    "number": 287,
+    "module": "ui"
+   },
+   {
+    "name": "UI_FORCE_POINTS",
+    "number": 288,
+    "module": "ui"
+   },
+   {
+    "name": "UI_JEDI_NONJEDI",
+    "number": 289,
+    "module": "ui"
+   },
+   {
+    "name": "UI_XBOX_PASSCODE",
+    "number": 290,
+    "module": "ui"
+   },
+   {
+    "name": "UI_CHAT_MAIN",
+    "number": 291,
+    "module": "ui"
+   },
+   {
+    "name": "UI_CHAT_ATTACK",
+    "number": 292,
+    "module": "ui"
+   },
+   {
+    "name": "UI_CHAT_DEFEND",
+    "number": 293,
+    "module": "ui"
+   },
+   {
+    "name": "UI_CHAT_REQUEST",
+    "number": 294,
+    "module": "ui"
+   },
+   {
+    "name": "UI_CHAT_REPLY",
+    "number": 295,
+    "module": "ui"
+   },
+   {
+    "name": "UI_CHAT_SPOT",
+    "number": 296,
+    "module": "ui"
+   },
+   {
+    "name": "UI_CHAT_TACTICAL",
+    "number": 297,
+    "module": "ui"
+   }
+  ],
+  "sp": [
+   {
+    "number": 203,
+    "name": "UI_DATAPAD_MISSION",
+    "module": "ui"
+   },
+   {
+    "number": 204,
+    "name": "UI_DATAPAD_WEAPONS",
+    "module": "ui"
+   },
+   {
+    "number": 206,
+    "name": "UI_DATAPAD_FORCEPOWERS",
+    "module": "ui"
+   },
+   {
+    "number": 236,
+    "name": "UI_ALLMAPS_SELECTION",
+    "module": "ui"
+   },
+   {
+    "number": 249,
+    "name": "UI_GLINFO",
+    "module": "ui"
+   },
+   {
+    "number": 250,
+    "name": "UI_KEYBINDSTATUS",
+    "module": "ui"
+   }
+  ]
+ },
+ "ownerdrawFlags": {
+  "note": "ownerdrawFlag values, from ui/jamp/menudef.h (cgame's CG_SHOW_*, ui's UI_SHOW_*).",
+  "flags": [
+   {
+    "name": "CG_SHOW_BLUE_TEAM_HAS_REDFLAG",
+    "value": 1,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_SHOW_RED_TEAM_HAS_BLUEFLAG",
+    "value": 2,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_SHOW_ANYTEAMGAME",
+    "value": 4,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_SHOW_HARVESTER",
+    "value": 8,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_SHOW_ONEFLAG",
+    "value": 16,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_SHOW_CTF",
+    "value": 32,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_SHOW_OBELISK",
+    "value": 64,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_SHOW_HEALTHCRITICAL",
+    "value": 128,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_SHOW_SINGLEPLAYER",
+    "value": 256,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_SHOW_TOURNAMENT",
+    "value": 512,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_SHOW_DURINGINCOMINGVOICE",
+    "value": 1024,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_SHOW_IF_PLAYER_HAS_FLAG",
+    "value": 2048,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_SHOW_LANPLAYONLY",
+    "value": 4096,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_SHOW_MINED",
+    "value": 8192,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_SHOW_HEALTHOK",
+    "value": 16384,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_SHOW_TEAMINFO",
+    "value": 32768,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_SHOW_NOTEAMINFO",
+    "value": 65536,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_SHOW_OTHERTEAMHASFLAG",
+    "value": 131072,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_SHOW_YOURTEAMHASENEMYFLAG",
+    "value": 262144,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_SHOW_ANYNONTEAMGAME",
+    "value": 524288,
+    "module": "cgame"
+   },
+   {
+    "name": "CG_SHOW_2DONLY",
+    "value": 268435456,
+    "module": "cgame"
+   },
+   {
+    "name": "UI_SHOW_LEADER",
+    "value": 1,
+    "module": "ui"
+   },
+   {
+    "name": "UI_SHOW_NOTLEADER",
+    "value": 2,
+    "module": "ui"
+   },
+   {
+    "name": "UI_SHOW_FAVORITESERVERS",
+    "value": 4,
+    "module": "ui"
+   },
+   {
+    "name": "UI_SHOW_ANYNONTEAMGAME",
+    "value": 8,
+    "module": "ui"
+   },
+   {
+    "name": "UI_SHOW_ANYTEAMGAME",
+    "value": 16,
+    "module": "ui"
+   },
+   {
+    "name": "UI_SHOW_NEWHIGHSCORE",
+    "value": 32,
+    "module": "ui"
+   },
+   {
+    "name": "UI_SHOW_DEMOAVAILABLE",
+    "value": 64,
+    "module": "ui"
+   },
+   {
+    "name": "UI_SHOW_NEWBESTTIME",
+    "value": 128,
+    "module": "ui"
+   },
+   {
+    "name": "UI_SHOW_FFA",
+    "value": 256,
+    "module": "ui"
+   },
+   {
+    "name": "UI_SHOW_NOTFFA",
+    "value": 512,
+    "module": "ui"
+   },
+   {
+    "name": "UI_SHOW_NETANYNONTEAMGAME",
+    "value": 1024,
+    "module": "ui"
+   },
+   {
+    "name": "UI_SHOW_NETANYTEAMGAME",
+    "value": 2048,
+    "module": "ui"
+   },
+   {
+    "name": "UI_SHOW_NOTFAVORITESERVERS",
+    "value": 4096,
+    "module": "ui"
+   }
+  ]
+ },
+ "assets": {
+  "note": "assetGlobalDef's keywords in Jedi Academy, beyond Team Arena's gradientbar, menuEnterSound, menuExitSound, itemFocusSound, menuBuzzSound, cursor, fadeClamp, fadeCycle, fadeAmount, shadowX, shadowY, shadowColor.",
+  "fonts": [
+   {
+    "keyword": "font",
+    "games": [
+     "mp"
+    ],
+    "font": "medium",
+    "value": "string int",
+    "description": "The medium font; the number is read and not used."
+   },
+   {
+    "keyword": "mediumFont",
+    "games": [
+     "sp"
+    ],
+    "font": "medium",
+    "value": "string [int]",
+    "description": "The medium font; a number after it may be there and is not used."
+   },
+   {
+    "keyword": "smallFont",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "font": "small",
+    "value": {
+     "mp": "string int",
+     "sp": "string [int]"
+    },
+    "description": "The small font."
+   },
+   {
+    "keyword": "small2Font",
+    "games": [
+     "mp"
+    ],
+    "font": "small2",
+    "value": "string int",
+    "description": "The second small font (descriptions)."
+   },
+   {
+    "keyword": "bigFont",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "font": "big",
+    "value": {
+     "mp": "string int",
+     "sp": "string [int]"
+    },
+    "description": "The big font."
+   }
+  ],
+  "uiSounds": {
+   "mp": [
+    "moveRollSound",
+    "moveJumpSound",
+    "datapadmoveSaberSound1",
+    "datapadmoveSaberSound2",
+    "datapadmoveSaberSound3",
+    "datapadmoveSaberSound4",
+    "datapadmoveSaberSound5",
+    "datapadmoveSaberSound6"
+   ],
+   "sp": [
+    "forceChosenSound",
+    "forceUnchosenSound",
+    "datapadmoveRollSound",
+    "datapadmoveJumpSound",
+    "datapadmoveSaberSound1",
+    "datapadmoveSaberSound2",
+    "datapadmoveSaberSound3",
+    "datapadmoveSaberSound4",
+    "datapadmoveSaberSound5",
+    "datapadmoveSaberSound6"
+   ],
+   "note": "Read by the UI module only. Multiplayer reads the next token, and goes on whether there is one or not; single player reads a string and fails the assets without one."
+  },
+  "precacheSound": {
+   "games": [
+    "mp",
+    "sp"
+   ],
+   "modules": [
+    "ui"
+   ],
+   "value": "script",
+   "description": "Sounds to load in advance, as a script; read and not run."
+  }
+ },
+ "fonts": {
+  "menuFontNumbers": {
+   "mp": [
+    {
+     "number": 1,
+     "font": "small"
+    },
+    {
+     "number": 2,
+     "font": "medium"
+    },
+    {
+     "number": 3,
+     "font": "big"
+    },
+    {
+     "number": 4,
+     "font": "small2"
+    }
+   ],
+   "mpOther": "medium",
+   "sp": "n from 1 to the number of fonts the assets named: the n-th distinct font named, in the order read; otherwise medium"
+  },
+  "shippedFonts": [
+   "anewhope",
+   "arialnb",
+   "aurabesh",
+   "ergoec",
+   "ocr_a"
+  ],
+  "alienFont": "aurabesh",
+  "fontdat": {
+   "path": "fonts/<last path component of the name>.fontdat",
+   "shader": "fonts/<last path component of the name>",
+   "size": 7180,
+   "byteOrder": "little-endian",
+   "glyphCount": 256,
+   "glyphSize": 28,
+   "glyph": [
+    {
+     "offset": 0,
+     "type": "int16",
+     "name": "width"
+    },
+    {
+     "offset": 2,
+     "type": "int16",
+     "name": "height"
+    },
+    {
+     "offset": 4,
+     "type": "int16",
+     "name": "advance"
+    },
+    {
+     "offset": 6,
+     "type": "int16",
+     "name": "xOffset"
+    },
+    {
+     "offset": 8,
+     "type": "int32",
+     "name": "baseline"
+    },
+    {
+     "offset": 12,
+     "type": "float32",
+     "name": "s1"
+    },
+    {
+     "offset": 16,
+     "type": "float32",
+     "name": "t1"
+    },
+    {
+     "offset": 20,
+     "type": "float32",
+     "name": "s2"
+    },
+    {
+     "offset": 24,
+     "type": "float32",
+     "name": "t2"
+    }
+   ],
+   "header": [
+    {
+     "offset": 7168,
+     "type": "int16",
+     "name": "pointSize"
+    },
+    {
+     "offset": 7170,
+     "type": "int16",
+     "name": "height"
+    },
+    {
+     "offset": 7172,
+     "type": "int16",
+     "name": "ascender"
+    },
+    {
+     "offset": 7174,
+     "type": "int16",
+     "name": "descender"
+    },
+    {
+     "offset": 7176,
+     "type": "int16",
+     "name": "unused"
+    },
+    {
+     "offset": 7178,
+     "type": "padding",
+     "name": "padding"
+    }
+   ],
+   "dropShadowOffset": 0.075,
+   "dropShadowColor": [
+    0.15,
+    0.15,
+    0.15
+   ],
+   "blinkPeriodMilliseconds": 128
+  }
+ },
+ "stringEd": {
+  "folder": "strings",
+  "extension": ".str",
+  "companionExtension": ".ste",
+  "language": "english",
+  "version": 1,
+  "lineKeywords": [
+   {
+    "name": "VERSION",
+    "description": "the format's version, in quotes; must be 1"
+   },
+   {
+    "name": "CONFIG",
+    "description": "ignored"
+   },
+   {
+    "name": "FILENOTES",
+    "description": "ignored"
+   },
+   {
+    "name": "NOTES",
+    "description": "ignored"
+   },
+   {
+    "name": "REFERENCE",
+    "description": "starts an entry: its name"
+   },
+   {
+    "name": "FLAGS",
+    "description": "the entry's flags, ignored; only after a REFERENCE"
+   },
+   {
+    "name": "LANG_",
+    "description": "LANG_<language> \"text\": the entry's text in that language; only after a REFERENCE"
+   },
+   {
+    "name": "ENDMARKER",
+    "description": "the end of the file; a file without one is cut short"
+   }
+  ],
+  "sameAsEnglish": "#same",
+  "plainPunctuationLanguages": [
+   "english",
+   "french",
+   "german",
+   "italian",
+   "spanish",
+   "polish",
+   "russian"
+  ],
+  "plainPunctuation": [
+   {
+    "byte": 146,
+    "becomes": "'"
+   },
+   {
+    "byte": 147,
+    "becomes": "\""
+   },
+   {
+    "byte": 148,
+    "becomes": "\""
+   },
+   {
+    "byte": 11,
+    "becomes": "."
+   },
+   {
+    "byte": 133,
+    "becomes": "..."
+   },
+   {
+    "byte": 145,
+    "becomes": "'"
+   },
+   {
+    "byte": 150,
+    "becomes": "-"
+   },
+   {
+    "byte": 151,
+    "becomes": "-"
+   },
+   {
+    "text": "?.",
+    "becomes": "? "
+   },
+   {
+    "byte": 9,
+    "becomes": " "
+   }
+  ],
+  "menuStrings": [
+   {
+    "reference": "MENUS_YES",
+    "use": "a yes/no item's yes"
+   },
+   {
+    "reference": "MENUS_NO",
+    "use": "a yes/no item's no"
+   },
+   {
+    "reference": "MENUS_CUSTOM",
+    "use": "a multi item's setting when the cvar's value matches none"
+   }
+  ]
+ },
+ "animations": {
+  "note": "model_g2anim's names: the games' animation lists, which UDExtData's data file already carries (Sources/Libraries/UDExtData/Data/extdata.json, tables.animationsMP and tables.animationsSP). A name's number is its place in its game's list, from 0; case is ignored.",
+  "mp": "extdata.json tables.animationsMP",
+  "sp": "extdata.json tables.animationsSP"
+ },
+ "uiScripts": {
+  "note": "What each game's UI module runs after the word uiScript: the command's name and its arguments, each named by us after its kind (word, number, item, menu, cvar, sound, shader). A name may have two rows when the games read different arguments.",
+  "commands": [
+   {
+    "name": "StartServer",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "updateSPMenu",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "resetDefaults",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "loadArenas",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "saveControls",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "loadControls",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "clearError",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "loadGameInfo",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "RefreshServers",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "RefreshFilter",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "LoadDemos",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "LoadMovies",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "LoadMods",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "playMovie",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "RunMod",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "RunDemo",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "Quake3",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "closeJoin",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "StopRefresh",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "UpdateFilter",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "ServerStatus",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "FoundPlayerServerStatus",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "FindPlayer",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "JoinServer",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "FoundPlayerJoinServer",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "Quit",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "Controls",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "Leave",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "ServerSort",
+    "games": [
+     "mp"
+    ],
+    "arguments": [
+     {
+      "name": "number",
+      "kind": "number"
+     }
+    ]
+   },
+   {
+    "name": "nextSkirmish",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "SkirmishStart",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "closeingame",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "voteMap",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "voteKick",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "voteGame",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "voteLeader",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "addBot",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "addFavorite",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "deleteFavorite",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "createFavorite",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "orders",
+    "games": [
+     "mp"
+    ],
+    "arguments": [
+     {
+      "name": "word",
+      "kind": "word"
+     }
+    ]
+   },
+   {
+    "name": "voiceOrdersTeam",
+    "games": [
+     "mp"
+    ],
+    "arguments": [
+     {
+      "name": "word",
+      "kind": "word"
+     }
+    ]
+   },
+   {
+    "name": "voiceOrders",
+    "games": [
+     "mp"
+    ],
+    "arguments": [
+     {
+      "name": "word",
+      "kind": "word"
+     }
+    ]
+   },
+   {
+    "name": "glCustom",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "update",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": [
+     {
+      "name": "cvar",
+      "kind": "cvar"
+     }
+    ]
+   },
+   {
+    "name": "checkservername",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "checkpassword",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "getvideosetup",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "getsaberhiltinfo",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "checkforsiege",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "updatevideosetup",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "setForce",
+    "games": [
+     "mp"
+    ],
+    "arguments": [
+     {
+      "name": "word",
+      "kind": "word"
+     }
+    ]
+   },
+   {
+    "name": "setsiegeclassandteam",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "setBotButton",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "saveTemplate",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "refreshForce",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "setMovesListDefault",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "resetMovesList",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "resetcharacterlistboxes",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "setMoveCharacter",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "character",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "characterchanged",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "updatecharcvars",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "updatecharmodel",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "getcharcvars",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "char_skin",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "setui_dualforcepower",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "dualForcePowers",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "forcePowersDisable",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "weaponDisable",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "setSiegeNoBots",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "clearmouseover",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": [
+     {
+      "name": "item",
+      "kind": "item"
+     }
+    ]
+   },
+   {
+    "name": "updateForceStatus",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "setBotButtons",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "getsabercvars",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "setsaberboxesandhilts",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "saber_type",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "saber_hilt",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "saber_color",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "setscreensaberhilt",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "setscreensaberhilt1",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "setscreensaberhilt2",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "setscreensaberstaff",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "saber2_hilt",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "saber2_color",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "updatesabercvars",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "updatesiegeobjgraphics",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "setsiegeobjbuttons",
+    "games": [
+     "mp"
+    ],
+    "arguments": [
+     {
+      "name": "item",
+      "kind": "item"
+     },
+     {
+      "name": "cvar1",
+      "kind": "cvar"
+     },
+     {
+      "name": "cvar2",
+      "kind": "cvar"
+     }
+    ]
+   },
+   {
+    "name": "updatesiegeclasscnt",
+    "games": [
+     "mp"
+    ],
+    "arguments": [
+     {
+      "name": "word",
+      "kind": "word"
+     }
+    ]
+   },
+   {
+    "name": "updatesiegecvars",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "setteamclassicons",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "updatesiegeweapondesc",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "updatesiegeinventorydesc",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "updatesiegeforcedesc",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "resetitemdescription",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "resetsiegelistboxes",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "updatesiegestatusicons",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "setcurrentNetMap",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "resetmaplist",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "getmousepitch",
+    "games": [
+     "mp",
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "clampmaxplayers",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "LaunchSP",
+    "games": [
+     "mp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "resetdefaults",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "ReadSaveDirectory",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "loadAuto",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "loadgame",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "deletegame",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "savegame",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "nextDataPadForcePower",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "prevDataPadForcePower",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "nextDataPadWeapon",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "prevDataPadWeapon",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "nextDataPadInventory",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "prevDataPadInventory",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "checkvid1data",
+    "games": [
+     "sp"
+    ],
+    "arguments": [
+     {
+      "name": "menu1",
+      "kind": "menu"
+     },
+     {
+      "name": "menu2",
+      "kind": "menu"
+     }
+    ]
+   },
+   {
+    "name": "startgame",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "startmap",
+    "games": [
+     "sp"
+    ],
+    "arguments": [
+     {
+      "name": "word",
+      "kind": "word"
+     }
+    ]
+   },
+   {
+    "name": "closedatapad",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "closesabermenu",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "resetMovesDesc",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "resetsabercvardefaults",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "updatefightingstylechoices",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "initallocforcepower",
+    "games": [
+     "sp"
+    ],
+    "arguments": [
+     {
+      "name": "word",
+      "kind": "word"
+     }
+    ]
+   },
+   {
+    "name": "affectforcepowerlevel",
+    "games": [
+     "sp"
+    ],
+    "arguments": [
+     {
+      "name": "word",
+      "kind": "word"
+     }
+    ]
+   },
+   {
+    "name": "decrementcurrentforcepower",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "shutdownforcehelp",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "forcehelpactive",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "demosetforcelevels",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "recordforcelevels",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "recordweapons",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "showforceleveldesc",
+    "games": [
+     "sp"
+    ],
+    "arguments": [
+     {
+      "name": "word",
+      "kind": "word"
+     }
+    ]
+   },
+   {
+    "name": "resetforcelevels",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "weaponhelpactive",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "initweaponselect",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "clearweapons",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "stopgamesounds",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "loadmissionselectmenu",
+    "games": [
+     "sp"
+    ],
+    "arguments": [
+     {
+      "name": "cvar",
+      "kind": "cvar"
+     }
+    ]
+   },
+   {
+    "name": "calcforcestatus",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "giveweapon",
+    "games": [
+     "sp"
+    ],
+    "arguments": [
+     {
+      "name": "number",
+      "kind": "number"
+     }
+    ]
+   },
+   {
+    "name": "equipweapon",
+    "games": [
+     "sp"
+    ],
+    "arguments": [
+     {
+      "name": "number",
+      "kind": "number"
+     }
+    ]
+   },
+   {
+    "name": "addweaponselection",
+    "games": [
+     "sp"
+    ],
+    "arguments": [
+     {
+      "name": "number1",
+      "kind": "number"
+     },
+     {
+      "name": "number2",
+      "kind": "number"
+     },
+     {
+      "name": "number3",
+      "kind": "number"
+     },
+     {
+      "name": "item1",
+      "kind": "item"
+     },
+     {
+      "name": "item2",
+      "kind": "item"
+     },
+     {
+      "name": "shader",
+      "kind": "shader"
+     },
+     {
+      "name": "sound",
+      "kind": "sound"
+     }
+    ]
+   },
+   {
+    "name": "addthrowweaponselection",
+    "games": [
+     "sp"
+    ],
+    "arguments": [
+     {
+      "name": "number1",
+      "kind": "number"
+     },
+     {
+      "name": "number2",
+      "kind": "number"
+     },
+     {
+      "name": "number3",
+      "kind": "number"
+     },
+     {
+      "name": "item1",
+      "kind": "item"
+     },
+     {
+      "name": "item2",
+      "kind": "item"
+     },
+     {
+      "name": "shader",
+      "kind": "shader"
+     },
+     {
+      "name": "sound",
+      "kind": "sound"
+     }
+    ]
+   },
+   {
+    "name": "removeweaponselection",
+    "games": [
+     "sp"
+    ],
+    "arguments": [
+     {
+      "name": "number",
+      "kind": "number"
+     }
+    ]
+   },
+   {
+    "name": "removethrowweaponselection",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "normalthrowselection",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "highlightthrowselection",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "normalweaponselection",
+    "games": [
+     "sp"
+    ],
+    "arguments": [
+     {
+      "name": "number",
+      "kind": "number"
+     }
+    ]
+   },
+   {
+    "name": "highlightweaponselection",
+    "games": [
+     "sp"
+    ],
+    "arguments": [
+     {
+      "name": "number",
+      "kind": "number"
+     }
+    ]
+   },
+   {
+    "name": "clearinventory",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "giveinventory",
+    "games": [
+     "sp"
+    ],
+    "arguments": [
+     {
+      "name": "number1",
+      "kind": "number"
+     },
+     {
+      "name": "number2",
+      "kind": "number"
+     }
+    ]
+   },
+   {
+    "name": "updatefightingstyle",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "load_quick",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "load_auto",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "decrementforcepowerlevel",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   },
+   {
+    "name": "LaunchMP",
+    "games": [
+     "sp"
+    ],
+    "arguments": []
+   }
+  ]
+ },
+ "cvars": {
+  "note": "The cvars each game registers: name, default value, the module that registers it first (ui, cgame, game or engine). A name has one row per default where the games differ.",
+  "cvars": [
+   {
+    "name": "ui_ffa_fraglimit",
+    "default": "20",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_ffa_timelimit",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_team_fraglimit",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_team_timelimit",
+    "default": "20",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_team_friendly",
+    "default": "1",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_ctf_capturelimit",
+    "default": "8",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_ctf_timelimit",
+    "default": "30",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_ctf_friendly",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_botsFile",
+    "default": "",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_spSkill",
+    "default": "2",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_browserShowFull",
+    "default": "1",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_browserShowEmpty",
+    "default": "1",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_drawCrosshairNames",
+    "default": "1",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_marks",
+    "default": "1",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_dedicated",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_joinGametype",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_actualNetGametype",
+    "default": "3",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_menuFiles",
+    "default": "ui/menus.txt",
+    "module": "ui",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_currentMap",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_currentNetMap",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_mapIndex",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_currentOpponent",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_selectedPlayer",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_selectedPlayerName",
+    "default": "",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_lastServerRefresh_0",
+    "default": "",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_lastServerRefresh_1",
+    "default": "",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_lastServerRefresh_2",
+    "default": "",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_lastServerRefresh_3",
+    "default": "",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_lastServerRefresh_4",
+    "default": "",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_lastServerRefresh_5",
+    "default": "",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_lastServerRefresh_6",
+    "default": "",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_singlePlayerActive",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_scoreAccuracy",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_scoreImpressives",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_scoreExcellents",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_scoreCaptures",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_scoreDefends",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_scoreAssists",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_scoreGauntlets",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_scoreScore",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_scorePerfect",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_scoreBase",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_scoreTimeBonus",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_scoreSkillBonus",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_scoreShutoutBonus",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_fragLimit",
+    "default": "10",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_captureLimit",
+    "default": "5",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_recordSPDemo",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_warmup",
+    "default": "20",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_serverStatusTimeOut",
+    "default": "7000",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "debug_protocol",
+    "default": "",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_autoswitch",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_drawGun",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_viewsize",
+    "default": "100",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_shadows",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_draw2D",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_drawStatus",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_drawTimer",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_drawFPS",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_drawSnapshot",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_drawIcons",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_drawAmmoWarning",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_drawRewards",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_crosshairSize",
+    "default": "24",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_crosshairX",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_crosshairY",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_simpleItems",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_gunX",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_gunY",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_gunZ",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_runpitch",
+    "default": "0.002",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_runroll",
+    "default": "0.005",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_bobup",
+    "default": "0.005",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_bobpitch",
+    "default": "0.002",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_bobroll",
+    "default": "0.002",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_debuganim",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_debugevents",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_errordecay",
+    "default": "100",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_thirdPersonAngle",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_thirdPerson",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_forceModel",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_predictItems",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_drawTeamOverlay",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "teamoverlay",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_stats",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_drawFriend",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_teamChatsOnly",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "com_buildScript",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cl_paused",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "g_synchronousClients",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_currentSelectedPlayer",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_cameraOrbit",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_cameraOrbitDelay",
+    "default": "50",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_timescaleFadeEnd",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_timescaleFadeSpeed",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "timescale",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_scorePlums",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "com_cameraMode",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "pmove_fixed",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "pmove_msec",
+    "default": "8",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_noTaunt",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_noProjectileTrail",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_restarted",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_gametype",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_maxclients",
+    "default": "8",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_maxGameClients",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "dmflags",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "fraglimit",
+    "default": "20",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "timelimit",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_friendlyFire",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_teamAutoJoin",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_teamForceBalance",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_doWarmup",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_log",
+    "default": "games.log",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_password",
+    "default": "",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_banIPs",
+    "default": "",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_filterBan",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_needpass",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "dedicated",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_gravity",
+    "default": "800",
+    "module": "game",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "g_knockback",
+    "default": "1000",
+    "module": "game",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "g_inactivity",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "g_debugMove",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "g_debugDamage",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "g_debugAlloc",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_motd",
+    "default": "",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_smoothClients",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "con_notifytime",
+    "default": "3",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "scr_conspeed",
+    "default": "3",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "con_autoclear",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "con_scale",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cl_nodelta",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cl_debugMove",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cl_noprint",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cl_motd",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cl_timeout",
+    "default": "200",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cl_timeNudge",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cl_shownet",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cl_showSend",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cl_showTimeDelta",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cl_freezeDemo",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "rconPassword",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "activeAction",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "timedemo",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cl_aviFrameRate",
+    "default": "25",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cl_aviMotionJpeg",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cl_forceavidemo",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "rconAddress",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cl_yawspeed",
+    "default": "140",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cl_pitchspeed",
+    "default": "140",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cl_anglespeedkey",
+    "default": "1.5",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cl_packetdup",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cl_run",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "sensitivity",
+    "default": "5",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cl_mouseAccel",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cl_freelook",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cl_mouseAccelStyle",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cl_mouseAccelOffset",
+    "default": "5",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cl_showmouserate",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cl_conXOffset",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cl_serverStatusResendTime",
+    "default": "750",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "m_pitch",
+    "default": "0.022",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "m_yaw",
+    "default": "0.022",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "m_forward",
+    "default": "0.25",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "m_side",
+    "default": "0.25",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "m_filter",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cl_motdString",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cl_maxPing",
+    "default": "800",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cl_lanForcePackets",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cl_guidServerUniq",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "rate",
+    "default": "25000",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "snaps",
+    "default": "20",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "color1",
+    "default": "4",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "handicap",
+    "default": "100",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "sex",
+    "default": "male",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "password",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "timegraph",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "debuggraph",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "graphheight",
+    "default": "32",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "graphscale",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "graphshift",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "s_mixahead",
+    "default": "0.2",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "s_mixPreStep",
+    "default": "0.05",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "s_show",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "s_testsound",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "s_musicvolume",
+    "default": "0.25",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "s_doppler",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "s_initsound",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cm_noAreas",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cm_noCurves",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cm_playerCurveClip",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_debugSurfaceUpdate",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_debugSurface",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cm_debugSize",
+    "default": "2",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "journal",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "com_homepath",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "logfile",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "fixedtime",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "com_showtrace",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "com_speeds",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "sv_paused",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "sv_running",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cl_running",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "com_ansiColor",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "com_unfocused",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "com_maxfpsUnfocused",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "com_minimized",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "com_busyWait",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "com_errorMessage",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "fs_debug",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "fs_basegame",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "fs_game",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "showpackets",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "showdrop",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "net_enabled",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "net_socksEnabled",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "net_socksServer",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "net_socksPort",
+    "default": "1080",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "net_socksUsername",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "net_socksPassword",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "net_dropsim",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_debug",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_reachability",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_groundonly",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_highlightarea",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_enable",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_developer",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_maxdebugpolys",
+    "default": "2",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_visualizejumppads",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_forceclustering",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_forcereachability",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_forcewrite",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_aasoptimize",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_saveroutingcache",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_thinktime",
+    "default": "100",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_reloadcharacters",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_testichat",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_testrchat",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_testsolid",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_testclusters",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_fastchat",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_nochat",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_pause",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_report",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_grapple",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_rocketjump",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_challenge",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_minplayers",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_interbreedchar",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_interbreedbots",
+    "default": "10",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_interbreedcycle",
+    "default": "20",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "bot_interbreedwrite",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_keywords",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "mapname",
+    "default": "nomap",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "sv_privateClients",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_minRate",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_maxRate",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_minPing",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_maxPing",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_floodProtect",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_serverid",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "sv_paks",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_pakNames",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_referencedPaks",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_referencedPakNames",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_privatePassword",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_fps",
+    "default": "20",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "sv_timeout",
+    "default": "200",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_zombietime",
+    "default": "2",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "nextmap",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "sv_allowDownload",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_reconnectlimit",
+    "default": "3",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "sv_showloss",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "sv_padPackets",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_killserver",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "sv_mapChecksum",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "sv_lanForceRate",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_banFile",
+    "default": "serverbans.dat",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_allowExtensions",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_ext_multitexture",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_ext_compiled_vertex_array",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_ext_texture_env_add",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_colorMipLevels",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_detailtextures",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_texturebits",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_colorbits",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_stencilbits",
+    "default": "8",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_depthbits",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_ext_multisample",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_ignorehwgamma",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_noborder",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_customwidth",
+    "default": "1600",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_customheight",
+    "default": "1024",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_simpleMipMaps",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_vertexLight",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_uifullscreen",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_subdivisions",
+    "default": "4",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_displayRefresh",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_fullbright",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_intensity",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_singleShader",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_lodCurveError",
+    "default": "250",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_lodbias",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_znear",
+    "default": "4",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_ignoreGLErrors",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_fastsky",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_drawSun",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_dynamiclight",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_finish",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_textureMode",
+    "default": "GL_LINEAR_MIPMAP_LINEAR",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "r_swapInterval",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_gamma",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_facePlaneCull",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_primitives",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_ambientScale",
+    "default": "0.6",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_directedScale",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_showImages",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_debuglight",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_debugSort",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_nocurves",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_drawworld",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_lightmap",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_portalOnly",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_skipBackEnd",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_measureOverdraw",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_lodscale",
+    "default": "5",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_norefresh",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_drawentities",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_ignore",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_nocull",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_novis",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_showcluster",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_speeds",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_verbose",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_logFile",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_nobind",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_showtris",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_showsky",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_shownormals",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_clear",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_offsetfactor",
+    "default": "-1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_offsetunits",
+    "default": "-2",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_lockpvs",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_noportals",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_marksOnTriangleMeshes",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_aviMotionJpegQuality",
+    "default": "90",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_allowSoftwareGL",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_sdlDriver",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_centerWindow",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_availableModes",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "in_joystickNo",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "in_joystickUseAnalog",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "in_keyboardDebug",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "in_mouse",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "in_nograb",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "in_joystick",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "joy_threshold",
+    "default": "0.15",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "s_sdlBits",
+    "default": "16",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "s_sdlChannels",
+    "default": "2",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "s_sdlDevSamps",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "s_sdlMixSamps",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_lagometer",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_deferPlayers",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "developer",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cl_avidemo",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "r_inGameVideo",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "m_filter",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "sv_pure",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_timeout",
+    "default": "120",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "r_overBrightBits",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_flares",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_ambientScale",
+    "default": "0.5",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_netGametype",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_thirdPersonRange",
+    "default": "80",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cl_allowDownload",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_r_glCustom",
+    "default": "4",
+    "module": "ui",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_r_mode",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_r_fullscreen",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_r_colorbits",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_r_lodbias",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_r_picmip",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_r_texturebits",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_r_texturemode",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_r_detailtextures",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_r_ext_compress_textures",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_r_depthbits",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_r_subdivisions",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_r_fastSky",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_r_inGameVideo",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_r_allowExtensions",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_cg_shadows",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_r_modified",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "capturelimit",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_drawCrosshair",
+    "default": "1",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "se_language",
+    "default": "english",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_PrecacheModels",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_blueteam1",
+    "default": "1",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_blueteam2",
+    "default": "1",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_blueteam3",
+    "default": "1",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_blueteam4",
+    "default": "1",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_blueteam5",
+    "default": "1",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_blueteam6",
+    "default": "1",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_blueteam7",
+    "default": "1",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_blueteam8",
+    "default": "1",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_browserFilterInvalidInfo",
+    "default": "1",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_browserShowPasswordProtected",
+    "default": "1",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_bypassMainMenuLoad",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_char_anim",
+    "default": "BOTH_WALK1",
+    "module": "ui",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_char_color_blue",
+    "default": "255",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_char_color_green",
+    "default": "255",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_char_color_red",
+    "default": "255",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_char_model",
+    "default": "jedi_tf",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_char_skin_head",
+    "default": "head_a1",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_char_skin_legs",
+    "default": "lower_a1",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_char_skin_torso",
+    "default": "torso_a1",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_findPlayer",
+    "default": "Kyle",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_forcePowerDisable",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_freeSaber",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_gametype",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_menuFilesMP",
+    "default": "ui/jampmenus.txt",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_netSource",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_rankChange",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_redteam1",
+    "default": "1",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_redteam2",
+    "default": "1",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_redteam3",
+    "default": "1",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_redteam4",
+    "default": "1",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_redteam5",
+    "default": "1",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_redteam6",
+    "default": "1",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_redteam7",
+    "default": "1",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_redteam8",
+    "default": "1",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_saber2",
+    "default": "none",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_saber2_color",
+    "default": "yellow",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_saber_color",
+    "default": "yellow",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_saber_type",
+    "default": "single",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_scoreTeam",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_scoreTime",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_selectedModelIndex",
+    "default": "16",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_serverFilterType",
+    "default": "0",
+    "module": "ui",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_screenshotType",
+    "default": "jpg",
+    "module": "ui",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "bg_fighterAltControl",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "broadsword",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_animBlend",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_animSpeed",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_auraShell",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_autoSwitch",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_bobPitch",
+    "default": "0.002",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_bobRoll",
+    "default": "0.002",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_bobUp",
+    "default": "0.005",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_centerTime",
+    "default": "3",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_chatBeep",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_chatBox",
+    "default": "10000",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_chatBoxHeight",
+    "default": "350",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_crosshairHealth",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_draw3DIcons",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_drawAmmoWarning",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_drawEnemyInfo",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_drawRadar",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_drawScores",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_drawVehLeadIndicator",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_dynamicCrosshair",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_dynamicCrosshairPrecision",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_debugAnim",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_debugGun",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_debugSaber",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_debugPosition",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_debugEvents",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_duelHeadAngles",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_dismember",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_errorDecay",
+    "default": "100",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_fallingBob",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_footsteps",
+    "default": "3",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_fov",
+    "default": "80",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_fovAspectAdjust",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_fovViewmodel",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_fovViewmodelAdjust",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_fpls",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_g2TraceLod",
+    "default": "2",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_ghoul2Marks",
+    "default": "16",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_hudFiles",
+    "default": "ui/jahud.txt",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_jumpSounds",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_noPlayerAnims",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_noPredict",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_oldPainSounds",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_renderToTextureFX",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_repeaterOrb",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_runPitch",
+    "default": "0.002",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_runRoll",
+    "default": "0.005",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_saberClientVisualCompensation",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_saberContact",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_saberDynamicMarks",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_saberDynamicMarkTime",
+    "default": "60000",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_saberModelTraceEffect",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_saberTrail",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_scoreboardBots",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_stereoSeparation",
+    "default": "0.4",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_showMiss",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_showVehBounds",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_showVehMiss",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_smoothCamera",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_smoothClients",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_snapshotTimeout",
+    "default": "10",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_speedTrail",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_teamChatBeep",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_thirdPersonAlpha",
+    "default": "1.0",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_thirdPersonCameraDamp",
+    "default": "0.3",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_thirdPersonHorzOffset",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_thirdPersonPitchOffset",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_thirdPersonSpecialCam",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_thirdPersonTargetDamp",
+    "default": "0.5",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_thirdPersonVertOffset",
+    "default": "16",
+    "module": "cgame",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_weaponBob",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "com_optvehtrace",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "debugBB",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "pmove_float",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_autoMap",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_autoMapX",
+    "default": "496",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_autoMapY",
+    "default": "32",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_autoMapW",
+    "default": "128",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_autoMapH",
+    "default": "128",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_running",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_about_gametype",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_about_fraglimit",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_about_capturelimit",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_about_duellimit",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_about_timelimit",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_about_maxclients",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_about_dmflags",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_about_mapname",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_about_hostname",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_about_needpass",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_about_botminplayers",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_myteam",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_tm1_c0_cnt",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_tm1_c1_cnt",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_tm1_c2_cnt",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_tm1_c3_cnt",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_tm1_c4_cnt",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_tm1_c5_cnt",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_tm1_cnt",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_tm2_c0_cnt",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_tm2_c1_cnt",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_tm2_c2_cnt",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_tm2_c3_cnt",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_tm2_c4_cnt",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_tm2_c5_cnt",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_tm2_cnt",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "ui_tm3_cnt",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "d_altRoutes",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "d_asynchronousGroupAI",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "d_break",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "d_JediAI",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "d_noGroupAI",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "d_noroam",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "d_npcai",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "d_npcaiming",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "d_npcfreeze",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "d_noIntermissionWait",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "d_patched",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "d_perPlayerGhoul2",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "d_powerDuelPrint",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "d_projectileGhoul2Collision",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "d_saberAlwaysBoxTrace",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "d_saberBoxTraceSize",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "d_saberCombat",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "d_saberGhoul2Collision",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "d_saberInterpolate",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "d_saberKickTweak",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "d_saberSPStyleDamage",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "d_saberStanceDebug",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "d_siegeSeekerNPC",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "duel_fraglimit",
+    "default": "10",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_adaptRespawn",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_allowDuelSuicide",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_allowHighPingDuelist",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_allowNPC",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_allowTeamVote",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_allowVote",
+    "default": "-1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_antiFakePlayer",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_armBreakage",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_austrian",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_autoMapCycle",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_charRestrictRGB",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_duelWeaponDisable",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_debugMelee",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "g_debugSaberLocks",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_debugServerSkel",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_disableServerG2",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_dismember",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_ff_objectives",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_fixSaberDisarmBonus",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_fixSaberMoveData",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_fixRunWalkAnims",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_fixWeaponAttackAnim",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_forceBasedTeams",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_forceClientUpdateRate",
+    "default": "250",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_forceDodge",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_forcePowerDisable",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_forceRegenTime",
+    "default": "200",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_forceRespawn",
+    "default": "60",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_fraglimitVoteCorrection",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_friendlySaber",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_g2TraceLod",
+    "default": "3",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_jediVmerc",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_locationBasedDamage",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_logClientInfo",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_logSync",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_maxConnPerIP",
+    "default": "3",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_maxForceRank",
+    "default": "7",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_maxHolocronCarry",
+    "default": "3",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_noSpecMove",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_npcspskill",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_powerDuelEndHealth",
+    "default": "90",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_powerDuelStartHealth",
+    "default": "150",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_privateDuel",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_randFix",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_saberBladeFaces",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_saberDamageScale",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_saberDebugBox",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_saberDebugPrint",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_saberDmgDelay_Idle",
+    "default": "350",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_saberDmgDelay_Wound",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_saberDmgVelocityScale",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_saberLockFactor",
+    "default": "2",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_saberLocking",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_saberLockRandomNess",
+    "default": "2",
+    "module": "game",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "g_saberRealisticCombat",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_saberRestrictForce",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "g_saberTraceSaberFirst",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_saberWallDamageScale",
+    "default": "0.4",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_securityLog",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_showDuelHealths",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_siegeRespawn",
+    "default": "20",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_siegeTeam1",
+    "default": "none",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_siegeTeam2",
+    "default": "none",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_siegeTeamSwitch",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_slowmoDuelEnd",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_spawnInvulnerability",
+    "default": "3000",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_speed",
+    "default": "250",
+    "module": "game",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "g_statLog",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_statLogFile",
+    "default": "statlog.log",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_stepSlideFix",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "g_timeouttospec",
+    "default": "70",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_userinfoValidate",
+    "default": "25165823",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_useWhileThrowing",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_voteDelay",
+    "default": "3000",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_weaponDisable",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "g_weaponRespawn",
+    "default": "5",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "RMG",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_cheats",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_fps",
+    "default": "40",
+    "module": "game",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "fx_freeze",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "fx_debug",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "fx_countScale",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "fx_nearCull",
+    "default": "16",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "con_opacity",
+    "default": "1.0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "con_height",
+    "default": "0.5",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "con_timestamps",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "ja_guid",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cl_avi2GBLimit",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cl_maxpackets",
+    "default": "63",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cl_framerate",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cl_allowAltEnter",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cl_autolodscale",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "m_pitchVeh",
+    "default": "0.022",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cl_drawRecording",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cl_enableGuid",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cl_consoleKeys",
+    "default": "~ ` 0x7e 0x60 0xb2",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cl_consoleUseScanCode",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cl_consoleShiftRequirement",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cl_filterGames",
+    "default": "MBII MBIIOpenBeta",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cl_downloadName",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cl_downloadPrompt",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cl_downloadOverlay",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cl_reconnectArgs",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "name",
+    "default": "Padawan",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "snaps",
+    "default": "40",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "forcepowers",
+    "default": "7-1-032330000000001333",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "color2",
+    "default": "4",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "saber2",
+    "default": "none",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "char_color_red",
+    "default": "255",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "char_color_green",
+    "default": "255",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "char_color_blue",
+    "default": "255",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "s_allowDynamicMusic",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "s_debugdynamic",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "s_khz",
+    "default": "44",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "s_language",
+    "default": "english",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "s_threshold1",
+    "default": "0.5",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "s_threshold2",
+    "default": "4.0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "s_threshold3",
+    "default": "7.0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "s_threshold4",
+    "default": "8.0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "s_separation",
+    "default": "0.5",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "s_volume",
+    "default": "0.5",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "s_volumeVoice",
+    "default": "1.0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "s_UseOpenAL",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "s_soundpoolmegs",
+    "default": "25",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cm_extraVerbose",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "_dedicated",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "com_G2Report",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "com_affinity",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "com_bootlogo",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "com_timestamps",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "fs_copyfiles",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "fs_cdpath",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "fs_dirbeforepak",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "fs_forcegame",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "net_forcenonlocal",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "net_ip",
+    "default": "localhost",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "se_debug",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "sp_leet",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "vm_legacy",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "com_validateZone",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "sv_hostname",
+    "default": "*Jedi*",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_ratePolicy",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_clientRate",
+    "default": "50000",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_floodProtectSlow",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_snapsMin",
+    "default": "10",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_snapsMax",
+    "default": "40",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_snapsPolicy",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_showghoultraces",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_filterCommands",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_autoDemo",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_autoDemoBots",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_autoDemoMaxMaps",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_legacyFixes",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_maxOOBRate",
+    "default": "1000",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_maxOOBRateIP",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "sv_autoWhitelist",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "cg_g2MarksAllModels",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_ext_compress_textures",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_ext_compress_lightmaps",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_ext_preferred_tc_method",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_ext_gamma_control",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_ext_texture_filter_anisotropic",
+    "default": "16",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_gammaShaders",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_environmentMapping",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_DynamicGlow",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_DynamicGlowPasses",
+    "default": "5",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_DynamicGlowDelta",
+    "default": "0.8f",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_DynamicGlowIntensity",
+    "default": "1.13f",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_DynamicGlowSoft",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_DynamicGlowWidth",
+    "default": "320",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_DynamicGlowHeight",
+    "default": "240",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_picmip",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_texturebitslm",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_mapOverBrightBits",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_autolodscalevalue",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_textureMode",
+    "default": "GL_LINEAR_MIPMAP_NEAREST",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_markcount",
+    "default": "100",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_cullRoofFaces",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_roofCullCeilDist",
+    "default": "256",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_roofCeilFloorDist",
+    "default": "128",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_autoMapBackAlpha",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_autoMapDisable",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_dlightStyle",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_surfaceSprites",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_surfaceWeather",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_windSpeed",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_windAngle",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_windGust",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_windDampFactor",
+    "default": "0.1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_windPointForce",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_windPointX",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_windPointY",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_drawfog",
+    "default": "2",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_shadowRange",
+    "default": "1000",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_aspectCorrectFonts",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_noPrecacheGLA",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_noserverghoul2",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_ghoul2animsmooth",
+    "default": "0.3",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_ghoul2unsqashaftersmooth",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "broadsword_kickbones",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "broadsword_kickorigin",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "broadsword_dontstopanim",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "broadsword_waitforshot",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "broadsword_playflop",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "broadsword_smallbbox",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "broadsword_extra1",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "broadsword_extra2",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "broadsword_effcorr",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "broadsword_ragtobase",
+    "default": "2",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "broadsword_dircap",
+    "default": "64",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_modelpoolmegs",
+    "default": "20",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_screenshotJpegQuality",
+    "default": "95",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_patchStitching",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_terrainTessellate",
+    "default": "3",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_drawTerrain",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_showFrameVariance",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_terrainWaterOffset",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "name": "r_fontSharpness",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "com_maxfps",
+    "default": "125",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "com_maxfpsMinimized",
+    "default": "50",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "com_unpackLibraries",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "sys_lowmem",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_fullscreen",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_stereo",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "r_mode",
+    "default": "4",
+    "module": "engine",
+    "games": [
+     "mp",
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_hudFiles",
+    "default": "ui/jk2hud.txt",
+    "module": "ui",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_char_model",
+    "default": "",
+    "module": "ui",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_char_skin_head",
+    "default": "",
+    "module": "ui",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_char_skin_torso",
+    "default": "",
+    "module": "ui",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_char_skin_legs",
+    "default": "",
+    "module": "ui",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_saber_type",
+    "default": "",
+    "module": "ui",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_saber",
+    "default": "",
+    "module": "ui",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_saber2",
+    "default": "",
+    "module": "ui",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_saber_color",
+    "default": "",
+    "module": "ui",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_saber2_color",
+    "default": "",
+    "module": "ui",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_char_color_red",
+    "default": "",
+    "module": "ui",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_char_color_green",
+    "default": "",
+    "module": "ui",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_char_color_blue",
+    "default": "",
+    "module": "ui",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_PrecacheModels",
+    "default": "1",
+    "module": "ui",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "r_shadowRange",
+    "default": "1000",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_saberEntMarks",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_drawHUD",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_drawCrosshair",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_crosshairIdentifyTarget",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_crosshairForceHint",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_endcredits",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_updatedDataPadForcePower1",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_updatedDataPadForcePower2",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_updatedDataPadForcePower3",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_updatedDataPadObjective",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_marks",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "gun_frame",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_debugAnimTarget",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_debugsaber",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_drawBreath",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_roffdebug",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_roffval1",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_roffval2",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_roffval3",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_roffval4",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_thirdPerson",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_thirdPersonMaxRange",
+    "default": "150",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_thirdPersonAutoAlpha",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_gunAutoFirst",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "pano",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "panoNumShots",
+    "default": "10",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "fx_freeze",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "fx_debug",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "developer",
+    "default": "",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "skippingCinematic",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_missionInfoFlashTime",
+    "default": "10000",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_VariantSoundCap",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_turnAnims",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_motionBoneComp",
+    "default": "2",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_distributeMBCorrection",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_reliableAnimEvents",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_smoothPlayerPos",
+    "default": "0.5",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_smoothPlayerPlat",
+    "default": "0.75",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_smoothPlayerPlatAccel",
+    "default": "3.25",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_g2Marks",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "fx_expensivePhysics",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_debugHealthBars",
+    "default": "0",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_smoothCamera",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cg_scaleVehicleSensitivity",
+    "default": "1",
+    "module": "cgame",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "d_asynchronousGroupAI",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "d_slowmodeath",
+    "default": "3",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "d_npc",
+    "default": "",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "r_weatherScale",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "helpUsObi",
+    "default": "",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "sex",
+    "default": "f",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_spskill",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_dismemberment",
+    "default": "3",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_corpseRemovalTime",
+    "default": "10",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_synchSplitAnims",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_AnimWarning",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_noFootSlide",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_noFootSlideRunScale",
+    "default": "150.0",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_noFootSlideWalkScale",
+    "default": "50.0",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_nav1",
+    "default": "",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_nav2",
+    "default": "",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_bobaDebug",
+    "default": "",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_delayedShutdown",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_ICARUSDebug",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_npcdebug",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_navSafetyChecks",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_subtitles",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "com_buildscript",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_saberAutoBlocking",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_saberMoreRealistic",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "debug_subdivision",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_dismemberProbabilities",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_saberDamageCapping",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_saberMoveSpeed",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_saberAnimSpeed",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_saberAutoAim",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_saberNewControlScheme",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_debugSaberLock",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_saberPickuppableDroppedSabers",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_AIsurrender",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_numEntities",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "newTotalSecrets",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_speederControlScheme",
+    "default": "2",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_char_model",
+    "default": "jedi_tf",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_char_skin_head",
+    "default": "head_a1",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_char_skin_torso",
+    "default": "torso_a1",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_char_skin_legs",
+    "default": "lower_a1",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_char_color_red",
+    "default": "255",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_char_color_green",
+    "default": "255",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_char_color_blue",
+    "default": "255",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_saber",
+    "default": "single_1",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_saber2",
+    "default": "",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_saber_color",
+    "default": "yellow",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_saber2_color",
+    "default": "yellow",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_saberDarkSideSaberColor",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "broadsword",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_allowBunnyhopping",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "tier_storyinfo",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "tiers_complete",
+    "default": "",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_prisonerobj_currtotal",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "ui_prisonerobj_maxtotal",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_clearstats",
+    "default": "1",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "g_debugalloc",
+    "default": "0",
+    "module": "game",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "con_opacity",
+    "default": "0.8",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cl_timeout",
+    "default": "125",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cl_newClock",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "cl_inGameVideo",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "name",
+    "default": "Kyle",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "snd",
+    "default": "jaden_fmle",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "s_threshold1",
+    "default": "0.3",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "s_threshold2",
+    "default": "4",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "s_threshold3",
+    "default": "6",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "s_threshold4",
+    "default": "8",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "speedslog",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "se_language",
+    "default": "english",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "sp_show_strip",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "spawntarget",
+    "default": "",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "sv_testsave",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "sv_compress_saved_games",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "r_lodscale",
+    "default": "10",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "r_debugStyle",
+    "default": "-1",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "r_drawfog",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "r_showtriscolor",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "r_noghoul2",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "r_ghoul2animsmooth",
+    "default": "0.25",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "r_ghoul2unsquash",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "r_ghoul2timebase",
+    "default": "2",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "r_ghoul2nolerp",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "r_ghoul2noblend",
+    "default": "0",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "r_ghoul2blendmultiplier",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "name": "r_ghoul2unsquashaftersmooth",
+    "default": "1",
+    "module": "engine",
+    "games": [
+     "sp"
+    ]
+   }
+  ]
+ }
+}

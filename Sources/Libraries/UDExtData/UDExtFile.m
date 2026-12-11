@@ -1,17 +1,31 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * UDExtFile.m — a file's blocks walked as the game finds them (each
- * kind's LoadParms: the name, SkipBracedSection), each read by its kind's
- * ParseParms (UDExtVehicles.m …).
+ * UDExtFile.m — the keys, the entries, the blocks and the file; the file's
+ * blocks are found and read by UDExtBlockReader (UDExtBlockReader.m).
  */
 
 #import "UDExtFile.h"
 #import "UDExtFileReading.h"
-#import "UDExtReader.h"
 
 #pragma mark - Keys
 
-@implementation UDExtKey
+@interface UDExtKey (UDExtMaking)
+- (instancetype)initWithName:(NSString *)name valueKinds:(NSArray<NSNumber *> *)valueKinds summary:(NSString *)summary
+                       games:(UDExtGame)games names:(nullable NSArray<NSString *> *)names;
+- (void)_setRow:(const UDExtKeyRow *)row;
+@end
+
+@implementation UDExtKey {
+    const UDExtKeyRow *_row;
+}
+
+- (const UDExtKeyRow *)row {
+    return _row;
+}
+
+- (void)_setRow:(const UDExtKeyRow *)row {
+    _row = row;
+}
 
 - (instancetype)initWithName:(NSString *)name valueKinds:(NSArray<NSNumber *> *)valueKinds summary:(NSString *)summary
                        games:(UDExtGame)games names:(NSArray<NSString *> *)names {
@@ -24,6 +38,16 @@
         _names = [names copy];
     }
     return self;
+}
+
+- (UDExtReadMode)readModeIn:(UDExtGame)game {
+    if (_row == NULL || !(_games & game)) return UDExtReadNone;
+    return game == UDExtGameSinglePlayer ? _row->readSP : _row->readMP;
+}
+
+- (UDExtCheck)checkIn:(UDExtGame)game {
+    if (_row == NULL) return (UDExtCheck){ UDExtCheckNone, 0, 0 };
+    return game == UDExtGameSinglePlayer ? _row->checkSP : _row->checkMP;
 }
 
 - (UDExtValueKind)valueKind {
@@ -193,10 +217,39 @@
 }
 
 + (UDExtKey *)keyNamed:(NSString *)name ofKind:(UDExtKind)kind game:(UDExtGame)game {
+    if (game == UDExtGameSinglePlayer || game == UDExtGameMultiplayer) {
+        return [self _keysByNameOfKind:kind game:game][name.lowercaseString];
+    }
     for (UDExtKey *key in UDExtAllKeys(kind)) {
         if ((key.games & game) && [key.name caseInsensitiveCompare:name] == NSOrderedSame) return key;
     }
     return nil;
+}
+
+/// @a kind's keys @a game reads by their names (lower case), the first of
+/// each name.
++ (NSDictionary<NSString *, UDExtKey *> *)_keysByNameOfKind:(UDExtKind)kind game:(UDExtGame)game {
+    static NSMutableDictionary<NSNumber *, NSDictionary<NSString *, UDExtKey *> *> *made;
+    static NSLock *lock;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        made = [NSMutableDictionary dictionary];
+        lock = [[NSLock alloc] init];
+    });
+    NSNumber *index = @(kind * 4 + (NSInteger)game);
+    [lock lock];
+    NSDictionary<NSString *, UDExtKey *> *keys = made[index];
+    if (keys == nil) {
+        NSMutableDictionary<NSString *, UDExtKey *> *byName = [NSMutableDictionary dictionary];
+        for (UDExtKey *key in UDExtAllKeys(kind)) {
+            NSString *lower = key.name.lowercaseString;
+            if ((key.games & game) && byName[lower] == nil) byName[lower] = key;
+        }
+        keys = [byName copy];
+        made[index] = keys;
+    }
+    [lock unlock];
+    return keys;
 }
 
 + (instancetype)fileOfText:(NSData *)text kind:(UDExtKind)kind game:(UDExtGame)game name:(NSString *)name {
@@ -218,74 +271,21 @@
     return nil;
 }
 
-/// The LoadParms' finding loop: each name, its braced section skipped; the
-/// block of each read by its kind's ParseParms, as if it were wanted.
 - (void)_read {
-    if (self.kind == UDExtKindWeapons || self.kind == UDExtKindItems) {
-        [self _readDat];
-        return;
-    }
-    UDExtReader *walk = [self _readerOf:self.text];
-    UDExtReader *reader = [self _readerOf:self.text];
-    NSMutableArray<UDExtBlock *> *blocks = [NSMutableArray array];
-    const char *p = walk.start;
-    while ( p )
-    {
-        const char *token = UDX_COM_ParseExt( walk, &p, YES );
-        if ( token[0] == 0 )
-        {
-            break;
-        }
-        [blocks addObject:[self _blockNamedBy:walk.lastToken reader:reader walk:walk p:&p]];
-    }
-    [self _setBlocks:blocks problems:reader.problems];
+    UDExtBlockReader *reader = [[UDExtBlockReader alloc] initWithText:self.text kind:self.kind game:self.game];
+    NSArray<UDExtBlock *> *blocks = [reader blocks];
+    NSMutableArray<UDConfigProblem *> *problems = [NSMutableArray array];
+    for (UDExtBlock *block in blocks) [problems addObjectsFromArray:block.problems];
+    [self _setBlocks:blocks problems:problems];
 }
 
 - (void)_setText:(NSData *)text {
     _text = [text copy];
 }
 
-- (UDExtReader *)_readerOf:(NSData *)text {
-    UDExtReader *reader = [[UDExtReader alloc] initWithText:text parseName:@""];
-    reader.singlePlayer = self.game == UDExtGameSinglePlayer;
-    return reader;
-}
-
-/// The block @a nameToken names, read by @a reader as if it were wanted;
-/// @a walk's *p (after the name) past its braced section.
-- (UDExtBlock *)_blockNamedBy:(UDConfigToken *)nameToken reader:(UDExtReader *)reader walk:(UDExtReader *)walk
-                            p:(const char **)p {
-    UDExtBlockBuilder *builder = [[UDExtBlockBuilder alloc] initWithNameToken:nameToken reader:reader];
-    const char *after = reader.start + NSMaxRange(nameToken.range);
-    [reader beginParseSession:@""];
-    [reader setLine:UDConfigLineAt(self.text, nameToken.range.location)];
-    builder.valid = [self _readBlock:builder from:after];
-    if ( self.game == UDExtGameSinglePlayer )
-    {
-        UDX_SkipBracedSectionSP( walk, p );
-    }
-    else
-    {
-        UDX_SkipBracedSection( walk, p, 0 );
-    }
-    NSUInteger end = *p ? [walk locationOf:*p] : self.text.length;
-    return [builder blockEndingAt:end];
-}
-
 - (void)_setBlocks:(NSArray<UDExtBlock *> *)blocks problems:(NSArray<UDConfigProblem *> *)problems {
     _blocks = blocks;
     _problems = problems;
-}
-
-/// The kind's ParseParms on the block @a builder names, its '{' at @a p.
-- (BOOL)_readBlock:(UDExtBlockBuilder *)builder from:(const char *)p {
-    switch (self.kind) {
-        case UDExtKindVehicle: return [self _readVehicle:builder from:p];
-        case UDExtKindVehicleWeapon: return [self _readVehicleWeapon:builder from:p];
-        case UDExtKindSaber: return [self _readSaber:builder from:p];
-        case UDExtKindNPC: return [self _readNPC:builder from:p];
-        default: return NO;
-    }
 }
 
 @end
@@ -294,39 +294,34 @@
 
 @implementation UDExtBlockBuilder {
     NSMutableArray<UDExtEntry *> *_entries;
+    NSMutableArray<UDConfigProblem *> *_problems;
 }
 
-- (instancetype)initWithNameToken:(UDConfigToken *)nameToken reader:(UDExtReader *)reader {
+- (instancetype)initWithNameToken:(UDConfigToken *)nameToken {
     self = [super init];
     if (self) {
         _nameToken = nameToken;
-        _reader = reader;
-        _problemMark = reader.problems.count;
         _entries = [NSMutableArray array];
+        _problems = [NSMutableArray array];
     }
     return self;
 }
 
-- (const char *)name {
-    return [self.nameToken.text cStringUsingEncoding:NSISOLatin1StringEncoding] ?: "";
+- (void)addEntryOfKeyToken:(UDConfigToken *)keyToken values:(NSArray<UDConfigToken *> *)valueTokens key:(UDExtKey *)key {
+    if (!UDExtIsToken(keyToken)) return;
+    NSMutableArray<UDConfigToken *> *values = [NSMutableArray arrayWithCapacity:valueTokens.count];
+    for (UDConfigToken *token in valueTokens) {
+        if (UDExtIsToken(token)) [values addObject:token];
+    }
+    [_entries addObject:[[UDExtEntry alloc] initWithKeyToken:keyToken valueTokens:values key:key]];
 }
 
-- (NSUInteger)mark {
-    return self.reader.tokens.count;
+- (void)addWarning:(NSString *)message at:(NSUInteger)location {
+    [_problems addObject:[[UDConfigProblem alloc] initWithMessage:message location:location error:NO]];
 }
 
-- (void)noteBrace:(NSUInteger)mark {
-    UDConfigToken *token = [self.reader tokensSince:mark].firstObject;
-    if ([token.text isEqualToString:@"{"]) self.openToken = token;
-    else if ([token.text isEqualToString:@"}"]) self.closeToken = token;
-}
-
-- (void)addEntrySince:(NSUInteger)mark key:(UDExtKey *)key {
-    NSArray<UDConfigToken *> *tokens = [self.reader tokensSince:mark];
-    if (tokens.count == 0) return;
-    [_entries addObject:[[UDExtEntry alloc] initWithKeyToken:tokens[0]
-                                                 valueTokens:[tokens subarrayWithRange:NSMakeRange(1, tokens.count - 1)]
-                                                         key:key]];
+- (void)addError:(NSString *)message at:(NSUInteger)location {
+    [_problems addObject:[[UDConfigProblem alloc] initWithMessage:message location:location error:YES]];
 }
 
 - (UDExtBlock *)blockEndingAt:(NSUInteger)end {
@@ -340,29 +335,18 @@
     NSUInteger stop = self.closeToken ? NSMaxRange(self.closeToken.range) : MAX(end, NSMaxRange(self.nameToken.range));
     block.range = NSMakeRange(start, stop - start);
     block.isValid = self.valid;
-    NSArray<UDConfigProblem *> *problems = self.reader.problems;
-    block.problems = [problems subarrayWithRange:NSMakeRange(self.problemMark, problems.count - self.problemMark)];
+    block.problems = [_problems copy];
     return block;
 }
 
 @end
 
-#pragma mark - The keys' tables
+#pragma mark - Making keys
 
-NSArray<UDExtKey *> *UDExtAllKeys(UDExtKind kind) {
-    static NSDictionary<NSNumber *, NSArray<UDExtKey *> *> *all;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        all = @{
-            @(UDExtKindVehicle): UDExtVehicleKeys(NO),
-            @(UDExtKindVehicleWeapon): UDExtVehicleKeys(YES),
-            @(UDExtKindSaber): UDExtSaberKeys(),
-            @(UDExtKindNPC): UDExtNPCKeys(),
-            @(UDExtKindWeapons): UDExtDatKeys(NO),
-            @(UDExtKindItems): UDExtDatKeys(YES),
-        };
-    });
-    return all[@(kind)] ?: @[];
+UDExtKey *UDExtKeyOfRow(const UDExtKeyRow *row) {
+    UDExtKey *key = UDExtMakeKey(@(row->name), @[@(row->kind)], @(row->summary), row->games, UDExtNamesOfTable(row->table));
+    [key _setRow:row];
+    return key;
 }
 
 UDExtKey *UDExtMakeKey(NSString *name, NSArray<NSNumber *> *valueKinds, NSString *summary, UDExtGame games,

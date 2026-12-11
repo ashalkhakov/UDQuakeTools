@@ -32,7 +32,7 @@
     return [file.problems valueForKey:@"message"];
 }
 
-- (void)testGroupsAndPairsAreReadAsGenericParser2ReadsThem {
+- (void)testGroupsAndPairsAreReadAsTheGamesReadThem {
     NSString *text =
         @"repeatDelay 300\n"
         @"// a lantern's glow\n"
@@ -147,9 +147,9 @@
     XCTAssertEqual(single.spawnFlags, (uint32_t)UDFxSndLessAttenuation);
 
     NSArray *messages = [self messagesOf:file];
-    XCTAssertTrue([messages containsObject:@"Single player: Unknown key parsing an effect primitive: wind"], @"%@", messages);
-    XCTAssertTrue([messages containsObject:@"Single player: Unknown key parsing an effect primitive: materialImpact"]);
-    XCTAssertTrue([messages containsObject:@"Multiplayer: spawnFlags: lessAttenuation is single player's only."], @"%@", messages);
+    XCTAssertTrue([messages containsObject:@"Single player: unknown primitive key 'wind'"], @"%@", messages);
+    XCTAssertTrue([messages containsObject:@"Single player: unknown primitive key 'materialImpact'"]);
+    XCTAssertTrue([messages containsObject:@"Multiplayer: spawnFlags: only single player knows 'lessAttenuation'"], @"%@", messages);
     XCTAssertEqual(messages.count, 3u);
 }
 
@@ -167,14 +167,14 @@
     UDEffectFile *file = [self read:text];
     NSArray *messages = [self messagesOf:file];
     XCTAssertEqualObjects(messages, (@[
-        @"Unknown key parsing an effect primitive: lifetime",
-        @"life: \"many\" is no number; the game ignores it.",
-        @"velocity: \"1 2\" is not three numbers or six; the game ignores it.",
-        @"CPrimitiveTemplate::ParseShaders called with an empty list!",
-        @"Unknown group key parsing a particle: glow",
-        @"Unknown key parsing a Size group: begin",
-        @"flags: none of its flags is taken, as one is not known.",
-        @"flags: bouncy is no flag.",
+        @"unknown primitive key 'lifetime'",
+        @"life: 'many' is not a number, so the game keeps what it had",
+        @"velocity: '1 2' must be three numbers or six, so the game keeps what it had",
+        @"shaders lists nothing",
+        @"unknown value group 'glow' in a primitive",
+        @"unknown key 'begin' in a size group",
+        @"Single player: flags: an unknown flag makes the game drop all of this group's flags",
+        @"flags: 'bouncy' is not one of its flags",
     ]));
     // where: the key's name, a value's word
     XCTAssertEqual(file.problems[0].location, [text rangeOfString:@"lifetime"].location);
@@ -201,13 +201,54 @@
     XCTAssertTrue(emitter.flags & UDFxEmitFx);
     XCTAssertFalse(emitter.flags & UDFxImpactRunsFx, @"the list failed");
     XCTAssertEqualObjects([self messagesOf:file], (@[
-        @"Single player: RegisterEffect: failed to load: effects/env/none.efx",
-        @"Multiplayer: Effect file load failed: effects/env/none.efx",
-        @"FxTemplate: Impact effect file not found.",
-        @"Single player: RegisterEffect: INVALID file: effects/env/empty.efx",
-        @"Multiplayer: INVALID Effect file: effects/env/empty.efx",
-        @"FxTemplate: Death effect file not found.",
+        @"there is no effect file effects/env/none.efx",
+        @"impactfx stops at this missing effect: the effects after it are not read and its flags are not set",
+        @"the effect file effects/env/empty.efx is empty",
+        @"deathfx stops at this missing effect: the effects after it are not read and its flags are not set",
     ]));
+}
+
+- (void)testValuesTheGameKeepsOrDrops {
+    UDFakeEffectFiles *files = [[UDFakeEffectFiles alloc] init];
+    files.lengths = @{ @"effects/env/huge.efx": @70000 };
+    NSString *text =
+        @"Particle\n{\n"
+        @"\tmin 1 2 3 4 5 6\n"
+        @"\tlife\n\t[\n\t]\n"
+        @"\tdelay \"\"\n"
+        @"\tflags useAlpha depthHack useAlpha depthHack useAlpha depthHack useAlpha depthHack\n"
+        @"\talpha\n\t{\n\t\tflags linear wave bogus nonlinear\n\t}\n"
+        @"\tsize\n\t{\n\t\tflags linear bogus\n\t}\n"
+        @"\timpactfx env/huge\n"
+        @"}\n";
+    UDEffectFile *file = [UDEffectFile fileOfText:[text dataUsingEncoding:NSISOLatin1StringEncoding] files:files];
+    XCTAssertEqualObjects([self messagesOf:file], (@[
+        @"life has no value, so the game keeps what it had",
+        @"delay has an empty value: the game reads whatever its memory held (taken here as 0)",
+        @"flags: only its first 7 flags are read",
+        @"flags: an unknown flag makes the game drop all of this group's flags",
+        @"flags: 'bogus' is not one of its flags",
+        @"Single player: flags: an unknown flag makes the game drop all of this group's flags",
+        @"flags: 'bogus' is not one of its flags",
+        @"Multiplayer: multiplayer cannot load effects/env/huge.efx: an effect file must be under 65535 bytes",
+        @"Multiplayer: impactfx stops at this missing effect: the effects after it are not read and its flags are not set",
+    ]));
+    XCTAssertEqual(file.problems[2].location, [text rangeOfString:@"depthHack\n"].location, @"at the first flag not read");
+    UDPrimitiveTemplate *single = file.singlePlayer.primitives[0], *multi = file.multiplayer.primitives[0];
+    XCTAssertEqual(single.minX, 4.0f, @"a corner of six numbers is the last three");
+    XCTAssertEqual(single.minZ, 6.0f);
+    XCTAssertTrue((single.flags & (UDFxUseBBox | UDFxApplyPhysics)) == (UDFxUseBBox | UDFxApplyPhysics));
+    XCTAssertEqual(single.life.min, 50.0f, @"kept");
+    XCTAssertEqual(single.spawnDelay.max, 0.0f);
+    XCTAssertTrue(single.flags & UDFxUseAlpha);
+    XCTAssertEqual(single.flags & (UDFxGenericMask << UDFxAlphaShift), 0u, @"four words, one unknown: none taken");
+    XCTAssertEqual(multi.flags & (UDFxGenericMask << UDFxAlphaShift), 0u);
+    XCTAssertEqual(single.flags & (UDFxGenericMask << UDFxSizeShift), 0u);
+    XCTAssertEqual(multi.flags & (UDFxGenericMask << UDFxSizeShift), (uint32_t)(UDFxLinear << UDFxSizeShift),
+                   @"multiplayer takes the known of fewer than four");
+    XCTAssertTrue(single.flags & UDFxImpactRunsFx, @"single player reads a file that size");
+    XCTAssertFalse(multi.flags & UDFxImpactRunsFx);
+    XCTAssertEqualObjects(multi.impactFx, @[]);
 }
 
 - (void)testWhereEachGameLooksForAnEffect {
@@ -226,7 +267,7 @@
     for (int i = 0; i < 25; i++) [many appendString:@"Light\n{\n}\n"];
     UDEffectFile *file = [self read:many];
     XCTAssertEqual(file.multiplayer.primitives.count, 24u);
-    XCTAssertEqualObjects([self messagesOf:file], @[ @"FxScheduler:  Error--too many primitives in an effect" ]);
+    XCTAssertEqualObjects([self messagesOf:file], @[ @"only the first 24 primitives are made; this one is left out" ]);
 }
 
 - (void)testWhatIsAtAPlace {
@@ -247,7 +288,7 @@
     return [UDGPPlace placeAt:at inText:[marked stringByReplacingOccurrencesOfString:@"|" withString:@""]];
 }
 
-- (void)testAPlaceIsReadAsGetTokenReadsTheTextToIt {
+- (void)testAPlaceIsReadAsTheGamesReadTheTextToIt {
     UDGPPlace *place = [self placeOf:@"repeatDelay 300\nPart|"];
     XCTAssertEqual(place.kind, UDGPPlaceName);
     XCTAssertEqualObjects(place.groups, (@[]));

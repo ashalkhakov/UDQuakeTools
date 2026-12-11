@@ -60,8 +60,8 @@
     XCTAssertTrue([[info pairNamed:@"holdables"].key.names containsObject:@"HI_BINOCULARS"]);
     XCTAssertNil([info pairNamed:@"sparkle"].key, @"not one the game asks for");
     // the game says nothing of what it does not ask for; a class without a
-    // class_shader is printed
-    XCTAssertEqualObjects([self messagesOf:file], (@[@"ERROR: no class_shader defined for class UD Scout"]));
+    // class_shader is said
+    XCTAssertEqualObjects([self messagesOf:file], (@[@"siege class 'UD Scout' has no class_shader"]));
 }
 
 - (void)testAValueOnTheNextLineIsTheKeys {
@@ -72,7 +72,7 @@
 
 - (void)testAClassWithoutWhatTheGameNeedsStopsIt {
     UDSiegeFile *file = [self read:@"ClassInfo\n{\n\tname\tud\n}\n" kind:UDSiegeKindClass];
-    XCTAssertEqualObjects([self messagesOf:file], (@[@"Siege class without weapons entry"]));
+    XCTAssertEqualObjects([self messagesOf:file], (@[@"a siege class needs weapons"]));
     XCTAssertTrue(file.problems.firstObject.isError);
 }
 
@@ -80,13 +80,13 @@
     // no line's end after the last value: the scan for it runs off the end
     UDSiegeFile *file = [self read:@"name ud\nClasses\n{\nclass1 \"UD Scout" kind:UDSiegeKindTeam];
     XCTAssertEqualObjects([self messagesOf:file],
-                          (@[@"Group 'Classes' is missing a closing bracket"]));
+                          (@[@"group 'Classes' has no closing '}'"]));
     file = [self read:@"name ud\nClasses\n{\nclass1 \"UD Scout\"\n}\nFriendlyShader x\n" kind:UDSiegeKindTeam];
     XCTAssertEqualObjects([self messagesOf:file], (@[]));
     XCTAssertEqual([[file.file groupNamed:@"Classes"] pairNamed:@"class1"].key.valueKind, UDExtValueSiegeClass);
     file = [self read:@"Classes\n{\nclass1 ud\n}\nname ud" kind:UDSiegeKindTeam];
     XCTAssertEqualObjects([self messagesOf:file],
-                          (@[@"Unexpected EOF while looking for space or endline, error finding paired value for 'name'"]));
+                          (@[@"the value of 'name' runs to the end of the file: end its line"]));
 }
 
 - (void)testAMapsTeamsAndObjectives {
@@ -121,15 +121,14 @@
     XCTAssertEqual(objective.role, UDSiegeRoleObjective);
     XCTAssertEqualObjects([objective pairNamed:@"goalname"].value, @"Open the gate");
     XCTAssertNotNil([objective pairNamed:@"final"].key);
-    // the second team is read first: the first's Timed is the one printed
-    XCTAssertEqualObjects([self messagesOf:file],
-                          (@[@"Tried to set imperial time limit, but there's already a rebel time limit!\nOnly one team can have a time limit."]));
+    // the second team is read first: the first's Timed is the one said
+    XCTAssertEqualObjects([self messagesOf:file], (@[@"only one team may be Timed: 'Defend' already is"]));
     XCTAssertEqual([file.problems.firstObject lineIn:file.text], 7);
 }
 
 - (void)testAMapWithoutTeamsStopsTheGame {
     UDSiegeFile *file = [self read:@"missionname ud\n" kind:UDSiegeKindMap];
-    XCTAssertEqualObjects([self messagesOf:file], (@[@"Siege teams not defined"]));
+    XCTAssertEqualObjects([self messagesOf:file], (@[@"a siege map needs a Teams group"]));
 }
 
 - (void)testATooLongClassIsNotRead {
@@ -139,6 +138,34 @@
     UDSiegeFile *file = [self read:text kind:UDSiegeKindClass];
     XCTAssertFalse(file.isRead);
     XCTAssertEqual(file.problems.count, 0u);
+}
+
+- (void)testWhatATeamNeeds {
+    UDSiegeFile *file = [self read:@"FriendlyShader x\nClasses\n{\nclass1 ud\n}\n" kind:UDSiegeKindTeam];
+    XCTAssertEqualObjects([self messagesOf:file], (@[@"a siege team needs a name"]));
+    XCTAssertEqual(file.problems.firstObject.location, 0u);
+    file = [self read:@"name ud\nClasses\n{\n}\n" kind:UDSiegeKindTeam];
+    XCTAssertEqualObjects([self messagesOf:file], (@[@"a siege team needs a class: class1 in its Classes group"]));
+}
+
+- (void)testTheFirstScanFailureStopsTheGame {
+    // a comment straight after the key: the game stops, and asks nothing more
+    UDSiegeFile *file = [self read:@"name// ud\n" kind:UDSiegeKindTeam];
+    XCTAssertEqualObjects([self messagesOf:file], (@[@"a comment where a value should be (looking for 'name')"]));
+    XCTAssertEqual(file.problems.firstObject.location, 4u);
+    file = [self read:@"name \"ud\n" kind:UDSiegeKindTeam];
+    XCTAssertEqualObjects([self messagesOf:file], (@[@"the value of 'name' has no closing quote"]));
+    XCTAssertEqual(file.problems.firstObject.location, 5u);
+    file = [self read:@"name \t\n" kind:UDSiegeKindTeam];
+    XCTAssertEqualObjects([self messagesOf:file], (@[@"the file ends before the value of 'name'"]));
+}
+
+- (void)testAClassWithoutNameOrPicture {
+    UDSiegeFile *file = [self read:@"ClassInfo\n{\n\tweapons\tWP_BLASTER\n}\n" kind:UDSiegeKindClass];
+    XCTAssertEqualObjects([self messagesOf:file], (@[@"a siege class needs a name"]));
+    XCTAssertEqual(file.problems.firstObject.location, 11u, @"the class text's start");
+    file = [self read:@"ClassInfo\n{\n\tname\tud\n\tweapons\tWP_BLASTER\n}\n" kind:UDSiegeKindClass];
+    XCTAssertEqualObjects([self messagesOf:file], (@[@"a siege class needs a uishader"]));
 }
 
 @end

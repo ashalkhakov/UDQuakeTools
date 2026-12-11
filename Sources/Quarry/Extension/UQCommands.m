@@ -3,6 +3,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 #import "UQCommands.h"
+#import "UQFileFormat.h"
 #import "UQProject.h"
 #import "UDGameWorkspace.h"
 #import "UDDeclManagedObjects.h"
@@ -222,7 +223,8 @@ static UDDiagnosticSource const UQDiagnosticSourceCompile = @"compile";
     UDCodeDocument *document = _project.workbench.selectedDocument;
     NSString *gamePath = nil;
     if (![UQProject parseURL:document.URL typeName:NULL name:NULL path:&gamePath] || !gamePath) return nil;
-    if (self._workspace.game != UDGameTypeJediAcademy || !([UDIcarusScript isSourcePath:gamePath] || [UDIcarusScript isCompiledPath:gamePath])) return nil;
+    NSString *format = [UQFileFormat formatOfPath:gamePath inWorkspace:self._workspace].name;
+    if (!([format isEqualToString:@"jka.icarus"] || [format isEqualToString:@"jka.ibi"])) return nil;
     if (path) *path = gamePath;
     return document;
 }
@@ -325,6 +327,7 @@ static UDDiagnosticSource const UQDiagnosticSourceCompile = @"compile";
     _settings = [settings initWithWindowNibPath:[bundle pathForResource:@"UDWorkspaceSettings" ofType:@"nib"]
                                                     ?: [bundle pathForResource:@"UDWorkspaceSettings" ofType:@"xib"]
                                           owner:settings];
+    _settings.profileFolder = _folder.path;     // a mod's profile file's
     _settings.target = self;
     _settings.action = @selector(_newWorkspaceDidFinish:);
     [_settings showWindow:nil];

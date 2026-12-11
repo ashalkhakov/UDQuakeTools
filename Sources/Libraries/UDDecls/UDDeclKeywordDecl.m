@@ -493,7 +493,7 @@ static const void *UDStructureKey = &UDStructureKey;
 }
 
 - (UDGameType)ud_game {
-    return [self ud_store].declManager.settings.game;
+    return [self ud_store].declManager.shaderDialect;
 }
 
 /// Its text's lexer flags, its game's.
@@ -501,9 +501,10 @@ static const void *UDStructureKey = &UDStructureKey;
     return [[self class] ud_lexerFlagsForGame:[self ud_game]];
 }
 
-/// The game a codec's file system's files are.
+/// The game whose dialect a codec's file system's shaders are in (its profile's).
 static UDGameType UDGameOfFileSystem(id fileSystem) {
-    return [fileSystem isKindOfClass:[idFileSystem class]] ? ((idFileSystem *)fileSystem).settings.game : UDGameTypeUnknown;
+    return [fileSystem isKindOfClass:[idFileSystem class]]
+        ? [((idFileSystem *)fileSystem).settings.profile dialectOfDeclType:@"shader"] : UDGameTypeUnknown;
 }
 
 + (NSString *)ud_keywordLeading {

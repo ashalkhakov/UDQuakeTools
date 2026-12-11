@@ -8,12 +8,13 @@
  *  through the game's file system into the savepath. Its text (Open as
  *  Text) is the file's as it is now; typed there, it is one Edit Source.
  *
- *  Its kinds: a GUI (guis/…/*.gui), the GUI editor's; and in a Quake 3
- *  project, a Team Arena menu file (ui/…/*.menu: its menus running, the
- *  menu editor's), a player model's animation.cfg, a .skin, and an arena
- *  file (scripts/arenas.txt, scripts/<name>.arena), each its config
- *  editor's; in a Jedi Academy project, an effect file (effects/…/*.efx),
- *  the effect editor's.
+ *  Its kinds, the formats' a game profile names (UQFileFormat): a GUI
+ *  (doom3.gui), the GUI editor's; a menu file (quake3.menu, rtcw.menu,
+ *  jka.menu, …: its menus running, the menu editor's); a player model's
+ *  animation.cfg, a .skin, and an arena file (quake3.animation,
+ *  quake3.skin, quake3.arenas), each its config editor's; an effect file
+ *  (jka.efx), the effect editor's; an ext_data or siege file (jka.extdata),
+ *  its table editor's.
  *--------------------------------------------------------------------------------------------*/
 
 #import <Foundation/Foundation.h>
@@ -47,10 +48,8 @@ typedef NS_ENUM(NSInteger, UQSourceKind) {
 
 @interface UQSourceDocument : NSObject <UDCustomDocument>
 
-/// What the file at @a path (the game's) in @a workspace is to Quarry:
-/// a GUI (any game's); a menu file, an animation.cfg, a skin or an arena
-/// file (Quake 3's, whose menus and configs Quarry reads); an effect file
-/// (Jedi Academy's); or none of them.
+/// What the file at @a path (the game's) in @a workspace is to Quarry: the
+/// kind of the format its profile says it is in (UQFileFormat), or none.
 + (UQSourceKind)kindOfPath:(NSString *)path inWorkspace:(UDGameWorkspace *)workspace;
 
 /// The file at @a path in @a workspace's game, of @a kind, read; nil and why.

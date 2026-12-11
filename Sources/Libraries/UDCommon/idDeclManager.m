@@ -985,6 +985,7 @@ static BOOL DeclManager_WriteProgramImagesEnabled(void) {
     int                                             checksum;         // checksum of all loaded decl text
     int                                             indent;           // for MediaPrint
     BOOL                                            insideLevelLoad;
+    UDGameType                                      _shaderDialect;   // its shaders' game (its profile's shader format)
     idFile *                                        singleDeclFile;
 }
 
@@ -1054,106 +1055,70 @@ static BOOL DeclManager_WriteProgramImagesEnabled(void) {
     [self parseGuides];
     // jmarshall end
 
-    // Which decls there are is the game's: idTech 3's shaders, or Doom 3's
-    // below, as dhewm3's idDeclManagerLocal::Init and idGameLocal::Init
-    // register them.
-    if (_settings.game == UDGameTypeQuake3 || _settings.game == UDGameTypeRTCW || _settings.game == UDGameTypeJediAcademy) {
-        // (not the engine's) shaders are the renderer's in idTech 3, read
-        // as COM_ParseExt reads them; Jedi Academy keeps them in shaders/
-        [self registerDeclType:DECL_SHADER typeName:@"shader"
-                    lexerFlags:[idDeclManager shaderLexerFlagsForGame:_settings.game] bracedSectionsSkipComments:YES];
-        NSString *folder = _settings.game == UDGameTypeJediAcademy ? @"shaders" : @"scripts";
-        return [self registerShaderFolder:folder extension:@".shader" error:error];
-    }
-    if (_settings.game != UDGameTypeDoom3) {
+    // Which decls there are is the game profile's ("declTypes", each a
+    // type and the format it is read in), registered as dhewm3's
+    // idDeclManagerLocal::Init and idGameLocal::Init register Doom 3's, and
+    // ScanAndLoadShaderFiles reads idTech 3's shaders; then the folders
+    // they are read from ("declFolders"), in its order.
+    UDGameProfile *profile = _settings.profile;
+    if (profile.declTypes.count == 0) {
         if (error != NULL) {
             NSString *message = [NSString stringWithFormat:@"%@ has no decls this version can read.",
-                                 [UDGame gameWithType:_settings.game].displayName];
+                                 profile.displayName ?: [UDGame gameWithType:_settings.game].displayName];
             *error = [NSError errorWithDomain:@"idDeclManager" code:1
                                      userInfo:@{NSLocalizedDescriptionKey: message}];
         }
         return NO;
     }
+    BOOL doom3Decls = NO;
+    _shaderDialect = profile.engine;
+    for (NSDictionary *declType in profile.declTypes) {
+        declType_t type = DECL_MAX_TYPES;
+        if (![idDeclManager _declType:&type named:declType[@"type"] format:declType[@"format"] error:error]) {
+            return NO;
+        }
+        if (type == DECL_SHADER) {
+            // (not the engine's) shaders are the renderer's in idTech 3, read
+            // as COM_ParseExt reads them, in their game's dialect
+            _shaderDialect = [UDGame gameWithIdentifier:declType[@"format"]].type;
+            [self registerDeclType:DECL_SHADER typeName:@"shader"
+                        lexerFlags:[idDeclManager shaderLexerFlagsForGame:_shaderDialect] bracedSectionsSkipComments:YES];
+        } else {
+            [self registerDeclType:type typeName:[idDeclManager _nameOfDeclType:type]];
+            doom3Decls = YES;
+        }
+    }
 
-    // decls used throughout the engine
-    [self registerDeclType:DECL_TABLE typeName:@"table"];
-    [self registerDeclType:DECL_MATERIAL typeName:@"material"];
-    [self registerDeclType:DECL_SKIN typeName:@"skin"];
-    [self registerDeclType:DECL_SOUND typeName:@"sound"];
-
-    [self registerDeclType:DECL_ENTITYDEF typeName:@"entityDef"];
-    [self registerDeclType:DECL_MAPDEF typeName:@"mapDef"];
-    [self registerDeclType:DECL_FX typeName:@"fx"];
-    /*
-     // jmarshall: Raven Decl Support
-     RegisterDeclType(  "materialType",        DECL_MATERIALTYPE,  idDeclAllocator<rvDeclMatType>);
-     RegisterDeclType(  "lipSync",            DECL_LIPSYNC,        idDeclAllocator<rvDeclLipSync>);
-     RegisterDeclType(  "playback",            DECL_PLAYBACK,        idDeclAllocator<rvDeclPlayback>);
-     openQ4_VerifyEffectDeclAllocator();
-     RegisterDeclType(    "effect",            DECL_EFFECT,        openQ4_AllocEffectDecl);
-     // jmarshall end
-     */
-    [self registerDeclType:DECL_PARTICLE typeName:@"particle"];
-    [self registerDeclType:DECL_AF typeName:@"articulatedFigure"];
-    [self registerDeclType:DECL_PDA typeName:@"pda"];
-    [self registerDeclType:DECL_EMAIL typeName:@"email"];
-    [self registerDeclType:DECL_VIDEO typeName:@"video"];
-    [self registerDeclType:DECL_AUDIO typeName:@"audio"];
-    /*
-     RegisterDeclType( "playerModel",            DECL_PLAYER_MODEL,    idDeclAllocator<rvDeclPlayerModel> );
-     */
-
-    // NOTE: in doom3, these are registered in the game dll
-    [self registerDeclType:DECL_MODELDEF typeName:@"model"];
-    [self registerDeclType:DECL_MODELEXPORT typeName:@"export"];
-
-    if (_settings.com_SingleDeclFile) {
+    // jsinger: Doom 3's decls from a packed single .decls file instead
+    BOOL singleFile = doom3Decls && _settings.com_SingleDeclFile;
+    if (singleFile) {
         [self startLoadingDecls];
         if (![self loadDeclsFromFile:error]) {
             return NO;
         }
          //cmdSystem->AddCommand( "flushDecls", FlushDecls_f, CMD_FL_SYSTEM, "deallocates current decl data" );
          //cmdSystem->AddCommand( "checkDecls", CheckDecls_f, CMD_FL_SYSTEM, "parses every loaded decl" );
-    } else {
-        //cmdSystem->AddCommand( "writeDeclFile", WriteDeclFile_f, CMD_FL_SYSTEM, "writes parsed decls to a packed .decls file (optional mode: openq4 or retail)" );
-        
-        // Doom 3 lists each decl folder alone (idFileSystem::ListFiles), not
-        // its subfolders as openQ4 does.
-        if (![self registerDeclFolderWrapper:@"materials" extension:@".mtr" defaultType:DECL_MATERIAL nonrecursive:YES error:error]) {
+    }
+    for (NSDictionary *folder in profile.declFolders) {
+        declType_t type = DECL_MAX_TYPES;
+        NSString *format = [profile formatOfDeclType:folder[@"type"]];
+        if (![idDeclManager _declType:&type named:folder[@"type"] format:format error:error]) {
             return NO;
         }
-        if (![self registerDeclFolderWrapper:@"skins" extension:@".skin" defaultType:DECL_SKIN nonrecursive:YES error:error]) {
-            return NO;
-        }
-        if (![self registerDeclFolderWrapper:@"sound" extension:@".sndshd" defaultType:DECL_SOUND nonrecursive:YES error:error]) {
-            return NO;
-        }
-         /*
-         // jmarshall: Raven Decl Support
-         RegisterDeclFolderWrapper( "materials/types",    ".mtt",            DECL_MATERIALTYPE );
-         RegisterDeclFolderWrapper( "lipsync",            ".lipsync",        DECL_LIPSYNC );
-         RegisterDeclFolderWrapper( "playbacks",            ".playback",    DECL_PLAYBACK, true );
-         RegisterDeclFolderWrapper( "effects",            ".fx",            DECL_EFFECT, true );
-         // jmarshall end
-         */
-
-        // NOTE: in doom3, these are registered in the game dll
-        if (![self registerDeclFolderWrapper:@"def" extension:@".def" defaultType:DECL_ENTITYDEF nonrecursive:YES error:error]) {
-            return NO;
-        }
-        if (![self registerDeclFolderWrapper:@"fx" extension:@".fx" defaultType:DECL_FX nonrecursive:YES error:error]) {
-            return NO;
-        }
-        if (![self registerDeclFolderWrapper:@"particles" extension:@".prt" defaultType:DECL_PARTICLE nonrecursive:YES error:error]) {
-            return NO;
-        }
-        if (![self registerDeclFolderWrapper:@"af" extension:@".af" defaultType:DECL_AF nonrecursive:YES error:error]) {
-            return NO;
-        }
-        if (![self registerDeclFolderWrapper:@"newpdas" extension:@".pda" defaultType:DECL_PDA nonrecursive:YES error:error]) {
-            return NO;
+        if (type == DECL_SHADER) {
+            if (![self registerShaderFolder:folder[@"folder"] extension:folder[@"extension"] error:error]) {
+                return NO;
+            }
+        } else if (!singleFile) {
+            // Doom 3 lists each decl folder alone (idFileSystem::ListFiles),
+            // not its subfolders as openQ4 does
+            if (![self registerDeclFolderWrapper:folder[@"folder"] extension:folder[@"extension"] defaultType:type
+                                    nonrecursive:![folder[@"recursive"] boolValue] error:error]) {
+                return NO;
+            }
         }
     }
+    return YES;
     /*
      // add console commands
      cmdSystem->AddCommand( "listDecls", ListDecls_f, CMD_FL_SYSTEM, "lists all decls" );
@@ -1415,6 +1380,58 @@ static BOOL DeclManager_WriteProgramImagesEnabled(void) {
     }*/
 }
 
+// The decl types a profile may name, by the names they are registered by,
+// and the formats each is read in: Doom 3's parsers, or idTech 3's shaders
+// in one of its games' dialects.
+static const struct {
+    const char *name;
+    declType_t type;
+} UDDeclTypeNames[] = {
+    { "table", DECL_TABLE }, { "material", DECL_MATERIAL }, { "skin", DECL_SKIN }, { "sound", DECL_SOUND },
+    { "entityDef", DECL_ENTITYDEF }, { "mapDef", DECL_MAPDEF }, { "fx", DECL_FX }, { "particle", DECL_PARTICLE },
+    { "articulatedFigure", DECL_AF }, { "pda", DECL_PDA }, { "email", DECL_EMAIL }, { "video", DECL_VIDEO },
+    { "audio", DECL_AUDIO }, { "model", DECL_MODELDEF }, { "export", DECL_MODELEXPORT }, { "shader", DECL_SHADER },
+};
+
++(NSArray<NSString *> *)formatsOfDeclTypeNamed:(NSString *)name {
+    for (size_t i = 0; i < sizeof(UDDeclTypeNames) / sizeof(UDDeclTypeNames[0]); i++) {
+        if ([name isEqualToString:@(UDDeclTypeNames[i].name)]) {
+            return UDDeclTypeNames[i].type == DECL_SHADER ? @[ @"quake3", @"rtcw", @"jka" ] : @[ @"doom3" ];
+        }
+    }
+    return @[];
+}
+
++(NSString *)_nameOfDeclType:(declType_t)type {
+    for (size_t i = 0; i < sizeof(UDDeclTypeNames) / sizeof(UDDeclTypeNames[0]); i++) {
+        if (UDDeclTypeNames[i].type == type) return @(UDDeclTypeNames[i].name);
+    }
+    return nil;
+}
+
+/// The decl type a profile names @a name, if it is one and @a format one
+/// of its formats; else why not, in @a error.
++(BOOL)_declType:(declType_t *)type named:(NSString *)name format:(NSString *)format error:(NSError **)error {
+    NSString *message = nil;
+    NSArray<NSString *> *formats = [self formatsOfDeclTypeNamed:name];
+    if (formats.count == 0) {
+        NSMutableArray *names = [NSMutableArray array];
+        for (size_t i = 0; i < sizeof(UDDeclTypeNames) / sizeof(UDDeclTypeNames[0]); i++) [names addObject:@(UDDeclTypeNames[i].name)];
+        message = [NSString stringWithFormat:@"There is no decl type %@ (there are %@).", name, [names componentsJoinedByString:@", "]];
+    } else if (![formats containsObject:format]) {
+        message = [NSString stringWithFormat:@"The decl type %@ has no format %@ (it has %@).", name, format,
+                   [formats componentsJoinedByString:@", "]];
+    }
+    if (message != nil) {
+        if (error != NULL) *error = [NSError errorWithDomain:@"idDeclManager" code:2 userInfo:@{NSLocalizedDescriptionKey: message}];
+        return NO;
+    }
+    for (size_t i = 0; i < sizeof(UDDeclTypeNames) / sizeof(UDDeclTypeNames[0]); i++) {
+        if ([name isEqualToString:@(UDDeclTypeNames[i].name)]) *type = UDDeclTypeNames[i].type;
+    }
+    return YES;
+}
+
 -(void)registerDeclType:(declType_t)type typeName:(NSString *)typeName {
     [self registerDeclType:type typeName:typeName lexerFlags:DECL_LEXER_FLAGS bracedSectionsSkipComments:NO];
 }
@@ -1423,6 +1440,10 @@ static BOOL DeclManager_WriteProgramImagesEnabled(void) {
     // OpenJK's COM_CompressShader also strips '#' comments from the text it
     // looks shaders up in
     return SHADER_LEXER_FLAGS | (game == UDGameTypeJediAcademy ? LEXFL_NUMBERSIGNCOMMENTS : 0);
+}
+
+-(UDGameType)shaderDialect {
+    return _shaderDialect;
 }
 
 -(int)lexerFlagsForType:(declType_t)type {
@@ -1796,7 +1817,7 @@ of a name kept, as -loadAndParse: keeps it.
         if (length < 0) {
             return NO;      // "Couldn't load %s"
         }
-        if (Q3_ShaderFileIsSound(_settings.game, filename, buffer, length, _fileSystem)) {
+        if (Q3_ShaderFileIsSound(_shaderDialect, filename, buffer, length, _fileSystem)) {
             [sound addObject:filename];
         }
         [_fileSystem freeFile:buffer error:NULL];

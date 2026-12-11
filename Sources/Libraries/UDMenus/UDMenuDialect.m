@@ -765,6 +765,15 @@ static NSArray<UDMenuList *> *UDLists(NSString *ui, NSString *ingame, NSString *
     }
 }
 
++ (nullable UDMenuDialect *)dialectOfFormat:(NSString *)format {
+    if ([format isEqualToString:@"quake3.menu"]) return [self teamArena];
+    if ([format isEqualToString:@"rtcw.menu"]) return [self wolfSinglePlayer];
+    if ([format isEqualToString:@"rtcw.mpmenu"]) return [self wolfMultiplayer];
+    if ([format isEqualToString:@"jka.menu"]) return [self jediAcademySinglePlayer];
+    if ([format isEqualToString:@"jka.mpmenu"]) return [self jediAcademyMultiplayer];
+    return nil;
+}
+
 + (UDMenuDialect *)dialectOfGame:(UDGameType)game path:(NSString *)path {
     NSString *lower = path.lowercaseString;
     if (game == UDGameTypeRTCW && [lower hasPrefix:@"ui_mp/"]) return [self wolfMultiplayer];

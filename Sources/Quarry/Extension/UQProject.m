@@ -3,8 +3,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 #import "UQProject.h"
-#import "UDWolfScriptLanguage.h"
-#import "UDExtSource.h"
+#import "UQFileFormat.h"
 #import "UDIcarusScript.h"
 #import "UDGameWorkspace.h"
 #import "UDWorkspaceManager.h"
@@ -72,7 +71,16 @@ static NSMutableArray<UQProject *> *UQStarting;
                                                           : @"The folder has no .qworkspace.")];
         return;
     }
-    _starting = [[UDGameWorkspace alloc] initWithDictionary:settings rootDirectory:settings[@"fs_basepath"]];
+    // a mod's profile file is the project's, relative to its folder
+    NSMutableDictionary *withFolder = [settings mutableCopy];
+    withFolder[@"profileFolder"] = _folder.path;
+    _starting = [[UDGameWorkspace alloc] initWithDictionary:withFolder rootDirectory:settings[@"fs_basepath"]];
+    NSError *formats = [UQFileFormat checkFormatsOfWorkspace:_starting];
+    if (formats) {
+        _starting = nil;
+        [self _didFail:formats];
+        return;
+    }
     if (!UQStarting) UQStarting = [NSMutableArray array];
     [UQStarting addObject:self];
     if (UQStarting.count == 1) [_starting startupInBackgroundWithTarget:self action:@selector(_didStart:)];
@@ -217,14 +225,14 @@ static NSString *UQEditorText(NSString *text) {
     return decl;
 }
 
-/// Whether @a path is a Jedi Academy ICARUS script's source (scripts/…/*.txt).
+/// Whether @a path is an ICARUS script's source (Jedi Academy's scripts/…/*.txt).
 - (BOOL)_isScriptSource:(NSString *)path {
-    return _workspace.game == UDGameTypeJediAcademy && [UDIcarusScript isSourcePath:path];
+    return [[UQFileFormat formatOfPath:path inWorkspace:_workspace].name isEqualToString:@"jka.icarus"];
 }
 
-/// Whether @a path is a Jedi Academy compiled ICARUS script (*.IBI).
+/// Whether @a path is a compiled ICARUS script (*.IBI).
 - (BOOL)_isCompiledScript:(NSString *)path {
-    return _workspace.game == UDGameTypeJediAcademy && [UDIcarusScript isCompiledPath:path];
+    return [[UQFileFormat formatOfPath:path inWorkspace:_workspace].name isEqualToString:@"jka.ibi"];
 }
 
 - (UDIcarusCompilation *)compileScriptText:(NSString *)text atPath:(NSString *)path error:(NSError **)error {
@@ -338,18 +346,16 @@ static NSString *UQEditorText(NSString *text) {
 - (NSString *)languageModeOfURL:(NSURL *)url {
     NSString *typeName, *path;
     [UQProject parseURL:url typeName:&typeName name:NULL path:&path];
+    // the mode of the format its profile says the file is in (RTCW's maps'
+    // .ai and .script, Jedi Academy's effects, ext_data and ICARUS
+    // scripts), else its extension's
+    NSString *mode = path ? [UQFileFormat formatOfPath:path inWorkspace:_workspace].languageMode : nil;
+    if (mode) return mode;
+    // the extension's own modes by extension, in any game (the registry
+    // need not have them)
     NSString *extension = path.pathExtension.lowercaseString;
-    // RTCW's maps' .ai and .script are its own (UDWolfScripts), its other
-    // .script (animations/*.script) none of a mode's; elsewhere .script is idScript
-    if (path && _workspace.game == UDGameTypeRTCW && ([extension isEqualToString:@"ai"] || [extension isEqualToString:@"script"])) {
-        return [UDWolfScriptLanguage languageOfPath:path] ? @"wolfscript" : @"plaintext";
-    }
     if ([extension isEqualToString:@"script"]) return @"idscript";
-    // Jedi Academy's effects (UDEffects), its ext_data and siege files
-    // (UDExtData), its ICARUS scripts (UDIcarus)
     if ([extension isEqualToString:@"efx"]) return @"efx";
-    if (path && _workspace.game == UDGameTypeJediAcademy && [UDExtSource isSourcePath:path]) return @"extdata";
-    if (path && ([self _isScriptSource:path] || [self _isCompiledScript:path])) return @"icarus";
     if (path) return [[UDLanguageModeRegistry sharedRegistry] modeForFileURL:[NSURL fileURLWithPath:path]].identifier;
     if (!typeName) return @"iddecl";
     return [UDBaseEditorViewController languageForDeclType:[_workspace.declManager declTypeFromName:typeName]];
@@ -364,32 +370,6 @@ static NSString *UQEditorText(NSString *text) {
 // ---------------------------------------------------------------------------
 // MARK: - The tree (UDTreeDataProvider)
 // ---------------------------------------------------------------------------
-
-+ (NSArray<NSArray<NSString *> *> *)listedFilesOfGame:(UDGameType)game {
-    switch (game) {
-        case UDGameTypeQuake3:
-            // Team Arena's menus, a player model's animation.cfg and skins, the arenas
-            return @[ @[ @"ui", @".menu" ], @[ @"models/players", @".cfg", @"animation.cfg" ], @[ @"models/players", @".skin" ],
-                      @[ @"scripts", @".arena" ], @[ @"scripts", @".txt", @"arenas.txt" ] ];
-        case UDGameTypeRTCW:
-            // the menus (single player's, multiplayer's), a map's AI
-            // characters' and entities' scripts
-            return @[ @[ @"ui", @".menu" ], @[ @"ui_mp", @".menu" ], @[ @"maps", @".ai" ], @[ @"maps", @".script" ] ];
-        case UDGameTypeJediAcademy:
-            // the menus (multiplayer's in ui/jamp), the effects, ext_data's
-            // NPCs, sabers, vehicles and their weapons, single player's
-            // weapons and items, the siege classes, teams and maps, and the
-            // ICARUS scripts (their sources, and those compiled alone)
-            return @[ @[ @"ui", @".menu" ], @[ @"effects", @".efx" ],
-                      @[ @"ext_data/npcs", @".npc" ], @[ @"ext_data/sabers", @".sab" ],
-                      @[ @"ext_data/vehicles", @".veh" ], @[ @"ext_data/vehicles/weapons", @".vwp" ],
-                      @[ @"ext_data", @".dat", @"weapons.dat" ], @[ @"ext_data", @".dat", @"items.dat" ],
-                      @[ @"ext_data/Siege/Classes", @".scl" ], @[ @"ext_data/Siege/Teams", @".team" ],
-                      @[ @"maps", @".siege" ], @[ @"scripts", @".txt" ], @[ @"scripts", @".ibi" ] ];
-        default:
-            return @[ @[ @"script", @".script" ], @[ @"guis", @".gui" ] ];
-    }
-}
 
 - (void)_readTree {
     [_tree deleteAllItems];
@@ -409,11 +389,13 @@ static NSString *UQEditorText(NSString *text) {
             [_tree addDeclToTree:path type:type declName:decl.name];
         }
     }
-    for (NSArray *kind in [UQProject listedFilesOfGame:_workspace.game]) {
-        idFileList *files = [_workspace.fileSystem listFilesTree:kind[0] extension:kind[1] sorted:YES inGameDir:nil error:nil];
+    // the game files its profile lists ("files" with "list"), beside its decls
+    for (UDGameFileEntry *entry in _workspace.profile.files) {
+        if (!entry.listed) continue;
+        idFileList *files = [_workspace.fileSystem listFilesTree:entry.folder extension:entry.extension sorted:YES inGameDir:nil error:nil];
         for (int i = 0; i < [files numFiles]; i++) {
             NSString *path = [[files fileByIndex:i] stringByReplacingOccurrencesOfString:@"\\" withString:@"/"];
-            if (kind.count > 2 && [path.lastPathComponent caseInsensitiveCompare:kind[2]] != NSOrderedSame) continue;
+            if (entry.name != nil && [path.lastPathComponent caseInsensitiveCompare:entry.name] != NSOrderedSame) continue;
             [_tree addFileToTree:path];
         }
         [_workspace.fileSystem freeFileList:files];

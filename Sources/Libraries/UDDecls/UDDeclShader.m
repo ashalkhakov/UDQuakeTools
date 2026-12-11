@@ -237,7 +237,7 @@ static NSDictionary<NSString *, NSArray<NSString *> *> *UDBlendCombinations(void
 
 /// Its game's parse of @a text, with the file system's images and videos.
 + (NSArray<UDDeclTextProblem *> *)ud_problemsParsingText:(NSString *)text name:(NSString *)name fileSystem:(idFileSystem *)fileSystem {
-    UDGameType game = fileSystem != nil ? fileSystem.settings.game : UDGameTypeUnknown;
+    UDGameType game = fileSystem != nil ? [fileSystem.settings.profile dialectOfDeclType:@"shader"] : UDGameTypeUnknown;
     return [[UDShaderParser alloc] initWithText:text name:name game:game fileSystem:fileSystem].problems;
 }
 

@@ -12,6 +12,7 @@
 #import "UDSourceTokens.h"
 #import "UDGameWorkspace.h"
 #import "UDWorkspaceSettingsWindowController.h"
+#import "UDGameProfile.h"
 #import "UDBaseDocument.h"
 #import "UDZipWriter.h"
 #import "idDeclManager.h"
@@ -300,12 +301,33 @@ static NSString *const UDEventsScript =
     [commands newWorkspace:nil];
     UDWorkspaceSettingsWindowController *settings = [self settingsOf:commands];
     [self selectTabLabeled:@"Game" inView:settings.window.contentView];
-    NSPopUpButton *game = [self firstSubviewOfClass:[NSPopUpButton class] inView:settings.window.contentView];
-    XCTAssertEqualObjects(game.toolTip, @"game", @"the Game tab starts with the game");
-    XCTAssertEqualObjects(game.itemTitles, (@[@"Doom 3", @"Quake 3", @"Return to Castle Wolfenstein", @"Jedi Academy"]),
-                          @"the games whose decls are read");
-    XCTAssertEqualObjects(game.titleOfSelectedItem, @"Doom 3");
+    NSComboBox *game = [self firstSubviewOfClass:[NSComboBox class] inView:settings.window.contentView];
+    XCTAssertEqual(game, settings.profileComboBox, @"the Game tab starts with the game profile");
+    XCTAssertTrue([game.toolTip hasPrefix:@"game"], @"%@", game.toolTip);
+    XCTAssertTrue(game.usesDataSource);
+    XCTAssertEqual(game.dataSource, (id)settings, @"connected: the built-in profiles listed");
+    NSMutableArray *listed = [NSMutableArray array];
+    for (NSInteger i = 0; i < game.numberOfItems; i++) [listed addObject:[game.dataSource comboBox:game objectValueForItemAtIndex:i]];
+    XCTAssertEqualObjects(listed, ([[UDGameProfile builtInProfiles] valueForKey:@"identifier"]));
+    XCTAssertEqualObjects(game.stringValue, @"doom3");
     XCTAssertEqual(settings.scratchWorkspace.game, UDGameTypeDoom3);
+    XCTAssertEqualObjects(settings.scratchWorkspace.profileSummary, @"Doom 3");
+    XCTAssertEqualObjects(settings.scratchWorkspace.profileFolder, folder, @"a profile file is the new workspace's folder's");
+
+    // one picked from the list: the scratch's at once, its defaults along
+    [game selectItemAtIndex:(NSInteger)[listed indexOfObject:@"rtcw"]];
+    XCTAssertEqualObjects(settings.scratchWorkspace.profileName, @"rtcw");
+    XCTAssertEqualObjects(settings.scratchWorkspace.gamedir, @"main");
+    // a mod's file, in its folder: its name, or why it does not load
+    [@"{ \"extends\": \"quake3\", \"name\": \"My Mod\" }" writeToFile:[folder stringByAppendingPathComponent:@"mymod.json"]
+                                                         atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    settings.scratchWorkspace.profileName = @"mymod.json";
+    XCTAssertNil(settings.scratchWorkspace.profileError);
+    XCTAssertEqualObjects(settings.scratchWorkspace.profileSummary, @"My Mod");
+    XCTAssertEqual(settings.scratchWorkspace.game, UDGameTypeQuake3);
+    settings.scratchWorkspace.profileName = @"nomod.json";
+    XCTAssertNotNil(settings.scratchWorkspace.profileError);
+    XCTAssertTrue([settings.scratchWorkspace.profileSummary containsString:@"nomod.json"], @"%@", settings.scratchWorkspace.profileSummary);
     [settings cancel:nil];
 }
 

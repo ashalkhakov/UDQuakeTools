@@ -8,6 +8,7 @@ QUARRY_OBJC_FILES = \
     Extension/UQDeclDocument.m \
     Extension/UQEditorHost.m \
     Extension/UQSourceDocument.m \
+    Extension/UQFileFormat.m \
     Extension/UQPakDocument.m \
     Extension/UQCommands.m \
     Extension/UQRunning.m \

@@ -51,6 +51,10 @@ typedef enum {
     // (not id's lexer) a name may start with '@', as Raven's botlib reads a
     // StringEd key (Jedi Academy's l_script.cpp, PS_ReadToken): @MENUS_PLAY
     LEXFL_ALLOWATSIGNNAMES              = BIT(15),
+    // (not id's lexer) with LEXFL_ONLYSTRINGS, a word runs to the next
+    // whitespace and only '"' starts a string, as idTech 3's COM_ParseExt
+    // reads one ("textures/e1m1/+0monitor" is one word)
+    LEXFL_WHITESPACEWORDS               = BIT(16),
 // RAVEN BEGIN
 // jsinger: added to support binary writing from the lexer in either byte swapped or non-byte swapped formats
     LEXFL_READBINARY                    = BIT(29),    // read a byte code compiled version of the file

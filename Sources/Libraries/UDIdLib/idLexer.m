@@ -542,7 +542,8 @@ static NSString *baseFolder;
         idToken_AppendDirty(token, *self->script_p++);
         c = *self->script_p;
 // RAVEN BEGIN
-    } while (isalpha(c) || isdigit(c) || c == '_' ||
+    } while (((self->flags & LEXFL_WHITESPACEWORDS) && (unsigned char)c > ' ') ||
+             isalpha(c) || isdigit(c) || c == '_' ||
 // RAVEN EBD
                 // if treating all tokens as strings, don't parse '-' as a seperate token
                 ((self->flags & LEXFL_ONLYSTRINGS) && (c == '-')) ||
@@ -829,7 +830,7 @@ static NSString *baseFolder;
     // if we're keeping everything as whitespace deliminated strings
     if (self->flags & LEXFL_ONLYSTRINGS) {
         // if there is a leading quote
-        if (c == '\"' || c == '\'') {
+        if (c == '\"' || (c == '\'' && !(self->flags & LEXFL_WHITESPACEWORDS))) {
             if (![self readString:token quote:c error:error]) {
                 return NO;
             }

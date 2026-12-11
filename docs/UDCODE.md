@@ -11,7 +11,9 @@ says what an extension can do; this says what this one does with it.
 
 A window whose folder has a `.qworkspace` in it is a Quarry workspace
 (`UQExtension -projectOfWorkbench:`, a `UQProject`); any other window is
-UDCode's as it was. The `.qworkspace` names the game's install (its
+UDCode's as it was. The `.qworkspace` names the game profile (`"game"`: a
+built-in game's, or a mod's own file, which says the decls and the formats
+of its files; [Game profiles](PROFILES.md)), the game's install (its
 `fs_basepath`), the mod (`fs_game`), where edits are saved (`fs_savepath`),
 and the game to run. **Editor > Workspace Settings…** edits it; **Editor >
 New Quarry Workspace…** writes one into a folder.

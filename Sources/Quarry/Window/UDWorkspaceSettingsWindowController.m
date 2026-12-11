@@ -1,5 +1,6 @@
 #import "UDWorkspaceSettingsWindowController.h"
 #import "UDGameWorkspace.h"
+#import "UDGameProfile.h"
 
 @interface UDWorkspaceSettingsWindowController ()
 @property (nonatomic, strong, readwrite) UDGameWorkspace *scratchWorkspace;
@@ -18,7 +19,9 @@
 
     UDGameWorkspace *source = self.workspace;
 
-    NSDictionary *settings = source != nil ? source.dictionaryRepresentation : @{};
+    NSMutableDictionary *settings = [(source != nil ? source.dictionaryRepresentation : @{}) mutableCopy];
+    NSString *folder = source.profileFolder ?: self.profileFolder;
+    if (folder) settings[@"profileFolder"] = folder;
     NSString *rootDir = source.rootDirectory ?: @"";
     self.scratchWorkspace = [[UDGameWorkspace alloc] initWithDictionary:settings rootDirectory:rootDir];
     self.objectController.content = self.scratchWorkspace;
@@ -33,6 +36,42 @@
 - (void)setWorkspace:(UDGameWorkspace *)workspace {
     _workspace = workspace;
     [self _rebuildScratchWorkspace];
+}
+
+- (void)setProfileFolder:(NSString *)profileFolder {
+    _profileFolder = [profileFolder copy];
+    [self _rebuildScratchWorkspace];
+}
+
+#pragma mark - The profiles listed (NSComboBoxDataSource)
+
+- (NSInteger)numberOfItemsInComboBox:(NSComboBox *)comboBox {
+    return (NSInteger)[UDGameProfile builtInProfiles].count;
+}
+
+- (id)comboBox:(NSComboBox *)comboBox objectValueForItemAtIndex:(NSInteger)index {
+    NSArray<UDGameProfile *> *profiles = [UDGameProfile builtInProfiles];
+    return index >= 0 && index < (NSInteger)profiles.count ? profiles[(NSUInteger)index].identifier : @"";
+}
+
+- (NSUInteger)comboBox:(NSComboBox *)comboBox indexOfItemWithStringValue:(NSString *)string {
+    NSUInteger index = [[[UDGameProfile builtInProfiles] valueForKey:@"identifier"] indexOfObject:string];
+    return index;
+}
+
+- (nullable NSString *)comboBox:(NSComboBox *)comboBox completedString:(NSString *)string {
+    for (UDGameProfile *profile in [UDGameProfile builtInProfiles]) {
+        if (string.length > 0 && [profile.identifier hasPrefix:string]) return profile.identifier;
+    }
+    return nil;
+}
+
+/// One picked from the list: the scratch's at once (the binding takes the
+/// field's text only when editing ends).
+- (void)comboBoxSelectionDidChange:(NSNotification *)notification {
+    NSInteger index = self.profileComboBox.indexOfSelectedItem;
+    NSArray<UDGameProfile *> *profiles = [UDGameProfile builtInProfiles];
+    if (index >= 0 && index < (NSInteger)profiles.count) self.scratchWorkspace.profileName = profiles[(NSUInteger)index].identifier;
 }
 
 // GNUstep's NSWindowController has a document's window released when it
@@ -90,9 +129,15 @@
     NSString *basepath = scratch.fs_basepath;
     NSString *game = scratch.fs_game;
 
+    if (scratch.profileError != nil) {
+        [self _showValidationAlert:@"The game profile does not load."
+                              text:scratch.profileError.localizedDescription];
+        return NO;
+    }
+
     if (basepath.length == 0) {
-        [self _showValidationAlert:@"Doom 3 folder required"
-                              text:@"Please select the Doom 3 installation directory."];
+        [self _showValidationAlert:@"Game folder required"
+                              text:@"Please select the game's installation directory."];
         return NO;
     }
 
@@ -102,14 +147,15 @@
         return NO;
     }
 
-    NSString *basePathWithGameDir = [basepath stringByAppendingPathComponent:@"base"];
+    NSString *gamedir = scratch.gamedir.length > 0 ? scratch.gamedir : @"base";
+    NSString *basePathWithGameDir = [basepath stringByAppendingPathComponent:gamedir];
     if (![[NSFileManager defaultManager] fileExistsAtPath:basePathWithGameDir]) {
-        [self _showValidationAlert:@"The selected folder should contain at least the 'base' directory."
-                              text:@"Please select the Doom 3 installation directory."];
+        [self _showValidationAlert:[NSString stringWithFormat:@"The selected folder should contain at least the '%@' directory.", gamedir]
+                              text:@"Please select the game's installation directory."];
         return NO;
     }
 
-    if (![game isEqualToString:@"base"] &&
+    if (![game isEqualToString:gamedir] &&
         ![[NSFileManager defaultManager] fileExistsAtPath:[basepath stringByAppendingPathComponent:game]]) {
         [self _showValidationAlert:@"The selected folder should contain the mod directory."
                               text:@"Please select the mod directory."];
@@ -188,6 +234,36 @@
     [self _chooseDirectoryForSettingKey:@"fs_cdpath"
                                   title:@"Select CD Path"
                                 message:@"Choose the secondary read-only data directory (fs_cdpath)."];
+}
+
+- (IBAction)selectProfile:(id)sender {
+    NSOpenPanel *panel = [NSOpenPanel openPanel];
+    panel.canChooseFiles = YES;
+    panel.canChooseDirectories = NO;
+    panel.allowsMultipleSelection = NO;
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    panel.allowedFileTypes = @[ @"json" ];      // GNUstep has no allowedContentTypes
+#pragma clang diagnostic pop
+    panel.title = @"Select the Game Profile";
+    panel.message = @"Choose the mod's game profile (.json): its decls, and which of its files are in which format.";
+    panel.prompt = @"Select";
+    NSString *folder = self.scratchWorkspace.profileFolder;
+    panel.directoryURL = [NSURL fileURLWithPath:folder.length > 0 ? folder : NSHomeDirectory()];
+    [panel beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse result) {
+        NSURL *url = panel.URLs.firstObject;
+        if (result != NSModalResponseOK || url == nil) return;
+        self.scratchWorkspace.profileName = [self _profileNameOfPath:url.path];
+    }];
+}
+
+/// @a path as "game" names it: relative to the project's folder when it is
+/// in it, else whole.
+- (NSString *)_profileNameOfPath:(NSString *)path {
+    NSString *folder = self.scratchWorkspace.profileFolder.stringByStandardizingPath;
+    NSString *file = path.stringByStandardizingPath;
+    if (folder.length > 0 && [file hasPrefix:[folder stringByAppendingString:@"/"]]) return [file substringFromIndex:folder.length + 1];
+    return file;
 }
 
 - (IBAction)selectGameExecutable:(id)sender {

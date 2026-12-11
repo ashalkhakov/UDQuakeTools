@@ -81,7 +81,12 @@
     NSDictionary *settings = [UQBuildSystem workspaceSettingsInFolder:directory];
     NSDictionary *tools = [settings[@"tools"] isKindOfClass:[NSDictionary class]] ? settings[@"tools"] : nil;
     if ([tools[@"Debugger"] isKindOfClass:[NSDictionary class]]) [launch addEntriesFromDictionary:tools[@"Debugger"]];
-    if (settings) launch[@"settings"] = settings;
+    if (settings) {
+        // with the folder a mod's profile file is relative to
+        NSMutableDictionary *withFolder = [settings mutableCopy];
+        withFolder[@"profileFolder"] = directory;
+        launch[@"settings"] = withFolder;
+    }
     launch[@"program"] = program;
     launch[@"args"] = arguments ?: @[];
     return launch;

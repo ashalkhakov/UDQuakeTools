@@ -3143,6 +3143,7 @@
 		AA02000000000000000000AA /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = AA00040000000000000000AA /* main.m */; };
 		AA02001000000000000000AA /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AA00060100000000000000AA /* Foundation.framework */; };
 		CC01000F00000000000000AA /* UDGame.m in Sources */ = {isa = PBXBuildFile; fileRef = CE1151642FEE7777005C6DA3 /* UDGame.m */; };
+		543E53D402B8DDBB7AF43D04 /* UDGameProfile.m in Sources */ = {isa = PBXBuildFile; fileRef = 15A36614A2AC7F983B5F26F9 /* UDGameProfile.m */; };
 		CC01001000000000000000AA /* UDGameDetectionService.m in Sources */ = {isa = PBXBuildFile; fileRef = CE1151662FEE7777005C6DA3 /* UDGameDetectionService.m */; };
 		CC01001100000000000000AA /* UDArchive.m in Sources */ = {isa = PBXBuildFile; fileRef = AA00010400000000000000AA /* UDArchive.m */; };
 		CC01001200000000000000AA /* UDArchiveEditor.m in Sources */ = {isa = PBXBuildFile; fileRef = AA00010500000000000000AA /* UDArchiveEditor.m */; };
@@ -3150,6 +3151,7 @@
 		CC01001400000000000000AA /* UDArchiveMutation.m in Sources */ = {isa = PBXBuildFile; fileRef = AA00010700000000000000AA /* UDArchiveMutation.m */; };
 		CC01001500000000000000AA /* UDDirectoryNode.m in Sources */ = {isa = PBXBuildFile; fileRef = AA00010800000000000000AA /* UDDirectoryNode.m */; };
 		CC02000E00000000000000AA /* UDGame.h in Headers */ = {isa = PBXBuildFile; fileRef = CE1151632FEE7777005C6DA3 /* UDGame.h */; settings = {ATTRIBUTES = (Public, ); }; };
+		E110DDAD60782958FB9B379A /* UDGameProfile.h in Headers */ = {isa = PBXBuildFile; fileRef = 89444BD7DAC1B57700D32A39 /* UDGameProfile.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		CC02000F00000000000000AA /* UDGameDetectionService.h in Headers */ = {isa = PBXBuildFile; fileRef = CE1151652FEE7777005C6DA3 /* UDGameDetectionService.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		CC02001000000000000000AA /* UDArchive.h in Headers */ = {isa = PBXBuildFile; fileRef = AA00020300000000000000AA /* UDArchive.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		CC02001100000000000000AA /* UDArchiveEditor.h in Headers */ = {isa = PBXBuildFile; fileRef = AA00020400000000000000AA /* UDArchiveEditor.h */; settings = {ATTRIBUTES = (Public, ); }; };
@@ -4186,6 +4188,7 @@
 		138A8E0307C30BF429399A15 /* UQDeclDocument.m in Sources */ = {isa = PBXBuildFile; fileRef = E35E387C894666308877AD9C /* UQDeclDocument.m */; };
 		BB5F2BB998D4A3053D7550EC /* UQEditorHost.m in Sources */ = {isa = PBXBuildFile; fileRef = 9DD5B572082A02335B013E2F /* UQEditorHost.m */; };
 		867342E6BC645C690A539D10 /* UQSourceDocument.m in Sources */ = {isa = PBXBuildFile; fileRef = 7F77B20997245972B8AE2F2C /* UQSourceDocument.m */; };
+		966621DDAFC6EAF69B26B178 /* UQFileFormat.m in Sources */ = {isa = PBXBuildFile; fileRef = 846A984A8914FCB1ABFDD07B /* UQFileFormat.m */; };
 		06B453216CA17417D1DFE875 /* UQPakDocument.m in Sources */ = {isa = PBXBuildFile; fileRef = 4D9A8D3F010CE311969ED429 /* UQPakDocument.m */; };
 		461489DF4CA296D09705BF7D /* UQCommands.m in Sources */ = {isa = PBXBuildFile; fileRef = 4746EFDBBFFE04039BFB17BE /* UQCommands.m */; };
 		EE1538F8781487E6E56B874A /* UQRunning.m in Sources */ = {isa = PBXBuildFile; fileRef = 90DE019ED7E1479F30BFD960 /* UQRunning.m */; };
@@ -4330,6 +4333,7 @@
 		B250FD6489B6BD20C25FCDA1 /* UQDeclDocument.m in Sources */ = {isa = PBXBuildFile; fileRef = E35E387C894666308877AD9C /* UQDeclDocument.m */; };
 		5D055A4F908570B2A0FA73EE /* UQEditorHost.m in Sources */ = {isa = PBXBuildFile; fileRef = 9DD5B572082A02335B013E2F /* UQEditorHost.m */; };
 		50A4B29F3198DAEA40C7668D /* UQSourceDocument.m in Sources */ = {isa = PBXBuildFile; fileRef = 7F77B20997245972B8AE2F2C /* UQSourceDocument.m */; };
+		ADE00EC4706B7DD696576432 /* UQFileFormat.m in Sources */ = {isa = PBXBuildFile; fileRef = 846A984A8914FCB1ABFDD07B /* UQFileFormat.m */; };
 		2BC4FC1AAFFEF9ED7A555F40 /* UQPakDocument.m in Sources */ = {isa = PBXBuildFile; fileRef = 4D9A8D3F010CE311969ED429 /* UQPakDocument.m */; };
 		9BAD8E8F471039B378DCB184 /* UQCommands.m in Sources */ = {isa = PBXBuildFile; fileRef = 4746EFDBBFFE04039BFB17BE /* UQCommands.m */; };
 		733B6D472AA7B47F84D4E768 /* UQRunning.m in Sources */ = {isa = PBXBuildFile; fileRef = 90DE019ED7E1479F30BFD960 /* UQRunning.m */; };
@@ -6059,7 +6063,9 @@
 		CE1151602FEE7744005C6DA3 /* UDFileActionService.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDFileActionService.h; sourceTree = "<group>"; };
 		CE1151612FEE7744005C6DA3 /* UDFileActionService.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDFileActionService.m; sourceTree = "<group>"; };
 		CE1151632FEE7777005C6DA3 /* UDGame.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDGame.h; sourceTree = "<group>"; };
+		89444BD7DAC1B57700D32A39 /* UDGameProfile.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDGameProfile.h; sourceTree = "<group>"; };
 		CE1151642FEE7777005C6DA3 /* UDGame.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDGame.m; sourceTree = "<group>"; };
+		15A36614A2AC7F983B5F26F9 /* UDGameProfile.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDGameProfile.m; sourceTree = "<group>"; };
 		CE1151652FEE7777005C6DA3 /* UDGameDetectionService.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDGameDetectionService.h; sourceTree = "<group>"; };
 		CE1151662FEE7777005C6DA3 /* UDGameDetectionService.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDGameDetectionService.m; sourceTree = "<group>"; };
 		CE1CDC88301E4B340037DBA5 /* UDWorkspaceSettingsWindowController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDWorkspaceSettingsWindowController.h; sourceTree = "<group>"; };
@@ -6573,6 +6579,7 @@
 		E35E387C894666308877AD9C /* UQDeclDocument.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = UQDeclDocument.m; path = Sources/Quarry/Extension/UQDeclDocument.m; sourceTree = SOURCE_ROOT; };
 		9DD5B572082A02335B013E2F /* UQEditorHost.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = UQEditorHost.m; path = Sources/Quarry/Extension/UQEditorHost.m; sourceTree = SOURCE_ROOT; };
 		7F77B20997245972B8AE2F2C /* UQSourceDocument.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = UQSourceDocument.m; path = Sources/Quarry/Extension/UQSourceDocument.m; sourceTree = SOURCE_ROOT; };
+		846A984A8914FCB1ABFDD07B /* UQFileFormat.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = UQFileFormat.m; path = Sources/Quarry/Extension/UQFileFormat.m; sourceTree = SOURCE_ROOT; };
 		4D9A8D3F010CE311969ED429 /* UQPakDocument.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = UQPakDocument.m; path = Sources/Quarry/Extension/UQPakDocument.m; sourceTree = SOURCE_ROOT; };
 		4746EFDBBFFE04039BFB17BE /* UQCommands.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = UQCommands.m; path = Sources/Quarry/Extension/UQCommands.m; sourceTree = SOURCE_ROOT; };
 		90DE019ED7E1479F30BFD960 /* UQRunning.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = UQRunning.m; path = Sources/Quarry/Extension/UQRunning.m; sourceTree = SOURCE_ROOT; };
@@ -7743,7 +7750,9 @@
 			isa = PBXGroup;
 			children = (
 				CE1151642FEE7777005C6DA3 /* UDGame.m */,
+				15A36614A2AC7F983B5F26F9 /* UDGameProfile.m */,
 				CE1151632FEE7777005C6DA3 /* UDGame.h */,
+				89444BD7DAC1B57700D32A39 /* UDGameProfile.h */,
 				18BBA9F3E443C3F4BF2480CD /* idCVarSystem.h */,
 				BEE20F08907CEC4E6C0161F0 /* idCVarSystem.m */,
 				CE3FA391300E598B0048F206 /* idDeclManager.h */,
@@ -8316,6 +8325,7 @@
 				E35E387C894666308877AD9C /* UQDeclDocument.m */,
 				9DD5B572082A02335B013E2F /* UQEditorHost.m */,
 				7F77B20997245972B8AE2F2C /* UQSourceDocument.m */,
+				846A984A8914FCB1ABFDD07B /* UQFileFormat.m */,
 				4D9A8D3F010CE311969ED429 /* UQPakDocument.m */,
 				4746EFDBBFFE04039BFB17BE /* UQCommands.m */,
 				90DE019ED7E1479F30BFD960 /* UQRunning.m */,
@@ -8383,6 +8393,7 @@
 				CE3FA36D3004FBF60048F206 /* idFileSystem.h in Headers */,
 				CE3FA3793007ED5D0048F206 /* unzip.h in Headers */,
 				CC02000E00000000000000AA /* UDGame.h in Headers */,
+				E110DDAD60782958FB9B379A /* UDGameProfile.h in Headers */,
 				CE3FA36F3004FC2A0048F206 /* idFile.h in Headers */,
 				76756ABA0B14E2A5AFB864F2 /* UDEngineSettings.h in Headers */,
 				509413079B1031AFCD9FBC81 /* idLangDict+Common.h in Headers */,
@@ -9731,6 +9742,7 @@
 				138A8E0307C30BF429399A15 /* UQDeclDocument.m in Sources */,
 				BB5F2BB998D4A3053D7550EC /* UQEditorHost.m in Sources */,
 				867342E6BC645C690A539D10 /* UQSourceDocument.m in Sources */,
+				966621DDAFC6EAF69B26B178 /* UQFileFormat.m in Sources */,
 				06B453216CA17417D1DFE875 /* UQPakDocument.m in Sources */,
 				461489DF4CA296D09705BF7D /* UQCommands.m in Sources */,
 				EE1538F8781487E6E56B874A /* UQRunning.m in Sources */,
@@ -9837,6 +9849,7 @@
 				B250FD6489B6BD20C25FCDA1 /* UQDeclDocument.m in Sources */,
 				5D055A4F908570B2A0FA73EE /* UQEditorHost.m in Sources */,
 				50A4B29F3198DAEA40C7668D /* UQSourceDocument.m in Sources */,
+				ADE00EC4706B7DD696576432 /* UQFileFormat.m in Sources */,
 				2BC4FC1AAFFEF9ED7A555F40 /* UQPakDocument.m in Sources */,
 				9BAD8E8F471039B378DCB184 /* UQCommands.m in Sources */,
 				733B6D472AA7B47F84D4E768 /* UQRunning.m in Sources */,
@@ -9947,6 +9960,7 @@
 				3C670BBE25910D48BAC6BC1E /* idCVarSystem.m in Sources */,
 				CE3FA380300B93A40048F206 /* idFileSystem.m in Sources */,
 				CC01000F00000000000000AA /* UDGame.m in Sources */,
+				543E53D402B8DDBB7AF43D04 /* UDGameProfile.m in Sources */,
 				CE3FA37B3007ED710048F206 /* unzip.c in Sources */,
 				CE3FA37F3007F3410048F206 /* ioapi.c in Sources */,
 				CE3FA394300E68B20048F206 /* idDeclManager.m in Sources */,

@@ -56,6 +56,9 @@ typedef NS_ENUM(NSInteger, UDMenuModule) {
 /// (RTCW's ui_mp/, Jedi Academy's ui/jamp/: multiplayer's), else the
 /// game's first.
 + (UDMenuDialect *)dialectOfGame:(UDGameType)game path:(nullable NSString *)path;
+/// The dialect a game profile's menu format names ("quake3.menu": Team
+/// Arena's; "rtcw.menu", "rtcw.mpmenu", "jka.menu", "jka.mpmenu"), or nil.
++ (nullable UDMenuDialect *)dialectOfFormat:(NSString *)format;
 
 /// Its bit, and whether it is one of @a dialects.
 @property (nonatomic, readonly) UDMenuDialects bit;

@@ -78,12 +78,6 @@ extern NSNotificationName const UQProjectDidStartNotification;
 - (nullable UDIcarusCompilation *)compileScriptText:(NSString *)text atPath:(NSString *)path
                                              error:(NSError *_Nullable *_Nullable)error;
 
-/// The game files of @a game the tree lists, beside its decls: each a
-/// folder, an extension and, if only one name of them, that name (a Doom 3
-/// game's scripts and GUIs; Quake 3's menus and configs; RTCW's map
-/// scripts; Jedi Academy's effects, ext_data and ICARUS scripts).
-+ (NSArray<NSArray<NSString *> *> *)listedFilesOfGame:(UDGameType)game;
-
 @end
 
 NS_ASSUME_NONNULL_END

@@ -117,11 +117,11 @@ typedef enum {
 
 // idTech 3 reads shader files with COM_ParseExt: whitespace-delimited words
 // ("textures/b-25/glass3" is one), double-quoted strings without escapes,
-// // and /* */ comments. idLexer's nearest: every token a string or a name
-// with '-' and path characters in it. (Unlike COM_ParseExt, a word still
-// ends at a character no name has, and ' quotes too; no retail shader name
-// of Quake 3, Team Arena, RTCW or Jedi Academy has either.)
+// // and /* */ comments. idLexer's: every token a string or a word to the
+// next whitespace (LEXFL_WHITESPACEWORDS: Quake 2's and Daikatana's
+// animated textures, "+0monitor", converted).
 #define SHADER_LEXER_FLAGS      (LEXFL_ONLYSTRINGS | \
+                                LEXFL_WHITESPACEWORDS | \
                                 LEXFL_NOSTRINGCONCAT | \
                                 LEXFL_NOSTRINGESCAPECHARS | \
                                 LEXFL_ALLOWPATHNAMES | \
@@ -245,6 +245,13 @@ typedef enum {
 /// How @a game's renderer tokenizes its shader text: SHADER_LEXER_FLAGS,
 /// with '#' comments in Jedi Academy's (OpenJK's COM_CompressShader strips them).
 +(int)shaderLexerFlagsForGame:(UDGameType)game;
+/// (not the engine's) The formats a game profile's decl type named @a name
+/// may be read in ("doom3"; a shader's: "quake3", "rtcw", "jka"), none for
+/// a name that is no decl type's.
++(NSArray<NSString *> *)formatsOfDeclTypeNamed:(NSString *)name;
+/// (not the engine's) The game whose dialect its shaders are read in: its
+/// profile's shader format, the engine when it has none. Set by -startup:.
+@property (nonatomic, readonly) UDGameType shaderDialect;
 // jsinger: Added to support loading all decls from a single file
 -(void)startLoadingDecls;
 -(void)finishLoadingDecls;

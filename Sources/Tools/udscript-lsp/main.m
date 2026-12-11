@@ -76,7 +76,9 @@ int main(int argc, const char *argv[]) {
                 NSData *json = [NSData dataWithContentsOfFile:[folder stringByAppendingPathComponent:name]];
                 NSDictionary *settings = json ? [NSJSONSerialization JSONObjectWithData:json options:0 error:NULL] : nil;
                 if (![settings isKindOfClass:[NSDictionary class]]) break;
-                projects = [[UDGameWorkspace alloc] initWithDictionary:settings rootDirectory:settings[@"fs_basepath"] ?: @""];
+                NSMutableDictionary *withFolder = [settings mutableCopy];
+                withFolder[@"profileFolder"] = folder;     // a mod's profile file's
+                projects = [[UDGameWorkspace alloc] initWithDictionary:withFolder rootDirectory:settings[@"fs_basepath"] ?: @""];
                 NSError *failure = nil;
                 if (![projects startup:&failure]) {
                     fprintf(stderr, "udscript-lsp: %s does not start: %s\n", name.UTF8String, failure.localizedDescription.UTF8String ?: "");

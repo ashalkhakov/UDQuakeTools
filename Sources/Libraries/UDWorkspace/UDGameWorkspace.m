@@ -46,27 +46,57 @@ NSNotificationName const UDWorkspaceToolSettingsDidChangeNotification = @"UDWork
                                                       userInfo:@{@"tool": tool}];
 }
 
-/// Another game: the folder and pak extension that were the old game's
-/// defaults become the new one's; ones set otherwise stay.
 - (void)setGame:(UDGameType)game {
-    UDGame *oldGame = [UDGame gameWithType:_game], *newGame = [UDGame gameWithType:game];
-    _game = game;
-    if (self.gamedir.length == 0 || [self.gamedir isEqualToString:oldGame.defaultGameDirectory]) {
-        self.gamedir = newGame.defaultGameDirectory;
+    self.profileName = [UDGameProfile builtInProfileOfGame:game].identifier;
+}
+
+/// Another profile: the folder and pak extension that were the old
+/// profile's defaults become the new one's; ones set otherwise stay.
+- (void)_useProfile:(UDGameProfile *)profile {
+    UDGameProfile *old = _profile;
+    _profile = profile;
+    _game = profile.engine;
+    if (self.gamedir.length == 0 || (old != nil && [self.gamedir isEqualToString:old.defaultGameDirectory])) {
+        self.gamedir = profile.defaultGameDirectory;
     }
-    if (self.pakFileExtension.length == 0 || [self.pakFileExtension isEqualToString:oldGame.pakFileExtension]) {
-        self.pakFileExtension = newGame.pakFileExtension;
+    if (self.pakFileExtension.length == 0 || (old != nil && [self.pakFileExtension isEqualToString:old.pakFileExtension])) {
+        self.pakFileExtension = profile.pakFileExtension;
     }
 }
 
-- (void)applySettingsFromDictionary:(NSDictionary *)dict {
-    UDGame *game = dict[@"game"] != nil ? [UDGame gameWithIdentifier:dict[@"game"]] : nil;
-    if (game == nil) game = [UDGame gameWithType:UDGameTypeDoom3];
-    _game = game.type;
+- (void)setProfileName:(NSString *)name {
+    [self willChangeValueForKey:@"game"];
+    [self willChangeValueForKey:@"profile"];
+    [self willChangeValueForKey:@"profileError"];
+    [self willChangeValueForKey:@"profileSummary"];
+    _profileName = name.length > 0 ? [name copy] : @"doom3";
+    NSError *error = nil;
+    UDGameProfile *profile = [UDGameProfile profileNamed:_profileName inFolder:_profileFolder error:&error];
+    _profileError = profile == nil ? error : nil;
+    [self _useProfile:profile ?: [UDGameProfile builtInProfileWithIdentifier:@"doom3"]];
+    [self didChangeValueForKey:@"profileSummary"];
+    [self didChangeValueForKey:@"profileError"];
+    [self didChangeValueForKey:@"profile"];
+    [self didChangeValueForKey:@"game"];
+}
 
-    // what the settings leave out is the game's
-    self.pakFileExtension = dict[@"pakFileExtension"] ?: game.pakFileExtension;
-    self.gamedir = dict[@"gamedir"] ?: game.defaultGameDirectory;
++ (BOOL)automaticallyNotifiesObserversForKey:(NSString *)key {
+    if ([key isEqualToString:@"profileName"]) return YES;
+    if ([@[ @"game", @"profile", @"profileError", @"profileSummary" ] containsObject:key]) return NO;
+    return [super automaticallyNotifiesObserversForKey:key];
+}
+
+- (NSString *)profileSummary {
+    return _profileError != nil ? _profileError.localizedDescription : _profile.displayName ?: @"";
+}
+
+- (void)applySettingsFromDictionary:(NSDictionary *)dict {
+    if ([dict[@"profileFolder"] isKindOfClass:[NSString class]]) self.profileFolder = dict[@"profileFolder"];
+    // what the settings leave out is the profile's
+    _profile = nil;
+    self.gamedir = dict[@"gamedir"] ?: @"";
+    self.pakFileExtension = dict[@"pakFileExtension"] ?: @"";
+    self.profileName = [dict[@"game"] isKindOfClass:[NSString class]] ? dict[@"game"] : @"doom3";
 
     self.fs_basepath  = dict[@"fs_basepath"] ?: @"";
     self.fs_homepath  = dict[@"fs_homepath"] ?: @"";
@@ -104,7 +134,7 @@ NSNotificationName const UDWorkspaceToolSettingsDidChangeNotification = @"UDWork
 
 - (NSDictionary *)dictionaryRepresentation {
     NSMutableDictionary *dict = [@{
-        @"game": [UDGame gameWithType:self.game].identifier,
+        @"game": self.profileName ?: @"doom3",
         @"pakFileExtension": self.pakFileExtension ?: @"",
         @"gamedir": self.gamedir ?: @"",
         @"fs_basepath": self.fs_basepath ?: @"",
@@ -137,6 +167,10 @@ NSNotificationName const UDWorkspaceToolSettingsDidChangeNotification = @"UDWork
 - (BOOL)startup:(NSError **)error {
     // Call this ONCE when you first load a workspace into your app.
     // They will live in memory until this UDGameWorkspace is destroyed.
+    if (_profileError != nil) {
+        if (error) *error = _profileError;
+        return NO;
+    }
     if (!self.fileSystem) {
         self.fileSystem = [[idFileSystem alloc] initWithSettings:self];
     }

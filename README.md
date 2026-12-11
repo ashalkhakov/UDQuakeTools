@@ -50,6 +50,11 @@ navigator on the left, the decls and GUIs in editors of their own, the
 scripts in UDCode's editor with their language server. A pak (`.pk4`,
 `.pak`, `.pk3`) opens in Pak Manager's browser in a tab of its own.
 
+A mod that mixes the games' systems (Doom 3's entity defs on a Quake 3
+engine, Jedi Academy's effects beside them) writes a [game profile](docs/PROFILES.md)
+of its own, a JSON file naming its decls and which of its files are in
+which format, and its workspace names it: no change to Quarry.
+
 The AppImage is built on Ubuntu 22.04, so it needs glibc 2.35 or later and a
 desktop's usual libraries (fontconfig, X11, OpenGL). Where there's no FUSE,
 `./UDCode-UDQuakeTools-*.AppImage --appimage-extract-and-run` runs it anyway.

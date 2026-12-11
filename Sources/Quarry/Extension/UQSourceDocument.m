@@ -6,7 +6,7 @@
 #import "UDTextFileDocument.h"
 #import "UDFileItem.h"
 #import "UDGameWorkspace.h"
-#import "UDExtSource.h"
+#import "UQFileFormat.h"
 
 static NSURL *UQUnusedURL(void) {
     return [NSURL URLWithString:@"http://localhost/unused.txt"];
@@ -15,24 +15,9 @@ static NSURL *UQUnusedURL(void) {
 @implementation UQSourceDocument
 
 + (UQSourceKind)kindOfPath:(NSString *)path inWorkspace:(UDGameWorkspace *)workspace {
-    NSString *extension = path.pathExtension;
-    if ([extension caseInsensitiveCompare:@"gui"] == NSOrderedSame) return UQSourceKindGui;
-    // CFxScheduler::RegisterEffect's effects/…/(name).efx
-    if (workspace.game == UDGameTypeJediAcademy && [extension caseInsensitiveCompare:@"efx"] == NSOrderedSame) return UQSourceKindEffect;
-    // the menus: Team Arena's, RTCW's, Jedi Academy's (UDMenuDialect)
-    if ((workspace.game == UDGameTypeQuake3 || workspace.game == UDGameTypeRTCW || workspace.game == UDGameTypeJediAcademy)
-        && [extension caseInsensitiveCompare:@"menu"] == NSOrderedSame) return UQSourceKindMenu;
-    // Jedi Academy's ext_data and siege files, as the games read them (UDExtSource)
-    if (workspace.game == UDGameTypeJediAcademy && [UDExtSource isSourcePath:path]) return UQSourceKindExtData;
-    if (workspace.game != UDGameTypeQuake3) return UQSourceKindNone;
-    // CG_ParseAnimationFile's models/players/<model>/animation.cfg
-    if ([path.lastPathComponent caseInsensitiveCompare:@"animation.cfg"] == NSOrderedSame) return UQSourceKindAnimationConfig;
-    // RE_RegisterSkin's
-    if ([extension caseInsensitiveCompare:@"skin"] == NSOrderedSame) return UQSourceKindSkin;
-    // UI_LoadArenas'
-    if ([path caseInsensitiveCompare:@"scripts/arenas.txt"] == NSOrderedSame
-        || [extension caseInsensitiveCompare:@"arena"] == NSOrderedSame) return UQSourceKindArenas;
-    return UQSourceKindNone;
+    // the custom document of the format its profile says the file is in
+    UQFileFormat *format = [UQFileFormat formatOfPath:path inWorkspace:workspace];
+    return format != nil ? format.sourceKind : UQSourceKindNone;
 }
 
 - (instancetype)initWithPath:(NSString *)path kind:(UQSourceKind)kind inWorkspace:(UDGameWorkspace *)workspace error:(NSError **)error {

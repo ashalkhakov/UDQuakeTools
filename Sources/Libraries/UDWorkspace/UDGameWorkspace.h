@@ -23,10 +23,27 @@ extern NSNotificationName const UDWorkspaceToolSettingsDidChangeNotification;
 // The root folder on the user's drive (e.g., "/Users/bob/Games/Doom3/d3xp")
 @property (nonatomic, copy) NSString *rootDirectory;
 
-// The game whose files these are: it decides which decl types and folders
-// the decl manager registers (Doom 3's materials, Quake 3's shaders, ...).
-// Saved as UDGame's identifier; a workspace without one is Doom 3's.
+// The engine whose files these are: its profile's. Setting one gives the
+// workspace that engine's built-in profile.
 @property (assign, nonatomic) UDGameType game;
+
+// What the game is made of (UDGameProfile): its decl types and folders, the
+// formats its files are in. The settings' "game" names it: a built-in
+// profile ("quake3"), or a profile file, relative to profileFolder (a mod's,
+// "mymod.json"); a workspace without one is Doom 3's.
+@property (strong, nonatomic, readonly) UDGameProfile *profile;
+// What "game" says. Set, the workspace takes the profile it names, and its
+// game folder and pak extension, where they were the old one's, its.
+@property (copy, nonatomic) NSString *profileName;
+// The folder a profile file's path is relative to: the project's, where its
+// .qworkspace is. A settings dictionary's "profileFolder" sets it (the
+// project passes it on to its tools), and dictionaryRepresentation leaves it out.
+@property (copy, nonatomic, nullable) NSString *profileFolder;
+// Why the profile profileName names does not load (the workspace has Doom
+// 3's meanwhile, and does not start), or nil.
+@property (strong, nonatomic, readonly, nullable) NSError *profileError;
+// The profile's name, or why it does not load: what the settings show.
+@property (nonatomic, readonly) NSString *profileSummary;
 
 // variables
 @property (strong, nonatomic) NSString *pakFileExtension; // "pk4"

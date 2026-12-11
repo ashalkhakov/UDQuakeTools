@@ -21,7 +21,10 @@ static NSMapTable<UDGameWorkspace *, LSPClient *> *UDClients(void) {
     if (tool == nil) return nil;
     // the program as the system has it (on Windows udscript-lsp.exe)
     tool = UDExecutableAtPath(tool) ?: tool;
-    NSData *settings = [NSJSONSerialization dataWithJSONObject:workspace.dictionaryRepresentation options:0 error:NULL];
+    // its settings, with the folder a mod's profile file is relative to
+    NSMutableDictionary *dictionary = [workspace.dictionaryRepresentation mutableCopy];
+    if (workspace.profileFolder) dictionary[@"profileFolder"] = workspace.profileFolder;
+    NSData *settings = [NSJSONSerialization dataWithJSONObject:dictionary options:0 error:NULL];
     if (settings == nil) return nil;
     client = [[LSPClient alloc] initWithPath:tool
                                    arguments:@[ @"--settings", [[NSString alloc] initWithData:settings encoding:NSUTF8StringEncoding] ]

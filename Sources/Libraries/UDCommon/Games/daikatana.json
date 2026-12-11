@@ -1,0 +1,8 @@
+{
+    "name": "Daikatana",
+    "engine": "daikatana",
+    "fileSystem": {
+        "gamedir": "data",
+        "pakFileExtension": "pak"
+    }
+}

@@ -3,6 +3,7 @@
 #import "UDGameWorkspace.h"
 #import "idDeclManager.h"
 #import "UDWorkspaceManager.h"
+#import "UDGameProfile.h"
 
 @interface idDeclManagerTests : XCTestCase
 @property (nonatomic, strong) NSString *rootDir;
@@ -476,8 +477,13 @@
              "\"ud_icon/the fallen\"\n{\n\tnopicmip\n}\n"
              "textures/ud_test/commented\n{\n\t// } not the end\n\t{\n\t\tmap $lightmap\n\t}\n}\n"
              "textures/ud_test/after\n{\n\tsurfaceparm nodraw\n}\n"
+             "textures/ud_test/+0monitor\n{\n\tsurfaceparm nodraw\n}\n"
+             "textures/ud_test/it's\n{\n\tsurfaceparm nodraw\n}\n"
     } error:&error];
     XCTAssertNotNil(workspace, @"%@", error);
+    XCTAssertNotNil([self textOfShader:@"textures/ud_test/+0monitor" in:workspace],
+                    @"a word runs to the next whitespace: Quake 2's animated textures, converted");
+    XCTAssertNotNil([self textOfShader:@"textures/ud_test/it's" in:workspace], @"a ' is no quote to COM_ParseExt");
     XCTAssertEqual(workspace.declManager.numDeclTypes > DECL_SHADER, YES);
     XCTAssertEqualObjects([workspace.declManager declNameFromType:DECL_SHADER], @"shader");
 
@@ -538,6 +544,106 @@
     XCTAssertNotNil(jka, @"%@", error);
     XCTAssertTrue([[self textOfShader:@"textures/ud_test/jedi" in:jka] containsString:@"nodraw"]);
     XCTAssertNil([self textOfShader:@"textures/ud_test/notjka" in:jka]);
+}
+
+#pragma mark - Game profiles
+
+- (void)testTheBuiltInProfilesAreTheGames {
+    NSArray *identifiers = [[UDGameProfile builtInProfiles] valueForKey:@"identifier"];
+    XCTAssertEqualObjects(identifiers, (@[ @"doom3", @"quake3", @"rtcw", @"jka", @"quake1", @"quake2", @"daikatana" ]),
+                          @"each a JSON file of Games/, compiled in");
+    for (UDGameProfile *profile in [UDGameProfile builtInProfiles]) {
+        UDGame *game = [UDGame gameWithType:profile.engine];
+        XCTAssertEqualObjects(game.identifier, profile.identifier, @"a built-in profile is its engine's");
+        XCTAssertEqualObjects(profile.defaultGameDirectory, game.defaultGameDirectory);
+        XCTAssertEqualObjects(profile.pakFileExtension, game.pakFileExtension);
+        XCTAssertEqualObjects(profile.displayName, game.displayName);
+        for (NSDictionary *declType in profile.declTypes) {
+            XCTAssertTrue([[idDeclManager formatsOfDeclTypeNamed:declType[@"type"]] containsObject:declType[@"format"]], @"%@", declType);
+        }
+    }
+    UDGameProfile *doom3 = [UDGameProfile builtInProfileWithIdentifier:@"doom3"];
+    XCTAssertEqual(doom3.declTypes.count, 15u, @"idDeclManagerLocal::Init's and idGameLocal::Init's");
+    XCTAssertEqual(doom3.declFolders.count, 8u);
+    XCTAssertEqual([[UDGameProfile builtInProfileWithIdentifier:@"jka"] dialectOfDeclType:@"shader"], UDGameTypeJediAcademy);
+    XCTAssertEqual([UDGameProfile builtInProfileOfGame:UDGameTypeRTCW].engine, UDGameTypeRTCW);
+}
+
+/// A workspace of @a settings over the files @a files (paths under a fresh
+/// folder, the base path, which is also "profileFolder").
+- (UDGameWorkspace *)workspaceOfSettings:(NSDictionary *)settings files:(NSDictionary<NSString *, NSString *> *)files
+                                   error:(NSError **)error {
+    NSString *root = [NSTemporaryDirectory() stringByAppendingPathComponent:
+                      [@"ud-profiles-" stringByAppendingString:[[NSUUID UUID] UUIDString]]];
+    for (NSString *path in files) {
+        NSString *full = [root stringByAppendingPathComponent:path];
+        [[NSFileManager defaultManager] createDirectoryAtPath:[full stringByDeletingLastPathComponent]
+                                  withIntermediateDirectories:YES attributes:nil error:NULL];
+        [files[path] writeToFile:full atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    }
+    if (self.scratchRoots == nil) self.scratchRoots = [NSMutableArray array];
+    [self.scratchRoots addObject:root];
+    NSMutableDictionary *all = [@{ @"fs_basepath": root, @"fs_savepath": root, @"fs_cdpath": @"", @"fs_game": @"",
+                                   @"fs_caseSensitiveOS": @YES, @"profileFolder": root } mutableCopy];
+    [all addEntriesFromDictionary:settings];
+    UDGameWorkspace *workspace = [[UDGameWorkspace alloc] initWithDictionary:all rootDirectory:root];
+    return [workspace startup:error] ? workspace : nil;
+}
+
+- (void)testAModsProfileMixesTheGamesDecls {
+    // a Spearmint mod with Doom 3's entity defs: Quake 3's engine and
+    // shaders, Doom 3's entityDef read from def/, a file of Jedi Academy's
+    NSString *profile =
+        @"{ \"extends\": \"quake3\", \"name\": \"Mixed Mod\",\n"
+         "  \"declTypes\": [ { \"type\": \"shader\", \"format\": \"quake3\" }, { \"type\": \"entityDef\", \"format\": \"doom3\" } ],\n"
+         "  \"declFolders\": [ { \"folder\": \"scripts\", \"extension\": \".shader\", \"type\": \"shader\" },\n"
+         "                     { \"folder\": \"def\", \"extension\": \".def\", \"type\": \"entityDef\" } ],\n"
+         "  \"files\": [ { \"folder\": \"effects\", \"extension\": \".efx\", \"format\": \"jka.efx\" } ] }\n";
+    NSError *error = nil;
+    UDGameWorkspace *workspace = [self workspaceOfSettings:@{ @"game": @"profiles/mixed.json" } files:@{
+        @"profiles/mixed.json": profile,
+        @"baseq3/scripts/ud_test.shader": @"textures/ud_test/mixed\n{\n\tsurfaceparm nodraw\n}\n",
+        @"baseq3/def/ud_test.def": @"entityDef ud_test_mixed {\n\t\"spawnclass\" \"idStaticEntity\"\n}\n",
+    } error:&error];
+    XCTAssertNotNil(workspace, @"%@", error);
+    XCTAssertEqual(workspace.game, UDGameTypeQuake3, @"its engine, Quake 3's");
+    XCTAssertEqualObjects(workspace.profile.displayName, @"Mixed Mod");
+    XCTAssertEqualObjects(workspace.gamedir, @"baseq3", @"\"fileSystem\" its base's");
+    XCTAssertEqualObjects(workspace.dictionaryRepresentation[@"game"], @"profiles/mixed.json", @"saved as it was named");
+    XCTAssertNil(workspace.dictionaryRepresentation[@"profileFolder"], @"the project's, not saved");
+    XCTAssertEqual(workspace.declManager.shaderDialect, UDGameTypeQuake3);
+    XCTAssertNotNil([self textOfShader:@"textures/ud_test/mixed" in:workspace]);
+    XCTAssertNotNil([workspace.declManager findType:DECL_ENTITYDEF name:@"ud_test_mixed" makeDefault:NO error:NULL],
+                    @"Doom 3's entity defs beside Quake 3's shaders");
+    XCTAssertNil([workspace.declManager findType:DECL_MATERIAL name:@"textures/ud_test/mixed" makeDefault:NO error:NULL],
+                 @"no Doom 3 decl type it does not name");
+    // its keys replace its base's whole: its files are its one entry
+    XCTAssertEqual(workspace.profile.files.count, 1u);
+    XCTAssertEqualObjects([workspace.profile fileEntriesOfPath:@"effects/env/fire.efx"].firstObject.format, @"jka.efx");
+    XCTAssertEqual([workspace.profile fileEntriesOfPath:@"ui/main.menu"].count, 0u, @"Quake 3's menus are not its");
+}
+
+- (void)testAProfilesMistakesAreSaid {
+    NSDictionary *cases = @{
+        @"{ \"name\": \"X\", \"engine\": \"quake9\" }": @"engine",
+        @"{ \"engine\": \"quake3\" }": @"name",
+        @"{ \"extends\": \"quake3\", \"name\": \"X\", \"declTypes\": [ { \"type\": \"materials\", \"format\": \"doom3\" } ], \"declFolders\": [] }": @"no decl type materials",
+        @"{ \"extends\": \"quake3\", \"name\": \"X\", \"declTypes\": [ { \"type\": \"shader\", \"format\": \"doom3\" } ] }": @"no format doom3",
+        @"{ \"extends\": \"loop.json\", \"name\": \"X\" }": @"extends itself",
+        @"{ \"extends\": \"nowhere.json\", \"name\": \"X\" }": @"nowhere.json",
+        @"{ \"extends\": \"quake3\", \"name\": \"X\", \"declFolders\": [ { \"folder\": \"def\", \"extension\": \".def\", \"type\": \"entityDef\" } ] }": @"entityDef",
+        @"{ \"extends\": \"quake3\", \"name\": \"X\", \"declTypes\": [ { \"type\": \"entityDef\", \"format\": \"doom3\" } ] }": @"the folder scripts has decls of the type shader",
+        @"{ \"extends\": \"quake3\", \"name\": \"X\", \"files\": [ { \"format\": \"jka.efx\" } ] }": @"no \"extension\"",
+        @"not json": @"JSON",
+    };
+    for (NSString *text in cases) {
+        NSError *error = nil;
+        XCTAssertNil([self workspaceOfSettings:@{ @"game": @"loop.json" } files:@{ @"loop.json": text } error:&error], @"%@", text);
+        XCTAssertTrue([error.localizedDescription containsString:cases[text]], @"%@: %@", text, error.localizedDescription);
+    }
+    NSError *error = nil;
+    XCTAssertNil([self workspaceOfSettings:@{ @"game": @"quake9" } files:@{} error:&error]);
+    XCTAssertTrue([error.localizedDescription containsString:@"built-in"], @"%@", error.localizedDescription);
 }
 
 /// The retail installs (read only): $UD_QUAKE3_PATH, $UD_RTCW_PATH,

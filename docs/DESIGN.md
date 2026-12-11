@@ -18,7 +18,7 @@ added beside it, by the same rules.
 
 | Role | Here |
 |---|---|
-| **Information holder** knows facts and answers questions about them | a file as the game reads it (`UDEffectFile`, `UDWolfScript`, `UDAnimationConfig`, `UDSkin`, `UDInfoFile`, `UDExtFile`, `UDSiegeFile`, `UDExtSource`, a menu's `UDMenuWindow`s), its parts (`UDGPGroup`, `UDGPValue`, `UDConfigToken`, `UDExtBlock`, `UDExtEntry`, `UDExtKey`, `UDSiegeGroup`, `UDSiegePair`, `UDExtPlace`, `UDEffectTemplate`, `UDPrimitiveTemplate`), the decls' managed objects (`UDDecl*`), `UDArchive`, `UDGame`, a language's words (`UDEffectDialect`, `UDWolfScriptLanguage`, `UDMenuDialect`, `UDMenuScriptCommand`, `UDMenuCvar`), a menu script's statements (`UDMenuScript`) |
+| **Information holder** knows facts and answers questions about them | a file as the game reads it (`UDEffectFile`, `UDWolfScript`, `UDAnimationConfig`, `UDSkin`, `UDInfoFile`, `UDExtFile`, `UDSiegeFile`, `UDExtSource`, a menu's `UDMenuWindow`s), its parts (`UDGPGroup`, `UDGPValue`, `UDConfigToken`, `UDExtBlock`, `UDExtEntry`, `UDExtKey`, `UDSiegeGroup`, `UDSiegePair`, `UDExtPlace`, `UDEffectTemplate`, `UDPrimitiveTemplate`), the decls' managed objects (`UDDecl*`), `UDArchive`, `UDGame`, `UDGameProfile`, `UQFileFormat`, a language's words (`UDEffectDialect`, `UDWolfScriptLanguage`, `UDMenuDialect`, `UDMenuScriptCommand`, `UDMenuCvar`), a menu script's statements (`UDMenuScript`) |
 | **Structurer** keeps objects and the links between them | `idFileSystem` (the search paths and paks), `idDeclManager` (the decls by type and name), `UDGameWorkspace` (a game's settings and engine), `UDMenuDisplay` (the menus loaded), `UDArchiveEditor` (a pak's working copy), `UQProject` (a window's project and its URLs), `UDPathTree` |
 | **Service provider** does one kind of work on request | the ported parsers (`idLexer`, `idParser`, `UDShaderParser`, `UDMaterialParser`, `UDMenuSource`, `UDGPGroup`'s reading, `UDExtReader`), the renderers (`UDShaderRenderer`, `UDSoftwareRenderer`, `UDGuiGLView`), `UDEffectSystem`, `UDDeclTextChecker`, `UDScriptIndex`, `UDZipWriter` |
 | **Coordinator** runs a process by asking others, deciding little | the players (`UDGuiPlayer`, `UDMenuPlayer`, `UDEffectPreview`, `UDShaderPreview`, `UDParticlePreview`), `UQExtension`, `UQCommands`, `UQBuildSystem`, the language servers (`UDGameLanguageServer` and its subclasses) |
@@ -71,11 +71,27 @@ added beside it, by the same rules.
 ## Cards
 
 ### Game workspace (`UDGameWorkspace`)
-- **Knows:** the game and its settings (the paths, the mod), the tools'
-  settings, its file system and decl manager once started.
+- **Knows:** its game profile and its settings (the paths, the mod), the
+  tools' settings, its file system and decl manager once started.
+- **Decides:** which profile its "game" names (a built-in one, or a
+  profile file relative to the project's folder), and the defaults it
+  gives the settings left out.
 - **Does:** starts and shuts down its engine; makes a decl editing context
   over the shared store coordinator.
 - **Collaborates with:** `idFileSystem`, `idDeclManager`, `UDGameDetectionService`.
+
+### Game profile (`UDGameProfile`, `UDGameFileEntry`)
+- **Knows:** what a game or mod is made of, as data (docs/PROFILES.md): its
+  engine, its settings' defaults, its decl types and their formats, its
+  decl folders, which of its files are in which format and which the tree
+  lists. The built-in games' are JSON (`UDCommon/Games/`), compiled in by
+  `Scripts/gen-game-profiles.py`.
+- **Decides:** a profile file's keys over the one it extends (each whole),
+  and whether it is well made; the entries a path matches, in order; the
+  dialect a decl type is read in.
+- **Makes (class):** the built-in profiles, and the one a "game" names.
+- **Collaborates with:** `UDGame` (its engine), `idDeclManager` (which
+  registers what it says), `UQFileFormat` (what its file formats are).
 
 ### File system (`idFileSystem`, ported)
 - **Knows:** the search paths, the paks and their files, in the game's order.
@@ -83,7 +99,9 @@ added beside it, by the same rules.
 
 ### Decl manager (`idDeclManager`, ported)
 - **Knows:** every decl by type and name, its text and where it is.
-- **Does:** registers the game's decl types and folders; parses a decl on
+- **Knows (class):** the decl types a profile may name and their formats.
+- **Does:** registers its profile's decl types and folders, in its order;
+  parses a decl on
   demand; writes edited decls back into their files.
 - **Collaborates with:** `idFileSystem`, the decl types' parsers.
 
@@ -165,8 +183,8 @@ added beside it, by the same rules.
   words), its item types and the names single player Jedi Academy looks up.
 - **Decides:** which keywords' values it reads by name (single player Jedi
   Academy's type, style, textalign…), so an editor writes the name there.
-- **Decides (class):** which dialect a game's file is read in (`ui_mp/`,
-  `ui/jamp/`: multiplayer's).
+- **Decides (class):** which dialect a profile's menu format names
+  (`rtcw.mpmenu`: RTCW multiplayer's), and a file's of a game none names.
 - **Knows (`UDMenuScriptCommands`):** what its script commands take (each
   argument's name and kind, read from the Script_* functions), the
   commands its game's UI_RunMenuScript takes after `uiScript`, the cvars
@@ -316,9 +334,9 @@ added beside it, by the same rules.
 ### Project (`UQProject`)
 - **Knows:** its folder's `.qworkspace`, its workspace, the decls' tree, the
   `quarry:` URLs of decls and game files.
-- **Decides:** a file's language mode (an `.efx`, an ext_data or siege
-  file or an ICARUS script in a Jedi Academy project, a map's `.ai` in an
-  RTCW one), and which of a game's files the tree lists.
+- **Decides:** a file's language mode (its format's, by its profile; else
+  its extension's), and which of a game's files the tree lists (its
+  profile's listed entries).
 - **Does:** reads and writes game files through the file system: an
   `.IBI` read as its decompiled source and written only where it
   compiles; a script's source written with its `.IBI` beside it.
@@ -330,10 +348,21 @@ added beside it, by the same rules.
   servers' commands, the Editor menu's items.
 - **Collaborates with:** `UQProject`, `UQEditorHost`, the `UQ*Document`s, `UQCommands`.
 
+### File format (`UQFileFormat`)
+- **Knows:** each format a profile's files may be in, by name: its language
+  mode, the custom document it opens as, the rule of the code that reads it
+  for which paths are its.
+- **Decides (class):** a path's format in a workspace (its profile's first
+  matching entry whose format takes it); which formats a profile names that
+  Quarry has not.
+- **Collaborates with:** `UDGameProfile`, `UDExtSource`, `UDIcarusScript`,
+  `UDWolfScriptLanguage`.
+
 ### Source document (`UQSourceDocument`)
 - **Knows:** a game file's text as UDCode holds it, and its kind (a GUI, a
   menu, a config, an effect, an ext_data or siege file).
-- **Decides:** which kind a path is in a game (`+kindOfPath:inWorkspace:`).
+- **Decides:** which kind a path is in a workspace: its format's
+  (`+kindOfPath:inWorkspace:`).
 
 ### Editor host (`UQEditorHost`)
 - **Does:** shows a Quarry editor in a UDCode tab: its view, its navigator

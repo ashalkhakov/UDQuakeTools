@@ -1,0 +1,8 @@
+{
+    "name": "Quake 2",
+    "engine": "quake2",
+    "fileSystem": {
+        "gamedir": "baseq2",
+        "pakFileExtension": "pak"
+    }
+}

@@ -5,6 +5,7 @@
 
 #import "UDMenuPlayer.h"
 #import "UDGameWorkspace.h"
+#import "UQFileFormat.h"
 #import "UDMenuDisplay.h"
 #import "UDMenuRenderer.h"
 #import "UDMenuScripting.h"
@@ -92,14 +93,18 @@ static const NSTimeInterval UDMenuFrameInterval = 1.0 / 60.0;
     return display;
 }
 
-/// The dialects a menu file at @a qpath may be read in, the one its folder
-/// says first (RTCW's ui_mp, Jedi Academy's ui/jamp: multiplayer's).
+/// The dialects a menu file at @a qpath may be read in: its format's first
+/// (the profile's for the file: RTCW's ui_mp, Jedi Academy's ui/jamp are
+/// multiplayer's), then the profile's other menu formats'; a file it says
+/// nothing of, its engine's.
 - (NSArray<UDMenuDialect *> *)_dialectsOfFile:(NSString *)qpath {
-    UDGameType game = self.workspace.game;
-    UDMenuDialect *first = [UDMenuDialect dialectOfGame:game path:qpath];
+    UDGameWorkspace *workspace = self.workspace;
+    UDMenuDialect *first = [UDMenuDialect dialectOfFormat:[UQFileFormat formatOfPath:qpath inWorkspace:workspace].name]
+        ?: [UDMenuDialect dialectOfGame:workspace.game path:qpath];
     NSMutableArray<UDMenuDialect *> *dialects = [NSMutableArray arrayWithObject:first];
-    for (UDMenuDialect *dialect in [UDMenuDialect dialectsOfGame:game]) {
-        if (dialect != first) [dialects addObject:dialect];
+    for (NSString *format in workspace.profile.fileFormats) {
+        UDMenuDialect *dialect = [UDMenuDialect dialectOfFormat:format];
+        if (dialect != nil && ![dialects containsObject:dialect]) [dialects addObject:dialect];
     }
     return dialects;
 }

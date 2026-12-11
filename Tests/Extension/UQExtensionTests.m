@@ -440,6 +440,45 @@ static NSString *const UQMaterial =
     [[NSJSONSerialization dataWithJSONObject:settings options:0 error:NULL] writeToFile:path atomically:YES];
 }
 
+- (void)testAModsProfileSaysWhichFilesAreWhichFormat {
+    // a Quake 3 mod with Doom 3's scripts and Jedi Academy's effects: its
+    // profile a file of the project's, named relative to its folder
+    [self write:@"Particle\n{\n}\n" to:@"game/base/effects/env/campfire.efx"];
+    [self write:@"void main() {}\n" to:@"game/base/script/ud_mod.script"];
+    [self write:@"menuDef\n{\n}\n" to:@"game/base/ui/main.menu"];
+    NSString *profile =
+        @"{ \"extends\": \"quake3\", \"name\": \"UD Mod\",\n"
+         "  \"files\": [ { \"folder\": \"effects\", \"extension\": \".efx\", \"format\": \"jka.efx\" },\n"
+         "              { \"folder\": \"script\", \"extension\": \".script\", \"format\": \"doom3.script\" } ] }\n";
+    [profile writeToFile:[_project stringByAppendingPathComponent:@"udmod.json"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    [self makeTheProjectA:@"udmod.json"];
+    UQProject *project = [self startedProject];
+    XCTAssertNil(project.startupError, @"%@", project.startupError);
+    XCTAssertEqualObjects(project.workspace.profile.displayName, @"UD Mod");
+    NSArray *top = [self labelsUnder:nil of:project];
+    XCTAssertTrue([top containsObject:@"effects"], @"%@", top);
+    XCTAssertTrue([top containsObject:@"script"], @"%@", top);
+    XCTAssertFalse([top containsObject:@"ui"], @"its files replace Quake 3's whole: %@", top);
+    XCTAssertEqual([UQSourceDocument kindOfPath:@"effects/env/campfire.efx" inWorkspace:project.workspace], UQSourceKindEffect);
+    XCTAssertEqual([UQSourceDocument kindOfPath:@"ui/main.menu" inWorkspace:project.workspace], UQSourceKindNone);
+    XCTAssertEqualObjects([project languageModeOfURL:[UQProject URLOfGamePath:@"script/ud_mod.script"]], @"idscript");
+    XCTAssertEqualObjects([project languageModeOfURL:[UQProject URLOfGamePath:@"effects/env/campfire.efx"]], @"efx");
+    XCTAssertEqual(project.workspace.declManager.shaderDialect, UDGameTypeQuake3, @"Quake 3's shaders: its base's declTypes");
+}
+
+- (void)testAProfileOfAFormatQuarryHasNotIsRefused {
+    [@"{ \"extends\": \"quake3\", \"name\": \"UD Mod\", \"files\": [ { \"extension\": \".cam\", \"format\": \"rtcw.camera\", \"list\": false } ] }"
+        writeToFile:[_project stringByAppendingPathComponent:@"udmod.json"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    [self makeTheProjectA:@"udmod.json"];
+    UQProject *project = [[UQProject alloc] initWithFolder:[NSURL fileURLWithPath:_project] workbench:(id)nil];
+    NSDate *until = [NSDate dateWithTimeIntervalSinceNow:30];
+    while (!project.workspace && !project.startupError && [until timeIntervalSinceNow] > 0) {
+        [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+    }
+    XCTAssertNil(project.workspace);
+    XCTAssertTrue([project.startupError.localizedDescription containsString:@"rtcw.camera"], @"%@", project.startupError);
+}
+
 - (void)testTheTreeListsEachGamesOwnFiles {
     [self write:@"Particle\n{\n}\n" to:@"game/base/effects/env/campfire.efx"];
     [self write:@"menuDef\n{\n}\n" to:@"game/base/ui/main.menu"];

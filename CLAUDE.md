@@ -36,6 +36,16 @@ a higher one, it declares a protocol the higher one adopts (`idFileAccess.h`,
 library goes in `Libraries.make`, `Sources/Libraries/GNUmakefile` and the
 Xcode project (a framework target, embedded in the bundle).
 
+What a game is made of is data, not code: a game profile
+(`UDGameProfile`, docs/PROFILES.md) names its engine, its decl types and
+folders, and which of its files are in which format. The built-in games'
+are `Sources/Libraries/UDCommon/Games/*.json`, compiled in by
+`Scripts/gen-game-profiles.py` (rerun it after editing one); a mod writes
+its own. Code supplies the formats, each by name (`idDeclManager`'s decl
+formats, Quarry's `UQFileFormat`): ask the workspace's profile or a file's
+format, never `workspace.game`, for which decls, editor or mode a file gets
+(`game` is the engine: file system, renderer, images).
+
 `Sources/Quarry` is the extension. `Extension/` is what UDCode calls
 (`UQExtension`, the principal class; `UQProject`; the `UQ*Document` custom
 documents; `UQEditorHost`, which puts a Quarry editor in a UDCode tab;

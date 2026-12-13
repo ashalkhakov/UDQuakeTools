@@ -1,0 +1,170 @@
+==================
+A shader and its stages
+==================
+
+textures/ud_test/wall
+{
+	surfaceparm nomarks
+	{
+		map textures/ud_test/wall.tga
+		rgbGen identity
+	}
+}
+
+---
+
+(source_file
+  (shader
+    name: (word)
+    body: (shader_body
+      (directive
+        keyword: (word)
+        argument: (word))
+      (stage
+        (directive
+          keyword: (word)
+          argument: (word))
+        (directive
+          keyword: (word)
+          argument: (word))))))
+
+==================
+Arguments end at the line's end
+==================
+
+textures/ud_test/flag {
+	deformVertexes wave 64 sin 0 3 0 .5
+	cull none
+	nopicmip
+}
+
+---
+
+(source_file
+  (shader
+    name: (word)
+    body: (shader_body
+      (directive
+        keyword: (word)
+        argument: (word)
+        argument: (number)
+        argument: (word)
+        argument: (number)
+        argument: (number)
+        argument: (number)
+        argument: (number))
+      (directive
+        keyword: (word)
+        argument: (word))
+      (directive
+        keyword: (word)))))
+
+==================
+A vector's parentheses, and a brace that ends a line
+==================
+
+textures/ud_test/green
+{
+	{ map $whiteimage
+		rgbGen const ( 0 1 0 ) }
+}
+
+---
+
+(source_file
+  (shader
+    name: (word)
+    body: (shader_body
+      (stage
+        (directive
+          keyword: (word)
+          argument: (word))
+        (directive
+          keyword: (word)
+          argument: (word)
+          argument: (paren)
+          argument: (number)
+          argument: (number)
+          argument: (number)
+          argument: (paren))))))
+
+==================
+A number is a whole word
+==================
+
+ud_test/numbers
+{
+	tcMod scroll -0.25 1e2
+	animMap 10 ud_test/1.tga 2nd.tga (0
+}
+
+---
+
+(source_file
+  (shader
+    name: (word)
+    body: (shader_body
+      (directive
+        keyword: (word)
+        argument: (word)
+        argument: (number)
+        argument: (number))
+      (directive
+        keyword: (word)
+        argument: (number)
+        argument: (word)
+        argument: (word)
+        argument: (word)))))
+
+==================
+Comments and strings
+==================
+
+// a file's comment
+"ud_test/quoted name" /* before
+the brace */ {
+	q3map_globalTexture // a line's
+	{
+		clampMap "ud_test/a b.tga"
+	}
+}
+
+---
+
+(source_file
+  (comment)
+  (shader
+    name: (string)
+    (comment)
+    body: (shader_body
+      (directive
+        keyword: (word))
+      (comment)
+      (stage
+        (directive
+          keyword: (word)
+          argument: (string))))))
+
+==================
+Several shaders, Windows line ends
+==================
+
+ud_test/one
+{
+}
+ud_test/two
+{
+	nomipmaps
+}
+
+---
+
+(source_file
+  (shader
+    name: (word)
+    body: (shader_body))
+  (shader
+    name: (word)
+    body: (shader_body
+      (directive
+        keyword: (word)))))

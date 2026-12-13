@@ -45,6 +45,16 @@ typedef enum {
     LEXFL_ALLOWMULTICHARLITERALS        = BIT(11),    // allow multi character literals
     LEXFL_ALLOWBACKSLASHSTRINGCONCAT    = BIT(12),    // allow multiple strings seperated by '\' to be concatenated
     LEXFL_ONLYSTRINGS                    = BIT(13),    // parse as whitespace deliminated strings (quoted strings keep quotes)
+    // (not id's lexer) '#' outside a string starts a comment to the end of
+    // the line, as Jedi Academy's shader files use it
+    LEXFL_NUMBERSIGNCOMMENTS            = BIT(14),
+    // (not id's lexer) a name may start with '@': Jedi Academy
+    // multiplayer's menus name a StringEd reference so, @MENUS_PLAY
+    LEXFL_ALLOWATSIGNNAMES              = BIT(15),
+    // (not id's lexer) with LEXFL_ONLYSTRINGS, a word runs to the next
+    // whitespace and only '"' starts a string, as idTech 3's COM_ParseExt
+    // reads one ("textures/e1m1/+0monitor" is one word)
+    LEXFL_WHITESPACEWORDS               = BIT(16),
 // RAVEN BEGIN
 // jsinger: added to support binary writing from the lexer in either byte swapped or non-byte swapped formats
     LEXFL_READBINARY                    = BIT(29),    // read a byte code compiled version of the file

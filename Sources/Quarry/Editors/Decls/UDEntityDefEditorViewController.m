@@ -2,7 +2,6 @@
 #import "idDeclManager.h"
 #import "UDDeclManagedObjects.h"
 
-static UDDiagnosticSource const UDEntityDefReferencesSource = @"references";
 static void *UDSelectionContext = &UDSelectionContext;
 
 @interface UDEntityDefEditorViewController ()
@@ -17,37 +16,15 @@ static void *UDSelectionContext = &UDSelectionContext;
 @property (nonatomic, copy) NSArray<UDEditorPane *> *panes;
 @end
 
-/// @a text, trimmed, is one number (an integer's, with @a integer).
-static BOOL UDIsNumber(NSString *text, BOOL integer) {
-    NSString *trimmed = [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
-    if (trimmed.length == 0) return NO;
-    NSScanner *scanner = [NSScanner scannerWithString:trimmed];
-    if (integer) {
-        long long whole = 0;
-        return [scanner scanLongLong:&whole] && scanner.isAtEnd;
+/// What a picker lists for a reference that names @a names.
+static UDReferenceKind UDReferenceKindOfNames(UDSpawnArgNames names) {
+    switch (names) {
+        case UDSpawnArgNamesMaterial: return UDReferenceMaterials;
+        case UDSpawnArgNamesEntityModel: return UDReferenceEntityModels;
+        case UDSpawnArgNamesGui: return UDReferenceGuis;
+        case UDSpawnArgNamesDecl: return UDReferenceDecls;
     }
-    double number = 0;
-    return [scanner scanDouble:&number] && scanner.isAtEnd;
-}
-
-/// @a value's numbers, split at spaces, when it is @a count of them.
-static NSArray<NSString *> *UDNumbers(NSString *value, NSUInteger count) {
-    NSMutableArray<NSString *> *numbers = [NSMutableArray array];
-    for (NSString *part in [value componentsSeparatedByCharactersInSet:[NSCharacterSet whitespaceCharacterSet]]) {
-        if (part.length == 0) continue;
-        if (!UDIsNumber(part, NO)) return nil;
-        [numbers addObject:part];
-    }
-    return numbers.count == count ? numbers : nil;
-}
-
-/// A colour's channel as the retail defs write them: no more digits than
-/// it needs, up to four.
-static NSString *UDChannelText(CGFloat channel) {
-    NSString *text = [NSString stringWithFormat:@"%.4f", (double)channel];
-    while ([text hasSuffix:@"0"]) text = [text substringToIndex:text.length - 1];
-    if ([text hasSuffix:@"."]) text = [text substringToIndex:text.length - 1];
-    return [text isEqualToString:@"-0"] ? @"0" : text;
+    return UDReferenceDecls;
 }
 
 @implementation UDEntityDefEditorViewController
@@ -84,12 +61,11 @@ static NSString *UDChannelText(CGFloat channel) {
 - (void)editingContextDidChange {
     UDDeclEntityDef *entityDef = self.entityDef;
     if (entityDef == nil) return;
-    NSArray<NSString *> *unknown = nil;
-    self.inheritedKeyValues = [entityDef ud_inheritedKeyValuesUnknown:&unknown];
+    self.inheritedKeyValues = [entityDef ud_inheritedKeyValuesUnknown:NULL];
     self.usage = [entityDef ud_usage];
     [self _updateHelp];
     [self _updateInspector];
-    [self _checkPairs:unknown];
+    [self checkReferences];
 }
 
 #pragma mark - The selected key's help
@@ -121,45 +97,6 @@ static NSString *UDChannelText(CGFloat channel) {
         self.panes = @[[UDEditorPane paneWithTitle:@"Properties" letters:@"P" red:0.62 green:0.42 blue:0.68 view:self.inspectorView]];
     }
     return self.panes ?: @[];
-}
-
-+ (UDSpawnArgType)typeOfKey:(NSString *)key value:(NSString *)value editorType:(NSString *)editorType
-                       kind:(UDReferenceKind *)kind declType:(int *)declType {
-    UDReferenceKind referenceKind = UDReferenceDecls;
-    int referenceType = -1;
-    UDSpawnArgType type = UDSpawnArgText;
-    NSString *lower = key.lowercaseString;
-    // Radiant's: the editor_* key's
-    if ([editorType isEqualToString:@"bool"]) type = UDSpawnArgBool;
-    else if ([editorType isEqualToString:@"color"]) type = UDSpawnArgColor;
-    else if ([editorType isEqualToString:@"int"]) type = UDSpawnArgInteger;
-    else if ([editorType isEqualToString:@"float"]) type = UDSpawnArgNumber;
-    else if ([editorType isEqualToString:@"mat"]) referenceKind = UDReferenceMaterials;
-    else if ([editorType isEqualToString:@"model"]) referenceKind = UDReferenceEntityModels;
-    else if ([editorType isEqualToString:@"gui"]) referenceKind = UDReferenceGuis;
-    else if ([editorType isEqualToString:@"snd"]) referenceType = DECL_SOUND;
-    // the key's name
-    else if ([lower hasSuffix:@"color"] && (value.length == 0 || UDNumbers(value, 3) != nil)) type = UDSpawnArgColor;
-    else if ([lower hasPrefix:@"snd_"]) referenceType = DECL_SOUND;
-    else if ([lower isEqualToString:@"model"] || [lower hasPrefix:@"model_"]) referenceKind = UDReferenceEntityModels;
-    else if ([lower hasPrefix:@"def_"]) referenceType = DECL_ENTITYDEF;
-    else if ([lower hasPrefix:@"mtr_"] || [lower isEqualToString:@"material"]) referenceKind = UDReferenceMaterials;
-    else if ([lower isEqualToString:@"skin"] || [lower hasPrefix:@"skin_"]) referenceType = DECL_SKIN;
-    else if ([lower isEqualToString:@"articulatedfigure"] || [lower isEqualToString:@"ragdoll"]) referenceType = DECL_AF;
-    else if ([lower isEqualToString:@"gui"] || ([lower hasPrefix:@"gui"] && lower.length > 3
-             && [[lower substringFromIndex:3] rangeOfCharacterFromSet:[[NSCharacterSet decimalDigitCharacterSet] invertedSet]].location == NSNotFound)) {
-        referenceKind = UDReferenceGuis;
-    }
-    else if ([lower isEqualToString:@"fx"] || [lower hasPrefix:@"fx_"]) referenceType = DECL_FX;
-    else if ([lower hasPrefix:@"smoke_"]) referenceType = DECL_PARTICLE;
-    // what the value looks like
-    else if (UDNumbers(value, 3) != nil) type = UDSpawnArgVector;
-    else if (UDIsNumber(value ?: @"", NO)) type = UDSpawnArgNumber;
-
-    if (type == UDSpawnArgText && (referenceKind != UDReferenceDecls || referenceType >= 0)) type = UDSpawnArgReference;
-    if (kind != NULL) *kind = referenceKind;
-    if (declType != NULL) *declType = referenceType;
-    return type;
 }
 
 /// What the type's entry is, in words.
@@ -205,10 +142,10 @@ static NSString *UDChannelText(CGFloat channel) {
         return;
     }
     NSString *editorType = [self.entityDef ud_editorTypeForKey:pair.key];
-    UDReferenceKind kind = UDReferenceDecls;
+    UDSpawnArgNames names = UDSpawnArgNamesDecl;
     int declType = -1;
-    self.selectedType = [[self class] typeOfKey:pair.key value:pair.value editorType:editorType kind:&kind declType:&declType];
-    self.selectedKind = kind;
+    self.selectedType = [self.entityDef ud_typeOfPair:pair names:&names declType:&declType];
+    self.selectedKind = UDReferenceKindOfNames(names);
     self.selectedDeclType = declType;
     self.keyLabel.stringValue = pair.key ?: @"";
     self.kindLabel.stringValue = [self _describeType:self.selectedType editorType:editorType];
@@ -224,7 +161,7 @@ static NSString *UDChannelText(CGFloat channel) {
             break;
         case UDSpawnArgVector: {
             page = @"vector";
-            NSArray<NSString *> *xyz = UDNumbers(value, 3) ?: @[@"0", @"0", @"0"];
+            NSArray<NSString *> *xyz = [UDDeclEntityDef ud_numbersOfValue:value count:3] ?: @[@"0", @"0", @"0"];
             self.vectorXField.stringValue = xyz[0];
             self.vectorYField.stringValue = xyz[1];
             self.vectorZField.stringValue = xyz[2];
@@ -236,7 +173,7 @@ static NSString *UDChannelText(CGFloat channel) {
             break;
         case UDSpawnArgColor: {
             page = @"color";
-            NSArray<NSString *> *rgb = UDNumbers(value, 3) ?: @[@"1", @"1", @"1"];
+            NSArray<NSString *> *rgb = [UDDeclEntityDef ud_numbersOfValue:value count:3] ?: @[@"1", @"1", @"1"];
             self.colorWell.color = [NSColor colorWithCalibratedRed:rgb[0].doubleValue green:rgb[1].doubleValue
                                                               blue:rgb[2].doubleValue alpha:1];
             break;
@@ -253,22 +190,21 @@ static NSString *UDChannelText(CGFloat channel) {
         value = self.boolCheckbox.state == NSControlStateValueOn ? @"1" : @"0";
     } else if (sender == self.colorWell) {
         NSColor *color = [self.colorWell.color colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
-        NSArray<NSString *> *old = UDNumbers(pair.value ?: @"", 3);
+        NSArray<NSString *> *old = [UDDeclEntityDef ud_numbersOfValue:pair.value ?: @"" count:3];
         // the value as it was while the well still shows it
         if (old != nil && fabs(old[0].doubleValue - color.redComponent) < 1e-4 && fabs(old[1].doubleValue - color.greenComponent) < 1e-4
             && fabs(old[2].doubleValue - color.blueComponent) < 1e-4) {
             return;
         }
-        value = [NSString stringWithFormat:@"%@ %@ %@", UDChannelText(color.redComponent), UDChannelText(color.greenComponent),
-                 UDChannelText(color.blueComponent)];
+        value = [UDDeclEntityDef ud_colorValueOfRed:color.redComponent green:color.greenComponent blue:color.blueComponent];
     } else if (sender == self.numberField) {
         value = [self.numberField.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
-        if (!UDIsNumber(value, self.selectedType == UDSpawnArgInteger)) value = nil;
+        if (![UDDeclEntityDef ud_isNumber:value integer:self.selectedType == UDSpawnArgInteger]) value = nil;
     } else if (sender == self.vectorXField || sender == self.vectorYField || sender == self.vectorZField) {
         NSMutableArray<NSString *> *xyz = [NSMutableArray array];
         for (NSTextField *field in @[self.vectorXField, self.vectorYField, self.vectorZField]) {
             NSString *number = [field.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
-            if (!UDIsNumber(number, NO)) {
+            if (![UDDeclEntityDef ud_isNumber:number integer:NO]) {
                 xyz = nil;
                 break;
             }
@@ -348,45 +284,16 @@ static NSString *UDChannelText(CGFloat channel) {
 
 #pragma mark - Issues
 
-- (void)_checkPairs:(NSArray<NSString *> *)unknown {
-    if (self.diagnosticStore == nil) return;
-    NSMutableArray<UDDiagnosticItem *> *items = [NSMutableArray array];
-    [self removeDiagnosticTargets];
-
-    // idDeclEntityDef::Parse's warnings.
-    for (NSString *name in unknown) {
-        UDDiagnosticItem *item = [[UDDiagnosticItem alloc] initWithLine:[self lineOfDeclTextContaining:name] column:0
-            message:[NSString stringWithFormat:@"Unknown entityDef '%@' inherited by '%@'", name, self.entityDef.name]
-            severity:UDDiagnosticSeverityWarning source:UDEntityDefReferencesSource];
-        [items addObject:item];
-        [self setTarget:@"inherit" forDiagnostic:item];
-    }
-    NSArray<UDEntityKeyValue *> *pairs = self.entityDef.keyValues;
-    NSMutableSet<NSString *> *seen = [NSMutableSet set];
-    for (UDEntityKeyValue *pair in pairs) {
-        NSString *lower = pair.key.lowercaseString ?: @"";
-        if (![seen containsObject:lower]) {
-            [seen addObject:lower];
-            continue;
-        }
-        UDDiagnosticItem *item = [[UDDiagnosticItem alloc] initWithLine:[self lineOfDeclTextContaining:[NSString stringWithFormat:@"\"%@\"", pair.key]] column:0
-            message:[NSString stringWithFormat:@"'%@' already defined", pair.key]
-            severity:UDDiagnosticSeverityWarning source:UDEntityDefReferencesSource];
-        [items addObject:item];
-        [self setTarget:pair forDiagnostic:item];
-    }
-    [self.diagnosticStore setDiagnostics:items forSource:UDEntityDefReferencesSource];
-}
-
 - (void)revealDiagnostic:(UDDiagnosticItem *)diagnostic {
-    id target = [self targetForDiagnostic:diagnostic];
-    if ([target isEqual:@"inherit"]) {
+    UDDeclReferenceProblem *problem = [self targetForDiagnostic:diagnostic];
+    if ([problem.list isEqualToString:@"inherit"]) {
         NSView *field = [self _viewWithToolTip:@"inherit" in:self.view];
         [field.window makeFirstResponder:field];
         return;
     }
     // The pair with that key, the second of its kind.
-    UDEntityKeyValue *pair = target;
+    UDEntityKeyValue *pair = problem.object;
+    if (pair == nil) return;
     NSArray *same = [self.keyValuesController.arrangedObjects filteredArrayUsingPredicate:
                      [NSPredicate predicateWithFormat:@"key ==[c] %@", pair.key ?: @""]];
     if (same.count == 0) return;

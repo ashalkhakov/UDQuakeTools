@@ -1,0 +1,93 @@
+================================================================================
+An AI script: a character, its events and actions
+================================================================================
+
+// udtest
+player
+{
+	spawn
+	{
+		accum 0 set 1
+		mu_start sound/music/udtheme
+	}
+
+	trigger opendoor
+	{
+		trigger udguard alarm
+		wait 500
+	}
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (comment)
+  (block
+    name: (word)
+    body: (block_body
+      (event
+        name: (word)
+        body: (event_body
+          (action name: (word) param: (number) param: (word) param: (number))
+          (action name: (word) param: (word))))
+      (event
+        name: (word)
+        param: (word)
+        body: (event_body
+          (action name: (word) param: (word) param: (word))
+          (action name: (word) param: (number)))))))
+
+================================================================================
+Attributes, quoted params, params across lines
+================================================================================
+
+udguard
+{
+	attributes
+	{
+		aim_accuracy 0.6
+	}
+	statechange relaxed
+		alert {
+		playsound "Ud Alarm Sound"
+	}
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (block
+    name: (word)
+    body: (block_body
+      (event
+        name: (word)
+        body: (event_body
+          (action name: (word) param: (number))))
+      (event
+        name: (word)
+        param: (word)
+        param: (word)
+        body: (event_body
+          (action name: (word) param: (string)))))))
+
+================================================================================
+An entity script: blocks one after another, an empty one
+================================================================================
+
+door1 { spawn { } }
+dialog
+{
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (block
+    name: (word)
+    body: (block_body
+      (event
+        name: (word)
+        body: (event_body))))
+  (block
+    name: (word)
+    body: (block_body)))

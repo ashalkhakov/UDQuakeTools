@@ -347,8 +347,14 @@ static NSString *const UDLampScript =
     [version writeInt:2 | 4];
     [_game send:version];
     [self responseTo:[self request:@"setExceptionBreakpoints" arguments:@{ @"filters": @[ @"errors" ] }]];
-    UDBitMsg *errors = [_game receiveType:20 /* BREAKONERRORS */ within:3];
-    XCTAssertEqual([errors readInt], 1, @"errors, not warnings");
+    // (the version's answer may come first: the flags as they were, none)
+    int flags = -1;
+    for (int i = 0; i < 2 && flags != 1; i++) {
+        UDBitMsg *errors = [_game receiveType:20 /* BREAKONERRORS */ within:3];
+        if (errors == nil) break;
+        flags = [errors readInt];
+    }
+    XCTAssertEqual(flags, 1, @"errors, not warnings");
     [self responseTo:[self request:@"stackTrace" arguments:@{ @"threadId": @4 }]];
 
     // another thread's frames, and their variables (the game lists them)

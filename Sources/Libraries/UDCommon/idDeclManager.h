@@ -89,6 +89,10 @@ typedef enum {
     // new decl types can be added here
     DECL_PLAYER_MODEL,
 
+    // idTech 3's shaders (ioq3, iortcw, Jedi Academy: scripts/*.shader,
+    // shaders/*.shader), registered for those games instead of Doom 3's decls
+    DECL_SHADER,
+
     DECL_MAX_TYPES            = 32
 } declType_t;
 
@@ -109,6 +113,18 @@ typedef enum {
                                 LEXFL_ALLOWPATHNAMES | \
                                 LEXFL_ALLOWMULTICHARLITERALS | \
                                 LEXFL_ALLOWBACKSLASHSTRINGCONCAT | \
+                                LEXFL_NOFATALERRORS)
+
+// idTech 3 reads shader files with COM_ParseExt: whitespace-delimited words
+// ("textures/b-25/glass3" is one), double-quoted strings without escapes,
+// // and /* */ comments. idLexer's: every token a string or a word to the
+// next whitespace (LEXFL_WHITESPACEWORDS: Quake 2's and Daikatana's
+// animated textures, "+0monitor", converted).
+#define SHADER_LEXER_FLAGS      (LEXFL_ONLYSTRINGS | \
+                                LEXFL_WHITESPACEWORDS | \
+                                LEXFL_NOSTRINGCONCAT | \
+                                LEXFL_NOSTRINGESCAPECHARS | \
+                                LEXFL_ALLOWPATHNAMES | \
                                 LEXFL_NOFATALERRORS)
 
 /*
@@ -218,6 +234,25 @@ typedef enum {
 
 // Registers a new decl type.
 -(void)registerDeclType:(declType_t)type typeName:(NSString *)typeName;
+// (not the engine's) One whose files are read otherwise than Doom 3's: with
+// these lexer flags, and braced sections ended by the braces outside comments
+// and strings (idTech 3's SkipBracedSection) rather than by every brace.
+-(void)registerDeclType:(declType_t)type typeName:(NSString *)typeName
+             lexerFlags:(int)lexerFlags bracedSectionsSkipComments:(BOOL)skipComments;
+// The lexer flags a decl type's text is read with (DECL_LEXER_FLAGS unless
+// it was registered with others).
+-(int)lexerFlagsForType:(declType_t)type;
+/// How @a game's renderer tokenizes its shader text: SHADER_LEXER_FLAGS,
+/// with '#' comments in Jedi Academy's (the game strips them as it reads).
++(int)shaderLexerFlagsForGame:(UDGameType)game;
+/// (not the engine's) The formats a game profile's decl type named @a name
+/// may be read in ("doom3"; a shader's: "quake3", "rtcw", "jka"), none for
+/// a name that is no decl type's.
++(NSArray<NSString *> *)formatsOfDeclTypeNamed:(NSString *)name;
+/// (not the engine's) The game whose dialect its shaders are read in, as its
+/// profile says (-[UDGameProfile shaderDialect]) when -startup: registered
+/// them: their lexer flags are that dialect's until the next startup.
+@property (nonatomic, readonly) UDGameType shaderDialect;
 // jsinger: Added to support loading all decls from a single file
 -(void)startLoadingDecls;
 -(void)finishLoadingDecls;
@@ -227,6 +262,11 @@ typedef enum {
 // RAVEN END
 
 -(NSString *)defaultFileNameForDeclType:(declType_t)type name:(NSString *)name;
+// Not in the engine: DialogDeclNew::OnBnClickedFile's file for a new decl of
+// @a type named @a name: its registered folder's (as above); for a type none
+// is registered for, materials/<name>.mtr for a table, else def/<name>.def
+// (the dialog's last resort is def/*.decl, which Doom 3 never reads).
+-(NSString *)newDeclFileNameForDeclType:(declType_t)type name:(NSString *)name;
 
 // RAVEN BEGIN
 // jscott: for timing

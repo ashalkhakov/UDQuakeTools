@@ -6,70 +6,28 @@
 #import "UDScriptLanguageServer.h"
 #import "UDScriptIndex.h"
 #import "UDScriptEvents.h"
-#import "idFileSystem.h"
-
-static NSString *const UDEventsPath = @"script/doom_events.script";
 
 // LSP's CompletionItemKind
 enum { UDCompletionMethod = 2, UDCompletionFunction = 3, UDCompletionField = 5, UDCompletionVariable = 6,
        UDCompletionClass = 7, UDCompletionModule = 9, UDCompletionEvent = 23 };
 
 @implementation UDScriptLanguageServer {
-    idFileSystem *_fileSystem;
     UDScriptIndex *_index;
     UDScriptEvents *_events;
 }
 
 - (instancetype)initWithFileSystem:(idFileSystem *)fileSystem {
-    if (!(self = [super initWithName:@"udscript-lsp"])) return nil;
-    _fileSystem = fileSystem;
+    if (!(self = [super initWithName:@"udscript-lsp" fileSystem:fileSystem])) return nil;
     _index = [[UDScriptIndex alloc] init];
     _events = [UDScriptEvents eventsFromText:@""];
     [self.connection setRequestAction:@selector(definition:) forMethod:@"textDocument/definition"];
     [self.connection setRequestAction:@selector(completion:) forMethod:@"textDocument/completion"];
     [self.connection setRequestAction:@selector(hover:) forMethod:@"textDocument/hover"];
     [self.connection setRequestAction:@selector(signatureHelp:) forMethod:@"textDocument/signatureHelp"];
-    [self.connection setNotificationAction:@selector(didChangeWatchedFiles:) forMethod:@"workspace/didChangeWatchedFiles"];
     return self;
 }
 
-#pragma mark - URIs
-
-+ (NSString *)URIForPath:(NSString *)path {
-    NSString *escaped = [path stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLPathAllowedCharacterSet]];
-    return [@"quarry:/file/" stringByAppendingString:escaped];
-}
-
-+ (NSString *)pathForURI:(NSString *)uri {
-    NSURL *url = [NSURL URLWithString:uri];
-    if (![url.scheme.lowercaseString isEqualToString:@"quarry"] || ![url.path hasPrefix:@"/file/"]) return nil;
-    NSString *path = [url.path substringFromIndex:@"/file/".length];
-    return path.length > 0 ? path : nil;
-}
-
 #pragma mark - Texts
-
-/// A script in the file system, or nil.
-- (NSString *)fileSystemTextOfPath:(NSString *)path {
-    if (_fileSystem == nil) return nil;
-    void *buffer = NULL;
-    int length = [_fileSystem readFile:path buffer:&buffer timestamp:NULL error:NULL];
-    if (length < 0 || buffer == NULL) return nil;
-    NSData *data = [NSData dataWithBytes:buffer length:(NSUInteger)length];
-    [_fileSystem freeFile:buffer error:NULL];
-    return [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding]
-        ?: [[NSString alloc] initWithData:data encoding:NSISOLatin1StringEncoding];
-}
-
-/// A script as it is now: as open, or in the file system.
-- (NSString *)textOfPath:(NSString *)path {
-    return [self openTextOfDocument:[[self class] URIForPath:path]] ?: [self fileSystemTextOfPath:path];
-}
-
-- (NSString *)textOfDocument:(NSString *)uri {
-    NSString *path = [[self class] pathForURI:uri];
-    return path ? [self textOfPath:path] : nil;
-}
 
 /// Reads @a path again, after it was opened, edited, closed or changed.
 - (void)reindexPath:(NSString *)path {
@@ -79,7 +37,7 @@ enum { UDCompletionMethod = 2, UDCompletionFunction = 3, UDCompletionField = 5, 
     } else {
         [_index removePath:path];
     }
-    if ([path caseInsensitiveCompare:UDEventsPath] == NSOrderedSame) {
+    if ([path caseInsensitiveCompare:[UDScriptEvents path]] == NSOrderedSame) {
         _events = [UDScriptEvents eventsFromText:text ?: @""];
     }
 }
@@ -95,36 +53,22 @@ enum { UDCompletionMethod = 2, UDCompletionFunction = 3, UDCompletionField = 5, 
     };
 }
 
-/// Every script under script/ and maps/.
+/// Every script where the game keeps them (UDScriptIndex's folders).
 - (void)serverWillInitialize {
-    // the project's, when it was not given one
-    NSString *root = self.initializeParams[@"rootUri"];
-    if (_fileSystem == nil && _fileSystemOfFolder && [root isKindOfClass:[NSString class]]) {
-        NSURL *folder = [NSURL URLWithString:root];
-        if (folder.isFileURL) _fileSystem = _fileSystemOfFolder(folder.path);
-    }
-    if (_fileSystem == nil) return;
-    for (NSString *directory in @[ @"script", @"maps" ]) {
-        idFileList *files = [_fileSystem listFilesTree:directory extension:@".script" sorted:YES inGameDir:@"" error:NULL];
-        for (NSString *path in files.list) {
-            [self reindexPath:path];
-        }
-        [_fileSystem freeFileList:files];
-    }
-}
-
-- (void)documentDidChange:(NSString *)uri {
-    NSString *path = [[self class] pathForURI:uri];
-    if (path != nil) [self reindexPath:path];
-}
-
-- (void)didChangeWatchedFiles:(NSDictionary *)params {
-    for (NSDictionary *change in params[@"changes"]) {
-        NSString *path = [[self class] pathForURI:change[@"uri"] ?: @""];
-        if (path != nil && [path.pathExtension caseInsensitiveCompare:@"script"] == NSOrderedSame) {
+    [super serverWillInitialize];
+    for (NSString *directory in [UDScriptIndex scriptFolders]) {
+        for (NSString *path in [self pathsInDirectory:directory extension:[UDScriptIndex scriptFileExtension]]) {
             [self reindexPath:path];
         }
     }
+}
+
+- (BOOL)readsPath:(NSString *)path {
+    return [UDScriptIndex isScriptPath:path];
+}
+
+- (void)pathDidChange:(NSString *)path {
+    [self reindexPath:path];
 }
 
 #pragma mark - Names

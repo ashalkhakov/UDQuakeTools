@@ -18,8 +18,6 @@ extern NSString * const UDWorkspaceDidCloseNotification;
 
 -(instancetype)init;
 -(void)registerWorkspace:(UDGameWorkspace *)workspace;
--(UDGameWorkspace *)workspaceForDirectory:(NSString *)directoryPath;
--(UDGameWorkspace *)workspaceOwningFilePath:(NSString *)filePath;
 -(void)closeWorkspace:(UDGameWorkspace *)workspace;
 
 @end

@@ -81,6 +81,8 @@ static NSDictionary *UDErrorResponse(id identifier, NSInteger code, NSString *me
 
 - (void)runWithInput:(FILE *)input output:(FILE *)output {
     _stopped = NO;
+    FILE *previous = _output;
+    _output = output;
     while (!_stopped) {
         @autoreleasepool {
             NSData *body = [[self class] readMessageFromFile:input];
@@ -92,6 +94,13 @@ static NSDictionary *UDErrorResponse(id identifier, NSInteger code, NSString *me
             if (reply != nil) [[self class] writeMessage:reply toFile:output];
         }
     }
+    _output = previous;
+}
+
+- (void)sendNotification:(NSString *)method params:(id)params {
+    if (_output == NULL) return;
+    [[self class] writeMessage:@{ @"jsonrpc": @"2.0", @"method": method, @"params": params ?: [NSNull null] }
+                        toFile:_output];
 }
 
 - (void)stop {

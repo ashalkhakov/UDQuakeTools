@@ -61,9 +61,17 @@ static NSDate *UDDateFromZIPDate(tm_unz date) {
     return @"com.udquake.pk3";
 }
 
+- (NSString *)displayName {
+    return @"Quake III PK3 Archive";
+}
+
 /** The file extension this codec claims ownership of during auto-detection. */
 - (NSString *)fileExtension {
     return @"pk3";
+}
+
+- (NSArray<NSString *> *)typeNames {
+    return @[ self.formatIdentifier, self.displayName ];
 }
 
 /** The game tag written into UDArchive metadata. */

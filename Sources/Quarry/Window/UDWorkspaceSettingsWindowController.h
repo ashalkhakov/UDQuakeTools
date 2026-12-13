@@ -20,9 +20,16 @@ NS_ASSUME_NONNULL_BEGIN
  * -[UDGameWorkspace applySettingsFromDictionary:] (and restarts the workspace if
  * it was already running).
  */
-@interface UDWorkspaceSettingsWindowController : NSWindowController
+@interface UDWorkspaceSettingsWindowController : NSWindowController <NSComboBoxDataSource, NSComboBoxDelegate>
 
 @property (strong) IBOutlet NSObjectController *objectController;
+/// The game profile ("game"): the built-in ones listed (it their data
+/// source), a mod's profile file typed or chosen.
+@property (weak) IBOutlet NSComboBox *profileComboBox;
+
+/** The folder a profile file's path is relative to when there is no
+ *  workspace yet: the one a new workspace is made in. */
+@property (nonatomic, copy, nullable) NSString *profileFolder;
 
 /** The workspace whose settings it edits a copy of; set before or after the
  *  window loads. */
@@ -46,6 +53,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (IBAction)selectSavePath:(id)sender;
 - (IBAction)selectHomePath:(id)sender;
 - (IBAction)selectCDPath:(id)sender;
+/// A mod's profile file (.json): its path relative to the project's
+/// folder when it is in it.
+- (IBAction)selectProfile:(id)sender;
 /// The game scripts are debugged in: an application, or a program.
 - (IBAction)selectGameExecutable:(id)sender;
 

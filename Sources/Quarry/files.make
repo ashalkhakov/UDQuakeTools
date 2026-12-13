@@ -7,7 +7,8 @@ QUARRY_OBJC_FILES = \
     Extension/UQProject.m \
     Extension/UQDeclDocument.m \
     Extension/UQEditorHost.m \
-    Extension/UQGuiDocument.m \
+    Extension/UQSourceDocument.m \
+    Extension/UQFileFormat.m \
     Extension/UQPakDocument.m \
     Extension/UQCommands.m \
     Extension/UQRunning.m \
@@ -30,8 +31,10 @@ QUARRY_OBJC_FILES = \
     Documents/UDTextFileDocument.m \
     Editors/UDBaseEditorViewController.m \
     Editors/UDTextEditorViewController.m \
+    Editors/UDStructuredTextEditorViewController.m \
     Editors/UDImageViewerViewController.m \
     Editors/UDTopClipView.m \
+    Editors/UDInspectorViews.m \
     Editors/UDReferencePicker.m \
     Editors/UDExpressionTextStorage.m \
     Editors/UDExpressionEditor.m \
@@ -45,9 +48,13 @@ QUARRY_OBJC_FILES = \
     Editors/Decls/UDFXEditorViewController.m \
     Editors/Decls/UDAFEditorViewController.m \
     Editors/Decls/UDMaterialEditorViewController.m \
+    Editors/Decls/UDShaderEditorViewController.m \
     Preview/UDParticlePreview.m \
+    Preview/UDShaderPreview.m \
     Preview/UDTransportController.m \
     Preview/UDFXTimelineView.m \
+    Preview/UDEffectPreview.m \
+    Preview/UDImageAppKit.m \
     GUIEditor/UDGuiPlayer.m \
     GUIEditor/UDGuiEditorOptionsController.m \
     GUIEditor/UDGuiItemPropertiesController.m \
@@ -55,6 +62,19 @@ QUARRY_OBJC_FILES = \
     GUIEditor/UDGuiView.m \
     GUIEditor/UDGuiGLView.m \
     GUIEditor/UDGuiEditorViewController.m \
+    MenuEditor/UDMenuPlayer.m \
+    MenuEditor/UDMenuView.m \
+    MenuEditor/UDMenuCanvas.m \
+    MenuEditor/UDMenuEditorViewController.m \
+    MenuEditor/UDMenuScriptsController.m \
+    EffectEditor/UDEffectTimelineView.m \
+    EffectEditor/UDEffectStageView.m \
+    EffectEditor/UDEffectEditorViewController.m \
+    ExtDataEditor/UDExtDataEditorViewController.m \
+    Configs/UDConfigEditing.m \
+    Configs/UDAnimationConfigEditorViewController.m \
+    Configs/UDModelSkinEditorViewController.m \
+    Configs/UDArenaEditorViewController.m \
     Scripts/UDScriptServer.m \
     Window/UDTabBadge.m \
     Window/UDTextPromptPanel.m \
@@ -64,7 +84,12 @@ QUARRY_OBJC_FILES = \
 # The grammars, the extension's own modes (UDCodeExtension/Resources/LanguageInfo.plist).
 QUARRY_C_FILES = \
     ../../tree-sitter-idscript/src/parser.c \
-    ../../tree-sitter-iddecl/src/parser.c
+    ../../tree-sitter-iddecl/src/parser.c \
+    ../../tree-sitter-idshader/src/parser.c \
+    ../../tree-sitter-wolfscript/src/parser.c \
+    ../../tree-sitter-efx/src/parser.c \
+    ../../tree-sitter-extdata/src/parser.c \
+    ../../tree-sitter-icarus/src/parser.c
 
 QUARRY_RESOURCE_FILES = \
     Quarry.png \
@@ -72,8 +97,10 @@ QUARRY_RESOURCE_FILES = \
     Resources/UQEditorMenus.xib \
     Resources/UQFind.xib \
     Resources/UDNewDecl.xib \
+    Resources/UDTextPrompt.xib \
     Resources/UDWorkspaceSettings.xib \
     ../PakManager/UDArchiveBrowser.xib \
+    ../PakManager/UDTextPreview.xib \
     Resources/UDPDAEditorView.xib \
     Resources/UDTableEditorView.xib \
     Resources/UDSkinEditorView.xib \
@@ -81,6 +108,12 @@ QUARRY_RESOURCE_FILES = \
     Resources/UDSoundEditorView.xib \
     Resources/UDParticleEditorView.xib \
     Resources/UDGuiViewerView.xib \
+    Resources/UDMenuViewerView.xib \
+    Resources/UDEffectView.xib \
+    Resources/UDAnimationConfigView.xib \
+    Resources/UDModelSkinView.xib \
+    Resources/UDArenaView.xib \
+    Resources/UDExtDataView.xib \
     Resources/UDTransportBar.xib \
     Resources/UDGuiEditorOptions.xib \
     Resources/UDReferencePicker.xib \
@@ -88,6 +121,7 @@ QUARRY_RESOURCE_FILES = \
     Resources/UDFXEditorView.xib \
     Resources/UDAFEditorView.xib \
     Resources/UDMaterialEditorView.xib \
+    Resources/UDShaderEditorView.xib \
     Resources/UDPDAAudioEditorView.xib \
     Resources/UDPDAEmailEditorView.xib \
     Resources/UDPDAVideoEditorView.xib \
@@ -95,4 +129,13 @@ QUARRY_RESOURCE_FILES = \
     en.lproj/UDTextEditorView.xib \
     ../../UDCodeExtension/Resources/LanguageInfo.plist \
     ../../UDCodeExtension/Resources/highlights-idscript.scm \
-    ../../UDCodeExtension/Resources/highlights-iddecl.scm
+    ../../UDCodeExtension/Resources/highlights-iddecl.scm \
+    ../../UDCodeExtension/Resources/highlights-idshader.scm \
+    ../../UDCodeExtension/Resources/highlights-wolfscript.scm \
+    ../../UDCodeExtension/Resources/outline-wolfscript.scm \
+    ../../UDCodeExtension/Resources/highlights-efx.scm \
+    ../../UDCodeExtension/Resources/outline-efx.scm \
+    ../../UDCodeExtension/Resources/highlights-extdata.scm \
+    ../../UDCodeExtension/Resources/outline-extdata.scm \
+    ../../UDCodeExtension/Resources/highlights-icarus.scm \
+    ../../UDCodeExtension/Resources/outline-icarus.scm

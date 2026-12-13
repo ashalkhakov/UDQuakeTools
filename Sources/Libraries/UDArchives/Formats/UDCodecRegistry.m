@@ -1,4 +1,9 @@
 #import "UDCodecRegistry.h"
+#import "UDPAKCodec.h"
+#import "UDPAK2Codec.h"
+#import "UDDaikatanaPAKCodec.h"
+#import "UDPK3Codec.h"
+#import "UDPK4Codec.h"
 
 @interface UDCodecRegistry ()
 @property (nonatomic, strong) NSMutableArray<id<UDArchiveCodec>> *codecs;
@@ -14,6 +19,11 @@
     @synchronized (self) {
         if (!registry) {
             registry = [[self alloc] init];
+            [registry registerCodec:[[UDPAKCodec alloc] init]];
+            [registry registerCodec:[[UDPAK2Codec alloc] init]];
+            [registry registerCodec:[[UDDaikatanaPAKCodec alloc] init]];
+            [registry registerCodec:[[UDPK3Codec alloc] init]];
+            [registry registerCodec:[[UDPK4Codec alloc] init]];
         }
         return registry;
     }
@@ -107,6 +117,31 @@
     }
 
     return nil;
+}
+
+- (id<UDArchiveCodec>)codecForTypeName:(NSString *)typeName {
+    if (typeName.length == 0) {
+        return nil;
+    }
+    id<UDArchiveCodec> codec = [self codecForFormatIdentifier:typeName];
+    if (codec) {
+        return codec;
+    }
+    for (id<UDArchiveCodec> candidate in self.codecs) {
+        if ([candidate.typeNames containsObject:typeName]) {
+            return candidate;
+        }
+    }
+    return nil;
+}
+
+- (BOOL)hasCodecForFileExtension:(NSString *)extension {
+    for (id<UDArchiveCodec> codec in self.codecs) {
+        if (extension.length > 0 && [codec.fileExtension caseInsensitiveCompare:extension] == NSOrderedSame) {
+            return YES;
+        }
+    }
+    return NO;
 }
 
 @end

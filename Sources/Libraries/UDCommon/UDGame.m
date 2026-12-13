@@ -1,23 +1,20 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * UDGame.m — Domain model representing a game profile.
+ * UDGame.m — an engine; what its game is made of is its built-in profile's.
  */
 
 #import "UDGame.h"
+#import "UDGameProfile.h"
 
 @implementation UDGame
 
 @synthesize type = _type;
-@synthesize displayName = _displayName;
 @synthesize identifier = _identifier;
 
-- (instancetype)initWithType:(UDGameType)type
-                 displayName:(NSString *)displayName
-                  identifier:(NSString *)identifier {
+- (instancetype)initWithType:(UDGameType)type identifier:(NSString *)identifier {
     self = [super init];
     if (self) {
         _type = type;
-        _displayName = [displayName copy];
         _identifier = [identifier copy];
     }
     return self;
@@ -28,16 +25,23 @@
     return nil;
 }
 
+- (NSString *)displayName {
+    if (_type == UDGameTypeUnknown) return @"Auto Detect";
+    return [UDGameProfile builtInProfileWithIdentifier:_identifier].displayName ?: _identifier;
+}
+
 + (NSArray<UDGame *> *)allGames {
     static NSArray<UDGame *> *games = nil;
     if (!games) {
         games = @[
-            [[UDGame alloc] initWithType:UDGameTypeUnknown displayName:@"Auto Detect" identifier:@"unknown"],
-            [[UDGame alloc] initWithType:UDGameTypeQuake1 displayName:@"Quake 1" identifier:@"quake1"],
-            [[UDGame alloc] initWithType:UDGameTypeQuake2 displayName:@"Quake 2" identifier:@"quake2"],
-            [[UDGame alloc] initWithType:UDGameTypeDaikatana displayName:@"Daikatana" identifier:@"daikatana"],
-            [[UDGame alloc] initWithType:UDGameTypeQuake3 displayName:@"Quake 3" identifier:@"quake3"],
-            [[UDGame alloc] initWithType:UDGameTypeDoom3 displayName:@"Doom 3" identifier:@"doom3"]
+            [[UDGame alloc] initWithType:UDGameTypeUnknown identifier:@"unknown"],
+            [[UDGame alloc] initWithType:UDGameTypeQuake1 identifier:@"quake1"],
+            [[UDGame alloc] initWithType:UDGameTypeQuake2 identifier:@"quake2"],
+            [[UDGame alloc] initWithType:UDGameTypeDaikatana identifier:@"daikatana"],
+            [[UDGame alloc] initWithType:UDGameTypeQuake3 identifier:@"quake3"],
+            [[UDGame alloc] initWithType:UDGameTypeDoom3 identifier:@"doom3"],
+            [[UDGame alloc] initWithType:UDGameTypeRTCW identifier:@"rtcw"],
+            [[UDGame alloc] initWithType:UDGameTypeJediAcademy identifier:@"jka"]
         ];
     }
     return games;

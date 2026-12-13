@@ -7,11 +7,13 @@
 #import "UDScriptLanguageServer.h"
 #import "UDGameWorkspace.h"
 
-@interface UDScriptLanguageServerTests : XCTestCase
+@interface UDScriptLanguageServerTests : XCTestCase <UDGameLanguageServerProjects>
 @property (nonatomic, strong) UDScriptLanguageServer *server;
 @property (nonatomic, assign) NSInteger nextID;
 @property (nonatomic, copy) NSString *rootDir;
 @property (nonatomic, strong) UDGameWorkspace *workspace;
+/// The folder the server asked for the project of.
+@property (nonatomic, copy) NSString *askedFolder;
 @end
 
 static NSString *const UDEventsText =
@@ -212,18 +214,21 @@ static NSString *const UDLanternText =
     XCTAssertNil([UDScriptLanguageServer pathForURI:@"quarry:/material/textures/a"], @"a decl's");
 }
 
+/// UDGameLanguageServerProjects: the folder noted, no project there.
+- (idFileSystem *)fileSystemOfProjectInFolder:(NSString *)folder {
+    self.askedFolder = folder;
+    return nil;
+}
+
 /// Without a file system of its own: the project's, whose folder initialize names.
 - (void)testItAsksForTheFileSystemOfTheFolderInitializeNames {
     self.server = [[UDScriptLanguageServer alloc] initWithFileSystem:nil];
-    __block NSString *asked = nil;
-    self.server.fileSystemOfFolder = ^idFileSystem *(NSString *folder) {
-        asked = folder;
-        return nil;
-    };
+    self.askedFolder = nil;
+    self.server.projects = self;
     // the folder's path as its URL has it (on Windows, /tmp/mod is relative to the drive's working folder)
     NSURL *root = [NSURL fileURLWithPath:@"/tmp/mod"];
     [self request:@"initialize" params:@{ @"rootUri": root.absoluteString }];
-    XCTAssertEqualObjects(asked, root.path);
+    XCTAssertEqualObjects(self.askedFolder, root.path);
     XCTAssertEqualObjects(self.server.initializeParams[@"rootUri"], root.absoluteString);
 }
 

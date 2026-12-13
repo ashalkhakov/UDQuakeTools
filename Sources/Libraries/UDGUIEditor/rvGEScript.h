@@ -34,6 +34,28 @@ NS_ASSUME_NONNULL_BEGIN
 /// condition only).
 - (NSString *)summary;
 
+/// (not the engine's) Its parameters by the rows an editor shows them in,
+/// one a parameter name: resetTime's one is its time (the Time row, the
+/// Window one empty).
+- (NSArray<NSString *> *)shownArguments;
+/// How many parameter rows it shows: as many as it has names for or has
+/// (a set of "cmd" one more, for the next); none for an if.
+- (NSUInteger)shownArgumentCount;
+/// The parameters as the rows have them: the empty ones it may go without
+/// taken off the end (resetTime's empty window too); whether they changed.
+- (BOOL)setShownArguments:(NSArray<NSString *> *)shown;
+/// An if's condition as edited (trimmed; "1" when empty); whether it changed.
+- (BOOL)setEditedCondition:(NSString *)condition;
+/// Whether an else may be added (an if without one), and added.
+- (BOOL)canAddElse;
+- (BOOL)addElse;
+
+/// @a statement taken out of @a from (at its place) and put in @a to at
+/// @a index (as the list was before it went); NO, and nothing moved, when
+/// it is not in @a from or would stay where it is.
++ (BOOL)moveStatement:(rvGEScriptStatement *)statement from:(NSMutableArray<rvGEScriptStatement *> *)from
+                   to:(NSMutableArray<rvGEScriptStatement *> *)to index:(NSInteger)index;
+
 @end
 
 /// The language: its commands, their parameters, its events; reading and
@@ -66,6 +88,25 @@ NS_ASSUME_NONNULL_BEGIN
 + (NSString *)keyOfEvent:(NSString *)event parameter:(nullable NSString *)parameter;
 + (NSString *)eventOfKey:(NSString *)key;
 + (nullable NSString *)parameterOfKey:(NSString *)key;
+/// (not the engine's) What an event's parameter is: "Time" (onTime),
+/// "Name" (onNamedEvent), nil when it takes none.
++ (nullable NSString *)parameterNameOfEvent:(NSString *)event;
+/// The key of @a event with @a parameter as entered: a time not above 0 is
+/// 0, an empty name event1, an event without one none.
++ (NSString *)keyOfEvent:(NSString *)event enteredParameter:(nullable NSString *)parameter;
+/// (not the engine's) What a command's parameter names, for a picker:
+/// "window", "variable", "sound", or nil (a value, a time).
++ (nullable NSString *)namesKindOf:(NSString *)command parameter:(NSInteger)index;
+/// The variables every window has that scripts set (@a transition: that
+/// transitions move).
++ (NSArray<NSString *> *)windowVariablesSet:(BOOL)transition;
+
+/// A window's variables, as the wrapper keeps them ("definefloat\t\"name\""):
+/// the kinds there are, a key made of a kind and a name, and taken apart.
++ (NSArray<NSString *> *)variableKinds;
++ (NSString *)keyOfVariableKind:(NSString *)kind name:(NSString *)name;
++ (NSString *)kindOfVariableKey:(NSString *)key;
++ (NSString *)nameOfVariableKey:(NSString *)key;
 
 @end
 

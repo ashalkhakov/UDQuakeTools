@@ -5,7 +5,9 @@
 
 #import "UDTabBadge.h"
 
-NSImage *UDTabBadge(NSString *letters, CGFloat r, CGFloat g, CGFloat b) {
+@implementation NSImage (UDTabBadge)
+
++ (NSImage *)ud_badgeWithLetters:(NSString *)letters red:(CGFloat)r green:(CGFloat)g blue:(CGFloat)b {
     static NSMutableDictionary<NSString *, NSImage *> *cache;
     if (cache == nil) {
         cache = [NSMutableDictionary dictionary];
@@ -38,3 +40,5 @@ NSImage *UDTabBadge(NSString *letters, CGFloat r, CGFloat g, CGFloat b) {
     cache[key] = image;
     return image;
 }
+
+@end

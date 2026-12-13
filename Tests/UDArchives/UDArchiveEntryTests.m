@@ -18,5 +18,13 @@
     XCTAssertEqual(entry.size, 123ULL, @"UDArchiveEntry should expose size");
 }
 
+- (void)testPlainTextIsTheGamesTextFilesOrBytesWithoutControls {
+    NSData *binary = [NSData dataWithBytes:"\x01\x02PK" length:4];
+    XCTAssertTrue([UDArchiveEntry isPlainTextAtPath:@"materials/base.MTR" data:binary], @"a text file of the games', by its extension");
+    XCTAssertFalse([UDArchiveEntry isPlainTextAtPath:@"textures/a.tga" data:binary]);
+    XCTAssertTrue([UDArchiveEntry isPlainTextAtPath:@"readme" data:[@"a\tb\r\n" dataUsingEncoding:NSUTF8StringEncoding]]);
+    XCTAssertTrue([UDArchiveEntry isPlainTextAtPath:@"empty.bin" data:[NSData data]]);
+}
+
 @end
 

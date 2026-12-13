@@ -1,0 +1,6410 @@
+{
+ "about": "ICARUS (Jedi Academy) data for UDIcarus: the token, statement and type codes the compiler writes into .IBI files, the words scripts use, the statements and their arguments, the keys set and get name, and the names a key's value is one of. See docs/specs/jka/icarus.md.",
+ "ibi": {
+  "magic": [
+   73,
+   66,
+   73,
+   0
+  ],
+  "version": 1.57,
+  "versionBytes": [
+   195,
+   245,
+   200,
+   63
+  ],
+  "endianness": "little",
+  "blockFlags": 0,
+  "randomMarker": 16777216.0,
+  "randomMarkerBytes": [
+   0,
+   0,
+   128,
+   75
+  ]
+ },
+ "tokens": [
+  {
+   "name": "TK_EOF",
+   "value": -1
+  },
+  {
+   "name": "TK_UNDEFINED",
+   "value": 0
+  },
+  {
+   "name": "TK_COMMENT",
+   "value": 1
+  },
+  {
+   "name": "TK_EOL",
+   "value": 2,
+   "use": "line break token (tokenizer only)"
+  },
+  {
+   "name": "TK_CHAR",
+   "value": 3,
+   "use": "character literal token"
+  },
+  {
+   "name": "TK_STRING",
+   "value": 4,
+   "use": "string token; member holding a string; the STRING type word"
+  },
+  {
+   "name": "TK_INT",
+   "value": 5,
+   "use": "integer token; the INT type word (get only)"
+  },
+  {
+   "name": "TK_FLOAT",
+   "value": 6,
+   "use": "decimal token; member holding a float; the FLOAT type word"
+  },
+  {
+   "name": "TK_IDENTIFIER",
+   "value": 7,
+   "use": "name token; member holding a bare name"
+  },
+  {
+   "name": "TK_BLOCK_START",
+   "value": 8
+  },
+  {
+   "name": "TK_BLOCK_END",
+   "value": 9
+  },
+  {
+   "name": "TK_VECTOR_START",
+   "value": 10
+  },
+  {
+   "name": "TK_VECTOR_END",
+   "value": 11
+  },
+  {
+   "name": "TK_OPEN_PARENTHESIS",
+   "value": 12
+  },
+  {
+   "name": "TK_CLOSED_PARENTHESIS",
+   "value": 13
+  },
+  {
+   "name": "TK_VECTOR",
+   "value": 14,
+   "use": "member that starts a three-number vector; the VECTOR type word"
+  },
+  {
+   "name": "TK_GREATER_THAN",
+   "value": 15,
+   "use": "if operator member"
+  },
+  {
+   "name": "TK_LESS_THAN",
+   "value": 16,
+   "use": "if operator member"
+  },
+  {
+   "name": "TK_EQUALS",
+   "value": 17,
+   "use": "if operator member; the '=' symbol"
+  },
+  {
+   "name": "TK_NOT",
+   "value": 18,
+   "use": "if operator member; the '!' symbol"
+  }
+ ],
+ "ids": [
+  {
+   "name": "ID_AFFECT",
+   "value": 19
+  },
+  {
+   "name": "ID_SOUND",
+   "value": 20
+  },
+  {
+   "name": "ID_MOVE",
+   "value": 21
+  },
+  {
+   "name": "ID_ROTATE",
+   "value": 22
+  },
+  {
+   "name": "ID_WAIT",
+   "value": 23
+  },
+  {
+   "name": "ID_BLOCK_START",
+   "value": 24
+  },
+  {
+   "name": "ID_BLOCK_END",
+   "value": 25
+  },
+  {
+   "name": "ID_SET",
+   "value": 26
+  },
+  {
+   "name": "ID_LOOP",
+   "value": 27
+  },
+  {
+   "name": "ID_LOOPEND",
+   "value": 28
+  },
+  {
+   "name": "ID_PRINT",
+   "value": 29
+  },
+  {
+   "name": "ID_USE",
+   "value": 30
+  },
+  {
+   "name": "ID_FLUSH",
+   "value": 31
+  },
+  {
+   "name": "ID_RUN",
+   "value": 32
+  },
+  {
+   "name": "ID_KILL",
+   "value": 33
+  },
+  {
+   "name": "ID_REMOVE",
+   "value": 34
+  },
+  {
+   "name": "ID_CAMERA",
+   "value": 35
+  },
+  {
+   "name": "ID_GET",
+   "value": 36
+  },
+  {
+   "name": "ID_RANDOM",
+   "value": 37
+  },
+  {
+   "name": "ID_IF",
+   "value": 38
+  },
+  {
+   "name": "ID_ELSE",
+   "value": 39
+  },
+  {
+   "name": "ID_REM",
+   "value": 40
+  },
+  {
+   "name": "ID_TASK",
+   "value": 41
+  },
+  {
+   "name": "ID_DO",
+   "value": 42
+  },
+  {
+   "name": "ID_DECLARE",
+   "value": 43
+  },
+  {
+   "name": "ID_FREE",
+   "value": 44
+  },
+  {
+   "name": "ID_DOWAIT",
+   "value": 45
+  },
+  {
+   "name": "ID_SIGNAL",
+   "value": 46
+  },
+  {
+   "name": "ID_WAITSIGNAL",
+   "value": 47
+  },
+  {
+   "name": "ID_PLAY",
+   "value": 48
+  },
+  {
+   "name": "ID_TAG",
+   "value": 49
+  },
+  {
+   "name": "ID_EOF",
+   "value": 50
+  }
+ ],
+ "types": [
+  {
+   "name": "TYPE_WAIT_COMPLETE",
+   "value": 51
+  },
+  {
+   "name": "TYPE_WAIT_TRIGGERED",
+   "value": 52
+  },
+  {
+   "name": "TYPE_ANGLES",
+   "value": 53
+  },
+  {
+   "name": "TYPE_ORIGIN",
+   "value": 54
+  },
+  {
+   "name": "TYPE_INSERT",
+   "value": 55
+  },
+  {
+   "name": "TYPE_FLUSH",
+   "value": 56
+  },
+  {
+   "name": "TYPE_PAN",
+   "value": 57
+  },
+  {
+   "name": "TYPE_ZOOM",
+   "value": 58
+  },
+  {
+   "name": "TYPE_MOVE",
+   "value": 59
+  },
+  {
+   "name": "TYPE_FADE",
+   "value": 60
+  },
+  {
+   "name": "TYPE_PATH",
+   "value": 61
+  },
+  {
+   "name": "TYPE_ENABLE",
+   "value": 62
+  },
+  {
+   "name": "TYPE_DISABLE",
+   "value": 63
+  },
+  {
+   "name": "TYPE_SHAKE",
+   "value": 64
+  },
+  {
+   "name": "TYPE_ROLL",
+   "value": 65
+  },
+  {
+   "name": "TYPE_TRACK",
+   "value": 66
+  },
+  {
+   "name": "TYPE_DISTANCE",
+   "value": 67
+  },
+  {
+   "name": "TYPE_FOLLOW",
+   "value": 68
+  },
+  {
+   "name": "TYPE_VARIABLE",
+   "value": 69
+  },
+  {
+   "name": "TYPE_EOF",
+   "value": 70
+  }
+ ],
+ "symbols": [
+  {
+   "text": "{",
+   "token": "TK_BLOCK_START"
+  },
+  {
+   "text": "}",
+   "token": "TK_BLOCK_END"
+  },
+  {
+   "text": "<",
+   "token": "TK_VECTOR_START"
+  },
+  {
+   "text": ">",
+   "token": "TK_VECTOR_END"
+  },
+  {
+   "text": "(",
+   "token": "TK_OPEN_PARENTHESIS"
+  },
+  {
+   "text": ")",
+   "token": "TK_CLOSED_PARENTHESIS"
+  },
+  {
+   "text": "=",
+   "token": "TK_EQUALS"
+  },
+  {
+   "text": "!",
+   "token": "TK_NOT"
+  }
+ ],
+ "statementWords": [
+  {
+   "word": "AFFECT",
+   "code": "ID_AFFECT",
+   "value": 19
+  },
+  {
+   "word": "SOUND",
+   "code": "ID_SOUND",
+   "value": 20
+  },
+  {
+   "word": "MOVE",
+   "code": "ID_MOVE",
+   "value": 21
+  },
+  {
+   "word": "ROTATE",
+   "code": "ID_ROTATE",
+   "value": 22
+  },
+  {
+   "word": "WAIT",
+   "code": "ID_WAIT",
+   "value": 23
+  },
+  {
+   "word": "SET",
+   "code": "ID_SET",
+   "value": 26
+  },
+  {
+   "word": "LOOP",
+   "code": "ID_LOOP",
+   "value": 27
+  },
+  {
+   "word": "PRINT",
+   "code": "ID_PRINT",
+   "value": 29
+  },
+  {
+   "word": "TAG",
+   "code": "ID_TAG",
+   "value": 49
+  },
+  {
+   "word": "USE",
+   "code": "ID_USE",
+   "value": 30
+  },
+  {
+   "word": "FLUSH",
+   "code": "ID_FLUSH",
+   "value": 31
+  },
+  {
+   "word": "RUN",
+   "code": "ID_RUN",
+   "value": 32
+  },
+  {
+   "word": "KILL",
+   "code": "ID_KILL",
+   "value": 33
+  },
+  {
+   "word": "REMOVE",
+   "code": "ID_REMOVE",
+   "value": 34
+  },
+  {
+   "word": "CAMERA",
+   "code": "ID_CAMERA",
+   "value": 35
+  },
+  {
+   "word": "GET",
+   "code": "ID_GET",
+   "value": 36
+  },
+  {
+   "word": "RANDOM",
+   "code": "ID_RANDOM",
+   "value": 37
+  },
+  {
+   "word": "IF",
+   "code": "ID_IF",
+   "value": 38
+  },
+  {
+   "word": "ELSE",
+   "code": "ID_ELSE",
+   "value": 39
+  },
+  {
+   "word": "REM",
+   "code": "ID_REM",
+   "value": 40
+  },
+  {
+   "word": "FLOAT",
+   "code": "TK_FLOAT",
+   "value": 6
+  },
+  {
+   "word": "VECTOR",
+   "code": "TK_VECTOR",
+   "value": 14
+  },
+  {
+   "word": "STRING",
+   "code": "TK_STRING",
+   "value": 4
+  },
+  {
+   "word": "TASK",
+   "code": "ID_TASK",
+   "value": 41
+  },
+  {
+   "word": "DO",
+   "code": "ID_DO",
+   "value": 42
+  },
+  {
+   "word": "DECLARE",
+   "code": "ID_DECLARE",
+   "value": 43
+  },
+  {
+   "word": "FREE",
+   "code": "ID_FREE",
+   "value": 44
+  },
+  {
+   "word": "DOWAIT",
+   "code": "ID_DOWAIT",
+   "value": 45
+  },
+  {
+   "word": "SIGNAL",
+   "code": "ID_SIGNAL",
+   "value": 46
+  },
+  {
+   "word": "WAITSIGNAL",
+   "code": "ID_WAITSIGNAL",
+   "value": 47
+  },
+  {
+   "word": "PLAY",
+   "code": "ID_PLAY",
+   "value": 48
+  }
+ ],
+ "typeWords": [
+  {
+   "word": "ANGLES",
+   "code": "TYPE_ANGLES",
+   "value": 53
+  },
+  {
+   "word": "ORIGIN",
+   "code": "TYPE_ORIGIN",
+   "value": 54
+  },
+  {
+   "word": "INSERT",
+   "code": "TYPE_INSERT",
+   "value": 55
+  },
+  {
+   "word": "FLUSH",
+   "code": "TYPE_FLUSH",
+   "value": 56
+  },
+  {
+   "word": "FLOAT",
+   "code": "TK_FLOAT",
+   "value": 6
+  },
+  {
+   "word": "INT",
+   "code": "TK_INT",
+   "value": 5
+  },
+  {
+   "word": "VECTOR",
+   "code": "TK_VECTOR",
+   "value": 14
+  },
+  {
+   "word": "STRING",
+   "code": "TK_STRING",
+   "value": 4
+  },
+  {
+   "word": "PAN",
+   "code": "TYPE_PAN",
+   "value": 57
+  },
+  {
+   "word": "ZOOM",
+   "code": "TYPE_ZOOM",
+   "value": 58
+  },
+  {
+   "word": "MOVE",
+   "code": "TYPE_MOVE",
+   "value": 59
+  },
+  {
+   "word": "FADE",
+   "code": "TYPE_FADE",
+   "value": 60
+  },
+  {
+   "word": "PATH",
+   "code": "TYPE_PATH",
+   "value": 61
+  },
+  {
+   "word": "ENABLE",
+   "code": "TYPE_ENABLE",
+   "value": 62
+  },
+  {
+   "word": "DISABLE",
+   "code": "TYPE_DISABLE",
+   "value": 63
+  },
+  {
+   "word": "SHAKE",
+   "code": "TYPE_SHAKE",
+   "value": 64
+  },
+  {
+   "word": "ROLL",
+   "code": "TYPE_ROLL",
+   "value": 65
+  },
+  {
+   "word": "TRACK",
+   "code": "TYPE_TRACK",
+   "value": 66
+  },
+  {
+   "word": "FOLLOW",
+   "code": "TYPE_FOLLOW",
+   "value": 68
+  },
+  {
+   "word": "DISTANCE",
+   "code": "TYPE_DISTANCE",
+   "value": 67
+  }
+ ],
+ "directives": [
+  "include",
+  "ifdef",
+  "ifndef",
+  "endif",
+  "else",
+  "define",
+  "undefine"
+ ],
+ "argumentKinds": {
+  "string": "a string literal or a character literal (TK_STRING member, # turned into a line break), get(...), or random(...)",
+  "number": "an integer or decimal literal (TK_FLOAT member), get(...), or random(...)",
+  "vector": "'<' three numbers '>' (TK_VECTOR member then three numbers), get(...), or tag(...)",
+  "name": "a bare name (TK_IDENTIFIER member), or get(...)",
+  "any": "get(...), random(...), tag(...), a number, a vector, a string or character literal, or a bare name",
+  "word": "a bare name, matched against the listed words with case ignored",
+  "operator": "'=' (TK_EQUALS), '!' (TK_NOT), '<' (TK_LESS_THAN), '>' (TK_GREATER_THAN); written as a member of that ID holding the integer 0",
+  "token": "any single token"
+ },
+ "commands": [
+  {
+   "name": "affect",
+   "kind": "statement",
+   "block": "ID_AFFECT",
+   "opensBlock": true,
+   "mustBeFollowedBy": "{",
+   "arguments": [
+    {
+     "name": "entity",
+     "accepts": "string"
+    },
+    {
+     "name": "mode",
+     "accepts": "word",
+     "words": [
+      "FLUSH",
+      "INSERT"
+     ],
+     "writtenAs": "TK_FLOAT member holding the word's code"
+    }
+   ]
+  },
+  {
+   "name": "sound",
+   "kind": "statement",
+   "block": "ID_SOUND",
+   "arguments": [
+    {
+     "name": "channel",
+     "accepts": "name"
+    },
+    {
+     "name": "file",
+     "accepts": "string"
+    }
+   ]
+  },
+  {
+   "name": "move",
+   "kind": "statement",
+   "block": "ID_MOVE",
+   "arguments": [
+    {
+     "name": "origin",
+     "accepts": "vector"
+    },
+    {
+     "name": "angles",
+     "accepts": "vector",
+     "optional": true,
+     "presentWhen": "the next token is '<' or a name"
+    },
+    {
+     "name": "duration",
+     "accepts": "number"
+    }
+   ]
+  },
+  {
+   "name": "rotate",
+   "kind": "statement",
+   "block": "ID_ROTATE",
+   "arguments": [
+    {
+     "name": "angles",
+     "accepts": "vector"
+    },
+    {
+     "name": "duration",
+     "accepts": "number"
+    }
+   ]
+  },
+  {
+   "name": "wait",
+   "kind": "statement",
+   "block": "ID_WAIT",
+   "arguments": [
+    {
+     "name": "time or task",
+     "accepts": [
+      "string",
+      "number"
+     ],
+     "choice": "a string literal next: string; anything else: number"
+    }
+   ]
+  },
+  {
+   "name": "set",
+   "kind": "statement",
+   "block": "ID_SET",
+   "arguments": [
+    {
+     "name": "key or variable",
+     "accepts": "string"
+    },
+    {
+     "name": "value",
+     "accepts": [
+      "get",
+      "integer",
+      "decimal",
+      "string literal",
+      "vector literal",
+      "tag",
+      "random"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "loop",
+   "kind": "statement",
+   "block": "ID_LOOP",
+   "opensBlock": true,
+   "arguments": [
+    {
+     "name": "count",
+     "accepts": "number",
+     "optional": true,
+     "whenAbsent": -1.0
+    }
+   ]
+  },
+  {
+   "name": "print",
+   "kind": "statement",
+   "block": "ID_PRINT",
+   "arguments": [
+    {
+     "name": "text",
+     "accepts": "string"
+    }
+   ]
+  },
+  {
+   "name": "use",
+   "kind": "statement",
+   "block": "ID_USE",
+   "arguments": [
+    {
+     "name": "entity",
+     "accepts": "string"
+    }
+   ]
+  },
+  {
+   "name": "flush",
+   "kind": "statement",
+   "block": "ID_FLUSH",
+   "arguments": []
+  },
+  {
+   "name": "run",
+   "kind": "statement",
+   "block": "ID_RUN",
+   "arguments": [
+    {
+     "name": "script",
+     "accepts": "string"
+    }
+   ]
+  },
+  {
+   "name": "kill",
+   "kind": "statement",
+   "block": "ID_KILL",
+   "arguments": [
+    {
+     "name": "entity",
+     "accepts": "string"
+    }
+   ]
+  },
+  {
+   "name": "remove",
+   "kind": "statement",
+   "block": "ID_REMOVE",
+   "arguments": [
+    {
+     "name": "entity",
+     "accepts": "string"
+    }
+   ]
+  },
+  {
+   "name": "camera",
+   "kind": "statement",
+   "block": "ID_CAMERA",
+   "arguments": [
+    {
+     "name": "command",
+     "accepts": "word",
+     "words": [
+      "PAN",
+      "ZOOM",
+      "MOVE",
+      "FADE",
+      "PATH",
+      "ENABLE",
+      "DISABLE",
+      "SHAKE",
+      "ROLL",
+      "TRACK",
+      "FOLLOW",
+      "DISTANCE"
+     ],
+     "writtenAs": "TK_FLOAT member holding the word's code"
+    }
+   ],
+   "commands": {
+    "PAN": [
+     "vector",
+     "vector",
+     "number"
+    ],
+    "ZOOM": [
+     "number",
+     "number"
+    ],
+    "MOVE": [
+     "vector",
+     "number"
+    ],
+    "FADE": [
+     "vector",
+     "number",
+     "vector",
+     "number",
+     "number"
+    ],
+    "PATH": [
+     "string"
+    ],
+    "ENABLE": [],
+    "DISABLE": [],
+    "SHAKE": [
+     "number",
+     "number"
+    ],
+    "ROLL": [
+     "number",
+     "number"
+    ],
+    "TRACK": [
+     "string",
+     "number",
+     "number"
+    ],
+    "FOLLOW": [
+     "string",
+     "number",
+     "number"
+    ],
+    "DISTANCE": [
+     "number",
+     "number"
+    ]
+   }
+  },
+  {
+   "name": "if",
+   "kind": "statement",
+   "block": "ID_IF",
+   "opensBlock": true,
+   "arguments": [
+    {
+     "name": "left",
+     "accepts": "any"
+    },
+    {
+     "name": "operator",
+     "accepts": "operator",
+     "words": [
+      "=",
+      "!",
+      "<",
+      ">"
+     ]
+    },
+    {
+     "name": "right",
+     "accepts": "any"
+    }
+   ]
+  },
+  {
+   "name": "else",
+   "kind": "statement",
+   "block": "ID_ELSE",
+   "opensBlock": true,
+   "arguments": [],
+   "note": "reads no parentheses or arguments of its own"
+  },
+  {
+   "name": "rem",
+   "kind": "statement",
+   "block": null,
+   "arguments": [
+    {
+     "name": "comment",
+     "accepts": "string",
+     "optional": true
+    }
+   ],
+   "note": "writes no block"
+  },
+  {
+   "name": "task",
+   "kind": "statement",
+   "block": "ID_TASK",
+   "opensBlock": true,
+   "arguments": [
+    {
+     "name": "name",
+     "accepts": "string"
+    }
+   ]
+  },
+  {
+   "name": "do",
+   "kind": "statement",
+   "block": "ID_DO",
+   "arguments": [
+    {
+     "name": "task",
+     "accepts": "string"
+    }
+   ]
+  },
+  {
+   "name": "declare",
+   "kind": "statement",
+   "block": "ID_DECLARE",
+   "arguments": [
+    {
+     "name": "type",
+     "accepts": "word",
+     "words": [
+      "FLOAT",
+      "VECTOR",
+      "STRING"
+     ],
+     "writtenAs": "TK_FLOAT member holding the word's code"
+    },
+    {
+     "name": "name",
+     "accepts": "string"
+    }
+   ]
+  },
+  {
+   "name": "free",
+   "kind": "statement",
+   "block": "ID_FREE",
+   "arguments": [
+    {
+     "name": "variable",
+     "accepts": "string"
+    }
+   ]
+  },
+  {
+   "name": "dowait",
+   "kind": "statement",
+   "block": [
+    "ID_DO",
+    "ID_WAIT"
+   ],
+   "arguments": [
+    {
+     "name": "task",
+     "accepts": "string"
+    }
+   ]
+  },
+  {
+   "name": "signal",
+   "kind": "statement",
+   "block": "ID_SIGNAL",
+   "arguments": [
+    {
+     "name": "name",
+     "accepts": "string"
+    }
+   ]
+  },
+  {
+   "name": "waitsignal",
+   "kind": "statement",
+   "block": "ID_WAITSIGNAL",
+   "arguments": [
+    {
+     "name": "name",
+     "accepts": "string"
+    }
+   ]
+  },
+  {
+   "name": "play",
+   "kind": "statement",
+   "block": "ID_PLAY",
+   "arguments": [
+    {
+     "name": "kind",
+     "accepts": "string"
+    },
+    {
+     "name": "file",
+     "accepts": "string"
+    }
+   ]
+  },
+  {
+   "name": "float",
+   "kind": "variable",
+   "block": "TYPE_VARIABLE",
+   "arguments": [
+    {
+     "name": "name",
+     "accepts": "token",
+     "note": "the next token, whatever it is; no parentheses"
+    }
+   ]
+  },
+  {
+   "name": "vector",
+   "kind": "variable",
+   "block": "TYPE_VARIABLE",
+   "arguments": [
+    {
+     "name": "name",
+     "accepts": "token",
+     "note": "the next token, whatever it is; no parentheses"
+    }
+   ]
+  },
+  {
+   "name": "string",
+   "kind": "variable",
+   "block": "TYPE_VARIABLE",
+   "arguments": [
+    {
+     "name": "name",
+     "accepts": "token",
+     "note": "the next token, whatever it is; no parentheses"
+    }
+   ]
+  },
+  {
+   "name": "get",
+   "kind": "value",
+   "member": "ID_GET",
+   "arguments": [
+    {
+     "name": "type",
+     "accepts": "word",
+     "words": [
+      "FLOAT",
+      "INT",
+      "VECTOR",
+      "STRING"
+     ],
+     "writtenAs": "TK_FLOAT member holding the word's code"
+    },
+    {
+     "name": "name",
+     "accepts": "string"
+    }
+   ]
+  },
+  {
+   "name": "random",
+   "kind": "value",
+   "member": "ID_RANDOM",
+   "arguments": [
+    {
+     "name": "low",
+     "accepts": "number"
+    },
+    {
+     "name": "high",
+     "accepts": "number"
+    }
+   ]
+  },
+  {
+   "name": "tag",
+   "kind": "value",
+   "member": "ID_TAG",
+   "arguments": [
+    {
+     "name": "name",
+     "accepts": "string"
+    },
+    {
+     "name": "part",
+     "accepts": "word",
+     "words": [
+      "ORIGIN",
+      "ANGLES"
+     ],
+     "writtenAs": "TK_FLOAT member holding the word's code"
+    }
+   ]
+  }
+ ],
+ "setKeyKinds": {
+  "s": "a string",
+  "d": "an integer",
+  "f": "a number",
+  "v": "a vector, \"x y z\"",
+  "t": "one of the names of its table"
+ },
+ "games": {
+  "sp": "single player",
+  "mp": "multiplayer"
+ },
+ "setKeys": [
+  {
+   "name": "SET_PARM1",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "parameters",
+   "description": "Stores a free-form string in the entity's parameter slot 1, for scripts and get to read back."
+  },
+  {
+   "name": "SET_PARM2",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "parameters",
+   "description": "Stores a free-form string in the entity's parameter slot 2, for scripts and get to read back."
+  },
+  {
+   "name": "SET_PARM3",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "parameters",
+   "description": "Stores a free-form string in the entity's parameter slot 3, for scripts and get to read back."
+  },
+  {
+   "name": "SET_PARM4",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "parameters",
+   "description": "Stores a free-form string in the entity's parameter slot 4, for scripts and get to read back."
+  },
+  {
+   "name": "SET_PARM5",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "parameters",
+   "description": "Stores a free-form string in the entity's parameter slot 5, for scripts and get to read back."
+  },
+  {
+   "name": "SET_PARM6",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "parameters",
+   "description": "Stores a free-form string in the entity's parameter slot 6, for scripts and get to read back."
+  },
+  {
+   "name": "SET_PARM7",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "parameters",
+   "description": "Stores a free-form string in the entity's parameter slot 7, for scripts and get to read back."
+  },
+  {
+   "name": "SET_PARM8",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "parameters",
+   "description": "Stores a free-form string in the entity's parameter slot 8, for scripts and get to read back."
+  },
+  {
+   "name": "SET_PARM9",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "parameters",
+   "description": "Stores a free-form string in the entity's parameter slot 9, for scripts and get to read back."
+  },
+  {
+   "name": "SET_PARM10",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "parameters",
+   "description": "Stores a free-form string in the entity's parameter slot 10, for scripts and get to read back."
+  },
+  {
+   "name": "SET_PARM11",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "parameters",
+   "description": "Stores a free-form string in the entity's parameter slot 11, for scripts and get to read back."
+  },
+  {
+   "name": "SET_PARM12",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "parameters",
+   "description": "Stores a free-form string in the entity's parameter slot 12, for scripts and get to read back."
+  },
+  {
+   "name": "SET_PARM13",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "parameters",
+   "description": "Stores a free-form string in the entity's parameter slot 13, for scripts and get to read back."
+  },
+  {
+   "name": "SET_PARM14",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "parameters",
+   "description": "Stores a free-form string in the entity's parameter slot 14, for scripts and get to read back."
+  },
+  {
+   "name": "SET_PARM15",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "parameters",
+   "description": "Stores a free-form string in the entity's parameter slot 15, for scripts and get to read back."
+  },
+  {
+   "name": "SET_PARM16",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "parameters",
+   "description": "Stores a free-form string in the entity's parameter slot 16, for scripts and get to read back."
+  },
+  {
+   "name": "SET_SPAWNSCRIPT",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": "scripts/*.txt",
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "scripts and files",
+   "description": "The script the entity runs once it has spawned."
+  },
+  {
+   "name": "SET_USESCRIPT",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": "scripts/*.txt",
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "scripts and files",
+   "description": "The script the entity runs whenever something uses it."
+  },
+  {
+   "name": "SET_AWAKESCRIPT",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": "scripts/*.txt",
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "scripts and files",
+   "description": "The script an NPC runs when it is first startled or alerted."
+  },
+  {
+   "name": "SET_ANGERSCRIPT",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": "scripts/*.txt",
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "scripts and files",
+   "description": "The script an NPC runs the first time it acquires an enemy."
+  },
+  {
+   "name": "SET_ATTACKSCRIPT",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": "scripts/*.txt",
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "scripts and files",
+   "description": "The script an NPC runs each time it fires."
+  },
+  {
+   "name": "SET_VICTORYSCRIPT",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": "scripts/*.txt",
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "scripts and files",
+   "description": "The script an NPC runs after it kills someone."
+  },
+  {
+   "name": "SET_LOSTENEMYSCRIPT",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": "scripts/*.txt",
+   "games": [],
+   "section": "scripts and files",
+   "description": "Meant as the script for when an NPC loses track of its enemy; declared, but neither game handles it."
+  },
+  {
+   "name": "SET_PAINSCRIPT",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": "scripts/*.txt",
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "scripts and files",
+   "description": "The script the entity runs when it takes damage."
+  },
+  {
+   "name": "SET_FLEESCRIPT",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": "scripts/*.txt",
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "scripts and files",
+   "description": "The script an NPC runs when it is hurt and low on health."
+  },
+  {
+   "name": "SET_DEATHSCRIPT",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": "scripts/*.txt",
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "scripts and files",
+   "description": "The script the entity runs when it dies."
+  },
+  {
+   "name": "SET_DELAYEDSCRIPT",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": "scripts/*.txt",
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "scripts and files",
+   "description": "The script the entity runs after the delay SET_DELAYSCRIPTTIME gives."
+  },
+  {
+   "name": "SET_BLOCKEDSCRIPT",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": "scripts/*.txt",
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "scripts and files",
+   "description": "The script an NPC runs when a teammate stands in its way."
+  },
+  {
+   "name": "SET_FFIRESCRIPT",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": "scripts/*.txt",
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "scripts and files",
+   "description": "The script an NPC runs after the player has shot its team several times."
+  },
+  {
+   "name": "SET_FFDEATHSCRIPT",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": "scripts/*.txt",
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "scripts and files",
+   "description": "The script an NPC runs after the player kills one of its teammates."
+  },
+  {
+   "name": "SET_MINDTRICKSCRIPT",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": "scripts/*.txt",
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "scripts and files",
+   "description": "The script an NPC runs when it falls under a mind trick."
+  },
+  {
+   "name": "SET_VIDEO_PLAY",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": "video/*.roq",
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "scripts and files",
+   "description": "Starts playing a video file (a .roq) in the game view."
+  },
+  {
+   "name": "SET_CINEMATIC_SKIPSCRIPT",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": "scripts/*.txt",
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "scripts and files",
+   "description": "The script that runs if the player skips the cinematic now playing."
+  },
+  {
+   "name": "SET_RAILCENTERTRACKLOCKED",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "scripts and files",
+   "description": "Stops the centred movers on the named rail track."
+  },
+  {
+   "name": "SET_RAILCENTERTRACKUNLOCKED",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "scripts and files",
+   "description": "Restarts the centred movers on the named rail track."
+  },
+  {
+   "name": "SET_SKIN",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "scripts and files",
+   "description": "Replaces the entity's model skin with the .skin file at that path."
+  },
+  {
+   "name": "SET_ENEMY",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "Makes the entity with that targetname this NPC's enemy."
+  },
+  {
+   "name": "SET_LEADER",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "The entity this NPC follows while in BS_FOLLOW_LEADER."
+  },
+  {
+   "name": "SET_NAVGOAL",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "Sends the NPC to the named navigation goal; the script goes on once it arrives."
+  },
+  {
+   "name": "SET_CAPTURE",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "The entity, by targetname, this NPC tries to capture."
+  },
+  {
+   "name": "SET_VIEWTARGET",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "Turns the NPC once to face the entity with that targetname."
+  },
+  {
+   "name": "SET_WATCHTARGET",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "Keeps the NPC facing the entity with that targetname (in BS_CINEMATIC)."
+  },
+  {
+   "name": "SET_TARGETNAME",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "Gives the entity a new targetname."
+  },
+  {
+   "name": "SET_PAINTARGET",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "What the entity fires (by targetname) when it is hurt."
+  },
+  {
+   "name": "SET_CAMERA_GROUP",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "The camera group the entity belongs to, which camera FOLLOW keeps in view."
+  },
+  {
+   "name": "SET_CAMERA_GROUP_TAG",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "The model tag the camera aims at on members of the camera group."
+  },
+  {
+   "name": "SET_LOOK_TARGET",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "The entity the NPC turns its head to look at."
+  },
+  {
+   "name": "SET_ADDRHANDBOLT_MODEL",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "Attaches a model to the NPC's right hand."
+  },
+  {
+   "name": "SET_REMOVERHANDBOLT_MODEL",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "Takes the model off the NPC's right hand."
+  },
+  {
+   "name": "SET_ADDLHANDBOLT_MODEL",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "Attaches a model to the NPC's left hand."
+  },
+  {
+   "name": "SET_REMOVELHANDBOLT_MODEL",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "Takes the model off the NPC's left hand."
+  },
+  {
+   "name": "SET_CAPTIONTEXTCOLOR",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "The colour of caption text, as a colour word."
+  },
+  {
+   "name": "SET_CENTERTEXTCOLOR",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "The colour of centred screen text, as a colour word."
+  },
+  {
+   "name": "SET_SCROLLTEXTCOLOR",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "The colour of scrolling text, as a colour word."
+  },
+  {
+   "name": "SET_COPY_ORIGIN",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "Moves the entity to where the entity with that targetname is."
+  },
+  {
+   "name": "SET_DEFEND_TARGET",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "An entity the NPC protects by fighting whoever attacks it."
+  },
+  {
+   "name": "SET_TARGET",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "Changes what the entity fires (its target)."
+  },
+  {
+   "name": "SET_TARGET2",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "Changes the entity's second target, fired on special events such as being knocked out."
+  },
+  {
+   "name": "SET_LOCATION",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "The trigger_location the entity is in; meant for get only."
+  },
+  {
+   "name": "SET_REMOVE_TARGET",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "What fires when the NPC finishes its BS_REMOVE behaviour."
+  },
+  {
+   "name": "SET_LOADGAME",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "Loads the named save game."
+  },
+  {
+   "name": "SET_LOCKYAW",
+   "kind": "s",
+   "table": null,
+   "default": "off",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "Locks the NPC's legs to a yaw angle; \"off\" releases them, \"auto\" uses the current one."
+  },
+  {
+   "name": "SET_VIEWENTITY",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "Shows the view from the named entity and hands it the player's movement controls."
+  },
+  {
+   "name": "SET_LOOPSOUND",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": "sound/*.*",
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "A sound file the entity plays over and over."
+  },
+  {
+   "name": "SET_ICARUS_FREEZE",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "Pauses the scripts of the named entity until something unfreezes it."
+  },
+  {
+   "name": "SET_ICARUS_UNFREEZE",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "Resumes the scripts of an entity that was frozen."
+  },
+  {
+   "name": "SET_SABER1",
+   "kind": "s",
+   "table": null,
+   "default": "none",
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "names and text",
+   "description": "The saber (by its sabers.cfg name) in the first hand; \"none\" takes it away."
+  },
+  {
+   "name": "SET_SABER2",
+   "kind": "s",
+   "table": null,
+   "default": "none",
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "names and text",
+   "description": "The saber (by its sabers.cfg name) in the second hand; \"none\" takes it away."
+  },
+  {
+   "name": "SET_PLAYERMODEL",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "names and text",
+   "description": "Turns the entity into the NPC of that name from the NPC files."
+  },
+  {
+   "name": "SET_VEHICLE",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "names and text",
+   "description": "Puts the entity in a vehicle of that name from the vehicle files."
+  },
+  {
+   "name": "SET_SECURITY_KEY",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "names and text",
+   "description": "Gives the player a security key of that name; \"null\" takes the current one away."
+  },
+  {
+   "name": "SET_SCROLLTEXT",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "Shows the string of that key as scrolling text."
+  },
+  {
+   "name": "SET_LCARSTEXT",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "Shows the string of that key in a framed text box."
+  },
+  {
+   "name": "SET_CENTERTEXT",
+   "kind": "s",
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "names and text",
+   "description": "Shows the string of that key in the middle of the screen."
+  },
+  {
+   "name": "SET_ORIGIN",
+   "kind": "v",
+   "table": null,
+   "default": "0.0 0.0 0.0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "positions and angles",
+   "description": "Puts the entity at that position (a vector, or a tag's origin)."
+  },
+  {
+   "name": "SET_ANGLES",
+   "kind": "v",
+   "table": null,
+   "default": "0.0 0.0 0.0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "positions and angles",
+   "description": "Turns the entity to those angles (a vector, or a tag's angles)."
+  },
+  {
+   "name": "SET_TELEPORT_DEST",
+   "kind": "v",
+   "table": null,
+   "default": "0.0 0.0 0.0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "positions and angles",
+   "description": "Moves the entity to that position as soon as nothing is in the way."
+  },
+  {
+   "name": "SET_SABER_ORIGIN",
+   "kind": "v",
+   "table": null,
+   "default": "0.0 0.0 0.0",
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "positions and angles",
+   "description": "Takes the entity's saber out of its hand, switches it off and leaves it at that position."
+  },
+  {
+   "name": "SET_XVELOCITY",
+   "kind": "f",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "numbers",
+   "description": "Sets the entity's speed along the world X axis."
+  },
+  {
+   "name": "SET_YVELOCITY",
+   "kind": "f",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "numbers",
+   "description": "Sets the entity's speed along the world Y axis."
+  },
+  {
+   "name": "SET_ZVELOCITY",
+   "kind": "f",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "numbers",
+   "description": "Sets the entity's speed along the world Z axis."
+  },
+  {
+   "name": "SET_Z_OFFSET",
+   "kind": "f",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "numbers",
+   "description": "Moves a mover up or down by that much from where it started, at its own speed."
+  },
+  {
+   "name": "SET_DPITCH",
+   "kind": "f",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "numbers",
+   "description": "The pitch the NPC turns its view to."
+  },
+  {
+   "name": "SET_DYAW",
+   "kind": "f",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "numbers",
+   "description": "The yaw the NPC turns to."
+  },
+  {
+   "name": "SET_TIMESCALE",
+   "kind": "f",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "numbers",
+   "description": "Speeds up or slows down the whole game (1 is normal speed)."
+  },
+  {
+   "name": "SET_CAMERA_GROUP_Z_OFS",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "numbers",
+   "description": "A height added to where the camera aims when it follows its group."
+  },
+  {
+   "name": "SET_VISRANGE",
+   "kind": "f",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "numbers",
+   "description": "How far the NPC can see."
+  },
+  {
+   "name": "SET_EARSHOT",
+   "kind": "f",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "numbers",
+   "description": "How far away the NPC can hear."
+  },
+  {
+   "name": "SET_VIGILANCE",
+   "kind": "f",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "numbers",
+   "description": "How often the NPC looks around for enemies, from 0 to 1."
+  },
+  {
+   "name": "SET_GRAVITY",
+   "kind": "f",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "numbers",
+   "description": "The gravity that pulls on this entity."
+  },
+  {
+   "name": "SET_FACEAUX",
+   "kind": "f",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "numbers",
+   "description": "Shows the auxiliary facial expression for that many seconds."
+  },
+  {
+   "name": "SET_FACEBLINK",
+   "kind": "f",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "numbers",
+   "description": "Shows a blink for that many seconds."
+  },
+  {
+   "name": "SET_FACEBLINKFROWN",
+   "kind": "f",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "numbers",
+   "description": "Shows a frowning blink for that many seconds."
+  },
+  {
+   "name": "SET_FACEFROWN",
+   "kind": "f",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "numbers",
+   "description": "Shows a frown for that many seconds."
+  },
+  {
+   "name": "SET_FACESMILE",
+   "kind": "f",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "numbers",
+   "description": "Shows a smile for that many seconds."
+  },
+  {
+   "name": "SET_FACEGLAD",
+   "kind": "f",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "numbers",
+   "description": "Shows a glad look for that many seconds."
+  },
+  {
+   "name": "SET_FACEHAPPY",
+   "kind": "f",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "numbers",
+   "description": "Shows a happy look for that many seconds."
+  },
+  {
+   "name": "SET_FACESHOCKED",
+   "kind": "f",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "numbers",
+   "description": "Shows a shocked look for that many seconds."
+  },
+  {
+   "name": "SET_FACENORMAL",
+   "kind": "f",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "numbers",
+   "description": "Shows the neutral face for that many seconds."
+  },
+  {
+   "name": "SET_FACEEYESCLOSED",
+   "kind": "f",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "numbers",
+   "description": "Closes the entity's eyes."
+  },
+  {
+   "name": "SET_FACEEYESOPENED",
+   "kind": "f",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "numbers",
+   "description": "Opens the entity's eyes."
+  },
+  {
+   "name": "SET_WAIT",
+   "kind": "f",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "numbers",
+   "description": "Changes the entity's wait value."
+  },
+  {
+   "name": "SET_FOLLOWDIST",
+   "kind": "f",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "numbers",
+   "description": "How close the NPC keeps to its leader in BS_FOLLOW_LEADER."
+  },
+  {
+   "name": "SET_SCALE",
+   "kind": "f",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "numbers",
+   "description": "Resizes the entity's model by that factor."
+  },
+  {
+   "name": "SET_RENDER_CULL_RADIUS",
+   "kind": "f",
+   "table": null,
+   "default": "40.0",
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "numbers",
+   "description": "How far around the entity it still counts as visible, for animations that reach far from it."
+  },
+  {
+   "name": "SET_DISTSQRD_TO_PLAYER",
+   "kind": "f",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "numbers",
+   "description": "The squared distance to the player; meant for get only."
+  },
+  {
+   "name": "SET_ANIM_HOLDTIME_LOWER",
+   "kind": "d",
+   "table": null,
+   "default": "0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "whole numbers",
+   "description": "Keeps the legs' animation playing for that many milliseconds."
+  },
+  {
+   "name": "SET_ANIM_HOLDTIME_UPPER",
+   "kind": "d",
+   "table": null,
+   "default": "0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "whole numbers",
+   "description": "Keeps the torso's animation playing for that many milliseconds."
+  },
+  {
+   "name": "SET_ANIM_HOLDTIME_BOTH",
+   "kind": "d",
+   "table": null,
+   "default": "0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "whole numbers",
+   "description": "Keeps the legs' and the torso's animations playing for that many milliseconds."
+  },
+  {
+   "name": "SET_HEALTH",
+   "kind": "d",
+   "table": null,
+   "default": "0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "whole numbers",
+   "description": "Sets the entity's health."
+  },
+  {
+   "name": "SET_ARMOR",
+   "kind": "d",
+   "table": null,
+   "default": "0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "whole numbers",
+   "description": "Sets the entity's armour."
+  },
+  {
+   "name": "SET_WALKSPEED",
+   "kind": "d",
+   "table": null,
+   "default": "0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "whole numbers",
+   "description": "How fast the NPC walks."
+  },
+  {
+   "name": "SET_RUNSPEED",
+   "kind": "d",
+   "table": null,
+   "default": "0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "whole numbers",
+   "description": "How fast the NPC runs."
+  },
+  {
+   "name": "SET_YAWSPEED",
+   "kind": "d",
+   "table": null,
+   "default": "0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "whole numbers",
+   "description": "How fast the NPC turns."
+  },
+  {
+   "name": "SET_AGGRESSION",
+   "kind": "d",
+   "table": null,
+   "default": "0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "whole numbers",
+   "description": "How aggressive the NPC is, from 1 to 5."
+  },
+  {
+   "name": "SET_AIM",
+   "kind": "d",
+   "table": null,
+   "default": "0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "whole numbers",
+   "description": "How well the NPC aims, from 1 to 5."
+  },
+  {
+   "name": "SET_FRICTION",
+   "kind": "d",
+   "table": null,
+   "default": "0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "whole numbers",
+   "description": "The entity's friction against the ground."
+  },
+  {
+   "name": "SET_SHOOTDIST",
+   "kind": "d",
+   "table": null,
+   "default": "0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "whole numbers",
+   "description": "How far the NPC will shoot; 0 uses its weapon's range."
+  },
+  {
+   "name": "SET_HFOV",
+   "kind": "d",
+   "table": null,
+   "default": "0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "whole numbers",
+   "description": "The NPC's horizontal field of view, in degrees."
+  },
+  {
+   "name": "SET_VFOV",
+   "kind": "d",
+   "table": null,
+   "default": "0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "whole numbers",
+   "description": "The NPC's vertical field of view, in degrees."
+  },
+  {
+   "name": "SET_DELAYSCRIPTTIME",
+   "kind": "d",
+   "table": null,
+   "default": "0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "whole numbers",
+   "description": "The milliseconds before SET_DELAYEDSCRIPT's script runs."
+  },
+  {
+   "name": "SET_FORWARDMOVE",
+   "kind": "d",
+   "table": null,
+   "default": "0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "whole numbers",
+   "description": "Drives the NPC forward (up to 127) or back (down to -127)."
+  },
+  {
+   "name": "SET_RIGHTMOVE",
+   "kind": "d",
+   "table": null,
+   "default": "0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "whole numbers",
+   "description": "Drives the NPC right (up to 127) or left (down to -127)."
+  },
+  {
+   "name": "SET_STARTFRAME",
+   "kind": "d",
+   "table": null,
+   "default": "0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "whole numbers",
+   "description": "The frame a model animation starts on."
+  },
+  {
+   "name": "SET_ENDFRAME",
+   "kind": "d",
+   "table": null,
+   "default": "0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "whole numbers",
+   "description": "The frame a model animation ends on."
+  },
+  {
+   "name": "SET_ANIMFRAME",
+   "kind": "d",
+   "table": null,
+   "default": "0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "whole numbers",
+   "description": "Jumps a model animation to that frame."
+  },
+  {
+   "name": "SET_COUNT",
+   "kind": "d",
+   "table": null,
+   "default": "0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "whole numbers",
+   "description": "Changes the entity's count value."
+  },
+  {
+   "name": "SET_SHOT_SPACING",
+   "kind": "d",
+   "table": null,
+   "default": "1000",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "whole numbers",
+   "description": "The milliseconds between the NPC's shots, until it changes weapon."
+  },
+  {
+   "name": "SET_MISSIONSTATUSTIME",
+   "kind": "d",
+   "table": null,
+   "default": "0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "whole numbers",
+   "description": "How long after a death the mission status screen appears."
+  },
+  {
+   "name": "SET_WIDTH",
+   "kind": "d",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "whole numbers",
+   "description": "The width of the NPC's bounding box."
+  },
+  {
+   "name": "SET_SABER1BLADEON",
+   "kind": "d",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "whole numbers",
+   "description": "Switches on that blade (numbered from 0) of the first saber."
+  },
+  {
+   "name": "SET_SABER1BLADEOFF",
+   "kind": "d",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "whole numbers",
+   "description": "Switches off that blade (numbered from 0) of the first saber."
+  },
+  {
+   "name": "SET_SABER2BLADEON",
+   "kind": "d",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "whole numbers",
+   "description": "Switches on that blade (numbered from 0) of the second saber."
+  },
+  {
+   "name": "SET_SABER2BLADEOFF",
+   "kind": "d",
+   "table": null,
+   "default": "0.0",
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "whole numbers",
+   "description": "Switches off that blade (numbered from 0) of the second saber."
+  },
+  {
+   "name": "SET_DAMAGEENTITY",
+   "kind": "d",
+   "table": null,
+   "default": "5",
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "whole numbers",
+   "description": "Deals that much damage to the entity."
+  },
+  {
+   "name": "SET_IGNOREPAIN",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC ignores being hurt."
+  },
+  {
+   "name": "SET_IGNOREENEMIES",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC ignores enemies."
+  },
+  {
+   "name": "SET_IGNOREALERTS",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC ignores alerts its allies raise."
+  },
+  {
+   "name": "SET_DONTSHOOT",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether others hold their fire at this entity."
+  },
+  {
+   "name": "SET_NOTARGET",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether others never choose this entity as an enemy."
+  },
+  {
+   "name": "SET_DONTFIRE",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC holds its fire."
+  },
+  {
+   "name": "SET_LOCKED_ENEMY",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC keeps its enemy until that enemy is dead."
+  },
+  {
+   "name": "SET_CROUCHED",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC stays crouched."
+  },
+  {
+   "name": "SET_WALKING",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC always moves at walking speed."
+  },
+  {
+   "name": "SET_RUNNING",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC always moves at running speed."
+  },
+  {
+   "name": "SET_CHASE_ENEMIES",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC goes after its enemies."
+  },
+  {
+   "name": "SET_LOOK_FOR_ENEMIES",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC keeps watch for enemies."
+  },
+  {
+   "name": "SET_FACE_MOVE_DIR",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC faces the way it moves."
+  },
+  {
+   "name": "SET_DONT_FLEE",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC never runs away from danger."
+  },
+  {
+   "name": "SET_FORCED_MARCH",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC only moves while the player aims at it."
+  },
+  {
+   "name": "SET_UNDYING",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the entity can be hurt down to 1 health but never die."
+  },
+  {
+   "name": "SET_NOAVOID",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC stops steering around others and the level."
+  },
+  {
+   "name": "SET_SOLID",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the entity is solid."
+  },
+  {
+   "name": "SET_PLAYER_USABLE",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the player can use the entity with the use key."
+  },
+  {
+   "name": "SET_LOOP_ANIM",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether a non-NPC entity loops its animation."
+  },
+  {
+   "name": "SET_INTERFACE",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the player's interface is shown."
+  },
+  {
+   "name": "SET_SHIELDS",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC has shields."
+  },
+  {
+   "name": "SET_INVISIBLE",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC is unseen and not solid."
+  },
+  {
+   "name": "SET_VAMPIRE",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the entity shows only in mirrors and portals."
+  },
+  {
+   "name": "SET_FORCE_INVINCIBLE",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the entity shows the invincibility effect and takes no damage."
+  },
+  {
+   "name": "SET_GREET_ALLIES",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC greets its teammates."
+  },
+  {
+   "name": "SET_VIDEO_FADE_IN",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether video playback fades in."
+  },
+  {
+   "name": "SET_VIDEO_FADE_OUT",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether video playback fades out."
+  },
+  {
+   "name": "SET_PLAYER_LOCKED",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the player is kept from moving."
+  },
+  {
+   "name": "SET_LOCK_PLAYER_WEAPONS",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the player is kept from changing weapons."
+  },
+  {
+   "name": "SET_NO_IMPACT_DAMAGE",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the entity takes no damage from impacts."
+  },
+  {
+   "name": "SET_NO_KNOCKBACK",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether weapons do not push the entity back."
+  },
+  {
+   "name": "SET_ALT_FIRE",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC shoots with its weapon's alternate fire."
+  },
+  {
+   "name": "SET_NO_RESPONSE",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC stops giving its generic replies when used."
+  },
+  {
+   "name": "SET_INVINCIBLE",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the entity cannot be killed at all."
+  },
+  {
+   "name": "SET_MISSIONSTATUSACTIVE",
+   "kind": null,
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [],
+   "section": "switches",
+   "description": "Meant to show the mission status screen; declared, but neither game handles it."
+  },
+  {
+   "name": "SET_NO_COMBAT_TALK",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC keeps quiet in combat."
+  },
+  {
+   "name": "SET_NO_ALERT_TALK",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC keeps quiet when alerted."
+  },
+  {
+   "name": "SET_TREASONED",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the player has turned on their own side, setting the NPCs against them."
+  },
+  {
+   "name": "SET_DISABLE_SHADER_ANIM",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the entity's animated shader stops animating."
+  },
+  {
+   "name": "SET_SHADER_ANIM",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the entity's shader frame is driven by the script."
+  },
+  {
+   "name": "SET_SABERACTIVE",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the entity's saber is switched on."
+  },
+  {
+   "name": "SET_ADJUST_AREA_PORTALS",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether moving this entity with script commands opens and closes area portals."
+  },
+  {
+   "name": "SET_DMG_BY_HEAVY_WEAP_ONLY",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether only heavy weapons can damage the entity."
+  },
+  {
+   "name": "SET_SHIELDED",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the entity is protected from all damage."
+  },
+  {
+   "name": "SET_NO_GROUPS",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC stays out of groups and alerts none."
+  },
+  {
+   "name": "SET_FIRE_WEAPON",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC keeps its trigger held down."
+  },
+  {
+   "name": "SET_FIRE_WEAPON_NO_ANIM",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC keeps its trigger held down without playing its firing animation."
+  },
+  {
+   "name": "SET_SAFE_REMOVE",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC is removed only once the player cannot see where it is."
+  },
+  {
+   "name": "SET_BOBA_JET_PACK",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "switches",
+   "description": "Whether the entity's jet pack is running."
+  },
+  {
+   "name": "SET_NO_MINDTRICK",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC cannot be mind-tricked."
+  },
+  {
+   "name": "SET_INACTIVE",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the entity is deactivated."
+  },
+  {
+   "name": "SET_FUNC_USABLE_VISIBLE",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether a func_usable is drawn; does not change whether it is solid."
+  },
+  {
+   "name": "SET_SECRET_AREA_FOUND",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [],
+   "section": "switches",
+   "description": "Meant to count a secret area as found; declared, but neither game handles it."
+  },
+  {
+   "name": "SET_END_SCREENDISSOLVE",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the closing dissolve into the starfield and credits plays."
+  },
+  {
+   "name": "SET_USE_CP_NEAREST",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC uses the combat points nearest itself rather than ones around the player."
+  },
+  {
+   "name": "SET_MORELIGHT",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC is lit more brightly than its surroundings."
+  },
+  {
+   "name": "SET_NO_FORCE",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether Force powers have no effect on the NPC."
+  },
+  {
+   "name": "SET_NO_FALLTODEATH",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC skips its falling-to-death scream and tumble."
+  },
+  {
+   "name": "SET_DISMEMBERABLE",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC can lose limbs."
+  },
+  {
+   "name": "SET_NO_ACROBATICS",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the Jedi stops jumping, rolling and flipping."
+  },
+  {
+   "name": "SET_USE_SUBTITLES",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the NPC's lines always show subtitles."
+  },
+  {
+   "name": "SET_CLEAN_DAMAGING_ENTS",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether explosives, turrets, seekers and the like are cleared away (before a cinematic)."
+  },
+  {
+   "name": "SET_HUD",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the heads-up display is shown."
+  },
+  {
+   "name": "SET_NO_PVS_CULL",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "switches",
+   "description": "Whether the entity is always drawn, wherever the viewer is."
+  },
+  {
+   "name": "SET_CLOAK",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "switches",
+   "description": "Whether the entity is cloaked."
+  },
+  {
+   "name": "SET_FORCE_HEAL",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "switches",
+   "description": "Whether the entity heals itself with the Force at its own level."
+  },
+  {
+   "name": "SET_FORCE_SPEED",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "switches",
+   "description": "Whether the entity uses Force speed at its own level."
+  },
+  {
+   "name": "SET_FORCE_PUSH",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "switches",
+   "description": "Whether the entity does a Force push at its own level."
+  },
+  {
+   "name": "SET_FORCE_PUSH_FAKE",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "switches",
+   "description": "Whether the entity plays a Force push's animation and effect without pushing anything."
+  },
+  {
+   "name": "SET_FORCE_PULL",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "switches",
+   "description": "Whether the entity does a Force pull at its own level."
+  },
+  {
+   "name": "SET_FORCE_MIND_TRICK",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "switches",
+   "description": "Whether the entity does a mind trick at its own level."
+  },
+  {
+   "name": "SET_FORCE_GRIP",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "switches",
+   "description": "Whether the entity grips its enemy at its own level, until told to stop."
+  },
+  {
+   "name": "SET_FORCE_LIGHTNING",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "switches",
+   "description": "Whether the entity casts Force lightning at its own level, until told to stop."
+  },
+  {
+   "name": "SET_FORCE_SABERTHROW",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "switches",
+   "description": "Whether the entity throws its saber at its own level, until told to stop."
+  },
+  {
+   "name": "SET_FORCE_RAGE",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "switches",
+   "description": "Whether the entity goes into Force rage at its own level."
+  },
+  {
+   "name": "SET_FORCE_PROTECT",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "switches",
+   "description": "Whether the entity raises Force protection at its own level."
+  },
+  {
+   "name": "SET_FORCE_ABSORB",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "switches",
+   "description": "Whether the entity raises Force absorb at its own level."
+  },
+  {
+   "name": "SET_FORCE_DRAIN",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "switches",
+   "description": "Whether the entity drains its enemy at its own level, until told to stop."
+  },
+  {
+   "name": "SET_WINTER_GEAR",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "switches",
+   "description": "Whether the player wears the cold-weather outfit."
+  },
+  {
+   "name": "SET_NO_ANGLES",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "switches",
+   "description": "Whether the entity's bones get no turning, pitch or roll of their own."
+  },
+  {
+   "name": "SET_SKILL",
+   "kind": null,
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "read only",
+   "description": "The difficulty the game is played at (0 to 3); can be read with get, not set."
+  },
+  {
+   "name": "SET_ANIM_UPPER",
+   "kind": "t",
+   "table": "ANIM_NAMES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "Plays that animation on the torso."
+  },
+  {
+   "name": "SET_ANIM_LOWER",
+   "kind": "t",
+   "table": "ANIM_NAMES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "Plays that animation on the legs."
+  },
+  {
+   "name": "SET_ANIM_BOTH",
+   "kind": "t",
+   "table": "ANIM_NAMES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "Plays that animation on the torso and the legs."
+  },
+  {
+   "name": "SET_PLAYER_TEAM",
+   "kind": "t",
+   "table": "TEAM_NAMES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "The team the entity is on."
+  },
+  {
+   "name": "SET_ENEMY_TEAM",
+   "kind": "t",
+   "table": "TEAM_NAMES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "The team the NPC takes its enemies from."
+  },
+  {
+   "name": "SET_BEHAVIOR_STATE",
+   "kind": "t",
+   "table": "BSTATE_STRINGS",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "The behaviour the NPC follows now."
+  },
+  {
+   "name": "SET_DEFAULT_BSTATE",
+   "kind": "t",
+   "table": "BSTATE_STRINGS",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "The behaviour the NPC falls back to."
+  },
+  {
+   "name": "SET_TEMP_BSTATE",
+   "kind": "t",
+   "table": "BSTATE_STRINGS",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "A behaviour the NPC follows for the time being."
+  },
+  {
+   "name": "SET_EVENT",
+   "kind": "t",
+   "table": "EVENT_NAMES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "Triggers one of the game's script events."
+  },
+  {
+   "name": "SET_WEAPON",
+   "kind": "t",
+   "table": "WEAPON_NAMES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "Gives the NPC that weapon, or makes it drop the one it holds (\"drop\")."
+  },
+  {
+   "name": "SET_ITEM",
+   "kind": "t",
+   "table": "ITEM_NAMES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "Gives the entity an inventory item."
+  },
+  {
+   "name": "SET_MUSIC_STATE",
+   "kind": "t",
+   "table": "MUSIC_STATES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "Switches the dynamic music to that state."
+  },
+  {
+   "name": "SET_FORCE_HEAL_LEVEL",
+   "kind": "t",
+   "table": "FORCE_LEVELS",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "The entity's Force heal level."
+  },
+  {
+   "name": "SET_FORCE_JUMP_LEVEL",
+   "kind": "t",
+   "table": "FORCE_LEVELS",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "The entity's Force jump level."
+  },
+  {
+   "name": "SET_FORCE_SPEED_LEVEL",
+   "kind": "t",
+   "table": "FORCE_LEVELS",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "The entity's Force speed level."
+  },
+  {
+   "name": "SET_FORCE_PUSH_LEVEL",
+   "kind": "t",
+   "table": "FORCE_LEVELS",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "The entity's Force push level."
+  },
+  {
+   "name": "SET_FORCE_PULL_LEVEL",
+   "kind": "t",
+   "table": "FORCE_LEVELS",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "The entity's Force pull level."
+  },
+  {
+   "name": "SET_FORCE_MINDTRICK_LEVEL",
+   "kind": "t",
+   "table": "FORCE_LEVELS",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "The entity's mind trick level."
+  },
+  {
+   "name": "SET_FORCE_GRIP_LEVEL",
+   "kind": "t",
+   "table": "FORCE_LEVELS",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "The entity's Force grip level."
+  },
+  {
+   "name": "SET_FORCE_LIGHTNING_LEVEL",
+   "kind": "t",
+   "table": "FORCE_LEVELS",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "The entity's Force lightning level."
+  },
+  {
+   "name": "SET_SABER_THROW",
+   "kind": "t",
+   "table": "FORCE_LEVELS",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "The entity's saber throw level."
+  },
+  {
+   "name": "SET_SABER_DEFENSE",
+   "kind": "t",
+   "table": "FORCE_LEVELS",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "The entity's saber defence level."
+  },
+  {
+   "name": "SET_SABER_OFFENSE",
+   "kind": "t",
+   "table": "SABER_STYLES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "The entity's saber offence level, which picks its saber style."
+  },
+  {
+   "name": "SET_FORCE_RAGE_LEVEL",
+   "kind": "t",
+   "table": "FORCE_LEVELS",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "named values",
+   "description": "The entity's Force rage level."
+  },
+  {
+   "name": "SET_FORCE_PROTECT_LEVEL",
+   "kind": "t",
+   "table": "FORCE_LEVELS",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "named values",
+   "description": "The entity's Force protection level."
+  },
+  {
+   "name": "SET_FORCE_ABSORB_LEVEL",
+   "kind": "t",
+   "table": "FORCE_LEVELS",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "named values",
+   "description": "The entity's Force absorb level."
+  },
+  {
+   "name": "SET_FORCE_DRAIN_LEVEL",
+   "kind": "t",
+   "table": "FORCE_LEVELS",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "named values",
+   "description": "The entity's Force drain level."
+  },
+  {
+   "name": "SET_FORCE_SIGHT_LEVEL",
+   "kind": "t",
+   "table": "FORCE_LEVELS",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "named values",
+   "description": "The entity's Force sight level."
+  },
+  {
+   "name": "SET_SABER1_COLOR1",
+   "kind": "t",
+   "table": "SABER_COLORS",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "named values",
+   "description": "The colour of the first saber's first blade."
+  },
+  {
+   "name": "SET_SABER1_COLOR2",
+   "kind": "t",
+   "table": "SABER_COLORS",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "named values",
+   "description": "The colour of the first saber's second blade."
+  },
+  {
+   "name": "SET_SABER2_COLOR1",
+   "kind": "t",
+   "table": "SABER_COLORS",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "named values",
+   "description": "The colour of the second saber's first blade."
+  },
+  {
+   "name": "SET_SABER2_COLOR2",
+   "kind": "t",
+   "table": "SABER_COLORS",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "named values",
+   "description": "The colour of the second saber's second blade."
+  },
+  {
+   "name": "SET_DISMEMBER_LIMB",
+   "kind": "t",
+   "table": "HIT_LOCATIONS",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "named values",
+   "description": "Cuts off that part of the body and throws it clear."
+  },
+  {
+   "name": "SET_OBJECTIVE_SHOW",
+   "kind": "t",
+   "table": "OBJECTIVES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "Shows that objective on the mission screen."
+  },
+  {
+   "name": "SET_OBJECTIVE_HIDE",
+   "kind": "t",
+   "table": "OBJECTIVES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "Hides that objective from the mission screen."
+  },
+  {
+   "name": "SET_OBJECTIVE_SUCCEEDED",
+   "kind": "t",
+   "table": "OBJECTIVES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "Marks that objective as done."
+  },
+  {
+   "name": "SET_OBJECTIVE_SUCCEEDED_NO_UPDATE",
+   "kind": "t",
+   "table": "OBJECTIVES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "named values",
+   "description": "Marks that objective as done without telling the player."
+  },
+  {
+   "name": "SET_OBJECTIVE_FAILED",
+   "kind": "t",
+   "table": "OBJECTIVES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "Marks that objective as failed."
+  },
+  {
+   "name": "SET_MISSIONFAILED",
+   "kind": "t",
+   "table": "MISSIONFAILED",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "Ends the mission with that failure screen."
+  },
+  {
+   "name": "SET_TACTICAL_SHOW",
+   "kind": "t",
+   "table": "TACTICAL",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "Shows that tactical note on the objectives screen."
+  },
+  {
+   "name": "SET_TACTICAL_HIDE",
+   "kind": "t",
+   "table": "TACTICAL",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "Hides that tactical note from the objectives screen."
+  },
+  {
+   "name": "SET_OBJECTIVE_CLEARALL",
+   "kind": null,
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "Hides every objective."
+  },
+  {
+   "name": "SET_OBJECTIVE_LIGHTSIDE",
+   "kind": null,
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp"
+   ],
+   "section": "named values",
+   "description": "Whether the player chose the light side; meant for get."
+  },
+  {
+   "name": "SET_MISSIONSTATUSTEXT",
+   "kind": "t",
+   "table": "STATUSTEXT",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "The message the mission status screen shows."
+  },
+  {
+   "name": "SET_MENU_SCREEN",
+   "kind": "t",
+   "table": "MENUSCREENS",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "Opens that menu screen."
+  },
+  {
+   "name": "SET_CLOSINGCREDITS",
+   "kind": null,
+   "table": null,
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "Rolls the closing credits."
+  },
+  {
+   "name": "SET_LEAN",
+   "kind": "t",
+   "table": "LEAN_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "section": "named values",
+   "description": "Leans the entity right or left, or (any other value) stops leaning."
+  },
+  {
+   "name": "SET_FULLNAME",
+   "kind": "s",
+   "table": null,
+   "default": "NULL",
+   "files": null,
+   "games": [
+    "mp"
+   ],
+   "section": "names and text",
+   "description": "The name shown when the entity is scanned (multiplayer only)."
+  },
+  {
+   "name": "SET_MISSION_STATUS_SCREEN",
+   "kind": "t",
+   "table": "BOOL_TYPES",
+   "default": null,
+   "files": null,
+   "games": [
+    "mp"
+   ],
+   "section": "switches",
+   "description": "Whether the mission status screen shows before the next level (multiplayer only)."
+  }
+ ],
+ "valueTables": {
+  "BOOL_TYPES": {
+   "description": "true switches it on; the game takes any other value as false.",
+   "names": [
+    "true",
+    "false"
+   ]
+  },
+  "BSTATE_STRINGS": {
+   "description": "NPC behaviour states.",
+   "names": [
+    "BS_DEFAULT",
+    "BS_ADVANCE_FIGHT",
+    "BS_SLEEP",
+    "BS_FOLLOW_LEADER",
+    "BS_JUMP",
+    "BS_SEARCH",
+    "BS_WANDER",
+    "BS_NOCLIP",
+    "BS_REMOVE",
+    "BS_CINEMATIC",
+    "BS_FLEE"
+   ]
+  },
+  "ANIM_NAMES": {
+   "description": "Model animation names (both games').",
+   "names": [
+    "FACE_TALK0",
+    "FACE_TALK1",
+    "FACE_TALK2",
+    "FACE_TALK3",
+    "FACE_TALK4",
+    "FACE_ALERT",
+    "FACE_SMILE",
+    "FACE_FROWN",
+    "FACE_DEAD",
+    "BOTH_DEATH1",
+    "BOTH_DEATH2",
+    "BOTH_DEATH3",
+    "BOTH_DEATH4",
+    "BOTH_DEATH5",
+    "BOTH_DEATH6",
+    "BOTH_DEATH7",
+    "BOTH_DEATH8",
+    "BOTH_DEATH9",
+    "BOTH_DEATH10",
+    "BOTH_DEATH11",
+    "BOTH_DEATH12",
+    "BOTH_DEATH13",
+    "BOTH_DEATH14",
+    "BOTH_DEATH15",
+    "BOTH_DEATH16",
+    "BOTH_DEATH17",
+    "BOTH_DEATH18",
+    "BOTH_DEATH19",
+    "BOTH_DEATH20",
+    "BOTH_DEATH21",
+    "BOTH_DEATH22",
+    "BOTH_DEATH23",
+    "BOTH_DEATH24",
+    "BOTH_DEATH25",
+    "BOTH_DEATHFORWARD1",
+    "BOTH_DEATHFORWARD2",
+    "BOTH_DEATHFORWARD3",
+    "BOTH_DEATHBACKWARD1",
+    "BOTH_DEATHBACKWARD2",
+    "BOTH_DEATH1IDLE",
+    "BOTH_LYINGDEATH1",
+    "BOTH_STUMBLEDEATH1",
+    "BOTH_FALLDEATH1",
+    "BOTH_FALLDEATH1INAIR",
+    "BOTH_FALLDEATH1LAND",
+    "BOTH_DEATH_ROLL",
+    "BOTH_DEATH_FLIP",
+    "BOTH_DEATH_SPIN_90_R",
+    "BOTH_DEATH_SPIN_90_L",
+    "BOTH_DEATH_SPIN_180",
+    "BOTH_DEATH_LYING_UP",
+    "BOTH_DEATH_LYING_DN",
+    "BOTH_DEATH_FALLING_DN",
+    "BOTH_DEATH_FALLING_UP",
+    "BOTH_DEATH_CROUCHED",
+    "BOTH_DEAD1",
+    "BOTH_DEAD2",
+    "BOTH_DEAD3",
+    "BOTH_DEAD4",
+    "BOTH_DEAD5",
+    "BOTH_DEAD6",
+    "BOTH_DEAD7",
+    "BOTH_DEAD8",
+    "BOTH_DEAD9",
+    "BOTH_DEAD10",
+    "BOTH_DEAD11",
+    "BOTH_DEAD12",
+    "BOTH_DEAD13",
+    "BOTH_DEAD14",
+    "BOTH_DEAD15",
+    "BOTH_DEAD16",
+    "BOTH_DEAD17",
+    "BOTH_DEAD18",
+    "BOTH_DEAD19",
+    "BOTH_DEAD20",
+    "BOTH_DEAD21",
+    "BOTH_DEAD22",
+    "BOTH_DEAD23",
+    "BOTH_DEAD24",
+    "BOTH_DEAD25",
+    "BOTH_DEADFORWARD1",
+    "BOTH_DEADFORWARD2",
+    "BOTH_DEADBACKWARD1",
+    "BOTH_DEADBACKWARD2",
+    "BOTH_LYINGDEAD1",
+    "BOTH_STUMBLEDEAD1",
+    "BOTH_FALLDEAD1LAND",
+    "BOTH_DEADFLOP1",
+    "BOTH_DEADFLOP2",
+    "BOTH_DISMEMBER_HEAD1",
+    "BOTH_DISMEMBER_TORSO1",
+    "BOTH_DISMEMBER_LLEG",
+    "BOTH_DISMEMBER_RLEG",
+    "BOTH_DISMEMBER_RARM",
+    "BOTH_DISMEMBER_LARM",
+    "BOTH_PAIN1",
+    "BOTH_PAIN2",
+    "BOTH_PAIN3",
+    "BOTH_PAIN4",
+    "BOTH_PAIN5",
+    "BOTH_PAIN6",
+    "BOTH_PAIN7",
+    "BOTH_PAIN8",
+    "BOTH_PAIN9",
+    "BOTH_PAIN10",
+    "BOTH_PAIN11",
+    "BOTH_PAIN12",
+    "BOTH_PAIN13",
+    "BOTH_PAIN14",
+    "BOTH_PAIN15",
+    "BOTH_PAIN16",
+    "BOTH_PAIN17",
+    "BOTH_PAIN18",
+    "BOTH_ATTACK1",
+    "BOTH_ATTACK2",
+    "BOTH_ATTACK3",
+    "BOTH_ATTACK4",
+    "BOTH_ATTACK5",
+    "BOTH_ATTACK6",
+    "BOTH_ATTACK7",
+    "BOTH_ATTACK10",
+    "BOTH_ATTACK11",
+    "BOTH_MELEE1",
+    "BOTH_MELEE2",
+    "BOTH_THERMAL_READY",
+    "BOTH_THERMAL_THROW",
+    "BOTH_A1_T__B_",
+    "BOTH_A1__L__R",
+    "BOTH_A1__R__L",
+    "BOTH_A1_TL_BR",
+    "BOTH_A1_BR_TL",
+    "BOTH_A1_BL_TR",
+    "BOTH_A1_TR_BL",
+    "BOTH_T1_BR__R",
+    "BOTH_T1_BR_TL",
+    "BOTH_T1_BR__L",
+    "BOTH_T1_BR_BL",
+    "BOTH_T1__R_TR",
+    "BOTH_T1__R_TL",
+    "BOTH_T1__R__L",
+    "BOTH_T1__R_BL",
+    "BOTH_T1_TR_BR",
+    "BOTH_T1_TR_TL",
+    "BOTH_T1_TR__L",
+    "BOTH_T1_TR_BL",
+    "BOTH_T1_T__BR",
+    "BOTH_T1_T___R",
+    "BOTH_T1_T__TR",
+    "BOTH_T1_T__TL",
+    "BOTH_T1_T___L",
+    "BOTH_T1_T__BL",
+    "BOTH_T1_TL_BR",
+    "BOTH_T1_TL_BL",
+    "BOTH_T1__L_BR",
+    "BOTH_T1__L__R",
+    "BOTH_T1__L_TL",
+    "BOTH_T1_BL_BR",
+    "BOTH_T1_BL__R",
+    "BOTH_T1_BL_TR",
+    "BOTH_T1_BL__L",
+    "BOTH_T1_BR_TR",
+    "BOTH_T1_BR_T_",
+    "BOTH_T1__R_BR",
+    "BOTH_T1__R_T_",
+    "BOTH_T1_TR__R",
+    "BOTH_T1_TR_T_",
+    "BOTH_T1_TL__R",
+    "BOTH_T1_TL_TR",
+    "BOTH_T1_TL_T_",
+    "BOTH_T1_TL__L",
+    "BOTH_T1__L_TR",
+    "BOTH_T1__L_T_",
+    "BOTH_T1__L_BL",
+    "BOTH_T1_BL_T_",
+    "BOTH_T1_BL_TL",
+    "BOTH_S1_S1_T_",
+    "BOTH_S1_S1__L",
+    "BOTH_S1_S1__R",
+    "BOTH_S1_S1_TL",
+    "BOTH_S1_S1_BR",
+    "BOTH_S1_S1_BL",
+    "BOTH_S1_S1_TR",
+    "BOTH_R1_B__S1",
+    "BOTH_R1__L_S1",
+    "BOTH_R1__R_S1",
+    "BOTH_R1_TL_S1",
+    "BOTH_R1_BR_S1",
+    "BOTH_R1_BL_S1",
+    "BOTH_R1_TR_S1",
+    "BOTH_B1_BR___",
+    "BOTH_B1__R___",
+    "BOTH_B1_TR___",
+    "BOTH_B1_T____",
+    "BOTH_B1_TL___",
+    "BOTH_B1__L___",
+    "BOTH_B1_BL___",
+    "BOTH_D1_BR___",
+    "BOTH_D1__R___",
+    "BOTH_D1_TR___",
+    "BOTH_D1_TL___",
+    "BOTH_D1__L___",
+    "BOTH_D1_BL___",
+    "BOTH_D1_B____",
+    "BOTH_A2_T__B_",
+    "BOTH_A2__L__R",
+    "BOTH_A2__R__L",
+    "BOTH_A2_TL_BR",
+    "BOTH_A2_BR_TL",
+    "BOTH_A2_BL_TR",
+    "BOTH_A2_TR_BL",
+    "BOTH_T2_BR__R",
+    "BOTH_T2_BR_TL",
+    "BOTH_T2_BR__L",
+    "BOTH_T2_BR_BL",
+    "BOTH_T2__R_TR",
+    "BOTH_T2__R_TL",
+    "BOTH_T2__R__L",
+    "BOTH_T2__R_BL",
+    "BOTH_T2_TR_BR",
+    "BOTH_T2_TR_TL",
+    "BOTH_T2_TR__L",
+    "BOTH_T2_TR_BL",
+    "BOTH_T2_T__BR",
+    "BOTH_T2_T___R",
+    "BOTH_T2_T__TR",
+    "BOTH_T2_T__TL",
+    "BOTH_T2_T___L",
+    "BOTH_T2_T__BL",
+    "BOTH_T2_TL_BR",
+    "BOTH_T2_TL_BL",
+    "BOTH_T2__L_BR",
+    "BOTH_T2__L__R",
+    "BOTH_T2__L_TL",
+    "BOTH_T2_BL_BR",
+    "BOTH_T2_BL__R",
+    "BOTH_T2_BL_TR",
+    "BOTH_T2_BL__L",
+    "BOTH_T2_BR_TR",
+    "BOTH_T2_BR_T_",
+    "BOTH_T2__R_BR",
+    "BOTH_T2__R_T_",
+    "BOTH_T2_TR__R",
+    "BOTH_T2_TR_T_",
+    "BOTH_T2_TL__R",
+    "BOTH_T2_TL_TR",
+    "BOTH_T2_TL_T_",
+    "BOTH_T2_TL__L",
+    "BOTH_T2__L_TR",
+    "BOTH_T2__L_T_",
+    "BOTH_T2__L_BL",
+    "BOTH_T2_BL_T_",
+    "BOTH_T2_BL_TL",
+    "BOTH_S2_S1_T_",
+    "BOTH_S2_S1__L",
+    "BOTH_S2_S1__R",
+    "BOTH_S2_S1_TL",
+    "BOTH_S2_S1_BR",
+    "BOTH_S2_S1_BL",
+    "BOTH_S2_S1_TR",
+    "BOTH_R2_B__S1",
+    "BOTH_R2__L_S1",
+    "BOTH_R2__R_S1",
+    "BOTH_R2_TL_S1",
+    "BOTH_R2_BR_S1",
+    "BOTH_R2_BL_S1",
+    "BOTH_R2_TR_S1",
+    "BOTH_B2_BR___",
+    "BOTH_B2__R___",
+    "BOTH_B2_TR___",
+    "BOTH_B2_T____",
+    "BOTH_B2_TL___",
+    "BOTH_B2__L___",
+    "BOTH_B2_BL___",
+    "BOTH_D2_BR___",
+    "BOTH_D2__R___",
+    "BOTH_D2_TR___",
+    "BOTH_D2_TL___",
+    "BOTH_D2__L___",
+    "BOTH_D2_BL___",
+    "BOTH_D2_B____",
+    "BOTH_A3_T__B_",
+    "BOTH_A3__L__R",
+    "BOTH_A3__R__L",
+    "BOTH_A3_TL_BR",
+    "BOTH_A3_BR_TL",
+    "BOTH_A3_BL_TR",
+    "BOTH_A3_TR_BL",
+    "BOTH_T3_BR__R",
+    "BOTH_T3_BR_TL",
+    "BOTH_T3_BR__L",
+    "BOTH_T3_BR_BL",
+    "BOTH_T3__R_TR",
+    "BOTH_T3__R_TL",
+    "BOTH_T3__R__L",
+    "BOTH_T3__R_BL",
+    "BOTH_T3_TR_BR",
+    "BOTH_T3_TR_TL",
+    "BOTH_T3_TR__L",
+    "BOTH_T3_TR_BL",
+    "BOTH_T3_T__BR",
+    "BOTH_T3_T___R",
+    "BOTH_T3_T__TR",
+    "BOTH_T3_T__TL",
+    "BOTH_T3_T___L",
+    "BOTH_T3_T__BL",
+    "BOTH_T3_TL_BR",
+    "BOTH_T3_TL_BL",
+    "BOTH_T3__L_BR",
+    "BOTH_T3__L__R",
+    "BOTH_T3__L_TL",
+    "BOTH_T3_BL_BR",
+    "BOTH_T3_BL__R",
+    "BOTH_T3_BL_TR",
+    "BOTH_T3_BL__L",
+    "BOTH_T3_BR_TR",
+    "BOTH_T3_BR_T_",
+    "BOTH_T3__R_BR",
+    "BOTH_T3__R_T_",
+    "BOTH_T3_TR__R",
+    "BOTH_T3_TR_T_",
+    "BOTH_T3_TL__R",
+    "BOTH_T3_TL_TR",
+    "BOTH_T3_TL_T_",
+    "BOTH_T3_TL__L",
+    "BOTH_T3__L_TR",
+    "BOTH_T3__L_T_",
+    "BOTH_T3__L_BL",
+    "BOTH_T3_BL_T_",
+    "BOTH_T3_BL_TL",
+    "BOTH_S3_S1_T_",
+    "BOTH_S3_S1__L",
+    "BOTH_S3_S1__R",
+    "BOTH_S3_S1_TL",
+    "BOTH_S3_S1_BR",
+    "BOTH_S3_S1_BL",
+    "BOTH_S3_S1_TR",
+    "BOTH_R3_B__S1",
+    "BOTH_R3__L_S1",
+    "BOTH_R3__R_S1",
+    "BOTH_R3_TL_S1",
+    "BOTH_R3_BR_S1",
+    "BOTH_R3_BL_S1",
+    "BOTH_R3_TR_S1",
+    "BOTH_B3_BR___",
+    "BOTH_B3__R___",
+    "BOTH_B3_TR___",
+    "BOTH_B3_T____",
+    "BOTH_B3_TL___",
+    "BOTH_B3__L___",
+    "BOTH_B3_BL___",
+    "BOTH_D3_BR___",
+    "BOTH_D3__R___",
+    "BOTH_D3_TR___",
+    "BOTH_D3_TL___",
+    "BOTH_D3__L___",
+    "BOTH_D3_BL___",
+    "BOTH_D3_B____",
+    "BOTH_A4_T__B_",
+    "BOTH_A4__L__R",
+    "BOTH_A4__R__L",
+    "BOTH_A4_TL_BR",
+    "BOTH_A4_BR_TL",
+    "BOTH_A4_BL_TR",
+    "BOTH_A4_TR_BL",
+    "BOTH_T4_BR__R",
+    "BOTH_T4_BR_TL",
+    "BOTH_T4_BR__L",
+    "BOTH_T4_BR_BL",
+    "BOTH_T4__R_TR",
+    "BOTH_T4__R_TL",
+    "BOTH_T4__R__L",
+    "BOTH_T4__R_BL",
+    "BOTH_T4_TR_BR",
+    "BOTH_T4_TR_TL",
+    "BOTH_T4_TR__L",
+    "BOTH_T4_TR_BL",
+    "BOTH_T4_T__BR",
+    "BOTH_T4_T___R",
+    "BOTH_T4_T__TR",
+    "BOTH_T4_T__TL",
+    "BOTH_T4_T___L",
+    "BOTH_T4_T__BL",
+    "BOTH_T4_TL_BR",
+    "BOTH_T4_TL_BL",
+    "BOTH_T4__L_BR",
+    "BOTH_T4__L__R",
+    "BOTH_T4__L_TL",
+    "BOTH_T4_BL_BR",
+    "BOTH_T4_BL__R",
+    "BOTH_T4_BL_TR",
+    "BOTH_T4_BL__L",
+    "BOTH_T4_BR_TR",
+    "BOTH_T4_BR_T_",
+    "BOTH_T4__R_BR",
+    "BOTH_T4__R_T_",
+    "BOTH_T4_TR__R",
+    "BOTH_T4_TR_T_",
+    "BOTH_T4_TL__R",
+    "BOTH_T4_TL_TR",
+    "BOTH_T4_TL_T_",
+    "BOTH_T4_TL__L",
+    "BOTH_T4__L_TR",
+    "BOTH_T4__L_T_",
+    "BOTH_T4__L_BL",
+    "BOTH_T4_BL_T_",
+    "BOTH_T4_BL_TL",
+    "BOTH_S4_S1_T_",
+    "BOTH_S4_S1__L",
+    "BOTH_S4_S1__R",
+    "BOTH_S4_S1_TL",
+    "BOTH_S4_S1_BR",
+    "BOTH_S4_S1_BL",
+    "BOTH_S4_S1_TR",
+    "BOTH_R4_B__S1",
+    "BOTH_R4__L_S1",
+    "BOTH_R4__R_S1",
+    "BOTH_R4_TL_S1",
+    "BOTH_R4_BR_S1",
+    "BOTH_R4_BL_S1",
+    "BOTH_R4_TR_S1",
+    "BOTH_B4_BR___",
+    "BOTH_B4__R___",
+    "BOTH_B4_TR___",
+    "BOTH_B4_T____",
+    "BOTH_B4_TL___",
+    "BOTH_B4__L___",
+    "BOTH_B4_BL___",
+    "BOTH_D4_BR___",
+    "BOTH_D4__R___",
+    "BOTH_D4_TR___",
+    "BOTH_D4_TL___",
+    "BOTH_D4__L___",
+    "BOTH_D4_BL___",
+    "BOTH_D4_B____",
+    "BOTH_A5_T__B_",
+    "BOTH_A5__L__R",
+    "BOTH_A5__R__L",
+    "BOTH_A5_TL_BR",
+    "BOTH_A5_BR_TL",
+    "BOTH_A5_BL_TR",
+    "BOTH_A5_TR_BL",
+    "BOTH_T5_BR__R",
+    "BOTH_T5_BR_TL",
+    "BOTH_T5_BR__L",
+    "BOTH_T5_BR_BL",
+    "BOTH_T5__R_TR",
+    "BOTH_T5__R_TL",
+    "BOTH_T5__R__L",
+    "BOTH_T5__R_BL",
+    "BOTH_T5_TR_BR",
+    "BOTH_T5_TR_TL",
+    "BOTH_T5_TR__L",
+    "BOTH_T5_TR_BL",
+    "BOTH_T5_T__BR",
+    "BOTH_T5_T___R",
+    "BOTH_T5_T__TR",
+    "BOTH_T5_T__TL",
+    "BOTH_T5_T___L",
+    "BOTH_T5_T__BL",
+    "BOTH_T5_TL_BR",
+    "BOTH_T5_TL_BL",
+    "BOTH_T5__L_BR",
+    "BOTH_T5__L__R",
+    "BOTH_T5__L_TL",
+    "BOTH_T5_BL_BR",
+    "BOTH_T5_BL__R",
+    "BOTH_T5_BL_TR",
+    "BOTH_T5_BL__L",
+    "BOTH_T5_BR_TR",
+    "BOTH_T5_BR_T_",
+    "BOTH_T5__R_BR",
+    "BOTH_T5__R_T_",
+    "BOTH_T5_TR__R",
+    "BOTH_T5_TR_T_",
+    "BOTH_T5_TL__R",
+    "BOTH_T5_TL_TR",
+    "BOTH_T5_TL_T_",
+    "BOTH_T5_TL__L",
+    "BOTH_T5__L_TR",
+    "BOTH_T5__L_T_",
+    "BOTH_T5__L_BL",
+    "BOTH_T5_BL_T_",
+    "BOTH_T5_BL_TL",
+    "BOTH_S5_S1_T_",
+    "BOTH_S5_S1__L",
+    "BOTH_S5_S1__R",
+    "BOTH_S5_S1_TL",
+    "BOTH_S5_S1_BR",
+    "BOTH_S5_S1_BL",
+    "BOTH_S5_S1_TR",
+    "BOTH_R5_B__S1",
+    "BOTH_R5__L_S1",
+    "BOTH_R5__R_S1",
+    "BOTH_R5_TL_S1",
+    "BOTH_R5_BR_S1",
+    "BOTH_R5_BL_S1",
+    "BOTH_R5_TR_S1",
+    "BOTH_B5_BR___",
+    "BOTH_B5__R___",
+    "BOTH_B5_TR___",
+    "BOTH_B5_T____",
+    "BOTH_B5_TL___",
+    "BOTH_B5__L___",
+    "BOTH_B5_BL___",
+    "BOTH_D5_BR___",
+    "BOTH_D5__R___",
+    "BOTH_D5_TR___",
+    "BOTH_D5_TL___",
+    "BOTH_D5__L___",
+    "BOTH_D5_BL___",
+    "BOTH_D5_B____",
+    "BOTH_A6_T__B_",
+    "BOTH_A6__L__R",
+    "BOTH_A6__R__L",
+    "BOTH_A6_TL_BR",
+    "BOTH_A6_BR_TL",
+    "BOTH_A6_BL_TR",
+    "BOTH_A6_TR_BL",
+    "BOTH_T6_BR__R",
+    "BOTH_T6_BR_TL",
+    "BOTH_T6_BR__L",
+    "BOTH_T6_BR_BL",
+    "BOTH_T6__R_TR",
+    "BOTH_T6__R_TL",
+    "BOTH_T6__R__L",
+    "BOTH_T6__R_BL",
+    "BOTH_T6_TR_BR",
+    "BOTH_T6_TR_TL",
+    "BOTH_T6_TR__L",
+    "BOTH_T6_TR_BL",
+    "BOTH_T6_T__BR",
+    "BOTH_T6_T___R",
+    "BOTH_T6_T__TR",
+    "BOTH_T6_T__TL",
+    "BOTH_T6_T___L",
+    "BOTH_T6_T__BL",
+    "BOTH_T6_TL_BR",
+    "BOTH_T6_TL_BL",
+    "BOTH_T6__L_BR",
+    "BOTH_T6__L__R",
+    "BOTH_T6__L_TL",
+    "BOTH_T6_BL_BR",
+    "BOTH_T6_BL__R",
+    "BOTH_T6_BL_TR",
+    "BOTH_T6_BL__L",
+    "BOTH_T6_BR_TR",
+    "BOTH_T6_BR_T_",
+    "BOTH_T6__R_BR",
+    "BOTH_T6__R_T_",
+    "BOTH_T6_TR__R",
+    "BOTH_T6_TR_T_",
+    "BOTH_T6_TL__R",
+    "BOTH_T6_TL_TR",
+    "BOTH_T6_TL_T_",
+    "BOTH_T6_TL__L",
+    "BOTH_T6__L_TR",
+    "BOTH_T6__L_T_",
+    "BOTH_T6__L_BL",
+    "BOTH_T6_BL_T_",
+    "BOTH_T6_BL_TL",
+    "BOTH_S6_S6_T_",
+    "BOTH_S6_S6__L",
+    "BOTH_S6_S6__R",
+    "BOTH_S6_S6_TL",
+    "BOTH_S6_S6_BR",
+    "BOTH_S6_S6_BL",
+    "BOTH_S6_S6_TR",
+    "BOTH_R6_B__S6",
+    "BOTH_R6__L_S6",
+    "BOTH_R6__R_S6",
+    "BOTH_R6_TL_S6",
+    "BOTH_R6_BR_S6",
+    "BOTH_R6_BL_S6",
+    "BOTH_R6_TR_S6",
+    "BOTH_B6_BR___",
+    "BOTH_B6__R___",
+    "BOTH_B6_TR___",
+    "BOTH_B6_T____",
+    "BOTH_B6_TL___",
+    "BOTH_B6__L___",
+    "BOTH_B6_BL___",
+    "BOTH_D6_BR___",
+    "BOTH_D6__R___",
+    "BOTH_D6_TR___",
+    "BOTH_D6_TL___",
+    "BOTH_D6__L___",
+    "BOTH_D6_BL___",
+    "BOTH_D6_B____",
+    "BOTH_A7_T__B_",
+    "BOTH_A7__L__R",
+    "BOTH_A7__R__L",
+    "BOTH_A7_TL_BR",
+    "BOTH_A7_BR_TL",
+    "BOTH_A7_BL_TR",
+    "BOTH_A7_TR_BL",
+    "BOTH_T7_BR__R",
+    "BOTH_T7_BR_TL",
+    "BOTH_T7_BR__L",
+    "BOTH_T7_BR_BL",
+    "BOTH_T7__R_TR",
+    "BOTH_T7__R_TL",
+    "BOTH_T7__R__L",
+    "BOTH_T7__R_BL",
+    "BOTH_T7_TR_BR",
+    "BOTH_T7_TR_TL",
+    "BOTH_T7_TR__L",
+    "BOTH_T7_TR_BL",
+    "BOTH_T7_T__BR",
+    "BOTH_T7_T___R",
+    "BOTH_T7_T__TR",
+    "BOTH_T7_T__TL",
+    "BOTH_T7_T___L",
+    "BOTH_T7_T__BL",
+    "BOTH_T7_TL_BR",
+    "BOTH_T7_TL_BL",
+    "BOTH_T7__L_BR",
+    "BOTH_T7__L__R",
+    "BOTH_T7__L_TL",
+    "BOTH_T7_BL_BR",
+    "BOTH_T7_BL__R",
+    "BOTH_T7_BL_TR",
+    "BOTH_T7_BL__L",
+    "BOTH_T7_BR_TR",
+    "BOTH_T7_BR_T_",
+    "BOTH_T7__R_BR",
+    "BOTH_T7__R_T_",
+    "BOTH_T7_TR__R",
+    "BOTH_T7_TR_T_",
+    "BOTH_T7_TL__R",
+    "BOTH_T7_TL_TR",
+    "BOTH_T7_TL_T_",
+    "BOTH_T7_TL__L",
+    "BOTH_T7__L_TR",
+    "BOTH_T7__L_T_",
+    "BOTH_T7__L_BL",
+    "BOTH_T7_BL_T_",
+    "BOTH_T7_BL_TL",
+    "BOTH_S7_S7_T_",
+    "BOTH_S7_S7__L",
+    "BOTH_S7_S7__R",
+    "BOTH_S7_S7_TL",
+    "BOTH_S7_S7_BR",
+    "BOTH_S7_S7_BL",
+    "BOTH_S7_S7_TR",
+    "BOTH_R7_B__S7",
+    "BOTH_R7__L_S7",
+    "BOTH_R7__R_S7",
+    "BOTH_R7_TL_S7",
+    "BOTH_R7_BR_S7",
+    "BOTH_R7_BL_S7",
+    "BOTH_R7_TR_S7",
+    "BOTH_B7_BR___",
+    "BOTH_B7__R___",
+    "BOTH_B7_TR___",
+    "BOTH_B7_T____",
+    "BOTH_B7_TL___",
+    "BOTH_B7__L___",
+    "BOTH_B7_BL___",
+    "BOTH_D7_BR___",
+    "BOTH_D7__R___",
+    "BOTH_D7_TR___",
+    "BOTH_D7_TL___",
+    "BOTH_D7__L___",
+    "BOTH_D7_BL___",
+    "BOTH_D7_B____",
+    "BOTH_P1_S1_T_",
+    "BOTH_P1_S1_TR",
+    "BOTH_P1_S1_TL",
+    "BOTH_P1_S1_BL",
+    "BOTH_P1_S1_BR",
+    "BOTH_K1_S1_T_",
+    "BOTH_K1_S1_TR",
+    "BOTH_K1_S1_TL",
+    "BOTH_K1_S1_BL",
+    "BOTH_K1_S1_B_",
+    "BOTH_K1_S1_BR",
+    "BOTH_V1_BR_S1",
+    "BOTH_V1__R_S1",
+    "BOTH_V1_TR_S1",
+    "BOTH_V1_T__S1",
+    "BOTH_V1_TL_S1",
+    "BOTH_V1__L_S1",
+    "BOTH_V1_BL_S1",
+    "BOTH_V1_B__S1",
+    "BOTH_H1_S1_T_",
+    "BOTH_H1_S1_TR",
+    "BOTH_H1_S1_TL",
+    "BOTH_H1_S1_BL",
+    "BOTH_H1_S1_B_",
+    "BOTH_H1_S1_BR",
+    "BOTH_P6_S6_T_",
+    "BOTH_P6_S6_TR",
+    "BOTH_P6_S6_TL",
+    "BOTH_P6_S6_BL",
+    "BOTH_P6_S6_BR",
+    "BOTH_K6_S6_T_",
+    "BOTH_K6_S6_TR",
+    "BOTH_K6_S6_TL",
+    "BOTH_K6_S6_BL",
+    "BOTH_K6_S6_B_",
+    "BOTH_K6_S6_BR",
+    "BOTH_V6_BR_S6",
+    "BOTH_V6__R_S6",
+    "BOTH_V6_TR_S6",
+    "BOTH_V6_T__S6",
+    "BOTH_V6_TL_S6",
+    "BOTH_V6__L_S6",
+    "BOTH_V6_BL_S6",
+    "BOTH_V6_B__S6",
+    "BOTH_H6_S6_T_",
+    "BOTH_H6_S6_TR",
+    "BOTH_H6_S6_TL",
+    "BOTH_H6_S6_BL",
+    "BOTH_H6_S6_B_",
+    "BOTH_H6_S6_BR",
+    "BOTH_P7_S7_T_",
+    "BOTH_P7_S7_TR",
+    "BOTH_P7_S7_TL",
+    "BOTH_P7_S7_BL",
+    "BOTH_P7_S7_BR",
+    "BOTH_K7_S7_T_",
+    "BOTH_K7_S7_TR",
+    "BOTH_K7_S7_TL",
+    "BOTH_K7_S7_BL",
+    "BOTH_K7_S7_B_",
+    "BOTH_K7_S7_BR",
+    "BOTH_V7_BR_S7",
+    "BOTH_V7__R_S7",
+    "BOTH_V7_TR_S7",
+    "BOTH_V7_T__S7",
+    "BOTH_V7_TL_S7",
+    "BOTH_V7__L_S7",
+    "BOTH_V7_BL_S7",
+    "BOTH_V7_B__S7",
+    "BOTH_H7_S7_T_",
+    "BOTH_H7_S7_TR",
+    "BOTH_H7_S7_TL",
+    "BOTH_H7_S7_BL",
+    "BOTH_H7_S7_B_",
+    "BOTH_H7_S7_BR",
+    "BOTH_LK_S_DL_S_B_1_L",
+    "BOTH_LK_S_DL_S_B_1_W",
+    "BOTH_LK_S_DL_S_L_1",
+    "BOTH_LK_S_DL_S_SB_1_L",
+    "BOTH_LK_S_DL_S_SB_1_W",
+    "BOTH_LK_S_DL_T_B_1_L",
+    "BOTH_LK_S_DL_T_B_1_W",
+    "BOTH_LK_S_DL_T_L_1",
+    "BOTH_LK_S_DL_T_SB_1_L",
+    "BOTH_LK_S_DL_T_SB_1_W",
+    "BOTH_LK_S_ST_S_B_1_L",
+    "BOTH_LK_S_ST_S_B_1_W",
+    "BOTH_LK_S_ST_S_L_1",
+    "BOTH_LK_S_ST_S_SB_1_L",
+    "BOTH_LK_S_ST_S_SB_1_W",
+    "BOTH_LK_S_ST_T_B_1_L",
+    "BOTH_LK_S_ST_T_B_1_W",
+    "BOTH_LK_S_ST_T_L_1",
+    "BOTH_LK_S_ST_T_SB_1_L",
+    "BOTH_LK_S_ST_T_SB_1_W",
+    "BOTH_LK_S_S_S_B_1_L",
+    "BOTH_LK_S_S_S_B_1_W",
+    "BOTH_LK_S_S_S_L_1",
+    "BOTH_LK_S_S_S_SB_1_L",
+    "BOTH_LK_S_S_S_SB_1_W",
+    "BOTH_LK_S_S_T_B_1_L",
+    "BOTH_LK_S_S_T_B_1_W",
+    "BOTH_LK_S_S_T_L_1",
+    "BOTH_LK_S_S_T_SB_1_L",
+    "BOTH_LK_S_S_T_SB_1_W",
+    "BOTH_LK_DL_DL_S_B_1_L",
+    "BOTH_LK_DL_DL_S_B_1_W",
+    "BOTH_LK_DL_DL_S_L_1",
+    "BOTH_LK_DL_DL_S_SB_1_L",
+    "BOTH_LK_DL_DL_S_SB_1_W",
+    "BOTH_LK_DL_DL_T_B_1_L",
+    "BOTH_LK_DL_DL_T_B_1_W",
+    "BOTH_LK_DL_DL_T_L_1",
+    "BOTH_LK_DL_DL_T_SB_1_L",
+    "BOTH_LK_DL_DL_T_SB_1_W",
+    "BOTH_LK_DL_ST_S_B_1_L",
+    "BOTH_LK_DL_ST_S_B_1_W",
+    "BOTH_LK_DL_ST_S_L_1",
+    "BOTH_LK_DL_ST_S_SB_1_L",
+    "BOTH_LK_DL_ST_S_SB_1_W",
+    "BOTH_LK_DL_ST_T_B_1_L",
+    "BOTH_LK_DL_ST_T_B_1_W",
+    "BOTH_LK_DL_ST_T_L_1",
+    "BOTH_LK_DL_ST_T_SB_1_L",
+    "BOTH_LK_DL_ST_T_SB_1_W",
+    "BOTH_LK_DL_S_S_B_1_L",
+    "BOTH_LK_DL_S_S_B_1_W",
+    "BOTH_LK_DL_S_S_L_1",
+    "BOTH_LK_DL_S_S_SB_1_L",
+    "BOTH_LK_DL_S_S_SB_1_W",
+    "BOTH_LK_DL_S_T_B_1_L",
+    "BOTH_LK_DL_S_T_B_1_W",
+    "BOTH_LK_DL_S_T_L_1",
+    "BOTH_LK_DL_S_T_SB_1_L",
+    "BOTH_LK_DL_S_T_SB_1_W",
+    "BOTH_LK_ST_DL_S_B_1_L",
+    "BOTH_LK_ST_DL_S_B_1_W",
+    "BOTH_LK_ST_DL_S_L_1",
+    "BOTH_LK_ST_DL_S_SB_1_L",
+    "BOTH_LK_ST_DL_S_SB_1_W",
+    "BOTH_LK_ST_DL_T_B_1_L",
+    "BOTH_LK_ST_DL_T_B_1_W",
+    "BOTH_LK_ST_DL_T_L_1",
+    "BOTH_LK_ST_DL_T_SB_1_L",
+    "BOTH_LK_ST_DL_T_SB_1_W",
+    "BOTH_LK_ST_ST_S_B_1_L",
+    "BOTH_LK_ST_ST_S_B_1_W",
+    "BOTH_LK_ST_ST_S_L_1",
+    "BOTH_LK_ST_ST_S_SB_1_L",
+    "BOTH_LK_ST_ST_S_SB_1_W",
+    "BOTH_LK_ST_ST_T_B_1_L",
+    "BOTH_LK_ST_ST_T_B_1_W",
+    "BOTH_LK_ST_ST_T_L_1",
+    "BOTH_LK_ST_ST_T_SB_1_L",
+    "BOTH_LK_ST_ST_T_SB_1_W",
+    "BOTH_LK_ST_S_S_B_1_L",
+    "BOTH_LK_ST_S_S_B_1_W",
+    "BOTH_LK_ST_S_S_L_1",
+    "BOTH_LK_ST_S_S_SB_1_L",
+    "BOTH_LK_ST_S_S_SB_1_W",
+    "BOTH_LK_ST_S_T_B_1_L",
+    "BOTH_LK_ST_S_T_B_1_W",
+    "BOTH_LK_ST_S_T_L_1",
+    "BOTH_LK_ST_S_T_SB_1_L",
+    "BOTH_LK_ST_S_T_SB_1_W",
+    "BOTH_LK_S_S_S_L_2",
+    "BOTH_LK_S_S_T_L_2",
+    "BOTH_LK_DL_DL_S_L_2",
+    "BOTH_LK_DL_DL_T_L_2",
+    "BOTH_LK_ST_ST_S_L_2",
+    "BOTH_LK_ST_ST_T_L_2",
+    "BOTH_BF2RETURN",
+    "BOTH_BF2BREAK",
+    "BOTH_BF2LOCK",
+    "BOTH_BF1RETURN",
+    "BOTH_BF1BREAK",
+    "BOTH_BF1LOCK",
+    "BOTH_CWCIRCLE_R2__R_S1",
+    "BOTH_CCWCIRCLE_R2__L_S1",
+    "BOTH_CWCIRCLE_A2__L__R",
+    "BOTH_CCWCIRCLE_A2__R__L",
+    "BOTH_CWCIRCLEBREAK",
+    "BOTH_CCWCIRCLEBREAK",
+    "BOTH_CWCIRCLELOCK",
+    "BOTH_CCWCIRCLELOCK",
+    "BOTH_SABERFAST_STANCE",
+    "BOTH_SABERSLOW_STANCE",
+    "BOTH_SABERDUAL_STANCE",
+    "BOTH_SABERSTAFF_STANCE",
+    "BOTH_A2_STABBACK1",
+    "BOTH_ATTACK_BACK",
+    "BOTH_JUMPFLIPSLASHDOWN1",
+    "BOTH_JUMPFLIPSTABDOWN",
+    "BOTH_FORCELEAP2_T__B_",
+    "BOTH_LUNGE2_B__T_",
+    "BOTH_CROUCHATTACKBACK1",
+    "BOTH_JUMPATTACK6",
+    "BOTH_JUMPATTACK7",
+    "BOTH_SPINATTACK6",
+    "BOTH_SPINATTACK7",
+    "BOTH_S1_S6",
+    "BOTH_S6_S1",
+    "BOTH_S1_S7",
+    "BOTH_S7_S1",
+    "BOTH_FORCELONGLEAP_START",
+    "BOTH_FORCELONGLEAP_ATTACK",
+    "BOTH_FORCELONGLEAP_LAND",
+    "BOTH_FORCEWALLRUNFLIP_START",
+    "BOTH_FORCEWALLRUNFLIP_END",
+    "BOTH_FORCEWALLRUNFLIP_ALT",
+    "BOTH_FORCEWALLREBOUND_FORWARD",
+    "BOTH_FORCEWALLREBOUND_LEFT",
+    "BOTH_FORCEWALLREBOUND_BACK",
+    "BOTH_FORCEWALLREBOUND_RIGHT",
+    "BOTH_FORCEWALLHOLD_FORWARD",
+    "BOTH_FORCEWALLHOLD_LEFT",
+    "BOTH_FORCEWALLHOLD_BACK",
+    "BOTH_FORCEWALLHOLD_RIGHT",
+    "BOTH_FORCEWALLRELEASE_FORWARD",
+    "BOTH_FORCEWALLRELEASE_LEFT",
+    "BOTH_FORCEWALLRELEASE_BACK",
+    "BOTH_FORCEWALLRELEASE_RIGHT",
+    "BOTH_A7_KICK_F",
+    "BOTH_A7_KICK_B",
+    "BOTH_A7_KICK_R",
+    "BOTH_A7_KICK_L",
+    "BOTH_A7_KICK_S",
+    "BOTH_A7_KICK_BF",
+    "BOTH_A7_KICK_BF_STOP",
+    "BOTH_A7_KICK_RL",
+    "BOTH_A7_KICK_F_AIR",
+    "BOTH_A7_KICK_B_AIR",
+    "BOTH_A7_KICK_R_AIR",
+    "BOTH_A7_KICK_L_AIR",
+    "BOTH_FLIP_ATTACK7",
+    "BOTH_FLIP_HOLD7",
+    "BOTH_FLIP_LAND",
+    "BOTH_PULL_IMPALE_STAB",
+    "BOTH_PULL_IMPALE_SWING",
+    "BOTH_PULLED_INAIR_B",
+    "BOTH_PULLED_INAIR_F",
+    "BOTH_STABDOWN",
+    "BOTH_STABDOWN_STAFF",
+    "BOTH_STABDOWN_DUAL",
+    "BOTH_A6_SABERPROTECT",
+    "BOTH_A7_SOULCAL",
+    "BOTH_A1_SPECIAL",
+    "BOTH_A2_SPECIAL",
+    "BOTH_A3_SPECIAL",
+    "BOTH_ROLL_STAB",
+    "BOTH_STAND1",
+    "BOTH_STAND1IDLE1",
+    "BOTH_STAND2",
+    "BOTH_STAND2IDLE1",
+    "BOTH_STAND2IDLE2",
+    "BOTH_STAND3",
+    "BOTH_STAND3IDLE1",
+    "BOTH_STAND4",
+    "BOTH_STAND5",
+    "BOTH_STAND5IDLE1",
+    "BOTH_STAND6",
+    "BOTH_STAND8",
+    "BOTH_STAND1TO2",
+    "BOTH_STAND2TO1",
+    "BOTH_STAND2TO4",
+    "BOTH_STAND4TO2",
+    "BOTH_STAND4TOATTACK2",
+    "BOTH_STANDUP2",
+    "BOTH_STAND5TOSIT3",
+    "BOTH_STAND1TOSTAND5",
+    "BOTH_STAND5TOSTAND1",
+    "BOTH_STAND5TOAIM",
+    "BOTH_STAND5STARTLEDLOOKLEFT",
+    "BOTH_STARTLEDLOOKLEFTTOSTAND5",
+    "BOTH_STAND5TOSTAND8",
+    "BOTH_STAND7TOSTAND8",
+    "BOTH_STAND8TOSTAND5",
+    "BOTH_STAND9",
+    "BOTH_STAND9IDLE1",
+    "BOTH_STAND5SHIFTWEIGHT",
+    "BOTH_STAND5SHIFTWEIGHTSTART",
+    "BOTH_STAND5SHIFTWEIGHTSTOP",
+    "BOTH_STAND5TURNLEFTSTART",
+    "BOTH_STAND5TURNLEFTSTOP",
+    "BOTH_STAND5TURNRIGHTSTART",
+    "BOTH_STAND5TURNRIGHTSTOP",
+    "BOTH_STAND5LOOK180LEFTSTART",
+    "BOTH_STAND5LOOK180LEFTSTOP",
+    "BOTH_CONSOLE1START",
+    "BOTH_CONSOLE1",
+    "BOTH_CONSOLE1STOP",
+    "BOTH_CONSOLE2START",
+    "BOTH_CONSOLE2",
+    "BOTH_CONSOLE2STOP",
+    "BOTH_CONSOLE2HOLDCOMSTART",
+    "BOTH_CONSOLE2HOLDCOMSTOP",
+    "BOTH_GUARD_LOOKAROUND1",
+    "BOTH_GUARD_IDLE1",
+    "BOTH_GESTURE1",
+    "BOTH_GESTURE2",
+    "BOTH_WALK1TALKCOMM1",
+    "BOTH_TALK1",
+    "BOTH_TALK2",
+    "BOTH_TALKCOMM1START",
+    "BOTH_TALKCOMM1",
+    "BOTH_TALKCOMM1STOP",
+    "BOTH_TALKGESTURE1",
+    "BOTH_HEADTILTLSTART",
+    "BOTH_HEADTILTLSTOP",
+    "BOTH_HEADTILTRSTART",
+    "BOTH_HEADTILTRSTOP",
+    "BOTH_HEADNOD",
+    "BOTH_HEADSHAKE",
+    "BOTH_SIT2HEADTILTLSTART",
+    "BOTH_SIT2HEADTILTLSTOP",
+    "BOTH_REACH1START",
+    "BOTH_REACH1STOP",
+    "BOTH_COME_ON1",
+    "BOTH_STEADYSELF1",
+    "BOTH_STEADYSELF1END",
+    "BOTH_SILENCEGESTURE1",
+    "BOTH_REACHFORSABER1",
+    "BOTH_SABERKILLER1",
+    "BOTH_SABERKILLEE1",
+    "BOTH_HUGGER1",
+    "BOTH_HUGGERSTOP1",
+    "BOTH_HUGGEE1",
+    "BOTH_HUGGEESTOP1",
+    "BOTH_SABERTHROW1START",
+    "BOTH_SABERTHROW1STOP",
+    "BOTH_SABERTHROW2START",
+    "BOTH_SABERTHROW2STOP",
+    "BOTH_SIT1",
+    "BOTH_SIT2",
+    "BOTH_SIT3",
+    "BOTH_SIT2TOSTAND5",
+    "BOTH_STAND5TOSIT2",
+    "BOTH_SIT2TOSIT4",
+    "BOTH_SIT3TOSTAND5",
+    "BOTH_CROUCH1",
+    "BOTH_CROUCH1IDLE",
+    "BOTH_CROUCH1WALK",
+    "BOTH_CROUCH1WALKBACK",
+    "BOTH_UNCROUCH1",
+    "BOTH_CROUCH2TOSTAND1",
+    "BOTH_CROUCH3",
+    "BOTH_UNCROUCH3",
+    "BOTH_CROUCH4",
+    "BOTH_UNCROUCH4",
+    "BOTH_GUNSIT1",
+    "BOTH_VS_MOUNT_L",
+    "BOTH_VS_DISMOUNT_L",
+    "BOTH_VS_MOUNT_R",
+    "BOTH_VS_DISMOUNT_R",
+    "BOTH_VS_MOUNTJUMP_L",
+    "BOTH_VS_MOUNTTHROW",
+    "BOTH_VS_MOUNTTHROW_L",
+    "BOTH_VS_MOUNTTHROW_R",
+    "BOTH_VS_MOUNTTHROWEE",
+    "BOTH_VS_LOOKLEFT",
+    "BOTH_VS_LOOKRIGHT",
+    "BOTH_VS_TURBO",
+    "BOTH_VS_REV",
+    "BOTH_VS_AIR",
+    "BOTH_VS_AIR_G",
+    "BOTH_VS_AIR_SL",
+    "BOTH_VS_AIR_SR",
+    "BOTH_VS_LAND",
+    "BOTH_VS_LAND_G",
+    "BOTH_VS_LAND_SL",
+    "BOTH_VS_LAND_SR",
+    "BOTH_VS_IDLE",
+    "BOTH_VS_IDLE_G",
+    "BOTH_VS_IDLE_SL",
+    "BOTH_VS_IDLE_SR",
+    "BOTH_VS_LEANL",
+    "BOTH_VS_LEANL_G",
+    "BOTH_VS_LEANL_SL",
+    "BOTH_VS_LEANL_SR",
+    "BOTH_VS_LEANR",
+    "BOTH_VS_LEANR_G",
+    "BOTH_VS_LEANR_SL",
+    "BOTH_VS_LEANR_SR",
+    "BOTH_VS_ATL_S",
+    "BOTH_VS_ATR_S",
+    "BOTH_VS_ATR_TO_L_S",
+    "BOTH_VS_ATL_TO_R_S",
+    "BOTH_VS_ATR_G",
+    "BOTH_VS_ATL_G",
+    "BOTH_VS_ATF_G",
+    "BOTH_VS_PAIN1",
+    "BOTH_VT_MOUNT_L",
+    "BOTH_VT_MOUNT_R",
+    "BOTH_VT_MOUNT_B",
+    "BOTH_VT_DISMOUNT",
+    "BOTH_VT_DISMOUNT_L",
+    "BOTH_VT_DISMOUNT_R",
+    "BOTH_VT_WALK_FWD",
+    "BOTH_VT_WALK_REV",
+    "BOTH_VT_WALK_FWD_L",
+    "BOTH_VT_WALK_FWD_R",
+    "BOTH_VT_RUN_FWD",
+    "BOTH_VT_RUN_REV",
+    "BOTH_VT_RUN_FWD_L",
+    "BOTH_VT_RUN_FWD_R",
+    "BOTH_VT_SLIDEF",
+    "BOTH_VT_AIR",
+    "BOTH_VT_ATB",
+    "BOTH_VT_PAIN1",
+    "BOTH_VT_DEATH1",
+    "BOTH_VT_STAND",
+    "BOTH_VT_BUCK",
+    "BOTH_VT_LAND",
+    "BOTH_VT_TURBO",
+    "BOTH_VT_IDLE_SL",
+    "BOTH_VT_IDLE_SR",
+    "BOTH_VT_IDLE",
+    "BOTH_VT_IDLE1",
+    "BOTH_VT_IDLE_S",
+    "BOTH_VT_IDLE_G",
+    "BOTH_VT_IDLE_T",
+    "BOTH_VT_ATL_S",
+    "BOTH_VT_ATR_S",
+    "BOTH_VT_ATR_TO_L_S",
+    "BOTH_VT_ATL_TO_R_S",
+    "BOTH_VT_ATR_G",
+    "BOTH_VT_ATL_G",
+    "BOTH_VT_ATF_G",
+    "BOTH_GEARS_OPEN",
+    "BOTH_GEARS_CLOSE",
+    "BOTH_WINGS_OPEN",
+    "BOTH_WINGS_CLOSE",
+    "BOTH_DEATH14_UNGRIP",
+    "BOTH_DEATH14_SITUP",
+    "BOTH_KNEES1",
+    "BOTH_KNEES2",
+    "BOTH_KNEES2TO1",
+    "BOTH_WALK1",
+    "BOTH_WALK2",
+    "BOTH_WALK_STAFF",
+    "BOTH_WALKBACK_STAFF",
+    "BOTH_WALK_DUAL",
+    "BOTH_WALKBACK_DUAL",
+    "BOTH_WALK5",
+    "BOTH_WALK6",
+    "BOTH_WALK7",
+    "BOTH_RUN1",
+    "BOTH_RUN1START",
+    "BOTH_RUN1STOP",
+    "BOTH_RUN2",
+    "BOTH_RUN1TORUN2",
+    "BOTH_RUN2TORUN1",
+    "BOTH_RUN4",
+    "BOTH_RUN_STAFF",
+    "BOTH_RUNBACK_STAFF",
+    "BOTH_RUN_DUAL",
+    "BOTH_RUNBACK_DUAL",
+    "BOTH_STRAFE_LEFT1",
+    "BOTH_STRAFE_RIGHT1",
+    "BOTH_RUNSTRAFE_LEFT1",
+    "BOTH_RUNSTRAFE_RIGHT1",
+    "BOTH_TURN_LEFT1",
+    "BOTH_TURN_RIGHT1",
+    "BOTH_TURNSTAND1",
+    "BOTH_TURNSTAND2",
+    "BOTH_TURNSTAND3",
+    "BOTH_TURNSTAND4",
+    "BOTH_TURNSTAND5",
+    "BOTH_TURNCROUCH1",
+    "BOTH_WALKBACK1",
+    "BOTH_WALKBACK2",
+    "BOTH_RUNBACK1",
+    "BOTH_RUNBACK2",
+    "BOTH_JUMP1",
+    "BOTH_INAIR1",
+    "BOTH_LAND1",
+    "BOTH_LAND2",
+    "BOTH_JUMPBACK1",
+    "BOTH_INAIRBACK1",
+    "BOTH_LANDBACK1",
+    "BOTH_JUMPLEFT1",
+    "BOTH_INAIRLEFT1",
+    "BOTH_LANDLEFT1",
+    "BOTH_JUMPRIGHT1",
+    "BOTH_INAIRRIGHT1",
+    "BOTH_LANDRIGHT1",
+    "BOTH_FORCEJUMP1",
+    "BOTH_FORCEINAIR1",
+    "BOTH_FORCELAND1",
+    "BOTH_FORCEJUMPBACK1",
+    "BOTH_FORCEINAIRBACK1",
+    "BOTH_FORCELANDBACK1",
+    "BOTH_FORCEJUMPLEFT1",
+    "BOTH_FORCEINAIRLEFT1",
+    "BOTH_FORCELANDLEFT1",
+    "BOTH_FORCEJUMPRIGHT1",
+    "BOTH_FORCEINAIRRIGHT1",
+    "BOTH_FORCELANDRIGHT1",
+    "BOTH_FLIP_F",
+    "BOTH_FLIP_B",
+    "BOTH_FLIP_L",
+    "BOTH_FLIP_R",
+    "BOTH_ROLL_F",
+    "BOTH_ROLL_B",
+    "BOTH_ROLL_L",
+    "BOTH_ROLL_R",
+    "BOTH_HOP_F",
+    "BOTH_HOP_B",
+    "BOTH_HOP_L",
+    "BOTH_HOP_R",
+    "BOTH_DODGE_FL",
+    "BOTH_DODGE_FR",
+    "BOTH_DODGE_BL",
+    "BOTH_DODGE_BR",
+    "BOTH_DODGE_L",
+    "BOTH_DODGE_R",
+    "BOTH_DODGE_HOLD_FL",
+    "BOTH_DODGE_HOLD_FR",
+    "BOTH_DODGE_HOLD_BL",
+    "BOTH_DODGE_HOLD_BR",
+    "BOTH_DODGE_HOLD_L",
+    "BOTH_DODGE_HOLD_R",
+    "BOTH_ENGAGETAUNT",
+    "BOTH_BOW",
+    "BOTH_MEDITATE",
+    "BOTH_MEDITATE_END",
+    "BOTH_SHOWOFF_FAST",
+    "BOTH_SHOWOFF_MEDIUM",
+    "BOTH_SHOWOFF_STRONG",
+    "BOTH_SHOWOFF_DUAL",
+    "BOTH_SHOWOFF_STAFF",
+    "BOTH_VICTORY_FAST",
+    "BOTH_VICTORY_MEDIUM",
+    "BOTH_VICTORY_STRONG",
+    "BOTH_VICTORY_DUAL",
+    "BOTH_VICTORY_STAFF",
+    "BOTH_ARIAL_LEFT",
+    "BOTH_ARIAL_RIGHT",
+    "BOTH_CARTWHEEL_LEFT",
+    "BOTH_CARTWHEEL_RIGHT",
+    "BOTH_FLIP_LEFT",
+    "BOTH_FLIP_BACK1",
+    "BOTH_FLIP_BACK2",
+    "BOTH_FLIP_BACK3",
+    "BOTH_BUTTERFLY_LEFT",
+    "BOTH_BUTTERFLY_RIGHT",
+    "BOTH_WALL_RUN_RIGHT",
+    "BOTH_WALL_RUN_RIGHT_FLIP",
+    "BOTH_WALL_RUN_RIGHT_STOP",
+    "BOTH_WALL_RUN_LEFT",
+    "BOTH_WALL_RUN_LEFT_FLIP",
+    "BOTH_WALL_RUN_LEFT_STOP",
+    "BOTH_WALL_FLIP_RIGHT",
+    "BOTH_WALL_FLIP_LEFT",
+    "BOTH_KNOCKDOWN1",
+    "BOTH_KNOCKDOWN2",
+    "BOTH_KNOCKDOWN3",
+    "BOTH_KNOCKDOWN4",
+    "BOTH_KNOCKDOWN5",
+    "BOTH_GETUP1",
+    "BOTH_GETUP2",
+    "BOTH_GETUP3",
+    "BOTH_GETUP4",
+    "BOTH_GETUP5",
+    "BOTH_GETUP_CROUCH_F1",
+    "BOTH_GETUP_CROUCH_B1",
+    "BOTH_FORCE_GETUP_F1",
+    "BOTH_FORCE_GETUP_F2",
+    "BOTH_FORCE_GETUP_B1",
+    "BOTH_FORCE_GETUP_B2",
+    "BOTH_FORCE_GETUP_B3",
+    "BOTH_FORCE_GETUP_B4",
+    "BOTH_FORCE_GETUP_B5",
+    "BOTH_FORCE_GETUP_B6",
+    "BOTH_GETUP_BROLL_B",
+    "BOTH_GETUP_BROLL_F",
+    "BOTH_GETUP_BROLL_L",
+    "BOTH_GETUP_BROLL_R",
+    "BOTH_GETUP_FROLL_B",
+    "BOTH_GETUP_FROLL_F",
+    "BOTH_GETUP_FROLL_L",
+    "BOTH_GETUP_FROLL_R",
+    "BOTH_WALL_FLIP_BACK1",
+    "BOTH_WALL_FLIP_BACK2",
+    "BOTH_SPIN1",
+    "BOTH_CEILING_CLING",
+    "BOTH_CEILING_DROP",
+    "BOTH_FJSS_TR_BL",
+    "BOTH_FJSS_TL_BR",
+    "BOTH_RIGHTHANDCHOPPEDOFF",
+    "BOTH_DEFLECTSLASH__R__L_FIN",
+    "BOTH_BASHED1",
+    "BOTH_ARIAL_F1",
+    "BOTH_BUTTERFLY_FR1",
+    "BOTH_BUTTERFLY_FL1",
+    "BOTH_BACK_FLIP_UP",
+    "BOTH_LOSE_SABER",
+    "BOTH_STAFF_TAUNT",
+    "BOTH_DUAL_TAUNT",
+    "BOTH_A6_FB",
+    "BOTH_A6_LR",
+    "BOTH_A7_HILT",
+    "BOTH_ALORA_SPIN",
+    "BOTH_ALORA_FLIP_1",
+    "BOTH_ALORA_FLIP_2",
+    "BOTH_ALORA_FLIP_3",
+    "BOTH_ALORA_FLIP_B",
+    "BOTH_ALORA_SPIN_THROW",
+    "BOTH_ALORA_SPIN_SLASH",
+    "BOTH_ALORA_TAUNT",
+    "BOTH_ROSH_PAIN",
+    "BOTH_ROSH_HEAL",
+    "BOTH_TAVION_SCEPTERGROUND",
+    "BOTH_TAVION_SWORDPOWER",
+    "BOTH_SCEPTER_START",
+    "BOTH_SCEPTER_HOLD",
+    "BOTH_SCEPTER_STOP",
+    "BOTH_KYLE_GRAB",
+    "BOTH_KYLE_MISS",
+    "BOTH_KYLE_PA_1",
+    "BOTH_PLAYER_PA_1",
+    "BOTH_KYLE_PA_2",
+    "BOTH_PLAYER_PA_2",
+    "BOTH_PLAYER_PA_FLY",
+    "BOTH_KYLE_PA_3",
+    "BOTH_PLAYER_PA_3",
+    "BOTH_PLAYER_PA_3_FLY",
+    "BOTH_BUCK_RIDER",
+    "BOTH_HOLD_START",
+    "BOTH_HOLD_MISS",
+    "BOTH_HOLD_IDLE",
+    "BOTH_HOLD_END",
+    "BOTH_HOLD_ATTACK",
+    "BOTH_HOLD_SNIFF",
+    "BOTH_HOLD_DROP",
+    "BOTH_GRABBED",
+    "BOTH_RELEASED",
+    "BOTH_HANG_IDLE",
+    "BOTH_HANG_ATTACK",
+    "BOTH_HANG_PAIN",
+    "BOTH_HIT1",
+    "BOTH_LADDER_UP1",
+    "BOTH_LADDER_DWN1",
+    "BOTH_LADDER_IDLE",
+    "BOTH_FLY_SHIELDED",
+    "BOTH_SWIM_IDLE1",
+    "BOTH_SWIMFORWARD",
+    "BOTH_SWIMBACKWARD",
+    "BOTH_SLEEP1",
+    "BOTH_SLEEP6START",
+    "BOTH_SLEEP6STOP",
+    "BOTH_SLEEP1GETUP",
+    "BOTH_SLEEP1GETUP2",
+    "BOTH_CHOKE1START",
+    "BOTH_CHOKE1STARTHOLD",
+    "BOTH_CHOKE1",
+    "BOTH_CHOKE2",
+    "BOTH_CHOKE3",
+    "BOTH_POWERUP1",
+    "BOTH_TURNON",
+    "BOTH_TURNOFF",
+    "BOTH_BUTTON1",
+    "BOTH_BUTTON2",
+    "BOTH_BUTTON_HOLD",
+    "BOTH_BUTTON_RELEASE",
+    "BOTH_RESISTPUSH",
+    "BOTH_FORCEPUSH",
+    "BOTH_FORCEPULL",
+    "BOTH_MINDTRICK1",
+    "BOTH_MINDTRICK2",
+    "BOTH_FORCELIGHTNING",
+    "BOTH_FORCELIGHTNING_START",
+    "BOTH_FORCELIGHTNING_HOLD",
+    "BOTH_FORCELIGHTNING_RELEASE",
+    "BOTH_FORCEHEAL_START",
+    "BOTH_FORCEHEAL_STOP",
+    "BOTH_FORCEHEAL_QUICK",
+    "BOTH_SABERPULL",
+    "BOTH_FORCEGRIP1",
+    "BOTH_FORCEGRIP3",
+    "BOTH_FORCEGRIP3THROW",
+    "BOTH_FORCEGRIP_HOLD",
+    "BOTH_FORCEGRIP_RELEASE",
+    "BOTH_TOSS1",
+    "BOTH_TOSS2",
+    "BOTH_FORCE_RAGE",
+    "BOTH_FORCE_2HANDEDLIGHTNING",
+    "BOTH_FORCE_2HANDEDLIGHTNING_START",
+    "BOTH_FORCE_2HANDEDLIGHTNING_HOLD",
+    "BOTH_FORCE_2HANDEDLIGHTNING_RELEASE",
+    "BOTH_FORCE_DRAIN",
+    "BOTH_FORCE_DRAIN_START",
+    "BOTH_FORCE_DRAIN_HOLD",
+    "BOTH_FORCE_DRAIN_RELEASE",
+    "BOTH_FORCE_DRAIN_GRAB_START",
+    "BOTH_FORCE_DRAIN_GRAB_HOLD",
+    "BOTH_FORCE_DRAIN_GRAB_END",
+    "BOTH_FORCE_DRAIN_GRABBED",
+    "BOTH_FORCE_ABSORB",
+    "BOTH_FORCE_ABSORB_START",
+    "BOTH_FORCE_ABSORB_END",
+    "BOTH_FORCE_PROTECT",
+    "BOTH_FORCE_PROTECT_FAST",
+    "BOTH_WIND",
+    "BOTH_STAND_TO_KNEEL",
+    "BOTH_KNEEL_TO_STAND",
+    "BOTH_KNEELATTACK",
+    "BOTH_TUSKENATTACK1",
+    "BOTH_TUSKENATTACK2",
+    "BOTH_TUSKENATTACK3",
+    "BOTH_TUSKENLUNGE1",
+    "BOTH_TUSKENTAUNT1",
+    "BOTH_COWER1_START",
+    "BOTH_COWER1",
+    "BOTH_COWER1_STOP",
+    "BOTH_SONICPAIN_START",
+    "BOTH_SONICPAIN_HOLD",
+    "BOTH_SONICPAIN_END",
+    "BOTH_STAND10",
+    "BOTH_STAND10_TALK1",
+    "BOTH_STAND10_TALK2",
+    "BOTH_STAND10TOSTAND1",
+    "BOTH_STAND1_TALK1",
+    "BOTH_STAND1_TALK2",
+    "BOTH_STAND1_TALK3",
+    "BOTH_SIT4",
+    "BOTH_SIT5",
+    "BOTH_SIT5_TALK1",
+    "BOTH_SIT5_TALK2",
+    "BOTH_SIT5_TALK3",
+    "BOTH_SIT6",
+    "BOTH_SIT7",
+    "TORSO_DROPWEAP1",
+    "TORSO_DROPWEAP4",
+    "TORSO_RAISEWEAP1",
+    "TORSO_RAISEWEAP4",
+    "TORSO_WEAPONREADY1",
+    "TORSO_WEAPONREADY2",
+    "TORSO_WEAPONREADY3",
+    "TORSO_WEAPONREADY4",
+    "TORSO_WEAPONREADY10",
+    "TORSO_WEAPONIDLE2",
+    "TORSO_WEAPONIDLE3",
+    "TORSO_WEAPONIDLE4",
+    "TORSO_WEAPONIDLE10",
+    "TORSO_SURRENDER_START",
+    "TORSO_SURRENDER_STOP",
+    "TORSO_CHOKING1",
+    "TORSO_HANDSIGNAL1",
+    "TORSO_HANDSIGNAL2",
+    "TORSO_HANDSIGNAL3",
+    "TORSO_HANDSIGNAL4",
+    "TORSO_HANDSIGNAL5",
+    "LEGS_TURN1",
+    "LEGS_TURN2",
+    "LEGS_LEAN_LEFT1",
+    "LEGS_LEAN_RIGHT1",
+    "LEGS_CHOKING1",
+    "LEGS_LEFTUP1",
+    "LEGS_LEFTUP2",
+    "LEGS_LEFTUP3",
+    "LEGS_LEFTUP4",
+    "LEGS_LEFTUP5",
+    "LEGS_RIGHTUP1",
+    "LEGS_RIGHTUP2",
+    "LEGS_RIGHTUP3",
+    "LEGS_RIGHTUP4",
+    "LEGS_RIGHTUP5",
+    "LEGS_S1_LUP1",
+    "LEGS_S1_LUP2",
+    "LEGS_S1_LUP3",
+    "LEGS_S1_LUP4",
+    "LEGS_S1_LUP5",
+    "LEGS_S1_RUP1",
+    "LEGS_S1_RUP2",
+    "LEGS_S1_RUP3",
+    "LEGS_S1_RUP4",
+    "LEGS_S1_RUP5",
+    "LEGS_S3_LUP1",
+    "LEGS_S3_LUP2",
+    "LEGS_S3_LUP3",
+    "LEGS_S3_LUP4",
+    "LEGS_S3_LUP5",
+    "LEGS_S3_RUP1",
+    "LEGS_S3_RUP2",
+    "LEGS_S3_RUP3",
+    "LEGS_S3_RUP4",
+    "LEGS_S3_RUP5",
+    "LEGS_S4_LUP1",
+    "LEGS_S4_LUP2",
+    "LEGS_S4_LUP3",
+    "LEGS_S4_LUP4",
+    "LEGS_S4_LUP5",
+    "LEGS_S4_RUP1",
+    "LEGS_S4_RUP2",
+    "LEGS_S4_RUP3",
+    "LEGS_S4_RUP4",
+    "LEGS_S4_RUP5",
+    "LEGS_S5_LUP1",
+    "LEGS_S5_LUP2",
+    "LEGS_S5_LUP3",
+    "LEGS_S5_LUP4",
+    "LEGS_S5_LUP5",
+    "LEGS_S5_RUP1",
+    "LEGS_S5_RUP2",
+    "LEGS_S5_RUP3",
+    "LEGS_S5_RUP4",
+    "LEGS_S5_RUP5",
+    "LEGS_S6_LUP1",
+    "LEGS_S6_LUP2",
+    "LEGS_S6_LUP3",
+    "LEGS_S6_LUP4",
+    "LEGS_S6_LUP5",
+    "LEGS_S6_RUP1",
+    "LEGS_S6_RUP2",
+    "LEGS_S6_RUP3",
+    "LEGS_S6_RUP4",
+    "LEGS_S6_RUP5",
+    "LEGS_S7_LUP1",
+    "LEGS_S7_LUP2",
+    "LEGS_S7_LUP3",
+    "LEGS_S7_LUP4",
+    "LEGS_S7_LUP5",
+    "LEGS_S7_RUP1",
+    "LEGS_S7_RUP2",
+    "LEGS_S7_RUP3",
+    "LEGS_S7_RUP4",
+    "LEGS_S7_RUP5",
+    "LEGS_TURN180",
+    "BOTH_CIN_1",
+    "BOTH_CIN_2",
+    "BOTH_CIN_3",
+    "BOTH_CIN_4",
+    "BOTH_CIN_5",
+    "BOTH_CIN_6",
+    "BOTH_CIN_7",
+    "BOTH_CIN_8",
+    "BOTH_CIN_9",
+    "BOTH_CIN_10",
+    "BOTH_CIN_11",
+    "BOTH_CIN_12",
+    "BOTH_CIN_13",
+    "BOTH_CIN_14",
+    "BOTH_CIN_15",
+    "BOTH_CIN_16",
+    "BOTH_CIN_17",
+    "BOTH_CIN_18",
+    "BOTH_CIN_19",
+    "BOTH_CIN_20",
+    "BOTH_CIN_21",
+    "BOTH_CIN_22",
+    "BOTH_CIN_23",
+    "BOTH_CIN_24",
+    "BOTH_CIN_25",
+    "BOTH_CIN_26",
+    "BOTH_CIN_27",
+    "BOTH_CIN_28",
+    "BOTH_CIN_29",
+    "BOTH_CIN_30",
+    "BOTH_CIN_31",
+    "BOTH_CIN_32",
+    "BOTH_CIN_33",
+    "BOTH_CIN_34",
+    "BOTH_CIN_35",
+    "BOTH_CIN_36",
+    "BOTH_CIN_37",
+    "BOTH_CIN_38",
+    "BOTH_CIN_39",
+    "BOTH_CIN_40",
+    "BOTH_CIN_41",
+    "BOTH_CIN_42",
+    "BOTH_CIN_43",
+    "BOTH_CIN_44",
+    "BOTH_CIN_45",
+    "BOTH_CIN_46",
+    "BOTH_CIN_47",
+    "BOTH_CIN_48",
+    "BOTH_CIN_49",
+    "BOTH_CIN_50"
+   ]
+  },
+  "TEAM_NAMES": {
+   "description": "Teams an entity can be on.",
+   "names": [
+    "TEAM_FREE",
+    "TEAM_PLAYER",
+    "TEAM_ENEMY",
+    "TEAM_NEUTRAL"
+   ]
+  },
+  "WEAPON_NAMES": {
+   "description": "Weapons (both games'), and drop to let go of the current one.",
+   "names": [
+    "WP_NONE",
+    "WP_SABER",
+    "WP_BLASTER_PISTOL",
+    "WP_BLASTER",
+    "WP_DISRUPTOR",
+    "WP_BOWCASTER",
+    "WP_REPEATER",
+    "WP_DEMP2",
+    "WP_FLECHETTE",
+    "WP_ROCKET_LAUNCHER",
+    "WP_THERMAL",
+    "WP_TRIP_MINE",
+    "WP_DET_PACK",
+    "WP_CONCUSSION",
+    "WP_MELEE",
+    "WP_STUN_BATON",
+    "WP_BRYAR_PISTOL",
+    "WP_EMPLACED_GUN",
+    "WP_BOT_LASER",
+    "WP_TURRET",
+    "WP_ATST_MAIN",
+    "WP_ATST_SIDE",
+    "WP_TIE_FIGHTER",
+    "WP_RAPID_FIRE_CONC",
+    "WP_JAWA",
+    "WP_TUSKEN_RIFLE",
+    "WP_TUSKEN_STAFF",
+    "WP_SCEPTER",
+    "WP_NOGHRI_STICK",
+    "WP_BRYAR_OLD",
+    "drop"
+   ]
+  },
+  "ITEM_NAMES": {
+   "description": "Inventory items.",
+   "names": [
+    "INV_ELECTROBINOCULARS",
+    "INV_BACTA_CANISTER",
+    "INV_SEEKER",
+    "INV_LIGHTAMP_GOGGLES",
+    "INV_SENTRY"
+   ]
+  },
+  "EVENT_NAMES": {
+   "description": "Script events; the games list none.",
+   "names": []
+  },
+  "MUSIC_STATES": {
+   "description": "Dynamic music states.",
+   "names": [
+    "DM_AUTO",
+    "DM_SILENCE",
+    "DM_EXPLORE",
+    "DM_ACTION",
+    "DM_BOSS",
+    "DM_DEATH"
+   ]
+  },
+  "HIT_LOCATIONS": {
+   "description": "Body parts.",
+   "names": [
+    "HL_FOOT_RT",
+    "HL_FOOT_LT",
+    "HL_LEG_RT",
+    "HL_LEG_LT",
+    "HL_WAIST",
+    "HL_BACK_RT",
+    "HL_BACK_LT",
+    "HL_BACK",
+    "HL_CHEST_RT",
+    "HL_CHEST_LT",
+    "HL_CHEST",
+    "HL_ARM_RT",
+    "HL_ARM_LT",
+    "HL_HAND_RT",
+    "HL_HAND_LT",
+    "HL_HEAD",
+    "HL_GENERIC1",
+    "HL_GENERIC2",
+    "HL_GENERIC3",
+    "HL_GENERIC4",
+    "HL_GENERIC5",
+    "HL_GENERIC6"
+   ]
+  },
+  "OBJECTIVES": {
+   "description": "Single player mission objectives.",
+   "names": [
+    "LIGHTSIDE_OBJ",
+    "HOTH2_OBJ1",
+    "HOTH2_OBJ2",
+    "HOTH2_OBJ3",
+    "HOTH3_OBJ1",
+    "HOTH3_OBJ2",
+    "HOTH3_OBJ3",
+    "T2_DPREDICAMENT_OBJ1",
+    "T2_DPREDICAMENT_OBJ2",
+    "T2_DPREDICAMENT_OBJ3",
+    "T2_DPREDICAMENT_OBJ4",
+    "T2_RANCOR_OBJ1",
+    "T2_RANCOR_OBJ2",
+    "T2_RANCOR_OBJ3",
+    "T2_RANCOR_OBJ4",
+    "T2_RANCOR_OBJ5",
+    "T2_RANCOR_OBJ5_2",
+    "T2_RANCOR_OBJ6",
+    "T2_WEDGE_OBJ1",
+    "T2_WEDGE_OBJ2",
+    "T2_WEDGE_OBJ3",
+    "T2_WEDGE_OBJ4",
+    "T2_WEDGE_OBJ5",
+    "T2_WEDGE_OBJ6",
+    "T2_WEDGE_OBJ7",
+    "T2_WEDGE_OBJ8",
+    "T2_WEDGE_OBJ9",
+    "T2_WEDGE_OBJ10",
+    "T2_WEDGE_OBJ11",
+    "T2_WEDGE_OBJ12",
+    "T3_RIFT_OBJ1",
+    "T3_RIFT_OBJ2",
+    "T3_RIFT_OBJ3",
+    "T1_DANGER_OBJ1",
+    "T1_DANGER_OBJ2",
+    "T1_DANGER_OBJ3",
+    "T1_DANGER_OBJ4",
+    "T1_DANGER_OBJ5",
+    "T3_BOUNTY_OBJ1",
+    "T3_BOUNTY_OBJ2",
+    "T3_BOUNTY_OBJ3",
+    "T3_BOUNTY_OBJ4",
+    "T3_BOUNTY_OBJ5",
+    "T3_BOUNTY_OBJ6",
+    "T3_BOUNTY_OBJ7",
+    "T3_BOUNTY_OBJ8",
+    "T3_BOUNTY_OBJ9",
+    "T2_ROGUE_OBJ1",
+    "T2_ROGUE_OBJ2",
+    "T2_TRIP_OBJ1",
+    "T2_TRIP_OBJ2",
+    "T3_BYSS_OBJ1",
+    "T3_BYSS_OBJ2",
+    "T3_BYSS_OBJ3",
+    "T3_HEVIL_OBJ1",
+    "T3_HEVIL_OBJ2",
+    "T3_HEVIL_OBJ3",
+    "T3_STAMP_OBJ1",
+    "T3_STAMP_OBJ2",
+    "T3_STAMP_OBJ3",
+    "T3_STAMP_OBJ4",
+    "TASPIR1_OBJ1",
+    "TASPIR1_OBJ2",
+    "TASPIR1_OBJ3",
+    "TASPIR1_OBJ4",
+    "TASPIR2_OBJ1",
+    "TASPIR2_OBJ2",
+    "VJUN1_OBJ1",
+    "VJUN1_OBJ2",
+    "VJUN2_OBJ1",
+    "VJUN3_OBJ1",
+    "YAVIN1_OBJ1",
+    "YAVIN1_OBJ2",
+    "YAVIN2_OBJ1",
+    "T1_FATAL_OBJ1",
+    "T1_FATAL_OBJ2",
+    "T1_FATAL_OBJ3",
+    "T1_FATAL_OBJ4",
+    "T1_FATAL_OBJ5",
+    "T1_FATAL_OBJ6",
+    "KOR1_OBJ1",
+    "KOR1_OBJ2",
+    "KOR2_OBJ1",
+    "KOR2_OBJ2",
+    "KOR2_OBJ3",
+    "KOR2_OBJ4",
+    "T1_RAIL_OBJ1",
+    "T1_RAIL_OBJ2",
+    "T1_RAIL_OBJ3",
+    "T1_SOUR_OBJ1",
+    "T1_SOUR_OBJ2",
+    "T1_SOUR_OBJ3",
+    "T1_SOUR_OBJ4",
+    "T1_SURPRISE_OBJ1",
+    "T1_SURPRISE_OBJ2",
+    "T1_SURPRISE_OBJ3",
+    "T1_SURPRISE_OBJ4"
+   ]
+  },
+  "MISSIONFAILED": {
+   "description": "Mission failure screens.",
+   "names": [
+    "MISSIONFAILED_JAN",
+    "MISSIONFAILED_LUKE",
+    "MISSIONFAILED_LANDO",
+    "MISSIONFAILED_R5D2",
+    "MISSIONFAILED_WARDEN",
+    "MISSIONFAILED_PRISONERS",
+    "MISSIONFAILED_EMPLACEDGUNS",
+    "MISSIONFAILED_LADYLUCK",
+    "MISSIONFAILED_KYLECAPTURE",
+    "MISSIONFAILED_TOOMANYALLIESDIED",
+    "MISSIONFAILED_CHEWIE",
+    "MISSIONFAILED_KYLE",
+    "MISSIONFAILED_ROSH",
+    "MISSIONFAILED_WEDGE",
+    "MISSIONFAILED_TURNED"
+   ]
+  },
+  "STATUSTEXT": {
+   "description": "Mission status messages.",
+   "names": [
+    "STAT_INSUBORDINATION",
+    "STAT_YOUCAUSEDDEATHOFTEAMMATE",
+    "STAT_DIDNTPROTECTTECH",
+    "STAT_DIDNTPROTECT7OF9",
+    "STAT_NOTSTEALTHYENOUGH",
+    "STAT_STEALTHTACTICSNECESSARY",
+    "STAT_WATCHYOURSTEP",
+    "STAT_JUDGEMENTMUCHDESIRED"
+   ]
+  },
+  "SABER_COLORS": {
+   "description": "Saber blade colours.",
+   "names": [
+    "red",
+    "orange",
+    "yellow",
+    "green",
+    "blue",
+    "purple",
+    "random"
+   ]
+  },
+  "SABER_STYLES": {
+   "description": "Saber offence levels, read as a number.",
+   "names": [
+    "1",
+    "2",
+    "3"
+   ]
+  },
+  "LEAN_TYPES": {
+   "description": "Lean directions; any other value stops leaning.",
+   "names": [
+    "right",
+    "left"
+   ]
+  },
+  "FORCE_LEVELS": {
+   "description": "Force power levels, read as a number.",
+   "names": [
+    "0",
+    "1",
+    "2",
+    "3"
+   ]
+  },
+  "TACTICAL": {
+   "description": "Named by the key annotations, but the games keep no list of its names.",
+   "names": null
+  },
+  "MENUSCREENS": {
+   "description": "Named by the key annotations, but the games keep no list of its names.",
+   "names": null
+  }
+ }
+}

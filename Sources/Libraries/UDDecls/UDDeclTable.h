@@ -23,6 +23,16 @@ NS_ASSUME_NONNULL_BEGIN
 /// written back on save; a new array marks the decl updated.
 @property (nonatomic, copy, nullable) NSArray<UDTableValue *> *values;
 
+/// A value added at @a index (after the last for the values' count): a
+/// copy of the one before it, 0 first. Where it went, NSNotFound for none.
+- (NSUInteger)ud_addValueAtIndex:(NSUInteger)index;
+/// Whether the value at @a index may be taken out: not where it is the
+/// last one left (the engine reads a table of none as its default), nor
+/// where there is none.
+- (BOOL)ud_canRemoveValueAtIndex:(NSUInteger)index;
+/// The value at @a index taken out; NO where it may not be.
+- (BOOL)ud_removeValueAtIndex:(NSUInteger)index;
+
 
 /// idDeclTable::TableLookup( @a index ) of the table decl @a name in
 /// @a declManager (its values as idDeclTable::Parse leaves them, the first

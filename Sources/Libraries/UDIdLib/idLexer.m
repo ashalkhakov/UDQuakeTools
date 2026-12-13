@@ -312,15 +312,13 @@ static NSString *baseFolder;
                 do {
                     self->script_p++;
                     if (!*self->script_p) {
-                        [self error:error format:@"unexpected EOF while expecting comment"];
-                        return NO;
+                        return NO;      // the text ends in a line comment, as many do: the engine's end, silent
                     }
                 }
                 while (*self->script_p != '\n');
                 self->line++;
                 self->script_p++;
                 if (!*self->script_p) {
-                    [self error:error format:@"unexpected EOF while expecting whitespace"];
                     return NO;
                 }
                 continue;
@@ -358,6 +356,13 @@ static NSString *baseFolder;
                 }
                 continue;
             }
+        }
+        // (not id's lexer) Jedi Academy's shader files' '#' comments
+        if ((self->flags & LEXFL_NUMBERSIGNCOMMENTS) && *self->script_p == '#') {
+            while (*self->script_p && *self->script_p != '\n') {
+                self->script_p++;
+            }
+            continue;
         }
         break;
     }
@@ -537,7 +542,8 @@ static NSString *baseFolder;
         idToken_AppendDirty(token, *self->script_p++);
         c = *self->script_p;
 // RAVEN BEGIN
-    } while (isalpha(c) || isdigit(c) || c == '_' ||
+    } while (((self->flags & LEXFL_WHITESPACEWORDS) && (unsigned char)c > ' ') ||
+             isalpha(c) || isdigit(c) || c == '_' ||
 // RAVEN EBD
                 // if treating all tokens as strings, don't parse '-' as a seperate token
                 ((self->flags & LEXFL_ONLYSTRINGS) && (c == '-')) ||
@@ -824,7 +830,7 @@ static NSString *baseFolder;
     // if we're keeping everything as whitespace deliminated strings
     if (self->flags & LEXFL_ONLYSTRINGS) {
         // if there is a leading quote
-        if (c == '\"' || c == '\'') {
+        if (c == '\"' || (c == '\'' && !(self->flags & LEXFL_WHITESPACEWORDS))) {
             if (![self readString:token quote:c error:error]) {
                 return NO;
             }
@@ -858,6 +864,12 @@ static NSString *baseFolder;
 // RAVEN BEGIN
     else if (isalpha(c) || isdigit(c) || c == '_') {
 // RAVEN END
+        if (![self readName:token error:error]) {
+            return NO;
+        }
+    }
+    // a StringEd key, where names may start with '@'
+    else if ((self->flags & LEXFL_ALLOWATSIGNNAMES) && c == '@') {
         if (![self readName:token error:error]) {
             return NO;
         }
@@ -1406,6 +1418,8 @@ file as text after it.
             inBlockComment = YES;
         } else if (!opaque && c == '"') {
             inString = YES;
+        } else if (!opaque && c == '#' && (self->flags & LEXFL_NUMBERSIGNCOMMENTS)) {
+            inLineComment = YES;
         }
 
         switch (c) {

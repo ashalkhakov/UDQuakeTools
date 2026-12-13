@@ -75,6 +75,15 @@ NS_ASSUME_NONNULL_BEGIN
 /// (not the engine's) The windows a click passes through but Option-click
 /// reaches: the layers over the whole GUI.
 @property (nonatomic, copy, nullable) NSSet<idWindow *> *clickedThroughWindows;
+/// (not the engine's) The windows a click passes through: @a locked, and
+/// those of @a run's (design window → the run's) the run does not draw at
+/// its time (not visible, or no size); the desktop never.
+- (NSSet<idWindow *> *)passedWindowsLocked:(nullable id<NSFastEnumeration>)locked
+                                       run:(nullable NSMapTable<idWindow *, idWindow *> *)run;
+/// (not the engine's) Of @a windows, the layers over the whole GUI with
+/// nothing in them (a shadow, scan lines, a reflection): clicked through,
+/// as the desktop is (ignoreDesktopSelect).
+- (NSSet<idWindow *> *)layerWindowsAmong:(nullable id<NSFastEnumeration>)windows;
 /// The windows under ( @a x, @a y ) in the window, shown, not deleted or
 /// passed through, the topmost first (as a click looks for them).
 - (NSArray<idWindow *> *)windowsAtX:(float)x y:(float)y;

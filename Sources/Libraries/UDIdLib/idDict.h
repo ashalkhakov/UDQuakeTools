@@ -39,6 +39,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (int)numKeyVals;
 - (NSString *)keyAtIndex:(int)index;
 - (NSString *)valueAtIndex:(int)index;
+/// (not the engine's) Whether @a other has the same keys with the same
+/// values (in any order).
+- (BOOL)hasSameKeyValuesAs:(idDict *)other;
 
 @end
 

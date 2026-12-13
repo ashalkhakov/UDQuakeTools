@@ -45,6 +45,14 @@ typedef NS_ENUM(NSInteger, UDJSONRPCErrorCode) {
 - (void)runWithInput:(FILE *)input output:(FILE *)output;
 - (void)stop;
 
+/// Where responses and notifications go: -runWithInput:output:'s output
+/// while it runs (a test sets a file of its own); NULL, nowhere.
+@property (nonatomic, nullable) FILE *output;
+
+/// Sends the notification @a method with @a params (a JSON object) to the
+/// output: textDocument/publishDiagnostics, say.
+- (void)sendNotification:(NSString *)method params:(id)params;
+
 /// One framed message's body, or nil at the end of @a input; and the framing of one.
 + (nullable NSData *)readMessageFromFile:(FILE *)input;
 + (void)writeMessage:(NSDictionary *)message toFile:(FILE *)output;

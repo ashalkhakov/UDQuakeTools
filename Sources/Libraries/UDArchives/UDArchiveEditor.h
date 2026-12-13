@@ -45,6 +45,21 @@ FOUNDATION_EXPORT NSString *const UDArchiveEditorDidChangeNotification;
            atPath:(NSString *)path
             error:(NSError **)error;
 
+/** The file at @a fileURL added in @a directory ("" for the top), by its name. */
+- (BOOL)addFileAtURL:(NSURL *)fileURL
+         inDirectory:(NSString *)directory
+               error:(NSError **)error;
+
+/**
+ * The folder at @a directoryURL added in @a directory ("" for the top), by
+ * its name: each file under it (hidden ones not) at its path there, an Undo
+ * each. Stops at the first that cannot be added, @a count those that were.
+ */
+- (BOOL)addDirectoryAtURL:(NSURL *)directoryURL
+              inDirectory:(NSString *)directory
+                    count:(nullable NSUInteger *)count
+                    error:(NSError **)error;
+
 - (BOOL)removeNodeAtPath:(NSString *)path
                    error:(NSError **)error;
 

@@ -21,6 +21,19 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, strong, nullable) NSSet<__kindof UDDeclBase *> *emails;
 @property (nonatomic, strong, nullable) NSSet<__kindof UDDeclBase *> *videos;
 
+/// A new id, as the editor makes one ("<1000-9998>-<00-FE>").
++ (NSString *)ud_newIdent;
+/// A new child decl of @a typeName (email, audio, video) for it, in
+/// @a context (the PDA's or a child context of it): named for it with the
+/// first name the decl manager has not (<pda>_<type>_N), in its source
+/// file. The incremental store creates the decl when it is saved down to
+/// it. Nil where the model has no such entity.
+- (nullable __kindof UDDeclBase *)ud_newChildOfTypeName:(NSString *)typeName inContext:(NSManagedObjectContext *)context
+                                            declManager:(nullable idDeclManager *)declManager;
+/// @a children taken out of its relationship @a key (emails, audios,
+/// videos); each decl stays in its file.
+- (void)ud_removeChildren:(NSArray<UDDeclBase *> *)children fromRelationship:(NSString *)key;
+
 @end
 
 @interface UDDeclEmail : UDDeclBase

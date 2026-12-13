@@ -31,11 +31,22 @@ typedef struct {
     float r, g, b, a;    // vertex color 0–1, over the depth
 } UDScreenVert;
 
+/// GL's alpha test, as idTech 3's GL_State sets it for its GLS_ATEST_*
+/// bits (qglAlphaFunc): a fragment whose alpha fails it is not drawn.
+typedef NS_ENUM(int, UDAlphaTest) {
+    UDAlphaTestNone,
+    UDAlphaTestGreater0,        // GL_GREATER 0.0
+    UDAlphaTestLess128,         // GL_LESS 0.5
+    UDAlphaTestGreaterEqual128, // GL_GEQUAL 0.5
+    UDAlphaTestGreaterEqual192, // GL_GEQUAL 0.75 (Jedi Academy's)
+};
+
 /// A triangle the ambient pass draws: its vertices in the picture, the
 /// texels it reads (RGBA, the top row first) and how (0 GL_REPEAT, else a
 /// clamp: 3 TR_CLAMP_TO_ZERO, 4 TR_CLAMP_TO_ZERO_ALPHA, the others to the
-/// edge), the second texture unit's constant color (GL_MODULATE) and its
-/// stage's drawStateBits (GLS_SRCBLEND_*, GLS_DSTBLEND_*, the color mask).
+/// edge), the second texture unit's constant color (GL_MODULATE), its
+/// stage's drawStateBits (Doom 3's GLS_SRCBLEND_*, GLS_DSTBLEND_*, the
+/// color mask) and its alpha test.
 typedef struct {
     UDScreenVert v[3];
     const uint8_t *texels;
@@ -43,6 +54,7 @@ typedef struct {
     int repeat;
     float constant[4];
     int drawStateBits;
+    int alphaTest;              // UDAlphaTest
 } UDTriangleCommand;
 
 /// The triangles surfaces are drawn with, in the order they are drawn, and
@@ -51,6 +63,8 @@ typedef struct {
 @property (nonatomic, readonly) NSUInteger count;
 @property (nonatomic, readonly) const UDTriangleCommand *triangles;
 - (UDImage *)imageOfTriangle:(NSUInteger)index;
+/// @a triangle added after the others, reading @a image (its texels).
+- (void)addTriangle:(const UDTriangleCommand *)triangle image:(UDImage *)image;
 @end
 
 @interface UDSoftwareRenderer : NSObject

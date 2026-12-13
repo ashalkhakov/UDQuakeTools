@@ -542,4 +542,117 @@ static NSString *const UDCanvasGui =
     XCTAssertEqualObjects([self.workspace problemWithExpression:@"1 2" in:button], @"'2' after the expression");
 }
 
+#pragma mark - Scripts and variables as the editor makes them anew
+
+- (void)testAWindowsScriptsAreMadeAnewInTheirPlace {
+    rvGEWindowWrapper *button = [rvGEWindowWrapper wrapperOf:[self window:@"Button"]];
+    XCTAssertTrue([button hasScriptForKey:@"onAction"]);
+    XCTAssertEqualObjects([button newKeyOfEvent:@"onTime"], @"onTime 0", @"the first time is 0");
+    XCTAssertEqualObjects([button newKeyOfEvent:@"onNamedEvent"], @"onNamedEvent event1");
+    XCTAssertEqualObjects([button newKeyOfEvent:@"onEnter"], @"onEnter");
+
+    idDict *added = [button scriptsWith:@"onTime 0" text:@"{\n}" renamedTo:nil];
+    XCTAssertEqual([added numKeyVals], 2);
+    XCTAssertEqualObjects([added keyAtIndex:1], @"onTime 0", @"a new script goes last");
+    XCTAssertTrue([self.workspace setScripts:added variables:[button.variableDict copy] of:[self window:@"Button"] named:@"Add Event" message:NULL]);
+    XCTAssertEqualObjects([button newKeyOfEvent:@"onTime"], @"onTime 1000", @"a time 1 s after the last");
+
+    idDict *renamed = [button scriptsWith:@"onAction" text:@"{\n}" renamedTo:@"onEnter"];
+    XCTAssertEqualObjects([renamed keyAtIndex:0], @"onEnter", @"renamed in its place");
+    idDict *removed = [button scriptsWith:@"onAction" text:nil renamedTo:nil];
+    XCTAssertEqual([removed numKeyVals], 1);
+    XCTAssertEqualObjects([removed keyAtIndex:0], @"onTime 0");
+}
+
+- (void)testAnEventsParameterIsTakenAsEntered {
+    XCTAssertEqualObjects([rvGEScript parameterNameOfEvent:@"onTime"], @"Time");
+    XCTAssertEqualObjects([rvGEScript parameterNameOfEvent:@"onNamedEvent"], @"Name");
+    XCTAssertNil([rvGEScript parameterNameOfEvent:@"onAction"]);
+    XCTAssertEqualObjects([rvGEScript keyOfEvent:@"onTime" enteredParameter:@" 500 "], @"onTime 500");
+    XCTAssertEqualObjects([rvGEScript keyOfEvent:@"onTime" enteredParameter:@"-3"], @"onTime 0");
+    XCTAssertEqualObjects([rvGEScript keyOfEvent:@"onNamedEvent" enteredParameter:@""], @"onNamedEvent event1");
+    XCTAssertEqualObjects([rvGEScript keyOfEvent:@"onAction" enteredParameter:@"x"], @"onAction");
+}
+
+- (void)testAWindowsVariablesAreRowsAndMadeAnew {
+    rvGEWindowWrapper *button = [rvGEWindowWrapper wrapperOf:[self window:@"Button"]];
+    XCTAssertEqualObjects([button variableRows], (@[@[@"float", @"speed", @"2"]]));
+    XCTAssertEqualObjects([button variableNames], @[@"speed"]);
+    XCTAssertEqualObjects([rvGEScript keyOfVariableKind:@"definevec4" name:@"tint"], @"definevec4\t\"tint\"");
+    XCTAssertEqualObjects([rvGEScript nameOfVariableKey:@"definefloat name"], @"name");
+
+    idDict *added = [button variablesWithNewVariable];
+    XCTAssertEqualObjects([added getString:@"definefloat\t\"variable1\"" defaultString:nil], @"0");
+    XCTAssertEqual([[button variablesWithoutIndex:0] numKeyVals], 0);
+    XCTAssertNil([button variablesWithoutIndex:1]);
+
+    NSString *why = nil;
+    XCTAssertNil([button variablesWithPart:0 ofIndex:0 text:@"int" message:&why]);
+    XCTAssertEqualObjects(why, @"A variable is definefloat, definevec4 or float");
+    why = nil;
+    XCTAssertNil([button variablesWithPart:2 ofIndex:0 text:@" 2 " message:&why], @"as it was");
+    XCTAssertNil(why);
+    idDict *renamed = [button variablesWithPart:1 ofIndex:0 text:@"pace" message:NULL];
+    XCTAssertEqualObjects([renamed getString:@"float\t\"pace\"" defaultString:nil], @"2");
+}
+
+- (void)testAStatementIsEditedAsItsRowsHaveIt {
+    rvGEScriptStatement *reset = [rvGEScriptStatement statementWithCommand:@"resetTime"];
+    XCTAssertTrue(([reset setShownArguments:@[@"", @"500"]]));
+    XCTAssertEqualObjects(reset.arguments, @[@"500"], @"resetTime's time alone, without a window");
+    XCTAssertEqualObjects([reset shownArguments], (@[@"", @"500"]));
+    XCTAssertFalse(([reset setShownArguments:@[@"", @"500"]]), @"no change");
+
+    rvGEScriptStatement *set = [rvGEScriptStatement statementWithCommand:@"set"];
+    XCTAssertTrue(([set setShownArguments:@[@"cmd", @"play", @""]]));
+    XCTAssertEqualObjects(set.arguments, (@[@"cmd", @"play"]), @"the empty ones off the end");
+    XCTAssertEqual([set shownArgumentCount], 3u, @"a set of cmd shows a row more");
+
+    rvGEScriptStatement *test = [rvGEScriptStatement statementWithCommand:@"if"];
+    XCTAssertTrue([test setEditedCondition:@"  "]);
+    XCTAssertFalse([test setEditedCondition:@"1"], @"an empty condition is 1");
+    XCTAssertTrue([test canAddElse]);
+    XCTAssertTrue([test addElse]);
+    XCTAssertFalse([test addElse], @"one else");
+    XCTAssertEqual([test shownArgumentCount], 0u);
+
+    NSMutableArray<rvGEScriptStatement *> *list = [NSMutableArray arrayWithObjects:reset, set, test, nil];
+    XCTAssertFalse([rvGEScriptStatement moveStatement:reset from:list to:list index:1], @"where it is");
+    XCTAssertTrue([rvGEScriptStatement moveStatement:reset from:list to:list index:3]);
+    XCTAssertEqualObjects(list, (@[set, test, reset]));
+    XCTAssertTrue([rvGEScriptStatement moveStatement:reset from:list to:test.statements index:0]);
+    XCTAssertEqualObjects(test.statements, @[reset]);
+    XCTAssertEqualObjects([rvGEScript namesKindOf:@"localSound" parameter:0], @"sound");
+    XCTAssertNil([rvGEScript namesKindOf:@"localSound" parameter:1]);
+}
+
+- (void)testTheWindowsAClickPassesAreTheLockedTheUndrawnAndTheLayers {
+    NSArray<idWindow *> *windows = [[rvGEWindowWrapper wrapperOf:[self.workspace.interface getDesktop]] windowsFromHere];
+    XCTAssertEqual(windows.count, 5u, @"the desktop and its four");
+    XCTAssertEqual(windows[0], [self.workspace.interface getDesktop]);
+
+    // a run of the same windows, the label hidden there and the panel flat
+    idUserInterfaceLocal *run = [[idUserInterfaceLocal alloc] initWithManager:self.manager];
+    XCTAssertTrue([run initFromText:@"windowDef Desktop {\n\trect\t0, 0, 640, 480\n"
+                                     "\twindowDef Label {\n\t\trect\t400, 50, 100, 30\n\t\tvisible\t0\n\t}\n"
+                                     "\twindowDef Panel {\n\t\trect\t100, 100, 0, 100\n\t}\n"
+                                     "\twindowDef Moving {\n\t\trect\t10, 10, 50, 50\n\t}\n}\n" path:@"guis/run.gui"]);
+    NSMapTable<idWindow *, idWindow *> *map = [NSMapTable strongToStrongObjectsMapTable];
+    for (NSString *name in @[@"Label", @"Panel", @"Moving"]) {
+        [map setObject:[[run getDesktop] findChildByName:name].win forKey:[self window:name]];
+    }
+    [map setObject:[run getDesktop] forKey:[self.workspace.interface getDesktop]];
+    NSSet *passed = [self.workspace passedWindowsLocked:@[[self window:@"Button"]] run:map];
+    XCTAssertEqualObjects(passed, ([NSSet setWithObjects:[self window:@"Button"], [self window:@"Label"], [self window:@"Panel"], nil]));
+
+    XCTAssertEqual([self.workspace layerWindowsAmong:windows].count, 0u, @"no window covers the GUI");
+    rvGEWorkspace *layered = [[rvGEWorkspace alloc] initWithManager:self.manager];
+    XCTAssertTrue([layered loadText:@"windowDef Desktop {\n\trect\t0, 0, 640, 480\n"
+                                     "\twindowDef Shadow {\n\t\trect\t0, 0, 640, 480\n\t}\n"
+                                     "\twindowDef Box {\n\t\trect\t10, 10, 20, 20\n\t}\n}\n" path:@"guis/layered.gui"]);
+    idWindow *shadow = [[layered.interface getDesktop] findChildByName:@"Shadow"].win;
+    NSArray<idWindow *> *all = [[rvGEWindowWrapper wrapperOf:[layered.interface getDesktop]] windowsFromHere];
+    XCTAssertEqualObjects([layered layerWindowsAmong:all], [NSSet setWithObject:shadow], @"the layer over the whole GUI");
+}
+
 @end

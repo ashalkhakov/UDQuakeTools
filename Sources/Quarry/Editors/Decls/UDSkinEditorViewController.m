@@ -4,8 +4,6 @@
 #import "idDeclManager.h"
 #import "idFileSystem.h"
 
-static UDDiagnosticSource const UDSkinReferencesSource = @"references";
-
 @implementation UDSkinEditorViewController
 
 - (instancetype)init {
@@ -44,13 +42,12 @@ static UDDiagnosticSource const UDSkinReferencesSource = @"references";
 }
 
 - (IBAction)addOrRemoveMapping:(NSSegmentedControl *)sender {
-    // The engine's default skin's mapping, to be edited.
-    [self _addOrRemove:sender.selectedSegment element:[UDSkinMapping mappingFrom:@"*" to:@"_default"]
+    [self _addOrRemove:sender.selectedSegment element:[UDSkinMapping mappingToBeEdited]
                    key:@"mappings" controller:self.mappingsController];
 }
 
 - (IBAction)addOrRemoveModel:(NSSegmentedControl *)sender {
-    [self _addOrRemove:sender.selectedSegment element:[UDSkinModel modelWithPath:@"models/"]
+    [self _addOrRemove:sender.selectedSegment element:[UDSkinModel modelToBeTyped]
                    key:@"associatedModels" controller:self.modelsController];
     if (sender.selectedSegment == 0 && self.modelsController.selectionIndex != NSNotFound) {
         [self.modelsTable editColumn:0 row:(NSInteger)self.modelsController.selectionIndex withEvent:nil select:YES];
@@ -59,47 +56,14 @@ static UDDiagnosticSource const UDSkinReferencesSource = @"references";
 
 #pragma mark - References
 
-- (void)checkReferences {
-    if (self.skin == nil || self.diagnosticStore == nil) return;
-    NSMutableArray<UDDiagnosticItem *> *items = [NSMutableArray array];
-    [self removeDiagnosticTargets];
-
-    NSArray<UDSkinMapping *> *mappings = self.skin.mappings;
-    for (NSUInteger row = 0; row < mappings.count; row++) {
-        UDSkinMapping *mapping = mappings[row];
-        for (NSString *material in @[mapping.from ?: @"", mapping.to ?: @""]) {
-            if ([material isEqualToString:@"*"] || [self materialExists:material]) continue;
-            UDDiagnosticItem *item = [[UDDiagnosticItem alloc] initWithLine:[self lineOfDeclTextContaining:material] column:0
-                message:[NSString stringWithFormat:@"Material “%@” is neither a decl nor an image: the engine makes it a default material", material]
-                severity:UDDiagnosticSeverityWarning source:UDSkinReferencesSource];
-            [items addObject:item];
-            [self setTarget:@[self.mappingsController, @(row)] forDiagnostic:item];
-        }
-    }
-    NSArray<UDSkinModel *> *models = self.skin.associatedModels;
-    for (NSUInteger row = 0; row < models.count; row++) {
-        UDSkinModel *model = models[row];
-        // A file, by its extension: the engine picks a model's loader by it
-        // (and a folder opens as a file on macOS).
-        NSString *path = model.path ?: @"";
-        if (path.pathExtension.length > 0 && ![path hasSuffix:@"/"] &&
-            [self.workspace.fileSystem readFile:path buffer:NULL timestamp:NULL error:NULL] >= 0) continue;
-        UDDiagnosticItem *item = [[UDDiagnosticItem alloc] initWithLine:[self lineOfDeclTextContaining:path] column:0
-            message:[NSString stringWithFormat:@"Model “%@” is not found", path]
-            severity:UDDiagnosticSeverityError source:UDSkinReferencesSource];
-        [items addObject:item];
-        [self setTarget:@[self.modelsController, @(row)] forDiagnostic:item];
-    }
-    [self.diagnosticStore setDiagnostics:items forSource:UDSkinReferencesSource];
-}
-
 - (void)revealDiagnostic:(UDDiagnosticItem *)diagnostic {
-    NSArray *target = [self targetForDiagnostic:diagnostic];
-    if (target == nil) return;
-    NSArrayController *controller = target[0];
+    UDDeclReferenceProblem *problem = [self targetForDiagnostic:diagnostic];
+    BOOL mappings = [problem.list isEqualToString:@"mappings"];
+    if (!mappings && ![problem.list isEqualToString:@"associatedModels"]) return;
+    NSArrayController *controller = mappings ? self.mappingsController : self.modelsController;
     // By its row: an edit puts a copy of the element in its place, the row
     // the same.
-    NSUInteger index = [target[1] unsignedIntegerValue];
+    NSUInteger index = problem.row;
     if (index >= [[controller arrangedObjects] count]) return;
     [controller setSelectionIndex:index];
     NSTableView *table = controller == self.mappingsController ? self.mappingsTable : self.modelsTable;

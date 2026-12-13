@@ -1,0 +1,41 @@
+{
+    "name": "Jedi Academy",
+    "engine": "jka",
+    "fileSystem": { "gamedir": "base", "pakFileExtension": "pk3" },
+    "detect": { "pakPrefixes": [ "assets" ] },
+    "declTypes": [
+        { "type": "shader", "format": "jka" }
+    ],
+    "declFolders": [
+        { "folder": "shaders", "extension": ".shader", "type": "shader" }
+    ],
+    "files": [
+        { "folder": "ui/jamp", "extension": ".menu", "format": "jka.mpmenu", "list": false },
+        { "folder": "ui", "extension": ".menu", "format": "jka.menu" },
+        { "folder": "effects", "extension": ".efx", "format": "jka.efx" },
+        { "folder": "ext_data/npcs", "extension": ".npc", "format": "jka.extdata" },
+        { "folder": "ext_data/sabers", "extension": ".sab", "format": "jka.extdata" },
+        { "folder": "ext_data/vehicles", "extension": ".veh", "format": "jka.extdata" },
+        { "folder": "ext_data/vehicles/weapons", "extension": ".vwp", "format": "jka.extdata" },
+        { "folder": "ext_data", "extension": ".dat", "name": "weapons.dat", "format": "jka.extdata" },
+        { "folder": "ext_data", "extension": ".dat", "name": "items.dat", "format": "jka.extdata" },
+        { "folder": "ext_data/Siege/Classes", "extension": ".scl", "format": "jka.extdata" },
+        { "folder": "ext_data/Siege/Teams", "extension": ".team", "format": "jka.extdata" },
+        { "folder": "maps", "extension": ".siege", "format": "jka.extdata" },
+        { "folder": "scripts", "extension": ".txt", "format": "jka.icarus" },
+        { "folder": "scripts", "extension": ".ibi", "format": "jka.ibi" },
+        { "extension": ".menu", "format": "jka.menu", "list": false },
+        { "extension": ".efx", "format": "jka.efx", "list": false },
+        { "format": "jka.extdata", "list": false },
+        { "extension": ".ibi", "format": "jka.ibi", "list": false }
+    ],
+    "assets": {
+        "image": { "folders": [ "textures", "models", "gfx", "guis", "lights", "particles", "env", "fonts" ],
+                   "extensions": [ ".tga", ".dds", ".jpg", ".png" ] },
+        "model": { "folders": [ "models" ], "extensions": [ ".lwo", ".ase", ".ma", ".flt", ".md5mesh", ".md3", ".glm" ] },
+        "sound": { "folders": [ "sound" ], "extensions": [ ".wav", ".ogg", ".mp3" ] },
+        "video": { "folders": [ "video" ], "extensions": [ ".roq" ] },
+        "gui": { "folders": [ "guis" ], "extensions": [ ".gui" ] },
+        "program": { "folders": [ "glprogs" ], "extensions": [ ".vfp", ".vp", ".fp" ] }
+    }
+}

@@ -13,6 +13,8 @@ include $(UDLIBS_DIR)/Libraries.make
 UDDeclsTests_OBJC_FILES = \
     UDDeclCodecTests.m \
     UDDeclTextCheckerTests.m \
+    UDShaderParserTests.m \
+    UDDeclShaderTests.m \
     UDDeclIncrementalStoreTests.m
 
 UDDeclsTests_INCLUDE_DIRS = \

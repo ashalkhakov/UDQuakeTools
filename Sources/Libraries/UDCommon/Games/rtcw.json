@@ -1,0 +1,30 @@
+{
+    "name": "Return to Castle Wolfenstein",
+    "engine": "rtcw",
+    "fileSystem": { "gamedir": "main", "pakFileExtension": "pk3" },
+    "detect": { "pakPrefixes": [ "mp_pak", "sp_pak" ] },
+    "declTypes": [
+        { "type": "shader", "format": "rtcw" }
+    ],
+    "declFolders": [
+        { "folder": "scripts", "extension": ".shader", "type": "shader" }
+    ],
+    "files": [
+        { "folder": "ui", "extension": ".menu", "format": "rtcw.menu" },
+        { "folder": "ui_mp", "extension": ".menu", "format": "rtcw.mpmenu" },
+        { "folder": "maps", "extension": ".ai", "format": "rtcw.ai" },
+        { "folder": "maps", "extension": ".script", "format": "rtcw.script" },
+        { "extension": ".menu", "format": "rtcw.menu", "list": false },
+        { "extension": ".ai", "format": "rtcw.ai", "list": false },
+        { "extension": ".script", "format": "text", "list": false }
+    ],
+    "assets": {
+        "image": { "folders": [ "textures", "models", "gfx", "guis", "lights", "particles", "env", "fonts" ],
+                   "extensions": [ ".tga", ".dds", ".jpg", ".png" ] },
+        "model": { "folders": [ "models" ], "extensions": [ ".lwo", ".ase", ".ma", ".flt", ".md5mesh", ".md3", ".glm" ] },
+        "sound": { "folders": [ "sound" ], "extensions": [ ".wav", ".ogg", ".mp3" ] },
+        "video": { "folders": [ "video" ], "extensions": [ ".roq" ] },
+        "gui": { "folders": [ "guis" ], "extensions": [ ".gui" ] },
+        "program": { "folders": [ "glprogs" ], "extensions": [ ".vfp", ".vp", ".fp" ] }
+    }
+}

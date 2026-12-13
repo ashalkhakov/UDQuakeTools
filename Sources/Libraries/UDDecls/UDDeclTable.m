@@ -232,4 +232,24 @@ idDeclTable::TableLookup
     return values[iIndex].floatValue;
 }
 
+- (NSUInteger)ud_addValueAtIndex:(NSUInteger)index {
+    NSMutableArray<UDTableValue *> *values = [self.values mutableCopy] ?: [NSMutableArray array];
+    if (index > values.count) return NSNotFound;
+    [values insertObject:(index > 0 ? [values[index - 1] copy] : [UDTableValue valueWithNumber:0]) atIndex:index];
+    self.values = values;
+    return index;
+}
+
+- (BOOL)ud_canRemoveValueAtIndex:(NSUInteger)index {
+    return index < self.values.count && self.values.count > 1;
+}
+
+- (BOOL)ud_removeValueAtIndex:(NSUInteger)index {
+    if (![self ud_canRemoveValueAtIndex:index]) return NO;
+    NSMutableArray<UDTableValue *> *values = [self.values mutableCopy];
+    [values removeObjectAtIndex:index];
+    self.values = values;
+    return YES;
+}
+
 @end

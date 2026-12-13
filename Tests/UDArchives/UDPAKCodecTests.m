@@ -143,6 +143,23 @@
     XCTAssertEqual(resolvedCodec, codec, @"Registry should resolve codec by identifier");
 }
 
+- (void)testTheSharedRegistryKnowsEachFormatByItsNamesAndExtension {
+    UDCodecRegistry *registry = [UDCodecRegistry sharedRegistry];
+    XCTAssertEqualObjects([registry.allCodecs valueForKey:@"formatIdentifier"],
+                          (@[ @"com.udquake.pak", @"com.udquake.pak2", @"com.udquake.daikatana-pak", @"com.udquake.pk3", @"com.udquake.pk4" ]));
+    XCTAssertEqualObjects([registry.allCodecs valueForKey:@"displayName"],
+                          (@[ @"Quake PAK Archive", @"Quake II PAK Archive", @"Daikatana PAK Archive", @"Quake III PK3 Archive",
+                              @"Doom 3 / Quake 4 PK4 Archive" ]));
+    XCTAssertEqualObjects([registry.allCodecs valueForKey:@"fileExtension"], (@[ @"pak", @"pak", @"pak", @"pk3", @"pk4" ]));
+    XCTAssertEqualObjects([registry codecForTypeName:@"Quake II PAK Archive"].formatIdentifier, @"com.udquake.pak2");
+    XCTAssertEqualObjects([registry codecForTypeName:@"com.udquake.pk3"].formatIdentifier, @"com.udquake.pk3");
+    XCTAssertEqualObjects([registry codecForTypeName:@"Doom 3 PK4 Archive"].formatIdentifier, @"com.udquake.pk4", @"its former name");
+    XCTAssertNil([registry codecForTypeName:@"Zip Archive"]);
+    XCTAssertTrue([registry hasCodecForFileExtension:@"PK4"]);
+    XCTAssertFalse([registry hasCodecForFileExtension:@"zip"]);
+    XCTAssertFalse([registry hasCodecForFileExtension:@""]);
+}
+
 - (void)testDaikatanaCompressedEntryDecoding {
     UDDaikatanaPAKCodec *codec = [[UDDaikatanaPAKCodec alloc] init];
 

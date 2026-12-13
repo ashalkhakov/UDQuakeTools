@@ -23,10 +23,27 @@ extern NSNotificationName const UDWorkspaceToolSettingsDidChangeNotification;
 // The root folder on the user's drive (e.g., "/Users/bob/Games/Doom3/d3xp")
 @property (nonatomic, copy) NSString *rootDirectory;
 
-// The game whose files these are: it decides which decl types and folders
-// the decl manager registers (Doom 3's materials, Quake 3's shaders, ...).
-// Saved as UDGame's identifier; a workspace without one is Doom 3's.
+// The engine whose files these are: its profile's. Setting one gives the
+// workspace that engine's built-in profile.
 @property (assign, nonatomic) UDGameType game;
+
+// What the game is made of (UDGameProfile): its decl types and folders, the
+// formats its files are in. The settings' "game" names it: a built-in
+// profile ("quake3"), or a profile file, relative to profileFolder (a mod's,
+// "mymod.json"); a workspace without one is Doom 3's.
+@property (strong, nonatomic, readonly) UDGameProfile *profile;
+// What "game" says. Set, the workspace takes the profile it names, and its
+// game folder and pak extension, where they were the old one's, its.
+@property (copy, nonatomic) NSString *profileName;
+// The folder a profile file's path is relative to: the project's, where its
+// .qworkspace is. A settings dictionary's "profileFolder" sets it (the
+// project passes it on to its tools), and dictionaryRepresentation leaves it out.
+@property (copy, nonatomic, nullable) NSString *profileFolder;
+// Why the profile profileName names does not load (the workspace has Doom
+// 3's meanwhile, and does not start), or nil.
+@property (strong, nonatomic, readonly, nullable) NSError *profileError;
+// The profile's name, or why it does not load: what the settings show.
+@property (nonatomic, readonly) NSString *profileSummary;
 
 // variables
 @property (strong, nonatomic) NSString *pakFileExtension; // "pk4"
@@ -76,6 +93,33 @@ extern NSNotificationName const UDWorkspaceToolSettingsDidChangeNotification;
 // Serialization
 - (instancetype)initWithDictionary:(NSDictionary *)dict rootDirectory:(NSString *)rootDir;
 
+/// A project's workspace: @a settings (a .qworkspace's, or a tool's
+/// dictionaryRepresentationForTools), its profile file, when it names one,
+/// relative to @a folder (the project's, where its .qworkspace is; nil:
+/// the settings' "profileFolder"), its root the base path.
++ (instancetype)workspaceWithSettings:(NSDictionary *)settings inFolder:(NSString *)folder;
+/// The workspace of the .qworkspace in @a folder (the first by name), or
+/// nil and why: the folder has none, or it is no workspace's settings.
++ (instancetype)workspaceInFolder:(NSString *)folder error:(NSError **)error;
+/// The .qworkspace in @a folder (the first by name), or nil.
++ (NSString *)settingsPathInFolder:(NSString *)folder;
+/// The settings of the .qworkspace in @a folder, as it has them, or nil
+/// and why.
++ (NSDictionary *)settingsInFolder:(NSString *)folder error:(NSError **)error;
+/// Writes @a settings as a new .qworkspace in @a folder, named after it;
+/// NO, and why, when the folder has one already.
++ (BOOL)writeNewSettings:(NSDictionary *)settings inFolder:(NSString *)folder error:(NSError **)error;
+/// Its settings as a tool it starts is given them (udscript-lsp's
+/// --settings, udscript-dap's launch): dictionaryRepresentation, with the
+/// folder its profile file is relative to ("profileFolder").
+- (NSDictionary *)dictionaryRepresentationForTools;
+
+/// Whether its settings make a workspace that can start: its profile loads,
+/// the base path has the game's folder (gamedir), and the mod's folder is
+/// there; else NO and why (the error's description says what is wrong, its
+/// recovery suggestion what to do).
+- (BOOL)validateSettings:(NSError **)error;
+
 /// The tools' own settings, kept with the workspace's (its
 /// dictionaryRepresentation's "tools"), each a dictionary by the tool's
 /// name: "GUIEditor" (rvGEOptions' registry). Set, it posts
@@ -87,7 +131,8 @@ extern NSNotificationName const UDWorkspaceToolSettingsDidChangeNotification;
 
 /// (not the engine's) The folders a file's game path ("script/lamp.script")
 /// is relative to on disk, in the search paths' order: each of fs_savepath,
-/// fs_basepath and fs_cdpath, with fs_game, fs_game_base and base. Read
+/// fs_basepath and fs_cdpath, with fs_game, fs_game_base and gamedir (the
+/// game's own folder: Doom 3's base, Quake 3's baseq3). Read
 /// from the settings alone (no -startup:).
 @property (nonatomic, readonly) NSArray<NSString *> *gameFolders;
 /// The file at @a gamePath on disk; one in a pak named where it would be in

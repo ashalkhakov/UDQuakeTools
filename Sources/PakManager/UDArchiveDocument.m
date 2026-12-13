@@ -17,69 +17,6 @@
 @synthesize codec   = _codec;
 @synthesize detectedGame = _detectedGame;
 
-static NSString *UDArchiveTypeDisplayName(NSString *typeName) {
-    if ([typeName isEqualToString:@"com.udquake.pak"]) {
-        return @"Quake PAK Archive";
-    }
-    if ([typeName isEqualToString:@"com.udquake.pak2"]) {
-        return @"Quake II PAK Archive";
-    }
-    if ([typeName isEqualToString:@"com.udquake.daikatana-pak"]) {
-        return @"Daikatana PAK Archive";
-    }
-    if ([typeName isEqualToString:@"com.udquake.pk3"]) {
-        return @"Quake III PK3 Archive";
-    }
-    if ([typeName isEqualToString:@"com.udquake.pk4"]) {
-        return @"Doom 3 / Quake 4 PK4 Archive";
-    }
-    return nil;
-}
-
-static NSString *UDArchiveTypeExtension(NSString *typeName) {
-    if ([typeName isEqualToString:@"com.udquake.pak"] ||
-        [typeName isEqualToString:@"com.udquake.pak2"] ||
-        [typeName isEqualToString:@"com.udquake.daikatana-pak"]) {
-        return @"pak";
-    }
-    if ([typeName isEqualToString:@"com.udquake.pk3"]) {
-        return @"pk3";
-    }
-    if ([typeName isEqualToString:@"com.udquake.pk4"]) {
-        return @"pk4";
-    }
-    return nil;
-}
-
-static NSString *UDArchiveCanonicalTypeName(NSString *typeName) {
-    if (typeName.length == 0) {
-        return nil;
-    }
-
-    if ([typeName hasPrefix:@"com.udquake."]) {
-        return typeName;
-    }
-
-    if ([typeName isEqualToString:@"Quake PAK Archive"]) {
-        return @"com.udquake.pak";
-    }
-    if ([typeName isEqualToString:@"Quake II PAK Archive"]) {
-        return @"com.udquake.pak2";
-    }
-    if ([typeName isEqualToString:@"Daikatana PAK Archive"]) {
-        return @"com.udquake.daikatana-pak";
-    }
-    if ([typeName isEqualToString:@"Quake III PK3 Archive"]) {
-        return @"com.udquake.pk3";
-    }
-    if ([typeName isEqualToString:@"Doom 3 / Quake 4 PK4 Archive"] ||
-        [typeName isEqualToString:@"Doom 3 PK4 Archive"]) {
-        return @"com.udquake.pk4";
-    }
-
-    return nil;
-}
-
 static NSURL *UDWritableFileURLFromURL(NSURL *url) {
     if (!url) {
         return nil;
@@ -171,10 +108,10 @@ static NSURL *UDWritableFileURLFromURL(NSURL *url) {
      * format popup — it does not call displayNameForType: like macOS does.
      * Return display names so the user sees "Quake PAK Archive" etc. instead
      * of raw UTI identifiers. writeToURL:ofType: handles both forms via
-     * UDArchiveCanonicalTypeName. */
+     * -[UDCodecRegistry codecForTypeName:]. */
     NSMutableArray<NSString *> *displayNames = [NSMutableArray arrayWithCapacity:types.count];
     for (NSString *identifier in types) {
-        NSString *display = UDArchiveTypeDisplayName(identifier);
+        NSString *display = [reg codecForFormatIdentifier:identifier].displayName;
         [displayNames addObject:display ? display : identifier];
     }
     return displayNames;
@@ -189,15 +126,14 @@ static NSURL *UDWritableFileURLFromURL(NSURL *url) {
 }
 
 - (NSString *)displayNameForType:(NSString *)typeName {
-    NSString *display = UDArchiveTypeDisplayName(typeName);
+    NSString *display = [[UDCodecRegistry sharedRegistry] codecForFormatIdentifier:typeName].displayName;
     return display ? display : typeName;
 }
 
 - (NSString *)fileNameExtensionForType:(NSString *)typeName
                          saveOperation:(NSSaveOperationType)saveOperation {
     (void)saveOperation;
-    NSString *canonical = UDArchiveCanonicalTypeName(typeName);
-    NSString *ext = UDArchiveTypeExtension(canonical ? canonical : typeName);
+    NSString *ext = [[UDCodecRegistry sharedRegistry] codecForTypeName:typeName].fileExtension;
     return ext ? ext : @"pak";
 }
 
@@ -265,15 +201,14 @@ static NSURL *UDWritableFileURLFromURL(NSURL *url) {
     }
 
     UDCodecRegistry *reg = [UDCodecRegistry sharedRegistry];
-    NSString *canonicalType = UDArchiveCanonicalTypeName(typeName);
-
     /* Always prefer the user-selected save type when available. */
-    if (canonicalType.length > 0) {
-        _codec = [reg codecForFormatIdentifier:canonicalType];
+    id<UDArchiveCodec> chosen = [reg codecForTypeName:typeName];
+    if (chosen) {
+        _codec = chosen;
     }
 
     if (!_codec) {
-        _codec = [reg codecForURL:url typeName:canonicalType ?: typeName];
+        _codec = [reg codecForURL:url typeName:typeName];
     }
 
     if (!_codec) {
@@ -318,9 +253,8 @@ static NSURL *UDWritableFileURLFromURL(NSURL *url) {
         if (error) {
             *error = writeError;
         }
-        NSLog(@"Save failed: type='%@' canonical='%@' codec='%@' url='%@' error='%@'",
+        NSLog(@"Save failed: type='%@' codec='%@' url='%@' error='%@'",
               typeName,
-              canonicalType,
               _codec.formatIdentifier,
               url.path,
               writeError);

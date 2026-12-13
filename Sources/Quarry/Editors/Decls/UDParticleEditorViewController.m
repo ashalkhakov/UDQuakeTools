@@ -5,7 +5,6 @@
 #import "UDTransportController.h"
 #import "idDeclManager.h"
 
-static UDDiagnosticSource const UDParticleReferencesSource = @"references";
 /// A stage dragged in the list: its row.
 static NSPasteboardType const UDParticleStageRowType = @"org.udquaketools.particle-stage-row";
 
@@ -185,45 +184,11 @@ static NSPasteboardType const UDParticleStageRowType = @"org.udquaketools.partic
 
 #pragma mark - References
 
-- (void)checkReferences {
-    UDDeclParticle *particle = self.particle;
-    if (particle == nil || self.diagnosticStore == nil) return;
-    NSMutableArray<UDDiagnosticItem *> *items = [NSMutableArray array];
-    [self removeDiagnosticTargets];
-
-    NSArray<UDParticleStage *> *stages = particle.stages;
-    for (NSUInteger row = 0; row < stages.count; row++) {
-        UDParticleStage *stage = stages[row];
-        NSString *material = stage.material ?: @"";
-        if (![self materialExists:material]) {
-            UDDiagnosticItem *item = [[UDDiagnosticItem alloc] initWithLine:[self lineOfDeclTextContaining:material] column:0
-                message:[NSString stringWithFormat:@"Stage %lu: material “%@” is neither a decl nor an image: the engine makes it a default material",
-                         (unsigned long)row, material]
-                severity:UDDiagnosticSeverityWarning source:UDParticleReferencesSource];
-            [items addObject:item];
-            [self setTarget:@(row) forDiagnostic:item];
-        }
-        // ParseParametric's FindType( DECL_TABLE, token, false ): no table, from and to 0.
-        for (NSString *prefix in @[@"speed", @"rotation", @"size", @"aspect"]) {
-            NSString *table = [stage valueForKey:[prefix stringByAppendingString:@"Table"]];
-            if (table.length == 0 ||
-                [self.workspace.declManager findDeclWithoutParsing:DECL_TABLE name:table makeDefault:NO] != nil) continue;
-            UDDiagnosticItem *item = [[UDDiagnosticItem alloc] initWithLine:[self lineOfDeclTextContaining:table] column:0
-                message:[NSString stringWithFormat:@"Stage %lu: no table “%@” for its %@: the engine takes it as 0",
-                         (unsigned long)row, table, prefix]
-                severity:UDDiagnosticSeverityWarning source:UDParticleReferencesSource];
-            [items addObject:item];
-            [self setTarget:@(row) forDiagnostic:item];
-        }
-    }
-    [self.diagnosticStore setDiagnostics:items forSource:UDParticleReferencesSource];
-}
-
 - (void)revealDiagnostic:(UDDiagnosticItem *)diagnostic {
-    NSNumber *row = [self targetForDiagnostic:diagnostic];
-    if (row == nil || row.unsignedIntegerValue >= self.particle.stages.count) return;
-    [self.stagesController setSelectionIndex:row.unsignedIntegerValue];
-    [self.stagesTable scrollRowToVisible:row.integerValue];
+    UDDeclReferenceProblem *problem = [self targetForDiagnostic:diagnostic];
+    if (problem == nil || problem.row >= self.particle.stages.count) return;
+    [self.stagesController setSelectionIndex:problem.row];
+    [self.stagesTable scrollRowToVisible:(NSInteger)problem.row];
     [self.view.window makeFirstResponder:self.stagesTable];
     [self showSelectionInspector:nil];
 }

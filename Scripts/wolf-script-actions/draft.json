@@ -1,0 +1,4720 @@
+{
+ "ai": [
+  {
+   "action": "gotomarker",
+   "function": "AICast_ScriptAction_GotoMarker",
+   "summary": "Run to an ai_marker, optionally aiming and firing at a target; done within 8 units (64 or followDist once moving).",
+   "params": [
+    {
+     "name": "targetname",
+     "kind": "marker",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Required. While already travelling to this marker (later frames), the targetname is compared with the current goal entity's targetname.",
+     "lookup": "loop G_Find(ent, FOFS(classname), \"ai_marker\") and Q_strcasecmp(ent->targetname, token): only ai_marker entities",
+     "missing": "AI Scripting: gotomarker must have an targetname"
+    },
+    {
+     "name": "firetarget",
+     "kind": "any",
+     "words": [
+      "nostop"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "Token 2. Parsed only on frames after the move has started. Empty or Q_stricmp \"nostop\" means no firetarget. Otherwise the AI aims at it and fires.",
+     "lookup": "G_Find(NULL, FOFS(targetname), s) (Q_stricmp, any entity), else AICast_FindEntityForName(s) (aiName, case-sensitive strcmp)"
+    },
+    {
+     "name": "noattack",
+     "kind": "word",
+     "words": [
+      "noattack"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "Token 3, read only after a firetarget. If absent or anything else, the AI forces fire when within 20 degrees.",
+     "lookup": "Q_stricmp(token, \"noattack\")"
+    },
+    {
+     "name": "nostop",
+     "kind": "word",
+     "words": [
+      "nostop"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "Not positional. With it the AI does no slow approach: goal radius 32 instead of 8. Usually written last: gotomarker m nostop / gotomarker m target noattack nostop.",
+     "lookup": "strstr(params, \" nostop\") (case-sensitive substring with a leading space, anywhere after token 1)"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "AI Scripting: gotomarker must have an targetname\n",
+     "fatal": true
+    },
+    {
+     "condition": "no ai_marker with that targetname",
+     "message": "AI Scripting: gotomarker can't find ai_marker with \"targetname\" = \"%s\"\n",
+     "fatal": true
+    },
+    {
+     "condition": "firetarget not found",
+     "message": "AI Scripting: gotomarker cannot find targetname \"%s\"\n",
+     "fatal": true
+    }
+   ],
+   "review": "missing: 2 errors for 1 required"
+  },
+  {
+   "action": "runtomarker",
+   "function": "AICast_ScriptAction_GotoMarker",
+   "summary": "Alias of gotomarker.",
+   "params": [
+    {
+     "name": "targetname",
+     "kind": "marker",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Required. While already travelling to this marker (later frames), the targetname is compared with the current goal entity's targetname.",
+     "lookup": "loop G_Find(ent, FOFS(classname), \"ai_marker\") and Q_strcasecmp(ent->targetname, token): only ai_marker entities",
+     "missing": "AI Scripting: gotomarker must have an targetname"
+    },
+    {
+     "name": "firetarget",
+     "kind": "any",
+     "words": [
+      "nostop"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "Token 2. Parsed only on frames after the move has started. Empty or Q_stricmp \"nostop\" means no firetarget. Otherwise the AI aims at it and fires.",
+     "lookup": "G_Find(NULL, FOFS(targetname), s) (Q_stricmp, any entity), else AICast_FindEntityForName(s) (aiName, case-sensitive strcmp)"
+    },
+    {
+     "name": "noattack",
+     "kind": "word",
+     "words": [
+      "noattack"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "Token 3, read only after a firetarget. If absent or anything else, the AI forces fire when within 20 degrees.",
+     "lookup": "Q_stricmp(token, \"noattack\")"
+    },
+    {
+     "name": "nostop",
+     "kind": "word",
+     "words": [
+      "nostop"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "Not positional. With it the AI does no slow approach: goal radius 32 instead of 8. Usually written last: gotomarker m nostop / gotomarker m target noattack nostop.",
+     "lookup": "strstr(params, \" nostop\") (case-sensitive substring with a leading space, anywhere after token 1)"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "AI Scripting: gotomarker must have an targetname\n",
+     "fatal": true
+    },
+    {
+     "condition": "no ai_marker with that targetname",
+     "message": "AI Scripting: gotomarker can't find ai_marker with \"targetname\" = \"%s\"\n",
+     "fatal": true
+    },
+    {
+     "condition": "firetarget not found",
+     "message": "AI Scripting: gotomarker cannot find targetname \"%s\"\n",
+     "fatal": true
+    }
+   ],
+   "alias": "gotomarker",
+   "review": "missing: 2 errors for 1 required"
+  },
+  {
+   "action": "walktomarker",
+   "function": "AICast_ScriptAction_WalkToMarker",
+   "summary": "gotomarker while walking (movestate MS_WALK). Without \" nostop\" it also waits until velocity is 0. Note: strstr(params,...) would crash on NULL params, but GotoMarker's G_Error fires first.",
+   "params": [
+    {
+     "name": "targetname",
+     "kind": "marker",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Required. While already travelling to this marker (later frames), the targetname is compared with the current goal entity's targetname.",
+     "lookup": "loop G_Find(ent, FOFS(classname), \"ai_marker\") and Q_strcasecmp(ent->targetname, token): only ai_marker entities",
+     "missing": "AI Scripting: gotomarker must have an targetname"
+    },
+    {
+     "name": "firetarget",
+     "kind": "any",
+     "words": [
+      "nostop"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "Token 2. Parsed only on frames after the move has started. Empty or Q_stricmp \"nostop\" means no firetarget. Otherwise the AI aims at it and fires.",
+     "lookup": "G_Find(NULL, FOFS(targetname), s) (Q_stricmp, any entity), else AICast_FindEntityForName(s) (aiName, case-sensitive strcmp)"
+    },
+    {
+     "name": "noattack",
+     "kind": "word",
+     "words": [
+      "noattack"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "Token 3, read only after a firetarget. If absent or anything else, the AI forces fire when within 20 degrees.",
+     "lookup": "Q_stricmp(token, \"noattack\")"
+    },
+    {
+     "name": "nostop",
+     "kind": "word",
+     "words": [
+      "nostop"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "Not positional. With it the AI does no slow approach: goal radius 32 instead of 8. Usually written last: gotomarker m nostop / gotomarker m target noattack nostop.",
+     "lookup": "strstr(params, \" nostop\") (case-sensitive substring with a leading space, anywhere after token 1)"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "AI Scripting: gotomarker must have an targetname\n",
+     "fatal": true
+    },
+    {
+     "condition": "no ai_marker with that targetname",
+     "message": "AI Scripting: gotomarker can't find ai_marker with \"targetname\" = \"%s\"\n",
+     "fatal": true
+    },
+    {
+     "condition": "firetarget not found",
+     "message": "AI Scripting: gotomarker cannot find targetname \"%s\"\n",
+     "fatal": true
+    }
+   ],
+   "alias": "gotomarker",
+   "review": "missing: 2 errors for 1 required"
+  },
+  {
+   "action": "crouchtomarker",
+   "function": "AICast_ScriptAction_CrouchToMarker",
+   "summary": "gotomarker while crouching (MS_CROUCH).",
+   "params": [
+    {
+     "name": "targetname",
+     "kind": "marker",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Required. While already travelling to this marker (later frames), the targetname is compared with the current goal entity's targetname.",
+     "lookup": "loop G_Find(ent, FOFS(classname), \"ai_marker\") and Q_strcasecmp(ent->targetname, token): only ai_marker entities",
+     "missing": "AI Scripting: gotomarker must have an targetname"
+    },
+    {
+     "name": "firetarget",
+     "kind": "any",
+     "words": [
+      "nostop"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "Token 2. Parsed only on frames after the move has started. Empty or Q_stricmp \"nostop\" means no firetarget. Otherwise the AI aims at it and fires.",
+     "lookup": "G_Find(NULL, FOFS(targetname), s) (Q_stricmp, any entity), else AICast_FindEntityForName(s) (aiName, case-sensitive strcmp)"
+    },
+    {
+     "name": "noattack",
+     "kind": "word",
+     "words": [
+      "noattack"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "Token 3, read only after a firetarget. If absent or anything else, the AI forces fire when within 20 degrees.",
+     "lookup": "Q_stricmp(token, \"noattack\")"
+    },
+    {
+     "name": "nostop",
+     "kind": "word",
+     "words": [
+      "nostop"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "Not positional. With it the AI does no slow approach: goal radius 32 instead of 8. Usually written last: gotomarker m nostop / gotomarker m target noattack nostop.",
+     "lookup": "strstr(params, \" nostop\") (case-sensitive substring with a leading space, anywhere after token 1)"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "AI Scripting: gotomarker must have an targetname\n",
+     "fatal": true
+    },
+    {
+     "condition": "no ai_marker with that targetname",
+     "message": "AI Scripting: gotomarker can't find ai_marker with \"targetname\" = \"%s\"\n",
+     "fatal": true
+    },
+    {
+     "condition": "firetarget not found",
+     "message": "AI Scripting: gotomarker cannot find targetname \"%s\"\n",
+     "fatal": true
+    }
+   ],
+   "alias": "gotomarker",
+   "review": "missing: 2 errors for 1 required"
+  },
+  {
+   "action": "gotocast",
+   "function": "AICast_ScriptAction_GotoCast",
+   "summary": "Run to another character; done within 64 units.",
+   "params": [
+    {
+     "name": "ainame",
+     "kind": "cast",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "\"player\" is the player's ainame.",
+     "lookup": "AICast_FindEntityForName(token): client entities 0..aicast_maxclients with aiName, case-sensitive strcmp",
+     "missing": "AI Scripting: gotocast must have an ainame"
+    },
+    {
+     "name": "firetarget",
+     "kind": "any",
+     "words": [],
+     "optional": true,
+     "rest": false,
+     "note": "Token 2, read only on later frames. No nostop handling: any non-empty token is a firetarget.",
+     "lookup": "G_Find(NULL, FOFS(targetname), s), else AICast_FindEntityForName(s)"
+    },
+    {
+     "name": "noattack",
+     "kind": "word",
+     "words": [
+      "noattack"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "Token 3.",
+     "lookup": "Q_stricmp"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "AI Scripting: gotocast must have an ainame\n",
+     "fatal": true
+    },
+    {
+     "condition": "cast not found",
+     "message": "AI Scripting: gotocast can't find AI cast with \"ainame\" = \"%s\"\n",
+     "fatal": true
+    },
+    {
+     "condition": "firetarget not found",
+     "message": "AI Scripting: gotocast cannot find targetname \"%s\"\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "runtocast",
+   "function": "AICast_ScriptAction_GotoCast",
+   "summary": "Alias of gotocast.",
+   "params": [
+    {
+     "name": "ainame",
+     "kind": "cast",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "\"player\" is the player's ainame.",
+     "lookup": "AICast_FindEntityForName(token): client entities 0..aicast_maxclients with aiName, case-sensitive strcmp",
+     "missing": "AI Scripting: gotocast must have an ainame"
+    },
+    {
+     "name": "firetarget",
+     "kind": "any",
+     "words": [],
+     "optional": true,
+     "rest": false,
+     "note": "Token 2, read only on later frames. No nostop handling: any non-empty token is a firetarget.",
+     "lookup": "G_Find(NULL, FOFS(targetname), s), else AICast_FindEntityForName(s)"
+    },
+    {
+     "name": "noattack",
+     "kind": "word",
+     "words": [
+      "noattack"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "Token 3.",
+     "lookup": "Q_stricmp"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "AI Scripting: gotocast must have an ainame\n",
+     "fatal": true
+    },
+    {
+     "condition": "cast not found",
+     "message": "AI Scripting: gotocast can't find AI cast with \"ainame\" = \"%s\"\n",
+     "fatal": true
+    },
+    {
+     "condition": "firetarget not found",
+     "message": "AI Scripting: gotocast cannot find targetname \"%s\"\n",
+     "fatal": true
+    }
+   ],
+   "alias": "gotocast"
+  },
+  {
+   "action": "walktocast",
+   "function": "AICast_ScriptAction_WalkToCast",
+   "summary": "gotocast while walking.",
+   "params": [
+    {
+     "name": "ainame",
+     "kind": "cast",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "\"player\" is the player's ainame.",
+     "lookup": "AICast_FindEntityForName(token): client entities 0..aicast_maxclients with aiName, case-sensitive strcmp",
+     "missing": "AI Scripting: gotocast must have an ainame"
+    },
+    {
+     "name": "firetarget",
+     "kind": "any",
+     "words": [],
+     "optional": true,
+     "rest": false,
+     "note": "Token 2, read only on later frames. No nostop handling: any non-empty token is a firetarget.",
+     "lookup": "G_Find(NULL, FOFS(targetname), s), else AICast_FindEntityForName(s)"
+    },
+    {
+     "name": "noattack",
+     "kind": "word",
+     "words": [
+      "noattack"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "Token 3.",
+     "lookup": "Q_stricmp"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "AI Scripting: gotocast must have an ainame\n",
+     "fatal": true
+    },
+    {
+     "condition": "cast not found",
+     "message": "AI Scripting: gotocast can't find AI cast with \"ainame\" = \"%s\"\n",
+     "fatal": true
+    },
+    {
+     "condition": "firetarget not found",
+     "message": "AI Scripting: gotocast cannot find targetname \"%s\"\n",
+     "fatal": true
+    }
+   ],
+   "alias": "gotocast"
+  },
+  {
+   "action": "crouchtocast",
+   "function": "AICast_ScriptAction_CrouchToCast",
+   "summary": "gotocast while crouching.",
+   "params": [
+    {
+     "name": "ainame",
+     "kind": "cast",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "\"player\" is the player's ainame.",
+     "lookup": "AICast_FindEntityForName(token): client entities 0..aicast_maxclients with aiName, case-sensitive strcmp",
+     "missing": "AI Scripting: gotocast must have an ainame"
+    },
+    {
+     "name": "firetarget",
+     "kind": "any",
+     "words": [],
+     "optional": true,
+     "rest": false,
+     "note": "Token 2, read only on later frames. No nostop handling: any non-empty token is a firetarget.",
+     "lookup": "G_Find(NULL, FOFS(targetname), s), else AICast_FindEntityForName(s)"
+    },
+    {
+     "name": "noattack",
+     "kind": "word",
+     "words": [
+      "noattack"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "Token 3.",
+     "lookup": "Q_stricmp"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "AI Scripting: gotocast must have an ainame\n",
+     "fatal": true
+    },
+    {
+     "condition": "cast not found",
+     "message": "AI Scripting: gotocast can't find AI cast with \"ainame\" = \"%s\"\n",
+     "fatal": true
+    },
+    {
+     "condition": "firetarget not found",
+     "message": "AI Scripting: gotocast cannot find targetname \"%s\"\n",
+     "fatal": true
+    }
+   ],
+   "alias": "gotocast"
+  },
+  {
+   "action": "followcast",
+   "function": "AICast_ScriptAction_FollowCast",
+   "summary": "Start chasing/following the character (distance 64) and continue at once.",
+   "params": [
+    {
+     "name": "ainame",
+     "kind": "cast",
+     "words": [],
+     "optional": false,
+     "rest": true,
+     "note": "Whole params. NULL params is passed to strcmp.",
+     "lookup": "AICast_FindEntityForName(params) (aiName, strcmp)"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "not found",
+     "message": "AI Scripting: followcast can't find AI cast with \"ainame\" = \"%s\"\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "playsound",
+   "function": "AICast_ScriptAction_PlaySound",
+   "summary": "Play a sound or sound script on the character and mark it as talking.",
+   "params": [
+    {
+     "name": "sound",
+     "kind": "sound",
+     "words": [],
+     "optional": false,
+     "rest": true,
+     "note": "Whole params. Parse time also calls G_SoundIndex(first token). A sound script is the only way to play on another channel than VOICE.",
+     "lookup": "G_SoundIndex(params) -> CS_SOUNDS configstring. Client (cg_event.c:2287): a name without \".wav\" is a sound-script name (sound/scripts/*.sounds via filelist.txt, CG_SoundPlaySoundScript); a name with \".wav\" is a wav path played on CHAN_VOICE",
+     "missing": "AI Scripting: syntax error\n\nplaysound <soundname OR scriptname>"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "params NULL",
+     "message": "AI Scripting: syntax error\n\nplaysound <soundname OR scriptname>\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "playanim",
+   "function": "AICast_ScriptAction_PlayAnim",
+   "summary": "Play an animation on legs/torso/both, optionally looping or forever and facing a target; waits until it ends. Both BG_ errors are Com_Error(ERR_DROP) via BG_AnimParseError, not G_Error.",
+   "params": [
+    {
+     "name": "animation",
+     "kind": "animation",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "The two grammars differ. Old models: playanim <animation> <pausetime_ms> <legs|torso|both>, exactly 3 tokens.",
+     "lookup": "New model (modelInfo->version > 1): lowercased, then BG_PlayAnimName -> BG_AnimationIndexForString (bg_animation.c:379), Q_stricmp against the names in models/players/<model>/wolfanim.cfg between STARTANIMS/ENDANIMS. Old model (version <= 1): Q_strcasecmp against animStrings[] (bg_misc.c:178, MAX_ANIMATIONS entries)"
+    },
+    {
+     "name": "bodypart",
+     "kind": "word",
+     "words": [
+      "legs",
+      "torso",
+      "both"
+     ],
+     "optional": false,
+     "rest": false,
+     "note": "New model: token 2. Old model: token 3, after pausetime.",
+     "lookup": "New model: lowercased, BG_IndexForString(tok, animBodyPartsStr, qfalse) (bg_animation.c:131: \"LEGS\",\"TORSO\",\"BOTH\", case-insensitive). Old model: Q_strcasecmp \"torso\"/\"legs\"/\"both\""
+    },
+    {
+     "name": "pausetime",
+     "kind": "duration",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "OLD MODELS ONLY, token 2: ms from the action's start. Each frame the anim runs at most 2000 ms.",
+     "lookup": "atoi"
+    },
+    {
+     "name": "holdframe",
+     "kind": "word",
+     "words": [
+      "holdframe"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "New model only, token 3 if present. Keeps the timers at >= 400 ms until the next command.",
+     "lookup": "Q_strcasecmp(token, \"holdframe\")"
+    },
+    {
+     "name": "numLoops",
+     "kind": "int",
+     "words": [
+      "forever"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "New model only, next token. If atoi gives 0 (not a number, or \"0\"), the token is taken as the target and loops = 1.",
+     "lookup": "Q_strcasecmp \"forever\" (loops -1), else atoi"
+    },
+    {
+     "name": "target",
+     "kind": "any",
+     "words": [],
+     "optional": true,
+     "rest": false,
+     "note": "New model only, the last token. The AI faces it and the view is locked.",
+     "lookup": "G_Find(NULL, FOFS(targetname), s), else AICast_FindEntityForName(s)"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "new model: missing name or bodypart",
+     "message": "AI Scripting: syntax error\n\nplayanim <animation> <legs/torso/both>\n",
+     "fatal": true
+    },
+    {
+     "condition": "new model: target not found",
+     "message": "AI Scripting: playanim cannot find targetname \"%s\"\n",
+     "fatal": true
+    },
+    {
+     "condition": "new model: unknown animation",
+     "message": "BG_AnimationIndexForString: unknown index '%s' for model '%s'",
+     "fatal": true
+    },
+    {
+     "condition": "new model: unknown bodypart",
+     "message": "BG_IndexForString: unknown token '%s'",
+     "fatal": true
+    },
+    {
+     "condition": "old model: fewer than 3 tokens",
+     "message": "AI Scripting: syntax error\n\nplayanim <animation> <pausetime> <legs/torso/both>\n",
+     "fatal": false
+    },
+    {
+     "condition": "old model: bad bodypart",
+     "message": "AI Scripting: syntax error\n\nplayanim <animation> <pausetime> <legs/torso/both>\n",
+     "fatal": false
+    },
+    {
+     "condition": "old model: unknown animation",
+     "message": "AI Scripting: playanim has unknown or invalid animation \"%s\"\n",
+     "fatal": false
+    }
+   ]
+  },
+  {
+   "action": "clearanim",
+   "function": "AICast_ScriptAction_ClearAnim",
+   "summary": "Stop the scripted animation (torso/legs timers to 0) and allow movement.",
+   "params": [],
+   "errors": []
+  },
+  {
+   "action": "wait",
+   "function": "AICast_ScriptAction_Wait",
+   "summary": "Wait for a duration, optionally within a move range and facing a target. The not-found error prints the last-parsed token, which may not be the facetarget.",
+   "params": [
+    {
+     "name": "duration",
+     "kind": "duration",
+     "words": [
+      "forever"
+     ],
+     "optional": false,
+     "rest": false,
+     "note": "",
+     "lookup": "Q_stricmp \"forever\" (re-arms level.time+10000 each frame, so never ends), else atoi ms",
+     "missing": "AI Scripting: wait must have a duration"
+    },
+    {
+     "name": "moverange",
+     "kind": "float",
+     "words": [],
+     "optional": true,
+     "rest": false,
+     "note": "Token 2 is a moverange only if its first char is not a letter (toupper A-Z); otherwise it is the facetarget. Default -999 means no move logic; 0 means no moving for the duration; > 0 means the AI may move up to that range from its wait position. For the player (no bot state) only duration is read.",
+     "lookup": "atof"
+    },
+    {
+     "name": "facetarget",
+     "kind": "any",
+     "words": [],
+     "optional": true,
+     "rest": false,
+     "note": "Token 2 if it starts with a letter, else token 3. A name starting with a digit or '_' is read as a moverange.",
+     "lookup": "G_Find(NULL, FOFS(targetname), s), else AICast_FindEntityForName(s)"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no duration",
+     "message": "AI Scripting: wait must have a duration\n",
+     "fatal": true
+    },
+    {
+     "condition": "facetarget not found",
+     "message": "AI Scripting: wait cannot find targetname \"%s\"\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "abort_if_loadgame",
+   "function": "AICast_ScriptAction_AbortIfLoadgame",
+   "summary": "Abort the rest of this event's actions if cvar savegame_loading is non-zero.",
+   "params": [],
+   "errors": []
+  },
+  {
+   "action": "trigger",
+   "function": "AICast_ScriptAction_Trigger",
+   "summary": "Fire another character's or scripted entity's trigger event.",
+   "params": [
+    {
+     "name": "ainame",
+     "kind": "cast",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Can also target scripted entities (G_Script_ScriptEvent). If neither is found the action is skipped silently (a G_Printf only when developer is set).",
+     "lookup": "AICast_FindEntityForName(token) (aiName, strcmp); if not found, G_Find(&g_entities[MAX_CLIENTS], FOFS(scriptName), token): a non-client entity's \"scriptName\", Q_stricmp, searching from entity MAX_CLIENTS+1",
+     "missing": "AI Scripting: trigger must have a name and an identifier"
+    },
+    {
+     "name": "trigger",
+     "kind": "trigger",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "",
+     "lookup": "AICast_ScriptEvent(target, \"trigger\", token) or G_Script_ScriptEvent(ent, \"trigger\", token). Matches the target's `trigger <name>` event by Q_strcasecmp (AICast_EventMatch_StringEqual); a trigger event without a parameter matches any name",
+     "missing": "AI Scripting: trigger must have a name and an identifier"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "missing name or identifier",
+     "message": "AI Scripting: trigger must have a name and an identifier\n",
+     "fatal": true
+    },
+    {
+     "condition": "target not found and developer set",
+     "message": "AI Scripting: trigger can't find AI cast with \"ainame\" = \"%s\"\n",
+     "fatal": false
+    }
+   ]
+  },
+  {
+   "action": "setammo",
+   "function": "AICast_ScriptAction_SetAmmo",
+   "summary": "Give or set the ammo for a weapon.",
+   "params": [
+    {
+     "name": "item",
+     "kind": "item",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Ammo items (ammo_9mm, \"9mm\", ...) and weapon items both work, since an ammo item's giTag is its weapon. Quote multi-word pickup names.",
+     "lookup": "bg_itemlist scan: Q_strcasecmp classname, then pickup_name; first match; takes giTag as the weapon",
+     "missing": "AI Scripting: setammo without ammo identifier"
+    },
+    {
+     "name": "count",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "0 clears the weapon's ammo and clip. Above 50+ammoTable[ammo].maxammo it becomes 999 (unlimited). Otherwise Add_Ammo.",
+     "lookup": "atoi",
+     "missing": "AI Scripting: setammo without ammo count"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no item",
+     "message": "AI Scripting: setammo without ammo identifier\n",
+     "fatal": true
+    },
+    {
+     "condition": "no count",
+     "message": "AI Scripting: setammo without ammo count\n",
+     "fatal": true
+    },
+    {
+     "condition": "unknown item (only printed with g_cheats); returns qfalse, so the script stalls",
+     "message": "--SCRIPTER WARNING-- AI Scripting: setammo: unknown ammo \"%s\"\n",
+     "fatal": false
+    }
+   ]
+  },
+  {
+   "action": "setclip",
+   "function": "AICast_ScriptAction_SetClip",
+   "summary": "Set a weapon's clip.",
+   "params": [
+    {
+     "name": "weapon",
+     "kind": "weapon",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "",
+     "lookup": "same bg_itemlist scan as setammo (classname, then pickup_name; giTag)",
+     "missing": "AI Scripting: setclip without weapon identifier"
+    },
+    {
+     "name": "count",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Above ammoTable[weapon].maxclip, the clip is filled and the excess goes to reserve ammo.",
+     "lookup": "atoi",
+     "missing": "AI Scripting: setclip without ammo count"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no weapon",
+     "message": "AI Scripting: setclip without weapon identifier\n",
+     "fatal": true
+    },
+    {
+     "condition": "no count",
+     "message": "AI Scripting: setclip without ammo count\n",
+     "fatal": true
+    },
+    {
+     "condition": "unknown weapon: silent, returns qfalse, so the script stalls",
+     "message": "",
+     "fatal": false
+    }
+   ]
+  },
+  {
+   "action": "selectweapon",
+   "function": "AICast_ScriptAction_SelectWeapon",
+   "summary": "Switch to the weapon and lock it (SFL_NOCHANGEWEAPON).",
+   "params": [
+    {
+     "name": "weapon",
+     "kind": "weapon",
+     "words": [],
+     "optional": false,
+     "rest": true,
+     "note": "Whole params: an unquoted multi-word pickup name works; a quoted one does not.",
+     "lookup": "whole params; bg_itemlist scan, classname then pickup_name; giTag"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "unknown",
+     "message": "AI Scripting: selectweapon: unknown weapon \"%s\"",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "noattack",
+   "function": "AICast_ScriptAction_NoAttack",
+   "summary": "Do not attack for the given milliseconds.",
+   "params": [
+    {
+     "name": "duration",
+     "kind": "duration",
+     "words": [],
+     "optional": false,
+     "rest": true,
+     "note": "No FOREVER: a large number is used instead.",
+     "lookup": "atoi(params) ms",
+     "missing": "AI Scripting: syntax error\n\nnoattack <duration>"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "params NULL",
+     "message": "AI Scripting: syntax error\n\nnoattack <duration>\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "suggestweapon",
+   "function": "AICast_ScriptAction_SuggestWeapon",
+   "summary": "Send EV_SUGGESTWEAP to the client, which suggests switching to it.",
+   "params": [
+    {
+     "name": "weapon",
+     "kind": "weapon",
+     "words": [],
+     "optional": false,
+     "rest": true,
+     "note": "",
+     "lookup": "whole params; bg_itemlist scan (classname, then pickup_name; giTag)"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "unknown",
+     "message": "AI Scripting: suggestweapon: unknown weapon \"%s\"",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "attack",
+   "function": "AICast_ScriptAction_Attack",
+   "summary": "Cancel noattack; with an ainame, attack only that character.",
+   "params": [
+    {
+     "name": "ainame",
+     "kind": "cast",
+     "words": [],
+     "optional": true,
+     "rest": true,
+     "note": "Without it, the AI resumes normal attacking.",
+     "lookup": "AICast_FindEntityForName(params) (aiName, strcmp)"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "not found",
+     "message": "AI Scripting: \"attack\" command unable to find aiName \"%s\"",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "givearmor",
+   "function": "AICast_ScriptAction_GiveArmor",
+   "summary": "Add an armor item's value.",
+   "params": [
+    {
+     "name": "item",
+     "kind": "item",
+     "words": [],
+     "optional": false,
+     "rest": true,
+     "note": "Only IT_ARMOR items do anything: item_armor_body / item_armor_body_hang (\"Flak Jacket\"), item_armor_head (\"Armored Helmet\"). Adds quantity, capped at 100. Other known items are accepted silently.",
+     "lookup": "whole params; bg_itemlist scan, classname or pickup_name, NO break, so the LAST match wins",
+     "missing": "AI Scripting: givearmor %s, unknown item"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no match",
+     "message": "AI Scripting: givearmor %s, unknown item",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "setarmor",
+   "function": "AICast_ScriptAction_SetArmor",
+   "summary": "Add armor points.",
+   "params": [
+    {
+     "name": "amount",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": true,
+     "note": "ADDS to STAT_ARMOR (+=); does not set it.",
+     "lookup": "atoi(params)"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "empty",
+     "message": "AI Scripting: setarmor requires an armor value",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "giveinventory",
+   "function": "AICast_ScriptAction_GiveInventory",
+   "summary": "Give an inventory key item.",
+   "params": [
+    {
+     "name": "item",
+     "kind": "item",
+     "words": [],
+     "optional": false,
+     "rest": true,
+     "note": "Only IT_KEY items do anything (set the STAT_KEYS bit). In this source the only key is key_binocs (\"Binoculars\"). IT_HOLDABLE is a TODO no-op.",
+     "lookup": "whole params; bg_itemlist scan, classname or pickup_name, last match wins",
+     "missing": "AI Scripting: giveinventory %s, unknown item"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no match",
+     "message": "AI Scripting: giveinventory %s, unknown item",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "giveweapon",
+   "function": "AICast_ScriptAction_GiveWeapon",
+   "summary": "Give a weapon.",
+   "params": [
+    {
+     "name": "weapon",
+     "kind": "weapon",
+     "words": [],
+     "optional": false,
+     "rest": true,
+     "note": "A multi-word pickup name cannot work. Unquoted, the parse-time lookup of the first word fails: G_Error RegisterItem: NULL. Quoted, the run-time params keep the quotes: unknown weapon. Use classnames. A name starting with \"monsterattack\" (Q_strncasecmp, 13 chars), or the knife, gets 999 ammo and a full clip. Colt while already holding Colt gives Dual Colts. Garand<->Snooper, FG42 also gives FG42 Scope, Sniper Scope also gives Mauser.",
+     "lookup": "Run time: whole params; bg_itemlist scan; a classname match breaks, a pickup_name match does not (a later match overrides). Parse time: BG_FindItem2(first token) (pickup_name Q_stricmp, then classname, per item) then RegisterItem"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "unknown at run time",
+     "message": "AI Scripting: giveweapon %s, unknown weapon",
+     "fatal": true
+    },
+    {
+     "condition": "first token not found by BG_FindItem2 at parse time",
+     "message": "RegisterItem: NULL",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "takeweapon",
+   "function": "AICast_ScriptAction_TakeWeapon",
+   "summary": "Remove a weapon, or all weapons.",
+   "params": [
+    {
+     "name": "weapon",
+     "kind": "weapon",
+     "words": [
+      "all"
+     ],
+     "optional": false,
+     "rest": true,
+     "note": "akimbo also removes Colt; Colt removes akimbo first if held.",
+     "lookup": "Q_stricmp(params, \"all\") (clears all weapons, ammo and clips), else bg_itemlist scan (classname, then pickup_name; giTag)"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "unknown",
+     "message": "AI Scripting: takeweapon %s, unknown weapon",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "movetype",
+   "function": "AICast_ScriptAction_Movetype",
+   "summary": "Set a permanent movement state (default clears it).",
+   "params": [
+    {
+     "name": "type",
+     "kind": "word",
+     "words": [
+      "walk",
+      "run",
+      "crouch",
+      "default"
+     ],
+     "optional": false,
+     "rest": true,
+     "note": "Anything else, or nothing, is silently ignored.",
+     "lookup": "Q_strcasecmp(params, ...)"
+    }
+   ],
+   "errors": []
+  },
+  {
+   "action": "alertentity",
+   "function": "AICast_ScriptAction_AlertEntity",
+   "summary": "Alert (activate) an entity.",
+   "params": [
+    {
+     "name": "targetname",
+     "kind": "marker",
+     "words": [],
+     "optional": false,
+     "rest": true,
+     "note": "Calls ent->AIScript_AlertEntity. A non-client ai_trigger with use is used instead. Entities without the function are skipped (printed with aicast_debug).",
+     "lookup": "G_Find(NULL, FOFS(targetname), params), else G_Find(NULL, FOFS(aiName), params), which must be a client (Q_stricmp, case-insensitive here)"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "empty",
+     "message": "AI Scripting: alertentity without targetname\n",
+     "fatal": true
+    },
+    {
+     "condition": "not found",
+     "message": "AI Scripting: alertentity cannot find targetname \"%s\"\n",
+     "fatal": true
+    },
+    {
+     "condition": "no AIScript_AlertEntity and aicast_debug",
+     "message": "AI Scripting: alertentity \"%s\" (classname = %s) doesn't have an \"AIScript_AlertEntity\" function\n",
+     "fatal": false
+    }
+   ]
+  },
+  {
+   "action": "savegame",
+   "function": "AICast_ScriptAction_SaveGame",
+   "summary": "Save the game.",
+   "params": [
+    {
+     "name": "savename",
+     "kind": "any",
+     "words": [],
+     "optional": true,
+     "rest": false,
+     "note": "Player script only.",
+     "lookup": "G_SaveGame(token), or G_SaveGame(NULL) (the default \"current\" save)"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "used by a non-player (cs->bs set)",
+     "message": "AI Scripting: savegame attempted on a non-player",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "fireattarget",
+   "function": "AICast_ScriptAction_FireAtTarget",
+   "summary": "Turn to the target and fire, optionally for a duration.",
+   "params": [
+    {
+     "name": "targetname",
+     "kind": "any",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "",
+     "lookup": "G_Find(NULL, FOFS(targetname), s), else AICast_FindEntityForName(s)",
+     "missing": "AI Scripting: fireattarget without a targetname"
+    },
+    {
+     "name": "duration",
+     "kind": "duration",
+     "words": [],
+     "optional": true,
+     "rest": false,
+     "note": "Without it, done after the first shot.",
+     "lookup": "atoi ms"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "AI Scripting: fireattarget without a targetname\n",
+     "fatal": true
+    },
+    {
+     "condition": "player",
+     "message": "AI Scripting: fireattarget called for non-AI character\n",
+     "fatal": true
+    },
+    {
+     "condition": "not found",
+     "message": "AI Scripting: fireattarget cannot find targetname/aiName \"%s\"\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "godmode",
+   "function": "AICast_ScriptAction_GodMode",
+   "summary": "Toggle FL_GODMODE.",
+   "params": [
+    {
+     "name": "state",
+     "kind": "word",
+     "words": [
+      "on",
+      "off"
+     ],
+     "optional": false,
+     "rest": true,
+     "note": "",
+     "lookup": "Q_stricmp(params, ...)"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "empty or not on/off",
+     "message": "AI Scripting: godmode requires an on/off specifier\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "accum",
+   "function": "AICast_ScriptAction_Accum",
+   "summary": "Accumulator arithmetic and conditional abort.",
+   "params": [
+    {
+     "name": "buffer",
+     "kind": "accum",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Negative values are not checked. Each character has its own buffers.",
+     "lookup": "atoi; must be < MAX_SCRIPT_ACCUM_BUFFERS (8, ai_cast.h:52), so 0-7",
+     "missing": "AI Scripting: accum without a buffer index"
+    },
+    {
+     "name": "command",
+     "kind": "word",
+     "words": [
+      "inc",
+      "abort_if_less_than",
+      "abort_if_greater_than",
+      "abort_if_not_equal",
+      "abort_if_equal",
+      "bitset",
+      "bitreset",
+      "abort_if_bitset",
+      "abort_if_not_bitset",
+      "set",
+      "random"
+     ],
+     "optional": false,
+     "rest": false,
+     "note": "abort_* skips the rest of this event's actions. random sets the buffer to rand() % n.",
+     "lookup": "Q_stricmp",
+     "missing": "AI Scripting: accum without a command"
+    },
+    {
+     "name": "value",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "For bit commands, a bit number.",
+     "lookup": "atoi",
+     "missing": "AI Scripting: accum %s requires a parameter"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no index",
+     "message": "AI Scripting: accum without a buffer index\n",
+     "fatal": true
+    },
+    {
+     "condition": "index >= 8",
+     "message": "AI Scripting: accum buffer is outside range (0 - %i)\n",
+     "fatal": true
+    },
+    {
+     "condition": "no command",
+     "message": "AI Scripting: accum without a command\n",
+     "fatal": true
+    },
+    {
+     "condition": "no value",
+     "message": "AI Scripting: accum %s requires a parameter\n",
+     "fatal": true
+    },
+    {
+     "condition": "unknown command (%s is the whole params)",
+     "message": "AI Scripting: accum %s: unknown command\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "spawncast",
+   "function": "AICast_ScriptAction_SpawnCast",
+   "summary": "Disabled. The commented-out code read <classname> <targetname> <ainame>; nothing is parsed now. An editor should flag any use.",
+   "params": [],
+   "errors": [
+    {
+     "condition": "always, when run",
+     "message": "AI Scripting: spawncast is no longer functional. Use trigger_spawn instead.\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "missionfailed",
+   "function": "AICast_ScriptAction_MissionFailed",
+   "summary": "Fail the mission: failure music, fade, reload the save.",
+   "params": [
+    {
+     "name": "time",
+     "kind": "int",
+     "words": [],
+     "optional": true,
+     "rest": false,
+     "note": "Fade and reload delay.",
+     "lookup": "atoi, SECONDS (default 6)"
+    },
+    {
+     "name": "mof",
+     "kind": "int",
+     "words": [],
+     "optional": true,
+     "rest": false,
+     "note": "Means of failure: sends \"cp missionfail<mof>\".",
+     "lookup": "atoi (default 0, clamped >= 0)"
+    }
+   ],
+   "errors": []
+  },
+  {
+   "action": "missionsuccess",
+   "function": "AICast_ScriptAction_ObjectiveMet",
+   "summary": "Mark an objective complete. Holds while the player is dead.",
+   "params": [
+    {
+     "name": "objective",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "",
+     "lookup": "atoi, 1-based; sets the missionObjectives bit (n-1) and cvar g_objective<n>",
+     "missing": "AI Scripting: missionsuccess requires a num_objective identifier"
+    },
+    {
+     "name": "nodisplay",
+     "kind": "word",
+     "words": [
+      "nodisplay"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "Without it, cg_youGotMail is set to 2 (the on-screen notice).",
+     "lookup": "Q_strcasecmp"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no number",
+     "message": "AI Scripting: missionsuccess requires a num_objective identifier\n",
+     "fatal": true
+    },
+    {
+     "condition": "second token not nodisplay",
+     "message": "AI Scripting: missionsuccess with unknown parameter: %s\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "objectivemet",
+   "function": "AICast_ScriptAction_ObjectiveMet",
+   "summary": "Alias of missionsuccess.",
+   "params": [
+    {
+     "name": "objective",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "",
+     "lookup": "atoi, 1-based; sets the missionObjectives bit (n-1) and cvar g_objective<n>",
+     "missing": "AI Scripting: missionsuccess requires a num_objective identifier"
+    },
+    {
+     "name": "nodisplay",
+     "kind": "word",
+     "words": [
+      "nodisplay"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "Without it, cg_youGotMail is set to 2 (the on-screen notice).",
+     "lookup": "Q_strcasecmp"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no number",
+     "message": "AI Scripting: missionsuccess requires a num_objective identifier\n",
+     "fatal": true
+    },
+    {
+     "condition": "second token not nodisplay",
+     "message": "AI Scripting: missionsuccess with unknown parameter: %s\n",
+     "fatal": true
+    }
+   ],
+   "alias": "missionsuccess"
+  },
+  {
+   "action": "objectivesneeded",
+   "function": "AICast_ScriptAction_ObjectivesNeeded",
+   "summary": "Set the number of objectives needed.",
+   "params": [
+    {
+     "name": "count",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "changelevel refuses until objectives 1..count are met.",
+     "lookup": "atoi -> level.numObjectives",
+     "missing": "AI Scripting: objectivesneeded requires a num_objectives identifier"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "AI Scripting: objectivesneeded requires a num_objectives identifier\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "noaidamage",
+   "function": "AICast_ScriptAction_NoAIDamage",
+   "summary": "Toggle immunity to damage from other AI.",
+   "params": [
+    {
+     "name": "state",
+     "kind": "word",
+     "words": [
+      "on",
+      "off"
+     ],
+     "optional": false,
+     "rest": true,
+     "note": "",
+     "lookup": "Q_stricmp(params, ...)"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "empty or not on/off",
+     "message": "AI Scripting: noaidamage requires an on/off specifier\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "print",
+   "function": "AICast_ScriptAction_Print",
+   "summary": "Debug print.",
+   "params": [
+    {
+     "name": "text",
+     "kind": "text",
+     "words": [],
+     "optional": false,
+     "rest": true,
+     "note": "Rebuilt params: single spaces, quotes kept around multi-word tokens, truncated at 63 chars.",
+     "lookup": "G_Printf(\"(AI) %s-> %s\\n\", aiName, params)"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "empty",
+     "message": "AI Scripting: print requires some text\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "facetargetangles",
+   "function": "AICast_ScriptAction_FaceTargetAngles",
+   "summary": "Face the same direction as the target entity's angles.",
+   "params": [
+    {
+     "name": "targetname",
+     "kind": "marker",
+     "words": [],
+     "optional": false,
+     "rest": true,
+     "note": "",
+     "lookup": "G_Find(NULL, FOFS(targetname), params) only (no ainame fallback)"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "empty",
+     "message": "AI Scripting: facetargetangles requires a targetname\n",
+     "fatal": true
+    },
+    {
+     "condition": "not found",
+     "message": "AI Scripting: facetargetangles cannot find targetname \"%s\"\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "resetscript",
+   "function": "AICast_ScriptAction_ResetScript",
+   "summary": "Stop the scripted anim and voice (plays sound \"Blank\"), stop following, zoom off, cigarette off.",
+   "params": [],
+   "errors": []
+  },
+  {
+   "action": "mount",
+   "function": "AICast_ScriptAction_Mount",
+   "summary": "Walk to and mount an MG42; done when mounted or the gun is destroyed.",
+   "params": [
+    {
+     "name": "targetname",
+     "kind": "marker",
+     "words": [],
+     "optional": false,
+     "rest": true,
+     "note": "",
+     "lookup": "G_Find(NULL, FOFS(targetname), params) (the MG42 entity)"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "empty",
+     "message": "AI Scripting: mount requires a targetname\n",
+     "fatal": true
+    },
+    {
+     "condition": "not found",
+     "message": "AI Scripting: mount cannot find targetname \"%s\"\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "unmount",
+   "function": "AICast_ScriptAction_Unmount",
+   "summary": "Dismount the current mounted gun.",
+   "params": [],
+   "errors": []
+  },
+  {
+   "action": "savepersistant",
+   "function": "AICast_ScriptAction_SavePersistant",
+   "summary": "Save inventory and health for the next map.",
+   "params": [
+    {
+     "name": "next_mapname",
+     "kind": "map",
+     "words": [],
+     "optional": false,
+     "rest": true,
+     "note": "Not checked; NULL params is passed through.",
+     "lookup": "G_SavePersistant(params): written into save\\temp.psw as the next map's name"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "file cannot be opened",
+     "message": "G_SavePersistant: cannot open '%s' for saving\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "changelevel",
+   "function": "AICast_ScriptAction_ChangeLevel",
+   "summary": "Go to the next map after a fade. Skipped if the player is dead or a reload is pending. If any of objectives 1..numObjectives is unmet it sends \"cp objectivesnotcomplete\" and does nothing. No params check: NULL params would crash in va.",
+   "params": [
+    {
+     "name": "mapname",
+     "kind": "map",
+     "words": [
+      "gamefinished"
+     ],
+     "optional": false,
+     "rest": false,
+     "note": "\"gamefinished\" (Q_stricmp) exits to the credits (RELOAD_ENDGAME).",
+     "lookup": "the text before the first space -> level.nextMap"
+    },
+    {
+     "name": "exitTime",
+     "kind": "duration",
+     "words": [],
+     "optional": true,
+     "rest": false,
+     "note": "Positional: second word.",
+     "lookup": "atoi of the second space-separated word, used only if non-zero (default 8000 ms)"
+    },
+    {
+     "name": "persistent",
+     "kind": "word",
+     "words": [
+      "persistent"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "Anywhere after the map name. Saves persistent data with G_SavePersistant(mapname).",
+     "lookup": "strstr(params, \" persistent\") (case-sensitive substring)"
+    },
+    {
+     "name": "silent",
+     "kind": "word",
+     "words": [
+      "silent"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "Anywhere. No mission-complete music.",
+     "lookup": "strstr(params, \" silent\") (case-sensitive substring)"
+    }
+   ],
+   "errors": []
+  },
+  {
+   "action": "endgame",
+   "function": "AICast_ScriptAction_EndGame",
+   "summary": "G_EndGame().",
+   "params": [],
+   "errors": []
+  },
+  {
+   "action": "teleport",
+   "function": "AICast_ScriptAction_Teleport",
+   "summary": "Teleport this character to the destination's origin and angles.",
+   "params": [
+    {
+     "name": "targetname",
+     "kind": "marker",
+     "words": [],
+     "optional": false,
+     "rest": true,
+     "note": "",
+     "lookup": "G_PickTarget(params): random choice among up to 32 entities with that targetname (G_Find, Q_stricmp)"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "none found",
+     "message": "AI Scripting: couldn't find teleporter destination: '%s'\n",
+     "fatal": true
+    },
+    {
+     "condition": "none found (G_PickTarget's own message, printed first)",
+     "message": "G_PickTarget: target %s not found\n",
+     "fatal": false
+    }
+   ]
+  },
+  {
+   "action": "foundsecret",
+   "function": "AICast_ScriptAction_FoundSecret",
+   "summary": "Count a secret found (\"cp secretarea\"). Parsing this action also increments level.numSecrets.",
+   "params": [],
+   "errors": []
+  },
+  {
+   "action": "nosight",
+   "function": "AICast_ScriptAction_NoSight",
+   "summary": "Blind the AI for the duration.",
+   "params": [
+    {
+     "name": "duration",
+     "kind": "duration",
+     "words": [],
+     "optional": false,
+     "rest": true,
+     "note": "",
+     "lookup": "atoi(params) ms",
+     "missing": "AI Scripting: syntax error\n\nnosight <duration>"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "params NULL",
+     "message": "AI Scripting: syntax error\n\nnosight <duration>\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "sight",
+   "function": "AICast_ScriptAction_Sight",
+   "summary": "Cancel nosight.",
+   "params": [],
+   "errors": []
+  },
+  {
+   "action": "noavoid",
+   "function": "AICast_ScriptAction_NoAvoid",
+   "summary": "Set AIFL_NOAVOID (don't avoid danger).",
+   "params": [],
+   "errors": []
+  },
+  {
+   "action": "avoid",
+   "function": "AICast_ScriptAction_Avoid",
+   "summary": "Clear AIFL_NOAVOID.",
+   "params": [],
+   "errors": []
+  },
+  {
+   "action": "attrib",
+   "function": "AICast_ScriptAction_Attrib",
+   "summary": "Set an AI attribute.",
+   "params": [
+    {
+     "name": "attribute",
+     "kind": "word",
+     "words": [
+      "RUNNING_SPEED",
+      "WALKING_SPEED",
+      "CROUCHING_SPEED",
+      "FOV",
+      "YAW_SPEED",
+      "LEADER",
+      "AIM_SKILL",
+      "AIM_ACCURACY",
+      "ATTACK_SKILL",
+      "REACTION_TIME",
+      "ATTACK_CROUCH",
+      "IDLE_CROUCH",
+      "AGGRESSION",
+      "TACTICAL",
+      "CAMPER",
+      "ALERTNESS",
+      "STARTING_HEALTH",
+      "HEARING_SCALE",
+      "HEARING_SCALE_NOT_PVS",
+      "INNER_DETECTION_RADIUS",
+      "PAIN_THRESHOLD_SCALE"
+     ],
+     "optional": false,
+     "rest": false,
+     "note": "An unknown attribute is silently ignored and its value is not read.",
+     "lookup": "Q_strcasecmp against castAttributeStrings[] (ai_cast.c:85)",
+     "missing": "AI_Scripting: syntax: attrib <attribute> <value>"
+    },
+    {
+     "name": "value",
+     "kind": "float",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Required only when the attribute matched.",
+     "lookup": "atof",
+     "missing": "AI_Scripting: syntax: attrib <attribute> <value>"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no attribute, or a matched attribute without a value",
+     "message": "AI_Scripting: syntax: attrib <attribute> <value>",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "denyactivate",
+   "function": "AICast_ScriptAction_DenyAction",
+   "summary": "Set AIFL_DENYACTION: deny the action that raised the current event (e.g. activate).",
+   "params": [],
+   "errors": []
+  },
+  {
+   "action": "lightningdamage",
+   "function": "AICast_ScriptAction_LightningDamage",
+   "summary": "Toggle the lightning-damage flag (reuses AIFL_ROLL_ANIM).",
+   "params": [
+    {
+     "name": "state",
+     "kind": "word",
+     "words": [
+      "on"
+     ],
+     "optional": false,
+     "rest": true,
+     "note": "Anything other than on (\"off\" by convention) turns it off. No params means Q_strlwr(NULL), which crashes.",
+     "lookup": "Q_strlwr(params); Q_stricmp(params, \"on\")"
+    }
+   ],
+   "errors": []
+  },
+  {
+   "action": "deny",
+   "function": "AICast_ScriptAction_DenyAction",
+   "summary": "Same as denyactivate.",
+   "params": [],
+   "errors": []
+  },
+  {
+   "action": "headlook",
+   "function": "AICast_ScriptAction_Headlook",
+   "summary": "Toggle head-look (AIFL_NO_HEADLOOK).",
+   "params": [
+    {
+     "name": "state",
+     "kind": "word",
+     "words": [
+      "on",
+      "off"
+     ],
+     "optional": false,
+     "rest": false,
+     "note": "",
+     "lookup": "token lowercased, then Q_stricmp",
+     "missing": "AI_Scripting: syntax: headlook <ON/OFF>"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "missing or not on/off",
+     "message": "AI_Scripting: syntax: headlook <ON/OFF>",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "backupscript",
+   "function": "AICast_ScriptAction_BackupScript",
+   "summary": "Back up the current script position (once, until restored).",
+   "params": [],
+   "errors": []
+  },
+  {
+   "action": "restorescript",
+   "function": "AICast_ScriptAction_RestoreScript",
+   "summary": "Restore the backed-up script position (continues next frame).",
+   "params": [],
+   "errors": []
+  },
+  {
+   "action": "statetype",
+   "function": "AICast_ScriptAction_StateType",
+   "summary": "Set aiState.",
+   "params": [
+    {
+     "name": "state",
+     "kind": "word",
+     "words": [
+      "alert",
+      "relaxed"
+     ],
+     "optional": false,
+     "rest": true,
+     "note": "Anything else is silently ignored. Note that the statechange event takes RELAXED/QUERY/ALERT/COMBAT, but this action only takes these two.",
+     "lookup": "Q_stricmp(params, ...)"
+    }
+   ],
+   "errors": []
+  },
+  {
+   "action": "knockback",
+   "function": "AICast_ScriptAction_KnockBack",
+   "summary": "Toggle knockback (FL_NO_KNOCKBACK).",
+   "params": [
+    {
+     "name": "state",
+     "kind": "word",
+     "words": [
+      "on",
+      "off"
+     ],
+     "optional": false,
+     "rest": false,
+     "note": "",
+     "lookup": "lowercased, then Q_stricmp",
+     "missing": "AI_Scripting: syntax: knockback <ON/OFF>"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "missing or not on/off",
+     "message": "AI_Scripting: syntax: knockback <ON/OFF>",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "zoom",
+   "function": "AICast_ScriptAction_Zoom",
+   "summary": "Toggle binocular zoom.",
+   "params": [
+    {
+     "name": "state",
+     "kind": "word",
+     "words": [
+      "on",
+      "off"
+     ],
+     "optional": false,
+     "rest": false,
+     "note": "Also gives the binoculars.",
+     "lookup": "lowercased, then Q_stricmp",
+     "missing": "AI_Scripting: syntax: zoom <ON/OFF>"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "missing or not on/off",
+     "message": "AI_Scripting: syntax: zoom <ON/OFF>",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "parachute",
+   "function": "AICast_ScriptAction_Parachute",
+   "summary": "Toggle FL_PARACHUTE.",
+   "params": [
+    {
+     "name": "state",
+     "kind": "word",
+     "words": [
+      "on",
+      "off"
+     ],
+     "optional": false,
+     "rest": false,
+     "note": "",
+     "lookup": "lowercased, then Q_stricmp",
+     "missing": "AI_Scripting: syntax: parachute <ON/OFF>"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "missing or not on/off",
+     "message": "AI_Scripting: syntax: parachute <ON/OFF>",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "cigarette",
+   "function": "AICast_ScriptAction_Cigarette",
+   "summary": "Toggle EF_CIG.",
+   "params": [
+    {
+     "name": "state",
+     "kind": "word",
+     "words": [
+      "on",
+      "off"
+     ],
+     "optional": false,
+     "rest": false,
+     "note": "",
+     "lookup": "lowercased, then Q_stricmp",
+     "missing": "AI_Scripting: syntax: cigarette <ON/OFF>"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "missing or not on/off",
+     "message": "AI_Scripting: syntax: cigarette <ON/OFF>",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "startcam",
+   "function": "AICast_ScriptAction_StartCam",
+   "summary": "Start a camera spline.",
+   "params": [
+    {
+     "name": "camera",
+     "kind": "any",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Camera file name. Parse time also sends addToBuild.",
+     "lookup": "COM_Parse token (one token) sent as \"startCam %s 0\"; cgame CG_StartCamera strips the extension and loads cameras/<name>.camera",
+     "missing": "G_ScriptAction_Cam: filename parameter required"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "G_ScriptAction_Cam: filename parameter required\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "startcamblack",
+   "function": "AICast_ScriptAction_StartCamBlack",
+   "summary": "Start a camera with a black start (\"startCam %s 1\").",
+   "params": [
+    {
+     "name": "camera",
+     "kind": "any",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Camera file name. Parse time also sends addToBuild.",
+     "lookup": "COM_Parse token (one token) sent as \"startCam %s 0\"; cgame CG_StartCamera strips the extension and loads cameras/<name>.camera",
+     "missing": "G_ScriptAction_Cam: filename parameter required"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "G_ScriptAction_Cam: filename parameter required\n",
+     "fatal": true
+    }
+   ],
+   "alias": "startcam"
+  },
+  {
+   "action": "stopcam",
+   "function": "AICast_ScriptAction_StopCam",
+   "summary": "Stop the camera.",
+   "params": [],
+   "errors": []
+  },
+  {
+   "action": "entityscriptname",
+   "function": "AICast_ScriptAction_EntityScriptName",
+   "summary": "Set g_scriptName.",
+   "params": [
+    {
+     "name": "name",
+     "kind": "map",
+     "words": [],
+     "optional": false,
+     "rest": true,
+     "note": "Names the entity script to load next instead of the map's (maps/<name>.script).",
+     "lookup": "trap_Cvar_Set(\"g_scriptName\", params)"
+    }
+   ],
+   "errors": []
+  },
+  {
+   "action": "aiscriptname",
+   "function": "AICast_ScriptAction_AIScriptName",
+   "summary": "Set ai_scriptName.",
+   "params": [
+    {
+     "name": "name",
+     "kind": "map",
+     "words": [],
+     "optional": false,
+     "rest": true,
+     "note": "",
+     "lookup": "trap_Cvar_Set(\"ai_scriptName\", params); AICast_ScriptLoad then reads maps/<name>.ai instead of maps/<mapname>.ai"
+    }
+   ],
+   "errors": []
+  },
+  {
+   "action": "sethealth",
+   "function": "AICast_ScriptAction_SetHealth",
+   "summary": "Set health.",
+   "params": [
+    {
+     "name": "health",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": true,
+     "note": "",
+     "lookup": "atoi(params)"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "empty",
+     "message": "AI Scripting: sethealth requires a health value",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "notarget",
+   "function": "AICast_ScriptAction_NoTarget",
+   "summary": "Toggle FL_NOTARGET.",
+   "params": [
+    {
+     "name": "state",
+     "kind": "word",
+     "words": [
+      "ON",
+      "OFF"
+     ],
+     "optional": false,
+     "rest": true,
+     "note": "Case-insensitive.",
+     "lookup": "Q_strcasecmp(params, \"ON\"/\"OFF\")"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "empty or not on/off",
+     "message": "AI Scripting: notarget requires ON or OFF as parameter",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "cvar",
+   "function": "AICast_ScriptAction_Cvar",
+   "summary": "Set a cvar (registered read-only).",
+   "params": [
+    {
+     "name": "cvarName",
+     "kind": "cvar",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "The name \"objective\" (case-sensitive strcmp) is refused with a G_Printf warning.",
+     "lookup": "trap_Cvar_Register(..., CVAR_ROM) then trap_Cvar_Set",
+     "missing": "AI_Scripting: syntax: cvar <cvarName> <cvarValue>"
+    },
+    {
+     "name": "value",
+     "kind": "any",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "One token; quote it if it contains spaces.",
+     "lookup": "string",
+     "missing": "AI_Scripting: syntax: cvar <cvarName> <cvarValue>"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "missing name or value",
+     "message": "AI_Scripting: syntax: cvar <cvarName> <cvarValue>",
+     "fatal": true
+    },
+    {
+     "condition": "name is objective",
+     "message": "WARNING: 'objective' cvar set from script.  Do not set directly.  Use 'missionsuccess <num>'\n",
+     "fatal": false
+    }
+   ]
+  },
+  {
+   "action": "mu_start",
+   "function": "AICast_ScriptAction_MusicStart",
+   "summary": "Start looping background music.",
+   "params": [
+    {
+     "name": "music",
+     "kind": "music",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Path to a sound file. Parse time sends addToBuild.",
+     "lookup": "sent as \"mu_start %s %d\"; cgame trap_S_StartBackgroundTrack(path, path, fade)",
+     "missing": "AI_Scripting: syntax: mu_start <musicfile> <fadeuptime>"
+    },
+    {
+     "name": "fadeuptime",
+     "kind": "duration",
+     "words": [],
+     "optional": true,
+     "rest": false,
+     "note": "",
+     "lookup": "atoi ms (default 0)"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no music",
+     "message": "AI_Scripting: syntax: mu_start <musicfile> <fadeuptime>",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "mu_play",
+   "function": "AICast_ScriptAction_MusicPlay",
+   "summary": "Play a music file once.",
+   "params": [
+    {
+     "name": "music",
+     "kind": "music",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "A second token (\"[fadeup time]\" in the error text) is NOT read. Parse time sends addToBuild.",
+     "lookup": "sent as \"mu_play %s 0\"; cgame trap_S_StartLocalSound(trap_S_RegisterSound(path))",
+     "missing": "AI_Scripting: syntax: mu_play <musicfile> [fadeup time]"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no music",
+     "message": "AI_Scripting: syntax: mu_play <musicfile> [fadeup time]",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "mu_stop",
+   "function": "AICast_ScriptAction_MusicStop",
+   "summary": "Stop the music, fading out.",
+   "params": [
+    {
+     "name": "fadeouttime",
+     "kind": "duration",
+     "words": [],
+     "optional": true,
+     "rest": false,
+     "note": "",
+     "lookup": "atoi ms (default 0)"
+    }
+   ],
+   "errors": []
+  },
+  {
+   "action": "mu_fade",
+   "function": "AICast_ScriptAction_MusicFade",
+   "summary": "Fade the music to a volume.",
+   "params": [
+    {
+     "name": "targetvol",
+     "kind": "float",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "",
+     "lookup": "atof",
+     "missing": "AI_Scripting: syntax: mu_fade <targetvol> <fadetime>"
+    },
+    {
+     "name": "fadetime",
+     "kind": "duration",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "",
+     "lookup": "atoi ms",
+     "missing": "AI_Scripting: syntax: mu_fade <targetvol> <fadetime>"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "either missing",
+     "message": "AI_Scripting: syntax: mu_fade <targetvol> <fadetime>",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "mu_queue",
+   "function": "AICast_ScriptAction_MusicQueue",
+   "summary": "Queue music to start when the current track fades to 0.",
+   "params": [
+    {
+     "name": "music",
+     "kind": "music",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Parse time sends addToBuild.",
+     "lookup": "trap_SetConfigstring(CS_MUSIC_QUEUE, path)",
+     "missing": "AI_Scripting: syntax: mu_queue <musicfile>"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no music",
+     "message": "AI_Scripting: syntax: mu_queue <musicfile>",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "explicit_routing",
+   "function": "AICast_ScriptAction_ExplicitRouting",
+   "summary": "Toggle AIFL_EXPLICIT_ROUTING.",
+   "params": [
+    {
+     "name": "state",
+     "kind": "word",
+     "words": [
+      "on",
+      "off"
+     ],
+     "optional": false,
+     "rest": true,
+     "note": "",
+     "lookup": "Q_stricmp(params, ...)"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "empty or not on/off",
+     "message": "AI Scripting: explicit_routing requires an on/off specifier\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "lockplayer",
+   "function": "AICast_ScriptAction_LockPlayer",
+   "summary": "Toggle PMF_IGNORE_INPUT on this character.",
+   "params": [
+    {
+     "name": "state",
+     "kind": "word",
+     "words": [
+      "on",
+      "off"
+     ],
+     "optional": false,
+     "rest": true,
+     "note": "",
+     "lookup": "Q_stricmp(params, ...)"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "empty or not on/off",
+     "message": "AI Scripting: lockplayer requires an on/off specifier\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "anim_condition",
+   "function": "AICast_ScriptAction_AnimCondition",
+   "summary": "Set an animation-script condition value for this character. The BG_IndexForString error is Com_Error ERR_DROP.",
+   "params": [
+    {
+     "name": "condition",
+     "kind": "word",
+     "words": [
+      "WEAPONS",
+      "ENEMY_POSITION",
+      "ENEMY_WEAPON",
+      "UNDERWATER",
+      "MOUNTED",
+      "MOVETYPE",
+      "UNDERHAND",
+      "LEANING",
+      "IMPACT_POINT",
+      "CROUCHING",
+      "STUNNED",
+      "FIRING",
+      "SHORT_REACTION",
+      "ENEMY_TEAM",
+      "PARACHUTE",
+      "CHARGING",
+      "SECONDLIFE",
+      "HEALTH_LEVEL",
+      "DEFENSE",
+      "SPECIAL_CONDITION"
+     ],
+     "optional": false,
+     "rest": false,
+     "note": "Only conditions with a value table work: WEAPONS, ENEMY_POSITION, ENEMY_WEAPON, MOUNTED, MOVETYPE, LEANING, IMPACT_POINT, ENEMY_TEAM, HEALTH_LEVEL, SPECIAL_CONDITION. The rest have values == NULL, so BG_IndexForString dereferences NULL and crashes.",
+     "lookup": "BG_IndexForString(cond, animConditionsStr, qfalse) (bg_animation.c:232, case-insensitive)",
+     "missing": "AI_Scripting: syntax: anim_condition <condition> <string>"
+    },
+    {
+     "name": "value",
+     "kind": "word",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "The value list depends on the condition; see tables.animConditionValues. The index is stored directly, even for bitflag conditions. ENEMY_TEAM, HEALTH_LEVEL and weaponStrings have no NULL terminator, so an unmatched value reads past the array (undefined).",
+     "lookup": "BG_IndexForString(value, animConditionsTable[cond].values, qfalse), case-insensitive",
+     "missing": "AI_Scripting: syntax: anim_condition <condition> <string>"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "either missing",
+     "message": "AI_Scripting: syntax: anim_condition <condition> <string>",
+     "fatal": true
+    },
+    {
+     "condition": "unknown condition or value",
+     "message": "BG_IndexForString: unknown token '%s'",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "pushaway",
+   "function": "AICast_ScriptAction_PushAway",
+   "summary": "Push the character away and to the side.",
+   "params": [
+    {
+     "name": "ainame",
+     "kind": "cast",
+     "words": [],
+     "optional": false,
+     "rest": true,
+     "note": "",
+     "lookup": "AICast_FindEntityForName(params) (aiName, strcmp)"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "empty",
+     "message": "AI_Scripting: syntax: pushaway <ainame>",
+     "fatal": true
+    },
+    {
+     "condition": "not found",
+     "message": "AI_Scripting: pushaway: cannot find \"%s\"",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "catchfire",
+   "function": "AICast_ScriptAction_CatchFire",
+   "summary": "Set this character on fire (until it dies).",
+   "params": [],
+   "errors": []
+  }
+ ],
+ "sp": [
+  {
+   "action": "gotomarker",
+   "function": "G_ScriptAction_GotoMarker",
+   "summary": "Move this entity to the marker's origin at <speed>, optionally accelerating/decelerating, turning to the marker's angles, and/or waiting until it arrives.",
+   "params": [
+    {
+     "name": "targetname",
+     "kind": "marker",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "The target entity's r.currentOrigin is the destination. With turntotarget, its s.angles are the angles to turn to.",
+     "lookup": "G_Find(NULL, FOFS(targetname), token) (Q_stricmp, case-insensitive)",
+     "missing": "G_Scripting: gotomarker must have an targetname"
+    },
+    {
+     "name": "speed",
+     "kind": "float",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Units per second. Any non-empty token is accepted. Without wait, the duration is rounded up to the next 50 ms (speed is scaled to match).",
+     "lookup": "atof",
+     "missing": "G_Scripting: gotomarker must have a speed"
+    },
+    {
+     "name": "flags",
+     "kind": "word",
+     "words": [
+      "accel",
+      "deccel",
+      "wait",
+      "turntotarget"
+     ],
+     "optional": true,
+     "rest": true,
+     "note": "Loops over all remaining tokens, in any order and any number. Unknown tokens are silently ignored. accel/deccel: the last one given wins. accel/deccel on an ET_MOVER sets trDuration = 1000*dist/(speed/2). wait: the action blocks until the marker is reached; otherwise the script continues while moving (SCFL_GOING_TO_MARKER).",
+     "lookup": "Q_stricmp"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no first token",
+     "message": "G_Scripting: gotomarker must have an targetname\n",
+     "fatal": true
+    },
+    {
+     "condition": "targetname not found",
+     "message": "G_Scripting: gotomarker can't find entity with \"targetname\" = \"%s\"\n",
+     "fatal": true
+    },
+    {
+     "condition": "no second token",
+     "message": "G_Scripting: gotomarker must have a speed\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "playsound",
+   "function": "G_ScriptAction_PlaySound",
+   "summary": "Play a sound (wav or sound script) on this entity once, or put it on the entity's looping channel.",
+   "params": [
+    {
+     "name": "sound",
+     "kind": "sound",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Wav paths (containing \".wav\") and sound-script names (no \".wav\"; the client plays them with CG_SoundPlaySoundScript) are both accepted. A non-script sound plays on CHAN_VOICE. Copied into a MAX_QPATH (64) buffer. An empty token is not checked: the only check is params != NULL.",
+     "lookup": "G_SoundIndex(sound) -> G_FindConfigstringIndex(CS_SOUNDS, MAX_SOUNDS). Also precached at parse time.",
+     "missing": "G_Scripting: syntax error\n\nplaysound <soundname OR scriptname>"
+    },
+    {
+     "name": "looping",
+     "kind": "word",
+     "words": [
+      "looping"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "If the second token is exactly \"looping\" (case-insensitive), s.loopSound is set. Any other second token is ignored and the sound plays once as EV_GENERAL_SOUND.",
+     "lookup": "Q_strcasecmp"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no params at all",
+     "message": "G_Scripting: syntax error\n\nplaysound <soundname OR scriptname>\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "playanim",
+   "function": "G_ScriptAction_PlayAnim",
+   "summary": "Play frames startframe..endframe on this (mover) entity, once or looping for a duration / until the marker is reached / forever, at an optional rate.",
+   "params": [
+    {
+     "name": "startframe",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Source animations are assumed to be 20 fps.",
+     "lookup": "atoi",
+     "missing": "G_Scripting: playanim has RATE parameter without an actual rate specified"
+    },
+    {
+     "name": "endframe",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "",
+     "lookup": "atoi",
+     "missing": "G_Scripting: playanim has RATE parameter without an actual rate specified"
+    },
+    {
+     "name": "looping",
+     "kind": "word",
+     "words": [
+      "looping"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "Must be the third token. If the third token is anything else, it is only tested against \"rate\".",
+     "lookup": "Q_strcasecmp"
+    },
+    {
+     "name": "loopduration",
+     "kind": "duration",
+     "words": [
+      "untilreachmarker",
+      "forever"
+     ],
+     "optional": false,
+     "rest": false,
+     "note": "Required only after looping. untilreachmarker: loop while a gotomarker move is in progress. forever: keep animating and continue the script at once. Otherwise milliseconds from the action's start.",
+     "lookup": "Q_strcasecmp, else atoi (ms)",
+     "missing": "G_Scripting: playanim has RATE parameter without an actual rate specified"
+    },
+    {
+     "name": "rate",
+     "kind": "word",
+     "words": [
+      "rate"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "Accepted after the frames, or after looping <duration>.",
+     "lookup": "Q_strcasecmp"
+    },
+    {
+     "name": "fps",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Required only after rate. Default 20. Without looping, endtime is computed at 20 fps whatever the rate.",
+     "lookup": "atoi",
+     "missing": "G_Scripting: playanim has RATE parameter without an actual rate specified"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "fewer than two frame tokens",
+     "message": "G_Scripting: syntax error\n\nplayanim <startframe> <endframe> [LOOPING <duration>]\n",
+     "fatal": false
+    },
+    {
+     "condition": "looping without a following token",
+     "message": "G_Scripting: syntax error\n\nplayanim <startframe> <endframe> [LOOPING <duration>]\n",
+     "fatal": false
+    },
+    {
+     "condition": "rate without a value",
+     "message": "G_Scripting: playanim has RATE parameter without an actual rate specified",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "wait",
+   "function": "G_ScriptAction_Wait",
+   "summary": "Pause the script for <duration> ms.",
+   "params": [
+    {
+     "name": "duration",
+     "kind": "duration",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Only one token is read. A non-numeric token gives 0.",
+     "lookup": "atoi (milliseconds)",
+     "missing": "G_Scripting: wait must have a duration"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "G_Scripting: wait must have a duration\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "trigger",
+   "function": "G_ScriptAction_Trigger",
+   "summary": "Fire the \"trigger <trigger>\" event of the named AI character or script entity.",
+   "params": [
+    {
+     "name": "name",
+     "kind": "any",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Either a cast (ainame, e.g. \"player\") or an entity scriptName; the cast is tried first. Copied into a MAX_QPATH buffer.",
+     "lookup": "First AICast_FindEntityForName(name) (cast by ainame, strcmp, case-sensitive). If not found, G_Find(&g_entities[MAX_CLIENTS], FOFS(scriptName), name) (scriptname, case-insensitive; the search starts at entity MAX_CLIENTS+1 = 129).",
+     "missing": "G_Scripting: trigger must have a name and an identifier"
+    },
+    {
+     "name": "trigger",
+     "kind": "trigger",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "For a cast, the name must be a trigger event in the cast's AI script; for an entity, a trigger event in its .script block. No error if no event matches.",
+     "lookup": "AICast_ScriptEvent(cs, \"trigger\", trigger) for a cast, or G_Script_ScriptEvent(ent, \"trigger\", trigger) for an entity. Matched case-insensitively (Q_strcasecmp) against the target's `trigger <name>` event.",
+     "missing": "G_Scripting: trigger must have a name and an identifier"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no name or no trigger token",
+     "message": "G_Scripting: trigger must have a name and an identifier\n",
+     "fatal": true
+    },
+    {
+     "condition": "neither a cast nor a scripted entity has that name",
+     "message": "G_Scripting: trigger has unknown name: %s\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "alertentity",
+   "function": "G_ScriptAction_AlertEntity",
+   "summary": "Use (alert) the entity with that targetname, as if it were triggered.",
+   "params": [
+    {
+     "name": "targetname",
+     "kind": "marker",
+     "words": [],
+     "optional": false,
+     "rest": true,
+     "note": "Not tokenized: extra words become part of the name, which then fails to match. A client entity needs AIScript_AlertEntity; any other entity needs a use function, called as use(ent, NULL, NULL).",
+     "lookup": "G_Find(NULL, FOFS(targetname), params): the WHOLE rest of the line is the targetname",
+     "missing": "G_Scripting: alertentity without targetname"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no params",
+     "message": "G_Scripting: alertentity without targetname\n",
+     "fatal": true
+    },
+    {
+     "condition": "targetname not found",
+     "message": "G_Scripting: alertentity cannot find targetname \"%s\"\n",
+     "fatal": true
+    },
+    {
+     "condition": "found entity is a client without AIScript_AlertEntity",
+     "message": "G_Scripting: alertentity \"%s\" (classname = %s) doesn't have an \"AIScript_AlertEntity\" function\n",
+     "fatal": true
+    },
+    {
+     "condition": "found entity has no use function",
+     "message": "G_Scripting: alertentity \"%s\" (classname = %s) doesn't have a \"use\" function\n",
+     "fatal": true
+    }
+   ],
+   "review": "missing: 2 errors for 1 required"
+  },
+  {
+   "action": "accum",
+   "function": "G_ScriptAction_Accum",
+   "summary": "Change, test or bit-twiddle one of the entity's 8 integer accumulators; abort_if_* end the current event.",
+   "params": [
+    {
+     "name": "index",
+     "kind": "accum",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Indexes 0..7 (G_MAX_SCRIPT_ACCUM_BUFFERS = 8). Only >= 8 is rejected; negative values are not checked. Each entity has its own buffers (ent->scriptAccumBuffer).",
+     "lookup": "atoi",
+     "missing": "G_Scripting: accum without a buffer index"
+    },
+    {
+     "name": "command",
+     "kind": "word",
+     "words": [
+      "inc",
+      "abort_if_less_than",
+      "abort_if_greater_than",
+      "abort_if_not_equal",
+      "abort_if_equal",
+      "bitset",
+      "bitreset",
+      "abort_if_bitset",
+      "abort_if_not_bitset",
+      "set",
+      "random"
+     ],
+     "optional": false,
+     "rest": false,
+     "note": "abort_if_* stop the current event's script. The bit commands use bit (1 << value).",
+     "lookup": "Q_stricmp (case-insensitive)",
+     "missing": "G_Scripting: accum without a command"
+    },
+    {
+     "name": "value",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Required for every command. random sets rand() % value, so a value of 0 divides by zero.",
+     "lookup": "atoi",
+     "missing": "Scripting: accum %s requires a parameter"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no index",
+     "message": "G_Scripting: accum without a buffer index\n",
+     "fatal": true
+    },
+    {
+     "condition": "index >= 8",
+     "message": "G_Scripting: accum buffer is outside range (0 - %i)\n",
+     "fatal": true
+    },
+    {
+     "condition": "no command",
+     "message": "G_Scripting: accum without a command\n",
+     "fatal": true
+    },
+    {
+     "condition": "command without a value",
+     "message": "Scripting: accum %s requires a parameter\n",
+     "fatal": true
+    },
+    {
+     "condition": "unknown command",
+     "message": "Scripting: accum: \"%s\": unknown command\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "missionfailed",
+   "function": "G_ScriptAction_MissionFailed",
+   "summary": "Fail the mission: play the failure music, fade out, show missionfail<mof>, and reload the savegame after <time> seconds.",
+   "params": [
+    {
+     "name": "time",
+     "kind": "int",
+     "words": [],
+     "optional": true,
+     "rest": false,
+     "note": "Default 6. Used for the sound fade, the screen fade, and the reload delay (1000 + time*1000 ms).",
+     "lookup": "atoi (seconds)"
+    },
+    {
+     "name": "mof",
+     "kind": "int",
+     "words": [],
+     "optional": true,
+     "rest": false,
+     "note": "Means of failure, default 0, clamped to >= 0. Sends `cp missionfail<mof>`, a translation key; ui_shared.c:101-109 defines missionfail0..2 at least.",
+     "lookup": "atoi"
+    }
+   ],
+   "errors": []
+  },
+  {
+   "action": "missionsuccess",
+   "function": "G_ScriptAction_MissionSuccess",
+   "summary": "Mark mission objective <n> complete, with an on-screen notice unless nodisplay is given.",
+   "params": [
+    {
+     "name": "mission_level",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Objective number n, 1-based: sets player->missionObjectives bit (1<<(n-1)) and cvar g_objective<n> = 1. If the player (AICast_FindEntityForName(\"player\")) has health <= 0, the script holds here.",
+     "lookup": "atoi",
+     "missing": "AI Scripting: missionsuccess requires a mission_level identifier"
+    },
+    {
+     "name": "nodisplay",
+     "kind": "word",
+     "words": [
+      "nodisplay"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "Without it, cg_youGotMail is set to 2. Any other second token is an error. The second token is only read if the objective was not already set.",
+     "lookup": "Q_strcasecmp"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no first token",
+     "message": "AI Scripting: missionsuccess requires a mission_level identifier\n",
+     "fatal": true
+    },
+    {
+     "condition": "second token present and not nodisplay",
+     "message": "AI Scripting: missionsuccess with unknown parameter: %s\n",
+     "fatal": true
+    }
+   ],
+   "review": "missing: 2 errors for 1 required"
+  },
+  {
+   "action": "print",
+   "function": "G_ScriptAction_Print",
+   "summary": "Print text to the console (debugging).",
+   "params": [
+    {
+     "name": "text",
+     "kind": "text",
+     "words": [],
+     "optional": false,
+     "rest": true,
+     "note": "The whole rejoined line is printed as \"(G_Script) <scriptName>-> <text>\". Multi-word quoted tokens keep their quotes.",
+     "lookup": "none",
+     "missing": "G_Scripting: print requires some text"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no params",
+     "message": "G_Scripting: print requires some text\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "faceangles",
+   "function": "G_ScriptAction_FaceAngles",
+   "summary": "Turn the entity to the given angles over <duration> ms (or the gotomarker duration), optionally accelerating/decelerating; blocks until done.",
+   "params": [
+    {
+     "name": "pitch",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Read as an integer: fractions are dropped.",
+     "lookup": "atoi (COM_Parse)",
+     "missing": "G_Scripting: syntax: faceangles <pitch> <yaw> <roll> <duration/GOTOTIME>"
+    },
+    {
+     "name": "yaw",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "",
+     "lookup": "atoi",
+     "missing": "G_Scripting: syntax: faceangles <pitch> <yaw> <roll> <duration/GOTOTIME>"
+    },
+    {
+     "name": "roll",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "",
+     "lookup": "atoi",
+     "missing": "G_Scripting: faceangles requires a <pitch> <yaw> <roll> <duration/GOTOTIME>"
+    },
+    {
+     "name": "duration",
+     "kind": "duration",
+     "words": [
+      "gototime"
+     ],
+     "optional": false,
+     "rest": false,
+     "note": "gototime takes the duration of the current/last gotomarker move (s.pos.trDuration).",
+     "lookup": "Q_strcasecmp \"gototime\", else atoi (ms)"
+    },
+    {
+     "name": "accel",
+     "kind": "word",
+     "words": [
+      "accel",
+      "deccel"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "Any other fifth token is silently ignored. Further tokens are not read.",
+     "lookup": "Q_strcasecmp"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no params",
+     "message": "G_Scripting: syntax: faceangles <pitch> <yaw> <roll> <duration/GOTOTIME>\n",
+     "fatal": true
+    },
+    {
+     "condition": "fewer than 3 angles",
+     "message": "G_Scripting: syntax: faceangles <pitch> <yaw> <roll> <duration/GOTOTIME>\n",
+     "fatal": true
+    },
+    {
+     "condition": "no duration",
+     "message": "G_Scripting: faceangles requires a <pitch> <yaw> <roll> <duration/GOTOTIME>\n",
+     "fatal": true
+    }
+   ],
+   "review": "missing: 3 errors for 4 required"
+  },
+  {
+   "action": "resetscript",
+   "function": "G_ScriptAction_ResetScript",
+   "summary": "Abort any currently running script in favour of the current one (waits one frame).",
+   "params": [],
+   "errors": []
+  },
+  {
+   "action": "attachtotag",
+   "function": "G_ScriptAction_TagConnect",
+   "summary": "Attach this entity to a tag of another entity's model.",
+   "params": [
+    {
+     "name": "parent",
+     "kind": "any",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "A targetname (marker) or a scriptName: targetname is tried first.",
+     "lookup": "G_Find(NULL, FOFS(targetname), token), then G_Find(NULL, FOFS(scriptName), token)",
+     "missing": "G_ScriptAction_TagConnect: syntax: attachtotag <targetname> <tagname>"
+    },
+    {
+     "name": "tagname",
+     "kind": "tag",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Not checked against the model here.",
+     "lookup": "none (stored in ent->tagName; G_ProcessTagConnect resolves it on the parent's model)",
+     "missing": "G_ScriptAction_TagConnect: syntax: attachtotag <targetname> <tagname>"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no first token",
+     "message": "G_ScriptAction_TagConnect: syntax: attachtotag <targetname> <tagname>\n",
+     "fatal": true
+    },
+    {
+     "condition": "parent not found",
+     "message": "G_ScriptAction_TagConnect: unable to find entity with targetname \"%s\"",
+     "fatal": true
+    },
+    {
+     "condition": "no tag token",
+     "message": "G_ScriptAction_TagConnect: syntax: attachtotag <targetname> <tagname>\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "halt",
+   "function": "G_ScriptAction_Halt",
+   "summary": "Stop moving and turning (clears the gotomarker state); continues on the next frame.",
+   "params": [],
+   "errors": []
+  },
+  {
+   "action": "stopsound",
+   "function": "G_ScriptAction_StopSound",
+   "summary": "Stop this entity's looping sound (s.loopSound = 0).",
+   "params": [],
+   "errors": []
+  },
+  {
+   "action": "startcam",
+   "function": "G_ScriptAction_StartCam",
+   "summary": "Start the camera path cameras/<name>.camera on the player's view (clears SVF_NOCLIENT on this entity).",
+   "params": [
+    {
+     "name": "camera",
+     "kind": "any",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "A camera file name relative to cameras/. Any extension is replaced by .camera. Also sent as addToBuild at parse time.",
+     "lookup": "Sent to the player as `startCam <name> 0`. The client loads cameras/<name with extension stripped>.camera (CG_StartCamera, cg_consolecmds.c:267-277).",
+     "missing": "G_ScriptAction_Cam: filename parameter required"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "G_ScriptAction_Cam: filename parameter required\n",
+     "fatal": true
+    },
+    {
+     "condition": "no \"player\" cast yet",
+     "message": "player not found, perhaps you should give them more time to spawn in",
+     "fatal": true
+    }
+   ],
+   "review": "missing: 2 errors for 1 required"
+  },
+  {
+   "action": "startcamblack",
+   "function": "G_ScriptAction_StartCamBlack",
+   "summary": "Like startcam, but the screen starts faded to black.",
+   "params": [
+    {
+     "name": "camera",
+     "kind": "any",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Also sent as addToBuild at parse time.",
+     "lookup": "Same as startcam (G_ScriptStartCam with black = qtrue): `startCam <name> 1`, cameras/<name>.camera",
+     "missing": "G_ScriptAction_Cam: filename parameter required"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "G_ScriptAction_Cam: filename parameter required\n",
+     "fatal": true
+    },
+    {
+     "condition": "no \"player\" cast yet",
+     "message": "player not found, perhaps you should give them more time to spawn in",
+     "fatal": true
+    }
+   ],
+   "review": "missing: 2 errors for 1 required"
+  },
+  {
+   "action": "entityscriptname",
+   "function": "G_ScriptAction_EntityScriptName",
+   "summary": "Set the g_scriptName cvar, so the next level load uses maps/<name>.script for entity scripts.",
+   "params": [
+    {
+     "name": "name",
+     "kind": "cvar",
+     "words": [],
+     "optional": false,
+     "rest": true,
+     "note": "The whole rest of the line. Not checked; with no params, NULL is passed. G_Script_ScriptLoad then loads maps/<name>.script instead of maps/<mapname>.script (the cvar is cleared after one load), so it is effectively a map/script base name.",
+     "lookup": "trap_Cvar_Set(\"g_scriptName\", params)"
+    }
+   ],
+   "errors": []
+  },
+  {
+   "action": "aiscriptname",
+   "function": "G_ScriptAction_AIScriptName",
+   "summary": "Set the ai_scriptName cvar (the AI script file used on the next load).",
+   "params": [
+    {
+     "name": "name",
+     "kind": "cvar",
+     "words": [],
+     "optional": false,
+     "rest": true,
+     "note": "The whole rest of the line. Not checked. The AI-script counterpart of entityscriptname (maps/<name>.ai).",
+     "lookup": "trap_Cvar_Set(\"ai_scriptName\", params)"
+    }
+   ],
+   "errors": []
+  },
+  {
+   "action": "wm_mapdescription",
+   "function": "G_ScriptAction_MapDescription",
+   "summary": "Set the multiplayer map description configstring.",
+   "params": [
+    {
+     "name": "description",
+     "kind": "text",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "One token: quote it if it has spaces. Not checked (an empty value is allowed). Multiplayer.",
+     "lookup": "trap_SetConfigstring(CS_MULTI_MAPDESC, token)"
+    }
+   ],
+   "errors": []
+  },
+  {
+   "action": "wm_axis_respawntime",
+   "function": "G_ScriptAction_AxisRespawntime",
+   "summary": "Set the Axis respawn time (seconds), multiplayer.",
+   "params": [
+    {
+     "name": "seconds",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "The text is pasted with \"000\" appended; it is not parsed as a number.",
+     "lookup": "trap_Cvar_Set(\"g_redlimbotime\", token + \"000\")",
+     "missing": "G_ScriptAction_AxisRespawntime: time parameter required"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "G_ScriptAction_AxisRespawntime: time parameter required\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "wm_allied_respawntime",
+   "function": "G_ScriptAction_AlliedRespawntime",
+   "summary": "Set the Allied respawn time (seconds), multiplayer.",
+   "params": [
+    {
+     "name": "seconds",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "The text is pasted with \"000\" appended.",
+     "lookup": "trap_Cvar_Set(\"g_bluelimbotime\", token + \"000\")",
+     "missing": "G_ScriptAction_AlliedRespawntime: time parameter required"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "G_ScriptAction_AlliedRespawntime: time parameter required\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "wm_number_of_objectives",
+   "function": "G_ScriptAction_NumberofObjectives",
+   "summary": "Set the number of multiplayer objectives.",
+   "params": [
+    {
+     "name": "number",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Range 1..MAX_OBJECTIVES (6).",
+     "lookup": "atoi. Stored as text in CS_MULTI_INFO \"numobjectives\".",
+     "missing": "G_ScriptAction_NumberofObjectives: number parameter required"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "G_ScriptAction_NumberofObjectives: number parameter required\n",
+     "fatal": true
+    },
+    {
+     "condition": "num < 1 or > 6",
+     "message": "G_ScriptAction_NumberofObjectives: Invalid number of objectives\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "wm_objective_axis_desc",
+   "function": "G_ScriptAction_ObjectiveAxisDesc",
+   "summary": "Set an objective's Axis description, multiplayer.",
+   "params": [
+    {
+     "name": "objective",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Range 1..6. Selects CS_MULTI_OBJECTIVE1 + n - 1.",
+     "lookup": "atoi",
+     "missing": "G_ScriptAction_ObjectiveAxisDesc: number parameter required"
+    },
+    {
+     "name": "description",
+     "kind": "text",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "One token: quote it.",
+     "lookup": "Info_SetValueForKey(cs, \"axis_desc\", token)",
+     "missing": "G_ScriptAction_ObjectiveAxisDesc: description parameter required"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no number",
+     "message": "G_ScriptAction_ObjectiveAxisDesc: number parameter required\n",
+     "fatal": true
+    },
+    {
+     "condition": "number out of 1..6",
+     "message": "G_ScriptAction_ObjectiveAxisDesc: Invalid objective number\n",
+     "fatal": true
+    },
+    {
+     "condition": "no description",
+     "message": "G_ScriptAction_ObjectiveAxisDesc: description parameter required\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "wm_objective_allied_desc",
+   "function": "G_ScriptAction_ObjectiveAlliedDesc",
+   "summary": "Set an objective's Allied description, multiplayer.",
+   "params": [
+    {
+     "name": "objective",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Range 1..6.",
+     "lookup": "atoi",
+     "missing": "G_ScriptAction_ObjectiveAlliedDesc: number parameter required"
+    },
+    {
+     "name": "description",
+     "kind": "text",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "One token: quote it.",
+     "lookup": "Info_SetValueForKey(cs, \"allied_desc\", token)",
+     "missing": "G_ScriptAction_ObjectiveAlliedDesc: description parameter required"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no number",
+     "message": "G_ScriptAction_ObjectiveAlliedDesc: number parameter required\n",
+     "fatal": true
+    },
+    {
+     "condition": "number out of 1..6",
+     "message": "G_ScriptAction_ObjectiveAlliedDesc: Invalid objective number\n",
+     "fatal": true
+    },
+    {
+     "condition": "no description",
+     "message": "G_ScriptAction_ObjectiveAlliedDesc: description parameter required\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "wm_setwinner",
+   "function": "G_ScriptAction_SetWinner",
+   "summary": "Set the round winner, multiplayer.",
+   "params": [
+    {
+     "name": "team",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Range -1..1. The comment says 0 = Axis, 1 = Allied; -1 is also accepted.",
+     "lookup": "atoi. Stored as text in CS_MULTI_INFO \"winner\".",
+     "missing": "G_ScriptAction_SetWinner: number parameter required"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "G_ScriptAction_SetWinner: number parameter required\n",
+     "fatal": true
+    },
+    {
+     "condition": "out of -1..1",
+     "message": "G_ScriptAction_SetWinner: Invalid team number\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "wm_set_objective_status",
+   "function": "G_ScriptAction_SetObjectiveStatus",
+   "summary": "Set an objective's status, multiplayer.",
+   "params": [
+    {
+     "name": "objective",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Range 1..6. The header comment (`wm_set_objective_status <status>`) omits this parameter, but the code reads it first.",
+     "lookup": "atoi",
+     "missing": "G_ScriptAction_SetObjectiveStatus: number parameter required"
+    },
+    {
+     "name": "status",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "-1 = neutral, 0 = held by Axis, 1 = held by Allies.",
+     "lookup": "atoi. Stored as text in \"status\" of CS_MULTI_OBJECTIVE1 + n - 1.",
+     "missing": "G_ScriptAction_SetObjectiveStatus: status parameter required"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no number",
+     "message": "G_ScriptAction_SetObjectiveStatus: number parameter required\n",
+     "fatal": true
+    },
+    {
+     "condition": "number out of 1..6",
+     "message": "G_ScriptAction_SetObjectiveStatus: Invalid objective number\n",
+     "fatal": true
+    },
+    {
+     "condition": "no status",
+     "message": "G_ScriptAction_SetObjectiveStatus: status parameter required\n",
+     "fatal": true
+    },
+    {
+     "condition": "status out of -1..1",
+     "message": "G_ScriptAction_SetObjectiveStatus: Invalid status number\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "wm_announce",
+   "function": "G_ScriptAction_Announce",
+   "summary": "Center-print text to all clients.",
+   "params": [
+    {
+     "name": "text",
+     "kind": "text",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "One token: quote it.",
+     "lookup": "trap_SendServerCommand(-1, cp \"<text>\")",
+     "missing": "G_ScriptAction_Announce: statement parameter required"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "G_ScriptAction_Announce: statement parameter required\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "wm_endround",
+   "function": "G_ScriptAction_EndRound",
+   "summary": "End the round (LogExit(\"Wolf EndRound.\")), multiplayer.",
+   "params": [],
+   "errors": []
+  },
+  {
+   "action": "wm_set_round_timelimit",
+   "function": "G_ScriptAction_SetRoundTimelimit",
+   "summary": "Set the timelimit cvar, multiplayer.",
+   "params": [
+    {
+     "name": "minutes",
+     "kind": "float",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Passed through as text; not parsed.",
+     "lookup": "trap_Cvar_Set(\"timelimit\", token)",
+     "missing": "G_ScriptAction_SetRoundTimelimit: number parameter required"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "G_ScriptAction_SetRoundTimelimit: number parameter required\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "backupscript",
+   "function": "G_ScriptAction_BackupScript",
+   "summary": "Save the script state (stopping any gotomarker move) so restorescript can resume from here; only once until it is restored.",
+   "params": [],
+   "errors": []
+  },
+  {
+   "action": "restorescript",
+   "function": "G_ScriptAction_RestoreScript",
+   "summary": "Restore the script state saved by backupscript and resume from there on the next frame.",
+   "params": [],
+   "errors": []
+  },
+  {
+   "action": "sethealth",
+   "function": "G_ScriptAction_SetHealth",
+   "summary": "Set this entity's health.",
+   "params": [
+    {
+     "name": "health",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": true,
+     "note": "atoi of the whole line: only the leading number counts.",
+     "lookup": "atoi(params)",
+     "missing": "G_ScriptAction_SetHealth: sethealth requires a health value"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no params",
+     "message": "G_ScriptAction_SetHealth: sethealth requires a health value\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "mu_start",
+   "function": "G_ScriptAction_MusicStart",
+   "summary": "Start looping background music, fading up over <fadeuptime> ms.",
+   "params": [
+    {
+     "name": "music",
+     "kind": "music",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "A music file path (e.g. sound/music/....wav). Copied into MAX_QPATH. Sent as addToBuild at parse time.",
+     "lookup": "Client: trap_S_StartBackgroundTrack(file, file, fade) (cg_servercmds.c:957)",
+     "missing": "G_Scripting: syntax: mu_start <musicfile> <fadeuptime>"
+    },
+    {
+     "name": "fadeuptime",
+     "kind": "duration",
+     "words": [],
+     "optional": true,
+     "rest": false,
+     "note": "Default 0.",
+     "lookup": "atoi (ms)"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "G_Scripting: syntax: mu_start <musicfile> <fadeuptime>",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "mu_play",
+   "function": "G_ScriptAction_MusicPlay",
+   "summary": "Play a music file once, then return to the looping track.",
+   "params": [
+    {
+     "name": "music",
+     "kind": "music",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Only the first token is read. The error text mentions [fade up time], but no fade time is parsed (always 0).",
+     "lookup": "Client: trap_S_StartLocalSound(trap_S_RegisterSound(file)) (cg_servercmds.c:966)",
+     "missing": "G_Scripting: syntax: mu_play <musicfile> [fadeup time]"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "G_Scripting: syntax: mu_play <musicfile> [fadeup time]",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "mu_stop",
+   "function": "G_ScriptAction_MusicStop",
+   "summary": "Fade out and stop the background music.",
+   "params": [
+    {
+     "name": "fadeouttime",
+     "kind": "duration",
+     "words": [],
+     "optional": true,
+     "rest": false,
+     "note": "Default 0.",
+     "lookup": "atoi (ms)"
+    }
+   ],
+   "errors": []
+  },
+  {
+   "action": "mu_fade",
+   "function": "G_ScriptAction_MusicFade",
+   "summary": "Fade the background music to <targetvol> over <fadetime> ms.",
+   "params": [
+    {
+     "name": "targetvol",
+     "kind": "float",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Target volume, 0..1.",
+     "lookup": "atof",
+     "missing": "G_Scripting: syntax: mu_fade <targetvol> <fadetime>"
+    },
+    {
+     "name": "fadetime",
+     "kind": "duration",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "",
+     "lookup": "atoi (ms)",
+     "missing": "G_Scripting: syntax: mu_fade <targetvol> <fadetime>"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no targetvol",
+     "message": "G_Scripting: syntax: mu_fade <targetvol> <fadetime>",
+     "fatal": true
+    },
+    {
+     "condition": "no fadetime",
+     "message": "G_Scripting: syntax: mu_fade <targetvol> <fadetime>",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "mu_queue",
+   "function": "G_ScriptAction_MusicQueue",
+   "summary": "Queue music to start looping when the current track fades to 0.",
+   "params": [
+    {
+     "name": "music",
+     "kind": "music",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Sent as addToBuild at parse time.",
+     "lookup": "trap_SetConfigstring(CS_MUSIC_QUEUE, file). The client queues it with trap_S_StartBackgroundTrack(file, \"\", -2) (cg_main.c:1595).",
+     "missing": "G_Scripting: syntax: mu_queue <musicfile>"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "G_Scripting: syntax: mu_queue <musicfile>",
+     "fatal": true
+    }
+   ]
+  }
+ ],
+ "mp": [
+  {
+   "action": "gotomarker",
+   "function": "G_ScriptAction_GotoMarker",
+   "summary": "Move this entity to the marker entity's origin at <speed>, optionally accelerating/decelerating, turning to the marker's angles, and blocking until it arrives.",
+   "params": [
+    {
+     "name": "marker",
+     "kind": "marker",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "With params NULL (an empty line) there is NO error: the function takes the 'waiting for arrival' branch.",
+     "lookup": "G_Find(NULL, FOFS(targetname), token), first match, Q_stricmp",
+     "missing": "G_Scripting: gotomarker must have an targetname"
+    },
+    {
+     "name": "speed",
+     "kind": "float",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Units per second. For a non-ET_MOVER entity, the duration is 1000*dist/speed ms. When 'wait' is absent, the speed is adjusted so the duration rounds up to the next 50 ms.",
+     "lookup": "atof",
+     "missing": "G_Scripting: gotomarker can't find entity with \"targetname\" = \"%s\""
+    },
+    {
+     "name": "flags",
+     "kind": "word",
+     "words": [
+      "accel",
+      "deccel",
+      "wait",
+      "turntotarget"
+     ],
+     "optional": true,
+     "rest": true,
+     "note": "Any number, any order. Unknown tokens are silently ignored. If both accel and deccel are given, the last one wins. accel/deccel only change the trajectory for ET_MOVER entities (the trDuration is recomputed as 1000*dist/(speed/2)). 'wait' makes the action block until arrival; without it the script continues and SCFL_GOING_TO_MARKER is set. 'turntotarget' rotates the entity to the marker's s.angles over the move duration.",
+     "lookup": "Q_stricmp in a loop over all remaining tokens"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no first token",
+     "message": "G_Scripting: gotomarker must have an targetname\n",
+     "fatal": true
+    },
+    {
+     "condition": "no entity with that targetname",
+     "message": "G_Scripting: gotomarker can't find entity with \"targetname\" = \"%s\"\n",
+     "fatal": true
+    },
+    {
+     "condition": "no second token",
+     "message": "G_Scripting: gotomarker must have a speed\n",
+     "fatal": true
+    }
+   ],
+   "review": "missing: 3 errors for 2 required"
+  },
+  {
+   "action": "playsound",
+   "function": "G_ScriptAction_PlaySound",
+   "summary": "Play a sound (wav or sound script) on this entity, or set it as the entity's looping sound.",
+   "params": [
+    {
+     "name": "sound",
+     "kind": "sound",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Both wav paths and sound-script names are accepted. cgame (cg_main.c:901, cg_event.c:2147): a name containing \".wav\" is registered as a wav file; any other name is treated as a sound-script name (CG_SoundScriptPrecache / CG_SoundPlaySoundScript). When not looping, it is sent as EV_GENERAL_SOUND (CHAN_VOICE for wavs). For looping, cgame uses cgs.gameSounds[loopSound], which is only filled for .wav names, so a sound-script name used with looping plays nothing. Copied into a MAX_QPATH (64) buffer.",
+     "lookup": "G_SoundIndex(token) -> G_FindConfigstringIndex(name, CS_SOUNDS, MAX_SOUNDS=256, qtrue). Also called at load time, g_script.c parse loop (i==0).",
+     "missing": "G_Scripting: syntax error\n\nplaysound <soundname OR scriptname>"
+    },
+    {
+     "name": "looping",
+     "kind": "word",
+     "words": [
+      "looping"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "Only the second token is checked. Any other second token is ignored and the sound plays as a one-shot event. With 'looping' the sound is set as ent->s.loopSound.",
+     "lookup": "Q_strcasecmp(token, \"looping\")"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "params NULL",
+     "message": "G_Scripting: syntax error\n\nplaysound <soundname OR scriptname>\n",
+     "fatal": true
+    },
+    {
+     "condition": "more than 255 distinct sounds",
+     "message": "G_FindConfigstringIndex: overflow",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "playanim",
+   "function": "G_ScriptAction_PlayAnim",
+   "summary": "Play frames startframe..endframe on this entity (s.frame), once (blocking) or looping for a duration, until a marker is reached, or forever.",
+   "params": [
+    {
+     "name": "startframe",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Source animations are assumed to be 20 fps.",
+     "lookup": "atoi"
+    },
+    {
+     "name": "endframe",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "",
+     "lookup": "atoi"
+    },
+    {
+     "name": "looping",
+     "kind": "word",
+     "words": [
+      "looping"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "Must be the 3rd token if present. If it is present, the next token is required.",
+     "lookup": "Q_strcasecmp"
+    },
+    {
+     "name": "loopDuration",
+     "kind": "duration",
+     "words": [
+      "untilreachmarker",
+      "forever"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "Required right after 'looping', and only read there. 'forever' makes the action return true immediately (the script continues) while the animation keeps running (SCFL_ANIMATING). 'untilreachmarker' runs while a gotomarker move is still in progress.",
+     "lookup": "Q_strcasecmp for the words, otherwise atoi (ms after the action started)"
+    },
+    {
+     "name": "rate",
+     "kind": "word",
+     "words": [
+      "rate"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "Only recognised as the token right after the looping clause, or as the 3rd token when there is no looping clause. Anything else there is ignored. Default rate is 20.",
+     "lookup": "Q_strcasecmp"
+    },
+    {
+     "name": "fps",
+     "kind": "int",
+     "words": [],
+     "optional": true,
+     "rest": false,
+     "note": "Required after 'rate'. When not looping, the end time is still computed at 20 fps whatever the rate.",
+     "lookup": "atoi"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "fewer than 2 tokens (non-fatal; the action is skipped, returns true)",
+     "message": "G_Scripting: syntax error\n\nplayanim <startframe> <endframe> [LOOPING <duration>]\n",
+     "fatal": false
+    },
+    {
+     "condition": "'looping' with nothing after it (non-fatal; skipped)",
+     "message": "G_Scripting: syntax error\n\nplayanim <startframe> <endframe> [LOOPING <duration>]\n",
+     "fatal": false
+    },
+    {
+     "condition": "'rate' with nothing after it",
+     "message": "G_Scripting: playanim has RATE parameter without an actual rate specified",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "wait",
+   "function": "G_ScriptAction_Wait",
+   "summary": "Block the script until <duration> ms have passed since the action started.",
+   "params": [
+    {
+     "name": "duration",
+     "kind": "duration",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "No words accepted: a non-number becomes 0.",
+     "lookup": "atoi (milliseconds)",
+     "missing": "G_Scripting: wait must have a duration"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "G_Scripting: wait must have a duration\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "trigger",
+   "function": "G_ScriptAction_Trigger",
+   "summary": "Fire the named 'trigger' event on another script entity (or AI).",
+   "params": [
+    {
+     "name": "target",
+     "kind": "scriptname",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Copied into a MAX_QPATH (64) buffer. In MP it is effectively a script block name (scriptName); an AI name only matters if AI casts exist.",
+     "lookup": "First AICast_FindEntityForName(name): AI client aiName, strcmp, case-sensitive. Then G_Find(&g_entities[MAX_CLIENTS], FOFS(scriptName), name), Q_stricmp, first match.",
+     "missing": "G_Scripting: trigger must have a name and an identifier"
+    },
+    {
+     "name": "trigger",
+     "kind": "trigger",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "If the target has no matching trigger event, nothing happens and there is no error. A target 'trigger' event with no params matches any trigger name. Copied into a MAX_QPATH buffer.",
+     "lookup": "G_Script_ScriptEvent(trent, \"trigger\", trigger) -> G_Script_EventMatch_StringEqual: Q_strcasecmp against the target's 'trigger <name>' event params (g_script.c:156)",
+     "missing": "G_Scripting: trigger has unknown name: %s"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no first token, or no second token",
+     "message": "G_Scripting: trigger must have a name and an identifier\n",
+     "fatal": true
+    },
+    {
+     "condition": "no AI and no entity with that scriptName",
+     "message": "G_Scripting: trigger has unknown name: %s\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "alertentity",
+   "function": "G_ScriptAction_AlertEntity",
+   "summary": "Use (activate) every entity with the given targetname.",
+   "params": [
+    {
+     "name": "marker",
+     "kind": "marker",
+     "words": [],
+     "optional": false,
+     "rest": true,
+     "note": "Uses the whole params string as the targetname, not a token. Extra words become part of the name. Each match is used: for client entities AIScript_AlertEntity is called, otherwise use(ent, NULL, NULL).",
+     "lookup": "G_Find(alertent, FOFS(targetname), params) looping over ALL matches, Q_stricmp",
+     "missing": "G_Scripting: alertentity without targetname"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "params NULL or empty",
+     "message": "G_Scripting: alertentity without targetname\n",
+     "fatal": true
+    },
+    {
+     "condition": "no entity with that targetname",
+     "message": "G_Scripting: alertentity cannot find targetname \"%s\"\n",
+     "fatal": true
+    },
+    {
+     "condition": "matched client has no AIScript_AlertEntity",
+     "message": "G_Scripting: alertentity \"%s\" (classname = %s) doesn't have an \"AIScript_AlertEntity\" function\n",
+     "fatal": true
+    },
+    {
+     "condition": "matched non-client has no use function",
+     "message": "G_Scripting: alertentity \"%s\" (classname = %s) doesn't have a \"use\" function\n",
+     "fatal": true
+    }
+   ],
+   "review": "missing: 2 errors for 1 required"
+  },
+  {
+   "action": "accum",
+   "function": "G_ScriptAction_Accum",
+   "summary": "Arithmetic, bit operations and conditional script abort on one of the entity's 8 accumulators.",
+   "params": [
+    {
+     "name": "buffer",
+     "kind": "accum",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Negative values are not checked. Each entity has its own buffers (ent->scriptAccumBuffer).",
+     "lookup": "atoi; must be < G_MAX_SCRIPT_ACCUM_BUFFERS (8), so 0..7",
+     "missing": "G_Scripting: accum without a buffer index"
+    },
+    {
+     "name": "command",
+     "kind": "word",
+     "words": [
+      "inc",
+      "abort_if_less_than",
+      "abort_if_greater_than",
+      "abort_if_not_equal",
+      "abort_if_equal",
+      "bitset",
+      "bitreset",
+      "abort_if_bitset",
+      "abort_if_not_bitset",
+      "set",
+      "random"
+     ],
+     "optional": false,
+     "rest": false,
+     "note": "abort_* stop the rest of the current event's actions. The bit* commands use (1 << value).",
+     "lookup": "Q_stricmp chain, in this order",
+     "missing": "G_Scripting: accum without a command"
+    },
+    {
+     "name": "value",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Required by every command. For bit* commands it is a bit number (0..31). 'random' sets buffer = rand() % value, so a value of 0 divides by zero. Further tokens are ignored.",
+     "lookup": "atoi",
+     "missing": "Scripting: accum %s requires a parameter"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no first token",
+     "message": "G_Scripting: accum without a buffer index\n",
+     "fatal": true
+    },
+    {
+     "condition": "buffer >= 8",
+     "message": "G_Scripting: accum buffer is outside range (0 - %i)\n",
+     "fatal": true
+    },
+    {
+     "condition": "no second token",
+     "message": "G_Scripting: accum without a command\n",
+     "fatal": true
+    },
+    {
+     "condition": "known command without a value",
+     "message": "Scripting: accum %s requires a parameter\n",
+     "fatal": true
+    },
+    {
+     "condition": "unknown command (the %s is the whole params string)",
+     "message": "Scripting: accum %s: unknown command\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "missionfailed",
+   "function": "G_ScriptAction_MissionFailed",
+   "summary": "Single-player leftover: kills the AI 'player' entity if there is one and prints 'Mission Failed...'. Params are ignored.",
+   "params": [],
+   "errors": [
+    {
+     "condition": "always (informational)",
+     "message": "Mission Failed...\n",
+     "fatal": false
+    }
+   ]
+  },
+  {
+   "action": "missionsuccess",
+   "function": "G_ScriptAction_MissionSuccess",
+   "summary": "Single-player leftover: sets the player's missionLevel; holds while the player is dead.",
+   "params": [
+    {
+     "name": "missionLevel",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": true,
+     "note": "Single-player leftover. It dereferences AICast_FindEntityForName(\"player\") without a NULL check, so in MP with no AI 'player' it crashes.",
+     "lookup": "atoi(params), the whole string",
+     "missing": "G_Scripting: missionsuccess requires a mission_level identifier"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "params NULL or empty",
+     "message": "G_Scripting: missionsuccess requires a mission_level identifier\n",
+     "fatal": true
+    },
+    {
+     "condition": "on success (informational)",
+     "message": "Mission Success!!!!\n",
+     "fatal": false
+    }
+   ]
+  },
+  {
+   "action": "print",
+   "function": "G_ScriptAction_Print",
+   "summary": "Print debug text to the server console, prefixed with the entity's scriptName.",
+   "params": [
+    {
+     "name": "text",
+     "kind": "text",
+     "words": [],
+     "optional": false,
+     "rest": true,
+     "note": "The rejoined line: tokens separated by single spaces, tokens containing spaces re-quoted.",
+     "lookup": "none; params is printed verbatim",
+     "missing": "G_Scripting: print requires some text"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "params NULL or empty",
+     "message": "G_Scripting: print requires some text\n",
+     "fatal": true
+    },
+    {
+     "condition": "output",
+     "message": "(G_Script) %s-> %s\n",
+     "fatal": false
+    }
+   ]
+  },
+  {
+   "action": "faceangles",
+   "function": "G_ScriptAction_FaceAngles",
+   "summary": "Rotate this entity to the given angles over <duration> ms (or the last gotomarker's duration), blocking until done.",
+   "params": [
+    {
+     "name": "pitch",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Angles are read with atoi, so fractions are truncated.",
+     "lookup": "atoi (COM_Parse)",
+     "missing": "G_Scripting: syntax: faceangles <pitch> <yaw> <roll> <duration/GOTOTIME>"
+    },
+    {
+     "name": "yaw",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "",
+     "lookup": "atoi",
+     "missing": "G_Scripting: syntax: faceangles <pitch> <yaw> <roll> <duration/GOTOTIME>"
+    },
+    {
+     "name": "roll",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "",
+     "lookup": "atoi",
+     "missing": "G_Scripting: faceangles requires a <pitch> <yaw> <roll> <duration/GOTOTIME>"
+    },
+    {
+     "name": "duration",
+     "kind": "duration",
+     "words": [
+      "gototime"
+     ],
+     "optional": false,
+     "rest": false,
+     "note": "'gototime' uses ent->s.pos.trDuration, the duration of the last gotomarker.",
+     "lookup": "Q_strcasecmp \"gototime\", otherwise atoi (ms)"
+    },
+    {
+     "name": "accel",
+     "kind": "word",
+     "words": [
+      "accel",
+      "deccel"
+     ],
+     "optional": true,
+     "rest": false,
+     "note": "Only the 5th token is checked; other words are ignored.",
+     "lookup": "Q_strcasecmp"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "params NULL or empty",
+     "message": "G_Scripting: syntax: faceangles <pitch> <yaw> <roll> <duration/GOTOTIME>\n",
+     "fatal": true
+    },
+    {
+     "condition": "fewer than 3 angle tokens",
+     "message": "G_Scripting: syntax: faceangles <pitch> <yaw> <roll> <duration/GOTOTIME>\n",
+     "fatal": true
+    },
+    {
+     "condition": "no duration token",
+     "message": "G_Scripting: faceangles requires a <pitch> <yaw> <roll> <duration/GOTOTIME>\n",
+     "fatal": true
+    }
+   ],
+   "review": "missing: 3 errors for 4 required"
+  },
+  {
+   "action": "resetscript",
+   "function": "G_ScriptAction_ResetScript",
+   "summary": "Abort any currently running script in favour of the current one (returns false on its first frame). Params are ignored.",
+   "params": [],
+   "errors": []
+  },
+  {
+   "action": "attachtotag",
+   "function": "G_ScriptAction_TagConnect",
+   "summary": "Attach this entity to a tag of another entity's model.",
+   "params": [
+    {
+     "name": "parent",
+     "kind": "marker",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Either a targetname or a scriptName; targetname is tried first.",
+     "lookup": "G_Find(NULL, FOFS(targetname), token); if not found, G_Find(NULL, FOFS(scriptName), token)",
+     "missing": "G_ScriptAction_TagConnect: syntax: attachtotag <targetname> <tagname>"
+    },
+    {
+     "name": "tag",
+     "kind": "tag",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Not validated against the parent's model on the server.",
+     "lookup": "Stored in ent->tagName; G_ProcessTagConnect adds the configstring \"%i %i %s\" to CS_TAGCONNECTS (MAX_TAGCONNECTS 32)",
+     "missing": "G_ScriptAction_TagConnect: unable to find entity with targetname \"%s\""
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no first token, or no second token",
+     "message": "G_ScriptAction_TagConnect: syntax: attachtotag <targetname> <tagname>\n",
+     "fatal": true
+    },
+    {
+     "condition": "no entity with that targetname or scriptName",
+     "message": "G_ScriptAction_TagConnect: unable to find entity with targetname \"%s\"",
+     "fatal": true
+    },
+    {
+     "condition": "more than 31 tag connections",
+     "message": "G_FindConfigstringIndex: overflow",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "halt",
+   "function": "G_ScriptAction_Halt",
+   "summary": "Stop moving and rotating where it is now. On its first frame it returns false, which kills the current script. Params are ignored.",
+   "params": [],
+   "errors": []
+  },
+  {
+   "action": "stopsound",
+   "function": "G_ScriptAction_StopSound",
+   "summary": "Clear this entity's looping sound. Params are ignored.",
+   "params": [],
+   "errors": []
+  },
+  {
+   "action": "entityscriptname",
+   "function": "G_ScriptAction_EntityScriptName",
+   "summary": "Choose the entity script file the next level load uses.",
+   "params": [
+    {
+     "name": "scriptFile",
+     "kind": "map",
+     "words": [],
+     "optional": false,
+     "rest": true,
+     "note": "The whole params string. Not checked: an empty line passes NULL to trap_Cvar_Set.",
+     "lookup": "trap_Cvar_Set(\"g_scriptName\", params); G_Script_ScriptLoad then loads maps/<g_scriptName>[_cp].script instead of maps/<mapname>.script on the next load, and clears the cvar"
+    }
+   ],
+   "errors": []
+  },
+  {
+   "action": "aiscriptname",
+   "function": "G_ScriptAction_AIScriptName",
+   "summary": "Choose the AI script file the next level load uses.",
+   "params": [
+    {
+     "name": "aiScriptFile",
+     "kind": "map",
+     "words": [],
+     "optional": false,
+     "rest": true,
+     "note": "The whole params string. Not checked.",
+     "lookup": "trap_Cvar_Set(\"ai_scriptName\", params); AICast_ScriptLoad (ai_cast_script.c:313) loads maps/<ai_scriptName>.ai"
+    }
+   ],
+   "errors": []
+  },
+  {
+   "action": "wm_mapdescription",
+   "function": "G_ScriptAction_MapDescription",
+   "summary": "Set the map's long description shown to clients.",
+   "params": [
+    {
+     "name": "description",
+     "kind": "text",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Quote it to keep spaces; tokens after the first are ignored. No error when missing (sets an empty string).",
+     "lookup": "COM_Parse, first token only; set as configstring CS_MULTI_MAPDESC (17) if it differs (Q_stricmp)"
+    }
+   ],
+   "errors": []
+  },
+  {
+   "action": "wm_axis_respawntime",
+   "function": "G_ScriptAction_AxisRespawntime",
+   "summary": "Set the Axis reinforcement (limbo) time in seconds.",
+   "params": [
+    {
+     "name": "seconds",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Text is appended, so it must be a whole number of seconds (\"1.5\" would give \"1.5000\"). g_userAxisRespawnTime, when non-zero, overrides it.",
+     "lookup": "Not converted: cvar g_redlimbotime = va(\"%s000\", token)",
+     "missing": "G_ScriptAction_AxisRespawntime: time parameter required"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "G_ScriptAction_AxisRespawntime: time parameter required\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "wm_allied_respawntime",
+   "function": "G_ScriptAction_AlliedRespawntime",
+   "summary": "Set the Allied reinforcement (limbo) time in seconds.",
+   "params": [
+    {
+     "name": "seconds",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Whole seconds, as for the Axis action. g_userAlliedRespawnTime, when non-zero, overrides it.",
+     "lookup": "Not converted: cvar g_bluelimbotime = va(\"%s000\", token)",
+     "missing": "G_ScriptAction_AlliedRespawntime: time parameter required"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "G_ScriptAction_AlliedRespawntime: time parameter required\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "wm_number_of_objectives",
+   "function": "G_ScriptAction_NumberofObjectives",
+   "summary": "Set how many objectives the map has.",
+   "params": [
+    {
+     "name": "count",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "",
+     "lookup": "atoi, 1..MAX_OBJECTIVES (6); the token text is stored as info key \"numobjectives\" in CS_MULTI_INFO (15)",
+     "missing": "G_ScriptAction_NumberofObjectives: number parameter required"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "G_ScriptAction_NumberofObjectives: number parameter required\n",
+     "fatal": true
+    },
+    {
+     "condition": "count < 1 or > 6",
+     "message": "G_ScriptAction_NumberofObjectives: Invalid number of objectives\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "wm_objective_axis_desc",
+   "function": "G_ScriptAction_ObjectiveAxisDesc",
+   "summary": "Set the Axis description of objective n.",
+   "params": [
+    {
+     "name": "objective",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "",
+     "lookup": "atoi, 1..6, selects configstring CS_MULTI_OBJECTIVE1 (18) + n-1",
+     "missing": "G_ScriptAction_ObjectiveAxisDesc: number parameter required"
+    },
+    {
+     "name": "description",
+     "kind": "text",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Quote it to keep spaces; extra tokens are ignored. Info values may not contain '\\\\', ';' or '\"' (Info_SetValueForKey prints a warning and refuses).",
+     "lookup": "COM_Parse, one token; stored as info key \"axis_desc\"",
+     "missing": "G_ScriptAction_ObjectiveAxisDesc: description parameter required"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no first token",
+     "message": "G_ScriptAction_ObjectiveAxisDesc: number parameter required\n",
+     "fatal": true
+    },
+    {
+     "condition": "objective < 1 or > 6",
+     "message": "G_ScriptAction_ObjectiveAxisDesc: Invalid objective number\n",
+     "fatal": true
+    },
+    {
+     "condition": "no second token",
+     "message": "G_ScriptAction_ObjectiveAxisDesc: description parameter required\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "wm_objective_short_axis_desc",
+   "function": "G_ScriptAction_ObjectiveShortAxisDesc",
+   "summary": "Set the Axis short (scoreboard) description of objective n.",
+   "params": [
+    {
+     "name": "objective",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "",
+     "lookup": "atoi, 1..6, CS_MULTI_OBJECTIVE1 + n-1",
+     "missing": "G_ScriptAction_ObjectiveShortAxisDesc: number parameter required"
+    },
+    {
+     "name": "description",
+     "kind": "text",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "The short one-line text shown on the scoreboard. Same restrictions as wm_objective_axis_desc.",
+     "lookup": "one token; info key \"short_axis_desc\"",
+     "missing": "G_ScriptAction_ObjectiveShortAxisDesc: description parameter required"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no first token",
+     "message": "G_ScriptAction_ObjectiveShortAxisDesc: number parameter required\n",
+     "fatal": true
+    },
+    {
+     "condition": "objective < 1 or > 6",
+     "message": "G_ScriptAction_ObjectiveShortAxisDesc: Invalid objective number\n",
+     "fatal": true
+    },
+    {
+     "condition": "no second token",
+     "message": "G_ScriptAction_ObjectiveShortAxisDesc: description parameter required\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "wm_objective_allied_desc",
+   "function": "G_ScriptAction_ObjectiveAlliedDesc",
+   "summary": "Set the Allied description of objective n.",
+   "params": [
+    {
+     "name": "objective",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "",
+     "lookup": "atoi, 1..6, CS_MULTI_OBJECTIVE1 + n-1",
+     "missing": "G_ScriptAction_ObjectiveAlliedDesc: number parameter required"
+    },
+    {
+     "name": "description",
+     "kind": "text",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Same restrictions as wm_objective_axis_desc.",
+     "lookup": "one token; info key \"allied_desc\"",
+     "missing": "G_ScriptAction_ObjectiveAlliedDesc: description parameter required"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no first token",
+     "message": "G_ScriptAction_ObjectiveAlliedDesc: number parameter required\n",
+     "fatal": true
+    },
+    {
+     "condition": "objective < 1 or > 6",
+     "message": "G_ScriptAction_ObjectiveAlliedDesc: Invalid objective number\n",
+     "fatal": true
+    },
+    {
+     "condition": "no second token",
+     "message": "G_ScriptAction_ObjectiveAlliedDesc: description parameter required\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "wm_objective_short_allied_desc",
+   "function": "G_ScriptAction_ObjectiveShortAlliedDesc",
+   "summary": "Set the Allied short (scoreboard) description of objective n.",
+   "params": [
+    {
+     "name": "objective",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "",
+     "lookup": "atoi, 1..6, CS_MULTI_OBJECTIVE1 + n-1",
+     "missing": "G_ScriptAction_ObjectiveShortAlliedDesc: number parameter required"
+    },
+    {
+     "name": "description",
+     "kind": "text",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Same restrictions as wm_objective_axis_desc.",
+     "lookup": "one token; info key \"short_allied_desc\"",
+     "missing": "G_ScriptAction_ObjectiveShortAlliedDesc: description parameter required"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no first token",
+     "message": "G_ScriptAction_ObjectiveShortAlliedDesc: number parameter required\n",
+     "fatal": true
+    },
+    {
+     "condition": "objective < 1 or > 6",
+     "message": "G_ScriptAction_ObjectiveShortAlliedDesc: Invalid objective number\n",
+     "fatal": true
+    },
+    {
+     "condition": "no second token",
+     "message": "G_ScriptAction_ObjectiveShortAlliedDesc: description parameter required\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "wm_objective_image",
+   "function": "G_ScriptAction_ObjectiveImage",
+   "summary": "Set the image (shader) of objective n.",
+   "params": [
+    {
+     "name": "objective",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "",
+     "lookup": "atoi, 1..6, CS_MULTI_OBJECTIVE1 + n-1",
+     "missing": "G_ScriptAction_ObjectiveImage: number parameter required"
+    },
+    {
+     "name": "shader",
+     "kind": "any",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Not validated on the server.",
+     "lookup": "one token; info key \"image\" (a shader name, used by the client)",
+     "missing": "G_ScriptAction_ObjectiveImage: shadername parameter required"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no first token",
+     "message": "G_ScriptAction_ObjectiveImage: number parameter required\n",
+     "fatal": true
+    },
+    {
+     "condition": "objective < 1 or > 6",
+     "message": "G_ScriptAction_ObjectiveImage: Invalid objective number\n",
+     "fatal": true
+    },
+    {
+     "condition": "no second token",
+     "message": "G_ScriptAction_ObjectiveImage: shadername parameter required\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "wm_setwinner",
+   "function": "G_ScriptAction_SetWinner",
+   "summary": "Set which team wins the round.",
+   "params": [
+    {
+     "name": "team",
+     "kind": "team",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "A number, not a word. The comment says 0 = AXIS, 1 = ALLIED; -1 is also accepted (no winner). The whole action, including parsing, is skipped during intermission.",
+     "lookup": "atoi, -1..1; the token text is stored as info key \"winner\" in CS_MULTI_MAPWINNER (16)",
+     "missing": "G_ScriptAction_SetWinner: number parameter required"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "G_ScriptAction_SetWinner: number parameter required\n",
+     "fatal": true
+    },
+    {
+     "condition": "team < -1 or > 1",
+     "message": "G_ScriptAction_SetWinner: Invalid team number\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "wm_set_objective_status",
+   "function": "G_ScriptAction_SetObjectiveStatus",
+   "summary": "Set who holds objective n.",
+   "params": [
+    {
+     "name": "objective",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "The header comment omits this parameter; the code reads it first.",
+     "lookup": "atoi, 1..6, selects CS_MULTI_OBJ1_STATUS (24) + n-1",
+     "missing": "G_ScriptAction_SetObjectiveStatus: number parameter required"
+    },
+    {
+     "name": "status",
+     "kind": "int",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "-1 = neutral, 0 = held by Axis, 1 = held by Allies. Skipped during intermission.",
+     "lookup": "atoi, -1..1; stored as info key \"status\"",
+     "missing": "G_ScriptAction_SetObjectiveStatus: status parameter required"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no first token",
+     "message": "G_ScriptAction_SetObjectiveStatus: number parameter required\n",
+     "fatal": true
+    },
+    {
+     "condition": "objective < 1 or > 6",
+     "message": "G_ScriptAction_SetObjectiveStatus: Invalid objective number\n",
+     "fatal": true
+    },
+    {
+     "condition": "no second token",
+     "message": "G_ScriptAction_SetObjectiveStatus: status parameter required\n",
+     "fatal": true
+    },
+    {
+     "condition": "status < -1 or > 1",
+     "message": "G_ScriptAction_SetObjectiveStatus: Invalid status number\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "wm_set_defending_team",
+   "function": "G_ScriptAction_SetDefendingTeam",
+   "summary": "Set the defending team (stopwatch mode).",
+   "params": [
+    {
+     "name": "team",
+     "kind": "team",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "A number: 0 = Axis, 1 = Allies. Used by stopwatch mode. Skipped during intermission.",
+     "lookup": "atoi, 0..1; stored as info key \"defender\" in CS_MULTI_INFO (always set, no compare)",
+     "missing": "G_ScriptAction_SetDefendingTeam: number parameter required"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "G_ScriptAction_SetDefendingTeam: number parameter required\n",
+     "fatal": true
+    },
+    {
+     "condition": "team < 0 or > 1",
+     "message": "G_ScriptAction_SetDefendingTeam: Invalid team number\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "wm_announce",
+   "function": "G_ScriptAction_Announce",
+   "summary": "Centre-print a message to every client.",
+   "params": [
+    {
+     "name": "text",
+     "kind": "text",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Quote it to keep spaces; extra tokens are ignored. Skipped during intermission.",
+     "lookup": "COM_Parse, one token; sent to all clients as server command cp \"%s\" 2",
+     "missing": "G_ScriptAction_Announce: statement parameter required"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "G_ScriptAction_Announce: statement parameter required\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "wm_endround",
+   "function": "G_ScriptAction_EndRound",
+   "summary": "End the round: LogExit(\"Wolf EndRound.\"), unless already in intermission. Params are ignored.",
+   "params": [],
+   "errors": []
+  },
+  {
+   "action": "wm_set_round_timelimit",
+   "function": "G_ScriptAction_SetRoundTimelimit",
+   "summary": "Set the round's time limit (timelimit cvar, minutes).",
+   "params": [
+    {
+     "name": "minutes",
+     "kind": "float",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "Not validated. Overridden by g_nextTimeLimit in stopwatch mode (GT_WOLF_STOPWATCH) when non-zero, otherwise by g_userTimeLimit when non-zero.",
+     "lookup": "Not converted: the token is set as cvar \"timelimit\"",
+     "missing": "G_ScriptAction_SetRoundTimelimit: number parameter required"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "G_ScriptAction_SetRoundTimelimit: number parameter required\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "wm_overview_image",
+   "function": "G_ScriptAction_OverviewImage",
+   "summary": "Set the map's overview (limbo) image.",
+   "params": [
+    {
+     "name": "shader",
+     "kind": "any",
+     "words": [],
+     "optional": false,
+     "rest": false,
+     "note": "A shader name, not validated on the server.",
+     "lookup": "one token; info key \"overviewimage\" in CS_MULTI_INFO",
+     "missing": "G_ScriptAction_OverviewImage: shader name required"
+    }
+   ],
+   "errors": [
+    {
+     "condition": "no token",
+     "message": "G_ScriptAction_OverviewImage: shader name required\n",
+     "fatal": true
+    }
+   ]
+  },
+  {
+   "action": "remove",
+   "function": "G_ScriptAction_RemoveEntity",
+   "summary": "Free this entity on the next frame (think = G_FreeEntity). Params are ignored.",
+   "params": [],
+   "errors": []
+  }
+ ]
+}

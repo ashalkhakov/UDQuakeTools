@@ -38,24 +38,6 @@ NSString * const UDWorkspaceDidCloseNotification = @"UDWorkspaceDidCloseNotifica
     }
 }
 
-- (UDGameWorkspace *)workspaceForDirectory:(NSString *)directoryPath {
-    return _workspaces[directoryPath];
-}
-
-- (UDGameWorkspace *)workspaceOwningFilePath:(NSString *)filePath {
-    UDGameWorkspace *bestMatch = nil;
-    NSUInteger longestMatchLength = 0;
-    
-    for (NSString *rootDir in _workspaces) {
-        NSString *prefix = [rootDir hasSuffix:@"/"] ? rootDir : [rootDir stringByAppendingString:@"/"];
-        if ([filePath hasPrefix:prefix] && prefix.length > longestMatchLength) {
-            longestMatchLength = prefix.length;
-            bestMatch = _workspaces[rootDir];
-        }
-    }
-    return bestMatch;
-}
-
 - (void)closeWorkspace:(UDGameWorkspace *)workspace {
     if (!workspace || !workspace.rootDirectory) return;
     [_workspaces removeObjectForKey:workspace.rootDirectory];

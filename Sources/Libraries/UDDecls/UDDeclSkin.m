@@ -23,6 +23,10 @@
     return mapping;
 }
 
++ (instancetype)mappingToBeEdited {
+    return [self mappingFrom:@"*" to:@"_default"];
+}
+
 - (id)copyWithZone:(NSZone *)zone {
     return [[self class] mappingFrom:_from to:_to];
 }
@@ -59,6 +63,10 @@
     UDSkinModel *model = [[self alloc] init];
     model->_path = [path copy];
     return model;
+}
+
++ (instancetype)modelToBeTyped {
+    return [self modelWithPath:@"models/"];
 }
 
 - (id)copyWithZone:(NSZone *)zone {

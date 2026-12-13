@@ -24,6 +24,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface UDScriptEvents : NSObject
 
+/// Where the game's events are declared: script/doom_events.script.
++ (NSString *)path;
+
 /// The events script/doom_events.script declares, read through @a fileSystem;
 /// none when there is no such file.
 + (instancetype)eventsFromFileSystem:(nullable idFileSystem *)fileSystem;

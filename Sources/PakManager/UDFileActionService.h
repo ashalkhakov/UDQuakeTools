@@ -17,7 +17,6 @@ NS_ASSUME_NONNULL_BEGIN
                                        modalDelegate:(nullable id)modalDelegate
                                       didEndSelector:(nullable SEL)didEndSelector;
 
-+ (BOOL)isPlainTextData:(NSData *)data extension:(NSString *)ext;
 - (nullable NSString *)customCommandForExtension:(NSString *)ext;
 
 @end

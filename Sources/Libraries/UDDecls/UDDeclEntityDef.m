@@ -268,6 +268,85 @@ static NSArray<NSString *> *UDEditorKeyTypes(void) {
     return type;
 }
 
++ (BOOL)ud_isNumber:(NSString *)text integer:(BOOL)integer {
+    NSString *trimmed = [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+    if (trimmed.length == 0) return NO;
+    NSScanner *scanner = [NSScanner scannerWithString:trimmed];
+    if (integer) {
+        long long whole = 0;
+        return [scanner scanLongLong:&whole] && scanner.isAtEnd;
+    }
+    double number = 0;
+    return [scanner scanDouble:&number] && scanner.isAtEnd;
+}
+
++ (NSArray<NSString *> *)ud_numbersOfValue:(NSString *)value count:(NSUInteger)count {
+    NSMutableArray<NSString *> *numbers = [NSMutableArray array];
+    for (NSString *part in [value ?: @"" componentsSeparatedByCharactersInSet:[NSCharacterSet whitespaceCharacterSet]]) {
+        if (part.length == 0) continue;
+        if (![self ud_isNumber:part integer:NO]) return nil;
+        [numbers addObject:part];
+    }
+    return numbers.count == count ? numbers : nil;
+}
+
+/// A colour's channel as the retail defs write them: no more digits than
+/// it needs, up to four.
+static NSString *UDChannelText(double channel) {
+    NSString *text = [NSString stringWithFormat:@"%.4f", channel];
+    while ([text hasSuffix:@"0"]) text = [text substringToIndex:text.length - 1];
+    if ([text hasSuffix:@"."]) text = [text substringToIndex:text.length - 1];
+    return [text isEqualToString:@"-0"] ? @"0" : text;
+}
+
++ (NSString *)ud_colorValueOfRed:(double)red green:(double)green blue:(double)blue {
+    return [NSString stringWithFormat:@"%@ %@ %@", UDChannelText(red), UDChannelText(green), UDChannelText(blue)];
+}
+
++ (UDSpawnArgType)ud_typeOfKey:(NSString *)key value:(NSString *)value editorType:(NSString *)editorType
+                         names:(UDSpawnArgNames *)names declType:(int *)declType {
+    UDSpawnArgNames referenceNames = UDSpawnArgNamesDecl;
+    int referenceType = -1;
+    UDSpawnArgType type = UDSpawnArgText;
+    NSString *lower = key.lowercaseString;
+    // Radiant's: the editor_* key's
+    if ([editorType isEqualToString:@"bool"]) type = UDSpawnArgBool;
+    else if ([editorType isEqualToString:@"color"]) type = UDSpawnArgColor;
+    else if ([editorType isEqualToString:@"int"]) type = UDSpawnArgInteger;
+    else if ([editorType isEqualToString:@"float"]) type = UDSpawnArgNumber;
+    else if ([editorType isEqualToString:@"mat"]) referenceNames = UDSpawnArgNamesMaterial;
+    else if ([editorType isEqualToString:@"model"]) referenceNames = UDSpawnArgNamesEntityModel;
+    else if ([editorType isEqualToString:@"gui"]) referenceNames = UDSpawnArgNamesGui;
+    else if ([editorType isEqualToString:@"snd"]) referenceType = DECL_SOUND;
+    // the key's name
+    else if ([lower hasSuffix:@"color"] && (value.length == 0 || [self ud_numbersOfValue:value count:3] != nil)) type = UDSpawnArgColor;
+    else if ([lower hasPrefix:@"snd_"]) referenceType = DECL_SOUND;
+    else if ([lower isEqualToString:@"model"] || [lower hasPrefix:@"model_"]) referenceNames = UDSpawnArgNamesEntityModel;
+    else if ([lower hasPrefix:@"def_"]) referenceType = DECL_ENTITYDEF;
+    else if ([lower hasPrefix:@"mtr_"] || [lower isEqualToString:@"material"]) referenceNames = UDSpawnArgNamesMaterial;
+    else if ([lower isEqualToString:@"skin"] || [lower hasPrefix:@"skin_"]) referenceType = DECL_SKIN;
+    else if ([lower isEqualToString:@"articulatedfigure"] || [lower isEqualToString:@"ragdoll"]) referenceType = DECL_AF;
+    else if ([lower isEqualToString:@"gui"] || ([lower hasPrefix:@"gui"] && lower.length > 3
+             && [[lower substringFromIndex:3] rangeOfCharacterFromSet:[[NSCharacterSet decimalDigitCharacterSet] invertedSet]].location == NSNotFound)) {
+        referenceNames = UDSpawnArgNamesGui;
+    }
+    else if ([lower isEqualToString:@"fx"] || [lower hasPrefix:@"fx_"]) referenceType = DECL_FX;
+    else if ([lower hasPrefix:@"smoke_"]) referenceType = DECL_PARTICLE;
+    // what the value looks like
+    else if ([self ud_numbersOfValue:value ?: @"" count:3] != nil) type = UDSpawnArgVector;
+    else if ([self ud_isNumber:value ?: @"" integer:NO]) type = UDSpawnArgNumber;
+
+    if (type == UDSpawnArgText && (referenceNames != UDSpawnArgNamesDecl || referenceType >= 0)) type = UDSpawnArgReference;
+    if (names != NULL) *names = referenceNames;
+    if (declType != NULL) *declType = referenceType;
+    return type;
+}
+
+- (UDSpawnArgType)ud_typeOfPair:(UDEntityKeyValue *)pair names:(UDSpawnArgNames *)names declType:(int *)declType {
+    return [UDDeclEntityDef ud_typeOfKey:pair.key value:pair.value editorType:[self ud_editorTypeForKey:pair.key]
+                                   names:names declType:declType];
+}
+
 // DialogEntityDefEditor::PopulateLists: idDeclEntityDef::Parse's reading of
 // the pairs, which stops (as the editor did, where the engine made the decl
 // a default) at what is not a quoted key.

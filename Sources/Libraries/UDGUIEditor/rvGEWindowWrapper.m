@@ -17,6 +17,7 @@
 #import "idRenderWindow.h"
 #import "idChoiceWindow.h"
 #import "idSliderWindow.h"
+#import "rvGEScript.h"
 
 /// idStr::StripTrailingWhitespace
 static NSString *UDStripTrailing(NSString *s, NSCharacterSet *white) {
@@ -688,3 +689,127 @@ BOOL rvGE_IsExpression(NSString *s) {
 
     return NO;
 }
+
+@implementation rvGEWindowWrapper (rvGEScripts)
+
+- (BOOL)hasScriptForKey:(NSString *)key {
+    return [self.scriptDict getString:key defaultString:nil] != nil;
+}
+
+- (idDict *)scriptsWith:(NSString *)key text:(NSString *)text renamedTo:(NSString *)newKey {
+    idDict *from = self.scriptDict;
+    idDict *to = [[idDict alloc] init];
+    BOOL found = NO;
+    for (int i = 0; i < [from numKeyVals]; i++) {
+        NSString *k = [from keyAtIndex:i];
+        if ([k isEqualToString:key]) {
+            found = YES;
+            if (text != nil) [to set:newKey ?: k value:text];
+        } else {
+            [to set:k value:[from valueAtIndex:i]];
+        }
+    }
+    if (!found && text != nil) [to set:newKey ?: key value:text];
+    return to;
+}
+
+- (NSString *)newKeyOfEvent:(NSString *)event {
+    idDict *scripts = self.scriptDict;
+    if ([event isEqualToString:@"onTime"]) {
+        int last = -1000;
+        for (int i = 0; i < [scripts numKeyVals]; i++) {
+            NSString *key = [scripts keyAtIndex:i];
+            if ([[rvGEScript eventOfKey:key] caseInsensitiveCompare:@"onTime"] == NSOrderedSame) {
+                last = MAX(last, [rvGEScript parameterOfKey:key].intValue);
+            }
+        }
+        return [rvGEScript keyOfEvent:event parameter:[NSString stringWithFormat:@"%d", last + 1000]];
+    }
+    if ([event isEqualToString:@"onNamedEvent"]) {
+        for (int n = 1; ; n++) {
+            NSString *key = [rvGEScript keyOfEvent:event parameter:[NSString stringWithFormat:@"event%d", n]];
+            if (![self hasScriptForKey:key]) return key;
+        }
+    }
+    return event;
+}
+
+- (NSArray<NSArray<NSString *> *> *)variableRows {
+    idDict *variables = self.variableDict;
+    NSMutableArray<NSArray<NSString *> *> *rows = [NSMutableArray array];
+    for (int i = 0; i < [variables numKeyVals]; i++) {
+        NSString *key = [variables keyAtIndex:i];
+        [rows addObject:@[[rvGEScript kindOfVariableKey:key], [rvGEScript nameOfVariableKey:key], [variables valueAtIndex:i]]];
+    }
+    return rows;
+}
+
+- (NSArray<NSString *> *)variableNames {
+    idDict *variables = self.variableDict;
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    for (int i = 0; i < [variables numKeyVals]; i++) {
+        NSString *key = [variables keyAtIndex:i];
+        NSString *name = [rvGEScript nameOfVariableKey:key];
+        [names addObject:name.length > 0 ? name : key];
+    }
+    return names;
+}
+
+- (idDict *)variablesWithNewVariable {
+    idDict *variables = [self.variableDict copy];
+    for (int n = 1; ; n++) {
+        NSString *key = [rvGEScript keyOfVariableKind:@"definefloat" name:[NSString stringWithFormat:@"variable%d", n]];
+        if ([variables getString:key defaultString:nil] == nil) {
+            [variables set:key value:@"0"];
+            return variables;
+        }
+    }
+}
+
+- (idDict *)variablesWithoutIndex:(NSInteger)index {
+    idDict *variables = self.variableDict;
+    if (index < 0 || index >= [variables numKeyVals]) return nil;
+    idDict *kept = [[idDict alloc] init];
+    for (int i = 0; i < [variables numKeyVals]; i++) {
+        if (i != index) [kept set:[variables keyAtIndex:i] value:[variables valueAtIndex:i]];
+    }
+    return kept;
+}
+
+- (idDict *)variablesWithPart:(NSUInteger)part ofIndex:(NSInteger)index text:(NSString *)text message:(NSString **)message {
+    NSArray<NSArray<NSString *> *> *rows = [self variableRows];
+    if (index < 0 || index >= (NSInteger)rows.count || part > 2) return nil;
+    NSString *trimmed = [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+    if (part == 0 && ![[rvGEScript variableKinds] containsObject:trimmed]) {
+        if (message) *message = @"A variable is definefloat, definevec4 or float";
+        return nil;
+    }
+    NSMutableArray<NSString *> *edited = [rows[(NSUInteger)index] mutableCopy];
+    if (trimmed.length == 0 || [trimmed isEqualToString:edited[part]]) return nil;
+    edited[part] = trimmed;
+    idDict *variables = [[idDict alloc] init];
+    for (NSUInteger i = 0; i < rows.count; i++) {
+        NSArray<NSString *> *v = i == (NSUInteger)index ? edited : rows[i];
+        [variables set:[rvGEScript keyOfVariableKind:v[0] name:v[1]] value:v[2]];
+    }
+    return variables;
+}
+
+- (NSArray<idWindow *> *)windowsFromHere {
+    NSMutableArray<idWindow *> *windows = [NSMutableArray array];
+    idWindow *window = self.window;
+    if (window == nil) return windows;
+    [windows addObject:window];
+    for (int i = 0; i < [self childCount]; i++) {
+        idWindow *child = [self childAtIndex:i];
+        rvGEWindowWrapper *wrapper = [rvGEWindowWrapper wrapperOf:child];
+        if (wrapper != nil) {
+            [windows addObjectsFromArray:[wrapper windowsFromHere]];
+        } else if (child != nil) {
+            [windows addObject:child];
+        }
+    }
+    return windows;
+}
+
+@end

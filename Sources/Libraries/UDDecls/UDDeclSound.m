@@ -24,6 +24,10 @@
     return sample;
 }
 
++ (instancetype)sampleToBeTyped {
+    return [self sampleWithPath:@"sound/"];
+}
+
 - (id)copyWithZone:(NSZone *)zone {
     return [[self class] sampleWithPath:_path];
 }

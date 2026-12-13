@@ -6,6 +6,8 @@
 
 #import <AppKit/AppKit.h>
 
-/// A round badge of color @a r @a g @a b carrying one or two letters, for a
-/// tab bar item. Cached: the same badge again is free.
-NSImage *UDTabBadge(NSString *letters, CGFloat r, CGFloat g, CGFloat b);
+@interface NSImage (UDTabBadge)
+/// A round badge of colour @a red @a green @a blue carrying one or two
+/// letters, for a tab bar item. Cached: the same badge again is free.
++ (NSImage *)ud_badgeWithLetters:(NSString *)letters red:(CGFloat)red green:(CGFloat)green blue:(CGFloat)blue;
+@end

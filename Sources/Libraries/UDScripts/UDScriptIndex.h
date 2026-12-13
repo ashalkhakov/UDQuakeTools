@@ -49,6 +49,13 @@ typedef NS_ENUM(NSInteger, UDScriptDefinitionKind) {
 
 @interface UDScriptIndex : NSObject
 
+/// Where the game keeps its scripts: script/ (what doom_main.script
+/// includes) and maps/ (a map's own, maps/<map>.script), each a .script.
++ (NSArray<NSString *> *)scriptFolders;
++ (NSString *)scriptFileExtension;
+/// Whether @a path is a script's (its extension, case ignored).
++ (BOOL)isScriptPath:(NSString *)path;
+
 /// The definitions in @a text, the script at @a path, replacing any it had.
 - (void)setText:(NSString *)text forPath:(NSString *)path;
 - (void)removePath:(NSString *)path;

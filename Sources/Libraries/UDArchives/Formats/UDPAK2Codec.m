@@ -7,6 +7,10 @@
     return @"com.udquake.pak2";
 }
 
+- (NSString *)displayName {
+    return @"Quake II PAK Archive";
+}
+
 - (UDArchive *)readArchiveFromURL:(NSURL *)url error:(NSError **)error {
     UDArchive *base = [super readArchiveFromURL:url error:error];
     if (!base) {

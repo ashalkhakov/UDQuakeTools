@@ -116,6 +116,9 @@
         <relationship name="emails" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="DeclEmail" inverseName="pda" inverseEntity="DeclEmail"/>
         <relationship name="videos" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="DeclVideo" inverseName="pda" inverseEntity="DeclVideo"/>
     </entity>
+    <entity name="DeclShader" representedClassName="UDDeclShader" parentEntity="DeclBase" syncable="YES">
+        <attribute name="tokens" optional="YES" transient="YES" attributeType="Undefined"/>
+    </entity>
     <entity name="DeclSkin" representedClassName="UDDeclSkin" parentEntity="DeclBase" syncable="YES">
         <attribute name="associatedModels" optional="YES" transient="YES" attributeType="Undefined"/>
         <attribute name="mappings" optional="YES" transient="YES" attributeType="Undefined"/>

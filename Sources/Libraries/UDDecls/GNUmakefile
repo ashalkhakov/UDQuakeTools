@@ -20,12 +20,20 @@ UDDecls_OBJC_FILES = \
     UDDeclSound.m \
     UDDeclFX.m \
     UDDeclAF.m \
+    UDDeclKeywordDecl.m \
     UDDeclMaterial.m \
     UDMaterialParser.m \
+    UDShaderParser.m \
+    UDDeclShader.m \
     UDDeclPDA.m \
     UDDeclParticle.m \
     UDDeclIncrementalStore.m \
-    UDDeclTextChecker.m
+    UDDeclTextChecker.m \
+    UDDeclReferences.m
+
+# Jedi Academy's data is compiled in: UDShaderTables.inc is made from
+# UDRenderer/Data/renderer.json by Scripts/gen-renderer-tables.py (rerun it
+# after editing the data).
 
 UDDecls_INCLUDE_DIRS = $(call ud_own_includes,UDDecls)
 
@@ -41,12 +49,16 @@ UDDecls_HEADER_FILES = \
     UDDeclSound.h \
     UDDeclFX.h \
     UDDeclAF.h \
+    UDDeclKeywordDecl.h \
     UDDeclMaterial.h \
     UDMaterialParser.h \
+    UDShaderParser.h \
+    UDDeclShader.h \
     UDDeclPDA.h \
     UDDeclParticle.h \
     UDDeclIncrementalStore.h \
-    UDDeclTextChecker.h
+    UDDeclTextChecker.h \
+    UDDeclReferences.h
 
 ADDITIONAL_LIB_DIRS += $(call ud_own_lib_dirs,UDDecls)
 UDDecls_LIBRARIES_DEPEND_UPON += $(call ud_own_libs,UDDecls)

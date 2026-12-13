@@ -3,11 +3,14 @@
  *--------------------------------------------------------------------------------------------*/
 
 #import "UQProject.h"
+#import "UQFileFormat.h"
+#import "UDIcarusScript.h"
 #import "UDGameWorkspace.h"
 #import "UDWorkspaceManager.h"
 #import "UDPathTree.h"
 #import "UDDeclItem.h"
 #import "UDFileItem.h"
+#import "UDBaseEditorViewController.h"
 #import "idDeclManager.h"
 #import "idFileSystem.h"
 #import "idStr.h"
@@ -26,13 +29,13 @@ static NSError *UQError(NSString *message) {
 static NSMutableArray<UQProject *> *UQStarting;
 
 @implementation UQProject {
-    NSMutableArray<void (^)(UDGameWorkspace *)> *_waiting;
-    BOOL _started;
+    NSMutableArray<NSArray *> *_waiting;   // [target, action's name], told once started
     UDGameWorkspace *_starting;
     UDPathTree *_tree;          // every decl, script and GUI
     UDPathTree *_shown;         // what the filter leaves of it; nil: all of it
     NSString *_filter;
     NSMutableSet<NSString *> *_crlfPaths;   // the game files read with \r\n: written back with it
+    NSDictionary *_pendingSettings;         // given while starting: applied once started
 }
 
 - (instancetype)initWithFolder:(NSURL *)folder workbench:(id<UDWorkbench>)workbench {
@@ -43,14 +46,8 @@ static NSMutableArray<UQProject *> *UQStarting;
     _tree = [[UDPathTree alloc] init];
     _filter = @"";
     _crlfPaths = [NSMutableSet set];
-    NSArray *names = [[[NSFileManager defaultManager] contentsOfDirectoryAtPath:folder.path error:NULL]
-                         sortedArrayUsingSelector:@selector(compare:)];
-    for (NSString *name in names) {
-        if ([name.pathExtension isEqualToString:@"qworkspace"]) {
-            _workspaceFileURL = [folder URLByAppendingPathComponent:name];
-            break;
-        }
-    }
+    NSString *settingsPath = [UDGameWorkspace settingsPathInFolder:folder.path];
+    if (settingsPath) _workspaceFileURL = [NSURL fileURLWithPath:settingsPath];
     [self _start];
     return self;
 }
@@ -60,15 +57,19 @@ static NSMutableArray<UQProject *> *UQStarting;
 // ---------------------------------------------------------------------------
 
 - (void)_start {
+    // a mod's profile file is the project's, relative to its folder
     NSError *error = nil;
-    NSData *data = _workspaceFileURL ? [NSData dataWithContentsOfURL:_workspaceFileURL options:0 error:&error] : nil;
-    NSDictionary *settings = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:&error] : nil;
-    if (![settings isKindOfClass:[NSDictionary class]]) {
-        [self _didFail:error ?: UQError(_workspaceFileURL ? @"Its .qworkspace isn't a Quarry workspace's settings."
-                                                          : @"The folder has no .qworkspace.")];
+    _starting = [UDGameWorkspace workspaceInFolder:_folder.path error:&error];
+    if (!_starting) {
+        [self _didFail:error];
         return;
     }
-    _starting = [[UDGameWorkspace alloc] initWithDictionary:settings rootDirectory:settings[@"fs_basepath"]];
+    NSError *formats = [UQFileFormat checkFormatsOfWorkspace:_starting];
+    if (formats) {
+        _starting = nil;
+        [self _didFail:formats];
+        return;
+    }
     if (!UQStarting) UQStarting = [NSMutableArray array];
     [UQStarting addObject:self];
     if (UQStarting.count == 1) [_starting startupInBackgroundWithTarget:self action:@selector(_didStart:)];
@@ -91,9 +92,18 @@ static NSMutableArray<UQProject *> *UQStarting;
     _started = YES;
     [_treeView refresh];
     [[NSNotificationCenter defaultCenter] postNotificationName:UQProjectDidStartNotification object:self];
+    [self _tellWaiting];
+}
+
+/// Those waiting for it to start, told.
+- (void)_tellWaiting {
     NSArray *waiting = [_waiting copy];
     [_waiting removeAllObjects];
-    for (void (^block)(UDGameWorkspace *) in waiting) block(workspace);
+    for (NSArray *pair in waiting) [self _send:NSSelectorFromString(pair[1]) to:pair[0]];
+}
+
+- (void)_send:(SEL)action to:(id)target {
+    ((void (*)(id, SEL, UQProject *))[target methodForSelector:action])(target, action, self);
 }
 
 /// A tool's settings (the GUI editor's grid, the debugger's port): kept in
@@ -114,9 +124,7 @@ static NSMutableArray<UQProject *> *UQStarting;
     NSLog(@"Quarry: %@ not started: %@", _workspaceFileURL.lastPathComponent ?: _folder.lastPathComponent, error.localizedDescription);
     [_treeView refresh];
     [[NSNotificationCenter defaultCenter] postNotificationName:UQProjectDidStartNotification object:self];
-    NSArray *waiting = [_waiting copy];
-    [_waiting removeAllObjects];
-    for (void (^block)(UDGameWorkspace *) in waiting) block(nil);
+    [self _tellWaiting];
 }
 
 - (BOOL)applySettings:(NSDictionary *)settings error:(NSError **)error {
@@ -127,8 +135,8 @@ static NSMutableArray<UQProject *> *UQStarting;
     }
     // still starting: once it has, again
     if (!_started) {
-        __weak UQProject *weakSelf = self;
-        [self whenStarted:^(UDGameWorkspace *workspace) { [weakSelf applySettings:settings error:NULL]; }];
+        _pendingSettings = [settings copy];
+        [self whenStartedSendAction:@selector(_applyPendingSettings:) to:self];
         return YES;
     }
     if (_workspace) {
@@ -145,9 +153,16 @@ static NSMutableArray<UQProject *> *UQStarting;
     return YES;
 }
 
-- (void)whenStarted:(void (^)(UDGameWorkspace *))block {
-    if (_started) block(_workspace);
-    else [_waiting addObject:[block copy]];
+/// The settings given while it was starting, applied now it has.
+- (void)_applyPendingSettings:(UQProject *)project {
+    NSDictionary *settings = _pendingSettings;
+    _pendingSettings = nil;
+    if (settings) [self applySettings:settings error:NULL];
+}
+
+- (void)whenStartedSendAction:(SEL)action to:(id)target {
+    if (_started) [self _send:action to:target];
+    else [_waiting addObject:@[ target, NSStringFromSelector(action) ]];
 }
 
 - (void)dealloc {
@@ -167,6 +182,22 @@ static NSURL *UQURLOfPath(NSString *path) {
     return [NSURL URLWithString:[NSString stringWithFormat:@"%@:%@", UQScheme, escaped]];
 }
 
+/// A quarry URL's path, unescaped, read from its string: GNUstep's NSURL
+/// has no path for a scheme of its own on Windows.
+static NSString *UQPathOfURL(NSURL *url) {
+    NSString *string = url.absoluteString;
+    NSString *prefix = [UQScheme stringByAppendingString:@":"];
+    if ([string rangeOfString:prefix options:NSCaseInsensitiveSearch | NSAnchoredSearch].location == NSNotFound) return nil;
+    NSString *rest = [string substringFromIndex:prefix.length];
+    if ([rest hasPrefix:@"//"]) {
+        NSRange slash = [rest rangeOfString:@"/" options:0 range:NSMakeRange(2, rest.length - 2)];
+        rest = slash.location == NSNotFound ? @"" : [rest substringFromIndex:slash.location];
+    }
+    NSRange end = [rest rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"?#"]];
+    if (end.location != NSNotFound) rest = [rest substringToIndex:end.location];
+    return [rest stringByRemovingPercentEncoding];
+}
+
 + (NSURL *)URLOfDeclType:(NSString *)typeName name:(NSString *)name {
     return UQURLOfPath([NSString stringWithFormat:@"/%@/%@", typeName, name]);
 }
@@ -179,8 +210,7 @@ static NSURL *UQURLOfPath(NSString *path) {
     if (typeName) *typeName = nil;
     if (name) *name = nil;
     if (path) *path = nil;
-    if (![url.scheme.lowercaseString isEqualToString:UQScheme]) return NO;
-    NSString *full = url.path;
+    NSString *full = UQPathOfURL(url);
     if (![full hasPrefix:@"/"]) return NO;
     NSRange slash = [full rangeOfString:@"/" options:0 range:NSMakeRange(1, full.length - 1)];
     if (slash.location == NSNotFound || NSMaxRange(slash) >= full.length) return NO;
@@ -213,6 +243,19 @@ static NSString *UQEditorText(NSString *text) {
     return decl;
 }
 
+- (UDIcarusCompilation *)compileScriptText:(NSString *)text atPath:(NSString *)path error:(NSError **)error {
+    NSData *source = [text dataUsingEncoding:NSISOLatin1StringEncoding allowLossyConversion:YES];
+    UDIcarusCompilation *compilation = [UDIcarusScript compileText:source];
+    if (compilation.data) {
+        NSString *compiled = [UDIcarusScript compiledPathOfSource:path];
+        if ([_workspace.fileSystem writeFile:compiled buffer:compilation.data.bytes size:(int)compilation.data.length
+                                    basePath:nil error:error] < 0) {
+            return nil;
+        }
+    }
+    return compilation;
+}
+
 - (NSData *)contentsOfURL:(NSURL *)url error:(NSError **)error {
     NSString *typeName, *name, *path;
     if (![UQProject parseURL:url typeName:&typeName name:&name path:&path]) {
@@ -231,6 +274,18 @@ static NSString *UQEditorText(NSString *text) {
             if (error) *error = failure ?: UQError([NSString stringWithFormat:@"There is no %@ in the game.", path]);
             return nil;
         }
+        // a compiled ICARUS script: the source UDIcarus makes of it
+        if ([UQFileFormat formatOfPath:path inWorkspace:_workspace].isCompiledScript) {
+            NSData *compiled = [NSData dataWithBytes:buffer length:(NSUInteger)length];
+            if (buffer) [_workspace.fileSystem freeFile:buffer error:nil];
+            NSString *problem = nil;
+            NSString *source = [UDIcarusScript sourceOfData:compiled problem:&problem];
+            if (!source) {
+                if (error) *error = UQError([NSString stringWithFormat:@"%@ can't be opened. %@", path.lastPathComponent, problem]);
+                return nil;
+            }
+            return [source dataUsingEncoding:NSUTF8StringEncoding];
+        }
         NSString *text = length ? [[NSString alloc] initWithBytes:buffer length:(NSUInteger)length encoding:NSUTF8StringEncoding] : @"";
         if (buffer) [_workspace.fileSystem freeFile:buffer error:nil];
         // one line ending in the editor; the file's own (Doom 3's \r\n) when it is saved
@@ -243,7 +298,7 @@ static NSString *UQEditorText(NSString *text) {
     NSMutableData *text = [NSMutableData data];
     [decl text:text];
     NSString *string = [[NSString alloc] initWithData:text encoding:NSUTF8StringEncoding] ?: @"";
-    NSString *key = [url.path lowercaseString];
+    NSString *key = [UQPathOfURL(url) lowercaseString] ?: @"";
     if ([string rangeOfString:@"\r\n"].location != NSNotFound) [_crlfPaths addObject:key];
     else [_crlfPaths removeObject:key];
     return [UQEditorText(string) dataUsingEncoding:NSUTF8StringEncoding];
@@ -255,6 +310,20 @@ static NSString *UQEditorText(NSString *text) {
         if (error) *error = _startupError ?: UQError([NSString stringWithFormat:@"%@ can't be saved.", url.absoluteString]);
         return NO;
     }
+    if (path && [UQFileFormat formatOfPath:path inWorkspace:_workspace].isCompiledScript) {
+        // a compiled script is saved as IBIze compiles its source, or not at all
+        NSString *text = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] ?: @"";
+        NSData *source = [text dataUsingEncoding:NSISOLatin1StringEncoding allowLossyConversion:YES];
+        UDIcarusCompilation *compilation = [UDIcarusScript compileText:source];
+        if (!compilation.data) {
+            UDConfigProblem *problem = compilation.problems.firstObject;
+            if (error) *error = UQError([NSString stringWithFormat:@"%@ doesn't compile: line %d: %@", path.lastPathComponent,
+                                         problem ? [problem lineIn:source] : 0, problem.message ?: @"IBIze stops"]);
+            return NO;
+        }
+        return [_workspace.fileSystem writeFile:path buffer:compilation.data.bytes size:(int)compilation.data.length
+                                       basePath:nil error:error] >= 0;
+    }
     if (path) {
         // into the savepath, the mod's folder (the paks are never written), with its own line ending
         if ([_crlfPaths containsObject:path.lowercaseString]) {
@@ -262,11 +331,17 @@ static NSString *UQEditorText(NSString *text) {
             data = [[text stringByReplacingOccurrencesOfString:@"\n" withString:@"\r\n"] dataUsingEncoding:NSUTF8StringEncoding];
         }
         if ([_workspace.fileSystem writeFile:path buffer:data.bytes size:(int)data.length basePath:nil error:error] < 0) return NO;
+        // a script's source: its .IBI beside it, where it compiles (its
+        // problems are the language server's)
+        if ([UQFileFormat formatOfPath:path inWorkspace:_workspace].isScriptSource) {
+            NSString *text = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] ?: @"";
+            if (![self compileScriptText:text atPath:path error:error]) return NO;
+        }
         return YES;
     }
     idDeclBase *decl = [self _declOfType:typeName name:name error:error];
     if (!decl) return NO;
-    if ([_crlfPaths containsObject:[url.path lowercaseString]]) {
+    if ([_crlfPaths containsObject:[UQPathOfURL(url) lowercaseString] ?: @""]) {
         NSString *text = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] ?: @"";
         data = [[text stringByReplacingOccurrencesOfString:@"\n" withString:@"\r\n"] dataUsingEncoding:NSUTF8StringEncoding];
     }
@@ -277,12 +352,21 @@ static NSString *UQEditorText(NSString *text) {
 }
 
 - (NSString *)languageModeOfURL:(NSURL *)url {
-    NSString *path;
-    [UQProject parseURL:url typeName:NULL name:NULL path:&path];
+    NSString *typeName, *path;
+    [UQProject parseURL:url typeName:&typeName name:NULL path:&path];
+    // the mode of the format its profile says the file is in (RTCW's maps'
+    // .ai and .script, Jedi Academy's effects, ext_data and ICARUS
+    // scripts), else its extension's
+    NSString *mode = path ? [UQFileFormat formatOfPath:path inWorkspace:_workspace].languageMode : nil;
+    if (mode) return mode;
+    // the extension's own modes by extension, in any game (the registry
+    // need not have them)
     NSString *extension = path.pathExtension.lowercaseString;
     if ([extension isEqualToString:@"script"]) return @"idscript";
+    if ([extension isEqualToString:@"efx"]) return @"efx";
     if (path) return [[UDLanguageModeRegistry sharedRegistry] modeForFileURL:[NSURL fileURLWithPath:path]].identifier;
-    return @"iddecl";
+    if (!typeName) return @"iddecl";
+    return [UDBaseEditorViewController languageForDeclType:[_workspace.declManager declTypeFromName:typeName]];
 }
 
 - (NSString *)displayNameOfURL:(NSURL *)url {
@@ -313,10 +397,14 @@ static NSString *UQEditorText(NSString *text) {
             [_tree addDeclToTree:path type:type declName:decl.name];
         }
     }
-    for (NSArray *kind in @[ @[ @"script", @".script" ], @[ @"guis", @".gui" ] ]) {
-        idFileList *files = [_workspace.fileSystem listFilesTree:kind[0] extension:kind[1] sorted:YES inGameDir:nil error:nil];
+    // the game files its profile lists ("files" with "list"), beside its decls
+    for (UDGameFileEntry *entry in _workspace.profile.files) {
+        if (!entry.listed) continue;
+        idFileList *files = [_workspace.fileSystem listFilesTree:entry.folder extension:entry.extension sorted:YES inGameDir:nil error:nil];
         for (int i = 0; i < [files numFiles]; i++) {
-            [_tree addFileToTree:[[files fileByIndex:i] stringByReplacingOccurrencesOfString:@"\\" withString:@"/"]];
+            NSString *path = [[files fileByIndex:i] stringByReplacingOccurrencesOfString:@"\\" withString:@"/"];
+            if (entry.name != nil && [path.lastPathComponent caseInsensitiveCompare:entry.name] != NSOrderedSame) continue;
+            [_tree addFileToTree:path];
         }
         [_workspace.fileSystem freeFileList:files];
     }
@@ -324,13 +412,8 @@ static NSString *UQEditorText(NSString *text) {
 }
 
 - (NSArray<UDWorkspaceItem *> *)itemsContainingText:(NSString *)query {
-    NSMutableArray *found = [NSMutableArray array];
-    if (!_workspace || !query.length) return found;
-    UDGameWorkspace *workspace = _workspace;
-    [UDDeclTreeWalker walkLeavesInTree:_tree usingBlock:^(UDWorkspaceItem *node, BOOL *stop) {
-        if ([node matchesTextSearch:query inWorkspace:workspace]) [found addObject:node];
-    }];
-    return found;
+    if (!_workspace || !query.length) return @[];
+    return [_tree leavesContainingText:query inWorkspace:_workspace];
 }
 
 - (NSURL *)URLOfItem:(UDWorkspaceItem *)node {
@@ -349,16 +432,7 @@ static NSString *UQEditorText(NSString *text) {
 
 /// What matches the filter (Quarry's: idStr_Filter's wildcards over a name).
 - (void)_applyFilter {
-    if (!_filter.length) {
-        _shown = nil;
-        return;
-    }
-    NSString *pattern = [_filter containsString:@"*"] || [_filter containsString:@"?"] ? _filter
-                                                                                         : [NSString stringWithFormat:@"*%@*", _filter];
-    _shown = [[UDPathTree alloc] init];
-    [UDDeclTreeWalker filterTree:_tree intoTree:_shown withBlock:^BOOL(UDWorkspaceItem *node) {
-        return idStr_Filter(pattern.UTF8String, node.name.UTF8String, NO);
-    }];
+    _shown = [_tree treeFilteredBy:_filter];
 }
 
 - (NSArray *)treeView:(UDTreeViewController *)treeView childrenOfElement:(id)element {

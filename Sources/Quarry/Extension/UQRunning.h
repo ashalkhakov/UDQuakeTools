@@ -17,8 +17,6 @@
 NS_ASSUME_NONNULL_BEGIN
 
 @interface UQBuildSystem : UDBuildSystem
-/// The settings of the first .qworkspace in @a folder; nil: it has none.
-+ (nullable NSDictionary *)workspaceSettingsInFolder:(NSString *)folder;
 @end
 
 @interface UQScriptDebugger : UDDebugger

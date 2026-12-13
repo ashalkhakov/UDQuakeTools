@@ -8,12 +8,16 @@
 
 #import <Foundation/Foundation.h>
 #import "UDGame.h"
+#import "UDGameProfile.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
 @protocol UDEngineSettings <NSObject>
-/// The game whose files these are (the decl types it registers).
+/// The engine whose files these are (its file system, renderer, images).
 @property (assign, nonatomic) UDGameType game;
+/// What the game is made of: the decl types and folders the decl manager
+/// registers (its engine is @a game).
+@property (strong, nonatomic, readonly) UDGameProfile *profile;
 @property (strong, nonatomic) NSString *pakFileExtension;
 @property (strong, nonatomic) NSString *gamedir;
 @property (assign, nonatomic) BOOL fs_debug;

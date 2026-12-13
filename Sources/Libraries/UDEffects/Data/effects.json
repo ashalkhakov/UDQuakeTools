@@ -1,0 +1,1695 @@
+{
+ "about": "Jedi Academy's effect files (.efx), for UDEffects: the words a file may use in each game (primitive types, keys, value groups, flags) with their syntax and our own one-line descriptions, the flag bits, the defaults, which keys each type uses, and the numbers the reader, the effect system and the floor need. See docs/specs/jka/effects.md.",
+ "games": {
+  "sp": "single player (jasp)",
+  "mp": "multiplayer (jamp)"
+ },
+ "displayNames": {
+  "sp": "Single player",
+  "mp": "Multiplayer"
+ },
+ "paths": {
+  "folder": "effects/",
+  "extension": ".efx",
+  "mpFolderPrefix": "effects"
+ },
+ "readModes": {
+  "int": "a whole number",
+  "range": "one number (min = max) or two (min, max)",
+  "vector": "three numbers (each axis min = max) or six (the mins, then the maxes)",
+  "box": "three numbers, or six of which the last three count; turns on useBBox and usePhysics",
+  "flags": "blank-separated flag names, at most seven read",
+  "groupFlags": "blank-separated group flag names, at most four read",
+  "media": "one name, or a [ ] list of names",
+  "effects": "one effect name, or a [ ] list, each looked up as a file",
+  "elasticity": "a range; multiplayer also turns on usePhysics",
+  "wind": "a range (multiplayer only)",
+  "materialImpact": "a material impact name (multiplayer only)",
+  "name": "any text",
+  "cullRange": "single player: a whole number, kept squared; multiplayer: ignored",
+  "repeatDelay": "a whole number, read only as the file's first pair",
+  "rgbOrRange": "in rgb: a vector of colours; elsewhere a range"
+ },
+ "primitiveTypes": [
+  {
+   "name": "particle",
+   "value": 1,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "A sprite that always faces the viewer."
+  },
+  {
+   "name": "line",
+   "value": 2,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "A flat strip from origin to origin2, as wide as its size."
+  },
+  {
+   "name": "tail",
+   "value": 3,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "A streak behind a moving point: a line from where it is back along where it came from, as long as its length."
+  },
+  {
+   "name": "sound",
+   "value": 6,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Plays one of its sounds where it is made, once."
+  },
+  {
+   "name": "cylinder",
+   "value": 4,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "A tube or cone along the effect's direction: size is one end's radius, size2 the other's, length how long it is."
+  },
+  {
+   "name": "electricity",
+   "value": 9,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "A jagged bolt from origin to origin2; the flags useModel, usePhysics and useBBox make it taper, fork and grow."
+  },
+  {
+   "name": "emitter",
+   "value": 5,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Moves like a particle, may carry a model, and leaves its emitfx behind at intervals as it goes."
+  },
+  {
+   "name": "decal",
+   "value": 7,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "A mark projected onto the surface where it is made."
+  },
+  {
+   "name": "orientedparticle",
+   "value": 8,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "A flat sprite lying across the effect's direction instead of facing the viewer."
+  },
+  {
+   "name": "fxrunner",
+   "value": 10,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Starts one of its playfx effects where it is made."
+  },
+  {
+   "name": "light",
+   "value": 11,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "A dynamic light: its size is the radius, its rgb the colour."
+  },
+  {
+   "name": "cameraShake",
+   "value": 12,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Shakes the view of players near it: intensity is how hard, radius how far, life how long."
+  },
+  {
+   "name": "flash",
+   "value": 13,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Fills the view with its shader and colour when the viewer faces it closely enough."
+  }
+ ],
+ "topLevelKeys": [
+  {
+   "name": "repeatDelay",
+   "alias": null,
+   "syntax": "<milliseconds>",
+   "read": "repeatDelay",
+   "numbers": {
+    "required": 1,
+    "max": 1
+   },
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Milliseconds a looping effect waits before playing again; the game takes it only as the file's first pair."
+  }
+ ],
+ "primitiveKeys": [
+  {
+   "name": "count",
+   "alias": null,
+   "syntax": "<min> [max]",
+   "read": "range",
+   "numbers": {
+    "required": 1,
+    "max": 2
+   },
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "How many copies are made each time the effect plays.",
+   "field": "spawnCount"
+  },
+  {
+   "name": "shaders",
+   "alias": null,
+   "syntax": "<shader> or [ <shader> … ]",
+   "read": "media",
+   "numbers": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Shaders to draw it with; each copy takes one at random.",
+   "field": "shaders"
+  },
+  {
+   "name": "shader",
+   "alias": "shaders",
+   "syntax": "<shader> or [ <shader> … ]",
+   "read": "media",
+   "numbers": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Shaders to draw it with; each copy takes one at random.",
+   "field": "shaders"
+  },
+  {
+   "name": "models",
+   "alias": null,
+   "syntax": "<model> or [ <model> … ]",
+   "read": "media",
+   "numbers": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Models an emitter carries, one at random per copy. Also turns on useModel.",
+   "field": "models",
+   "sets": [
+    "useModel"
+   ]
+  },
+  {
+   "name": "model",
+   "alias": "models",
+   "syntax": "<model> or [ <model> … ]",
+   "read": "media",
+   "numbers": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Models an emitter carries, one at random per copy. Also turns on useModel.",
+   "field": "models",
+   "sets": [
+    "useModel"
+   ]
+  },
+  {
+   "name": "sounds",
+   "alias": null,
+   "syntax": "<sound> or [ <sound> … ]",
+   "read": "media",
+   "numbers": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Sound files to play; each copy plays one at random.",
+   "field": "sounds"
+  },
+  {
+   "name": "sound",
+   "alias": "sounds",
+   "syntax": "<sound> or [ <sound> … ]",
+   "read": "media",
+   "numbers": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Sound files to play; each copy plays one at random.",
+   "field": "sounds"
+  },
+  {
+   "name": "impactfx",
+   "alias": null,
+   "syntax": "<effect> or [ <effect> … ]",
+   "read": "effects",
+   "numbers": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Effects started where it hits something. Also turns on impactFx and usePhysics.",
+   "field": "impactFx",
+   "sets": [
+    "impactFx",
+    "usePhysics"
+   ]
+  },
+  {
+   "name": "deathfx",
+   "alias": null,
+   "syntax": "<effect> or [ <effect> … ]",
+   "read": "effects",
+   "numbers": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Effects started where it ends. Also turns on deathFx.",
+   "field": "deathFx",
+   "sets": [
+    "deathFx"
+   ]
+  },
+  {
+   "name": "emitfx",
+   "alias": null,
+   "syntax": "<effect> or [ <effect> … ]",
+   "read": "effects",
+   "numbers": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Effects an emitter drops along its path (spaced by density and variance). Also turns on emitFx.",
+   "field": "emitterFx",
+   "sets": [
+    "emitFx"
+   ]
+  },
+  {
+   "name": "playfx",
+   "alias": null,
+   "syntax": "<effect> or [ <effect> … ]",
+   "read": "effects",
+   "numbers": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Effects an fxrunner starts.",
+   "field": "playFx",
+   "sets": []
+  },
+  {
+   "name": "life",
+   "alias": null,
+   "syntax": "<min> [max]",
+   "read": "range",
+   "numbers": {
+    "required": 1,
+    "max": 2
+   },
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "How many milliseconds it lasts.",
+   "field": "life"
+  },
+  {
+   "name": "cullrange",
+   "alias": null,
+   "syntax": "<distance>",
+   "read": "cullRange",
+   "numbers": {
+    "required": 1,
+    "max": 1
+   },
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Single player: it is not made when the effect plays farther than this from the viewer. Multiplayer accepts the key and ignores it.",
+   "field": "cullRange"
+  },
+  {
+   "name": "delay",
+   "alias": null,
+   "syntax": "<min> [max]",
+   "read": "range",
+   "numbers": {
+    "required": 1,
+    "max": 2
+   },
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Milliseconds after the effect starts before it is made.",
+   "field": "spawnDelay"
+  },
+  {
+   "name": "bounce",
+   "alias": null,
+   "syntax": "<min> [max]",
+   "read": "elasticity",
+   "numbers": {
+    "required": 1,
+    "max": 2
+   },
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "The share of its speed it keeps after a bounce; a camera shake's strength; a bolt's jaggedness. Multiplayer also turns on usePhysics.",
+   "field": "elasticity"
+  },
+  {
+   "name": "intensity",
+   "alias": "bounce",
+   "syntax": "<min> [max]",
+   "read": "elasticity",
+   "numbers": {
+    "required": 1,
+    "max": 2
+   },
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Another name for bounce, used for a camera shake's strength.",
+   "field": "elasticity"
+  },
+  {
+   "name": "min",
+   "alias": null,
+   "syntax": "<x> <y> <z>",
+   "read": "box",
+   "numbers": {
+    "required": 3,
+    "max": 3
+   },
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "The low corner of the box it collides with. Also turns on useBBox and usePhysics.",
+   "field": "min"
+  },
+  {
+   "name": "max",
+   "alias": null,
+   "syntax": "<x> <y> <z>",
+   "read": "box",
+   "numbers": {
+    "required": 3,
+    "max": 3
+   },
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "The high corner of the box it collides with. Also turns on useBBox and usePhysics.",
+   "field": "max"
+  },
+  {
+   "name": "angle",
+   "alias": null,
+   "syntax": "<pitch> <yaw> <roll> [<pitch> <yaw> <roll>]",
+   "read": "vector",
+   "numbers": {
+    "required": 3,
+    "max": 6
+   },
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "An emitter's starting angles, added to the effect's direction.",
+   "field": "angle"
+  },
+  {
+   "name": "angles",
+   "alias": "angle",
+   "syntax": "<pitch> <yaw> <roll> [<pitch> <yaw> <roll>]",
+   "read": "vector",
+   "numbers": {
+    "required": 3,
+    "max": 6
+   },
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "An emitter's starting angles, added to the effect's direction.",
+   "field": "angle"
+  },
+  {
+   "name": "angleDelta",
+   "alias": null,
+   "syntax": "<pitch> <yaw> <roll> [<pitch> <yaw> <roll>]",
+   "read": "vector",
+   "numbers": {
+    "required": 3,
+    "max": 6
+   },
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "How fast an emitter's angles change (a hundredth of this per millisecond).",
+   "field": "angleDelta"
+  },
+  {
+   "name": "velocity",
+   "alias": null,
+   "syntax": "<x> <y> <z> [<x> <y> <z>]",
+   "read": "vector",
+   "numbers": {
+    "required": 3,
+    "max": 6
+   },
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Starting speed along the effect's forward, right and up (the world's axes with absoluteVel).",
+   "field": "vel"
+  },
+  {
+   "name": "vel",
+   "alias": "velocity",
+   "syntax": "<x> <y> <z> [<x> <y> <z>]",
+   "read": "vector",
+   "numbers": {
+    "required": 3,
+    "max": 6
+   },
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Starting speed along the effect's forward, right and up (the world's axes with absoluteVel).",
+   "field": "vel"
+  },
+  {
+   "name": "acceleration",
+   "alias": null,
+   "syntax": "<x> <y> <z> [<x> <y> <z>]",
+   "read": "vector",
+   "numbers": {
+    "required": 3,
+    "max": 6
+   },
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Change of speed per second along forward, right and up (the world's axes with absoluteAccel).",
+   "field": "accel"
+  },
+  {
+   "name": "accel",
+   "alias": "acceleration",
+   "syntax": "<x> <y> <z> [<x> <y> <z>]",
+   "read": "vector",
+   "numbers": {
+    "required": 3,
+    "max": 6
+   },
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Change of speed per second along forward, right and up (the world's axes with absoluteAccel).",
+   "field": "accel"
+  },
+  {
+   "name": "gravity",
+   "alias": null,
+   "syntax": "<min> [max]",
+   "read": "range",
+   "numbers": {
+    "required": 1,
+    "max": 2
+   },
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Added to the vertical acceleration: negative pulls it down.",
+   "field": "gravity"
+  },
+  {
+   "name": "density",
+   "alias": null,
+   "syntax": "<min> [max]",
+   "read": "range",
+   "numbers": {
+    "required": 1,
+    "max": 2
+   },
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "An emitter's distance between the effects it drops.",
+   "field": "density"
+  },
+  {
+   "name": "variance",
+   "alias": null,
+   "syntax": "<min> [max]",
+   "read": "range",
+   "numbers": {
+    "required": 1,
+    "max": 2
+   },
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "How much an emitter's drop distance varies either way.",
+   "field": "variance"
+  },
+  {
+   "name": "origin",
+   "alias": null,
+   "syntax": "<x> <y> <z> [<x> <y> <z>]",
+   "read": "vector",
+   "numbers": {
+    "required": 3,
+    "max": 6
+   },
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Offset from where the effect plays, along forward, right and up (the world's axes with cheapOrgCalc).",
+   "field": "origin1"
+  },
+  {
+   "name": "origin2",
+   "alias": null,
+   "syntax": "<x> <y> <z> [<x> <y> <z>]",
+   "read": "vector",
+   "numbers": {
+    "required": 3,
+    "max": 6
+   },
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "The far end of a line or bolt, from where the effect plays (from origin with org2isOffset).",
+   "field": "origin2"
+  },
+  {
+   "name": "radius",
+   "alias": null,
+   "syntax": "<min> [max]",
+   "read": "range",
+   "numbers": {
+    "required": 1,
+    "max": 2
+   },
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "The sphere's or cylinder's radius for orgOnSphere and orgOnCylinder; a camera shake's reach.",
+   "field": "radius"
+  },
+  {
+   "name": "height",
+   "alias": null,
+   "syntax": "<min> [max]",
+   "read": "range",
+   "numbers": {
+    "required": 1,
+    "max": 2
+   },
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "The cylinder's height for orgOnCylinder; the sphere's vertical radius for orgOnSphere.",
+   "field": "height"
+  },
+  {
+   "name": "wind",
+   "alias": null,
+   "syntax": "<min> [max]",
+   "read": "wind",
+   "numbers": {
+    "required": 1,
+    "max": 2
+   },
+   "games": [
+    "mp"
+   ],
+   "description": "Multiplayer: how strongly wind pushes it (with affectedByWind).",
+   "field": "windModifier"
+  },
+  {
+   "name": "rotation",
+   "alias": null,
+   "syntax": "<min> [max]",
+   "read": "range",
+   "numbers": {
+    "required": 1,
+    "max": 2
+   },
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "A sprite's or decal's turn, in degrees.",
+   "field": "rotation"
+  },
+  {
+   "name": "rotationDelta",
+   "alias": null,
+   "syntax": "<min> [max]",
+   "read": "range",
+   "numbers": {
+    "required": 1,
+    "max": 2
+   },
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "How fast a sprite turns (a hundredth of this, in degrees, per millisecond, slowing over time).",
+   "field": "rotationDelta"
+  },
+  {
+   "name": "flags",
+   "alias": null,
+   "syntax": "<flag> …",
+   "read": "flags",
+   "numbers": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Primitive flags; the game reads up to seven words.",
+   "field": "flags",
+   "list": "flags",
+   "maxWords": 7
+  },
+  {
+   "name": "flag",
+   "alias": "flags",
+   "syntax": "<flag> …",
+   "read": "flags",
+   "numbers": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Primitive flags; the game reads up to seven words.",
+   "field": "flags",
+   "list": "flags",
+   "maxWords": 7
+  },
+  {
+   "name": "spawnFlags",
+   "alias": null,
+   "syntax": "<flag> …",
+   "read": "flags",
+   "numbers": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Flags for how and where it is made; the game reads up to seven words.",
+   "field": "spawnFlags",
+   "list": "spawnFlags",
+   "maxWords": 7
+  },
+  {
+   "name": "spawnFlag",
+   "alias": "spawnFlags",
+   "syntax": "<flag> …",
+   "read": "flags",
+   "numbers": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Flags for how and where it is made; the game reads up to seven words.",
+   "field": "spawnFlags",
+   "list": "spawnFlags",
+   "maxWords": 7
+  },
+  {
+   "name": "name",
+   "alias": null,
+   "syntax": "<name>",
+   "read": "name",
+   "numbers": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "A label for people reading the file; the game keeps it and does nothing with it.",
+   "field": "name"
+  },
+  {
+   "name": "materialImpact",
+   "alias": null,
+   "syntax": "shellsound",
+   "read": "materialImpact",
+   "numbers": null,
+   "games": [
+    "mp"
+   ],
+   "description": "Multiplayer: what it does to the surface it hits (shellsound: a shell's clatter).",
+   "field": "materialImpact",
+   "list": "materialImpacts"
+  }
+ ],
+ "valueGroups": [
+  {
+   "name": "rgb",
+   "alias": null,
+   "shift": 4,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Its colour from start to end of its life: start, end, parm, flags."
+  },
+  {
+   "name": "alpha",
+   "alias": null,
+   "shift": 0,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Its opacity from start to end of its life: start, end, parm, flags."
+  },
+  {
+   "name": "size",
+   "alias": null,
+   "shift": 8,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Its size over its life: a sprite's radius, a line's width, a cylinder's first radius, a light's reach."
+  },
+  {
+   "name": "width",
+   "alias": "size",
+   "shift": 8,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Its size over its life: a sprite's radius, a line's width, a cylinder's first radius, a light's reach."
+  },
+  {
+   "name": "size2",
+   "alias": null,
+   "shift": 16,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Its second size over its life: a cylinder's other radius."
+  },
+  {
+   "name": "width2",
+   "alias": "size2",
+   "shift": 16,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Its second size over its life: a cylinder's other radius."
+  },
+  {
+   "name": "length",
+   "alias": null,
+   "shift": 12,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Its length over its life: a tail's or a cylinder's."
+  },
+  {
+   "name": "height",
+   "alias": "length",
+   "shift": 12,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Its length over its life: a tail's or a cylinder's."
+  }
+ ],
+ "groupKeys": [
+  {
+   "name": "start",
+   "alias": null,
+   "syntax": "<min> [max] (rgb: <r> <g> <b> [<r> <g> <b>])",
+   "read": "rgbOrRange",
+   "numbers": {
+    "required": 1,
+    "max": 2,
+    "rgbRequired": 3,
+    "rgbMax": 6
+   },
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "The value at the start, chosen between min and max for each copy."
+  },
+  {
+   "name": "end",
+   "alias": null,
+   "syntax": "<min> [max] (rgb: <r> <g> <b> [<r> <g> <b>])",
+   "read": "rgbOrRange",
+   "numbers": {
+    "required": 1,
+    "max": 2,
+    "rgbRequired": 3,
+    "rgbMax": 6
+   },
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "The value at the end, chosen between min and max for each copy."
+  },
+  {
+   "name": "parm",
+   "alias": null,
+   "syntax": "<min> [max]",
+   "read": "range",
+   "numbers": {
+    "required": 1,
+    "max": 2
+   },
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "The flags' parameter: for nonlinear and clamp the turning point as a percentage of its life, for wave the frequency."
+  },
+  {
+   "name": "parms",
+   "alias": "parm",
+   "syntax": "<min> [max]",
+   "read": "range",
+   "numbers": {
+    "required": 1,
+    "max": 2
+   },
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "The flags' parameter: for nonlinear and clamp the turning point as a percentage of its life, for wave the frequency."
+  },
+  {
+   "name": "flags",
+   "alias": null,
+   "syntax": "<flag> …",
+   "read": "groupFlags",
+   "numbers": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "How it goes from start to end; the game reads up to four words."
+  },
+  {
+   "name": "flag",
+   "alias": "flags",
+   "syntax": "<flag> …",
+   "read": "groupFlags",
+   "numbers": null,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "How it goes from start to end; the game reads up to four words."
+  }
+ ],
+ "flags": [
+  {
+   "name": "useModel",
+   "value": 16777216,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Draws an emitter's model. On a bolt: tapers it."
+  },
+  {
+   "name": "useBBox",
+   "value": 67108864,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Collides as a box (min, max) instead of a point. On a bolt: grows it along its life."
+  },
+  {
+   "name": "usePhysics",
+   "value": 33554432,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Moves and collides with the world. On a bolt: forks it."
+  },
+  {
+   "name": "expensivePhysics",
+   "value": 8388608,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Traces against the world every frame; multiplayer collides only with this set."
+  },
+  {
+   "name": "ghoul2Collision",
+   "value": 42074112,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Collides with animated models too (turns on usePhysics and expensivePhysics as well)."
+  },
+  {
+   "name": "ghoul2Decals",
+   "value": 262144,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Its decal may also land on animated models."
+  },
+  {
+   "name": "impactKills",
+   "value": 1073741824,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Ends when it hits something."
+  },
+  {
+   "name": "impactFx",
+   "value": 2147483648,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Starts its impactfx where it hits something."
+  },
+  {
+   "name": "deathFx",
+   "value": 536870912,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Starts its deathfx where it ends."
+  },
+  {
+   "name": "useAlpha",
+   "value": 134217728,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Fades by its alpha; without it the alpha darkens its colour."
+  },
+  {
+   "name": "emitFx",
+   "value": 268435456,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "An emitter drops its emitfx as it moves."
+  },
+  {
+   "name": "depthHack",
+   "value": 1048576,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Drawn over nearby geometry and not culled up close."
+  },
+  {
+   "name": "relative",
+   "value": 2097152,
+   "games": [
+    "mp"
+   ],
+   "description": "Multiplayer: follows what played it; with nothing to follow it ends."
+  },
+  {
+   "name": "setShaderTime",
+   "value": 4194304,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Its shader's animation starts when it is made."
+  },
+  {
+   "name": "paperPhysics",
+   "value": 65536,
+   "games": [
+    "mp"
+   ],
+   "description": "Multiplayer, emitters: drifts and tumbles like falling paper."
+  },
+  {
+   "name": "localizedFlash",
+   "value": 65536,
+   "games": [
+    "mp"
+   ],
+   "description": "Multiplayer, flashes: drawn at its own place on the screen, not over all of it."
+  },
+  {
+   "name": "playerView",
+   "value": 65536,
+   "games": [
+    "mp"
+   ],
+   "description": "Multiplayer, particles: drawn flat on the screen at a random place."
+  }
+ ],
+ "spawnFlags": [
+  {
+   "name": "org2fromTrace",
+   "value": 16,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "origin2 is where a line along the effect's direction first hits the world."
+  },
+  {
+   "name": "traceImpactFx",
+   "value": 32,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Starts an impactfx where that line hits."
+  },
+  {
+   "name": "org2isOffset",
+   "value": 64,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "origin2 offsets the end of that line before it is traced."
+  },
+  {
+   "name": "cheapOrgCalc",
+   "value": 256,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "origin is in the world's axes, not the effect's."
+  },
+  {
+   "name": "cheapOrg2Calc",
+   "value": 512,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "origin2 is in the world's axes, not the effect's."
+  },
+  {
+   "name": "absoluteVel",
+   "value": 1024,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "velocity is in the world's axes."
+  },
+  {
+   "name": "absoluteAccel",
+   "value": 2048,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "acceleration is in the world's axes."
+  },
+  {
+   "name": "orgOnSphere",
+   "value": 1,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Made at a random point on a sphere (radius, height) around origin."
+  },
+  {
+   "name": "orgOnCylinder",
+   "value": 4,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Made at a random point on a cylinder (radius, height) around the effect's direction."
+  },
+  {
+   "name": "axisFromSphere",
+   "value": 2,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Points outward from the sphere's or cylinder's centre."
+  },
+  {
+   "name": "randrotaroundfwd",
+   "value": 4096,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Turned by a random angle about the effect's direction."
+  },
+  {
+   "name": "evenDistribution",
+   "value": 8192,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "The copies' delays are spread evenly over the delay's range instead of chosen at random."
+  },
+  {
+   "name": "rgbComponentInterpolation",
+   "value": 16384,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Colours are chosen on the straight line from min to max, not anywhere in the box between them."
+  },
+  {
+   "name": "lessAttenuation",
+   "value": 131072,
+   "games": [
+    "sp"
+   ],
+   "description": "Single player: its sound is heard from farther away."
+  },
+  {
+   "name": "affectedByWind",
+   "value": 65536,
+   "games": [
+    "mp"
+   ],
+   "description": "Multiplayer: wind pushes it (wind)."
+  }
+ ],
+ "groupFlags": [
+  {
+   "name": "linear",
+   "value": 1,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Goes evenly from start to end over its life."
+  },
+  {
+   "name": "nonlinear",
+   "value": 4,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Holds the start until parm percent of its life, then goes evenly to the end."
+  },
+  {
+   "name": "wave",
+   "value": 8,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Swings between start and end; parm is how fast."
+  },
+  {
+   "name": "random",
+   "value": 2,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Takes a random value between the end and its current value every frame."
+  },
+  {
+   "name": "clamp",
+   "value": 12,
+   "games": [
+    "sp",
+    "mp"
+   ],
+   "description": "Goes from start to end until parm percent of its life, then holds the end."
+  }
+ ],
+ "materialImpacts": [
+  {
+   "name": "shellsound",
+   "value": 1,
+   "games": [
+    "mp"
+   ],
+   "description": "Plays the sound of a spent shell landing on the surface hit."
+  }
+ ],
+ "bits": {
+  "linear": 1,
+  "random": 2,
+  "nonlinear": 4,
+  "wave": 8,
+  "clamp": 12,
+  "genericMask": 15,
+  "parmMask": 12,
+  "alphaShift": 0,
+  "rgbShift": 4,
+  "sizeShift": 8,
+  "lengthShift": 12,
+  "size2Shift": 16,
+  "paperPhysics": 65536,
+  "localizedFlash": 65536,
+  "playerView": 65536,
+  "ghoul2Trace": 131072,
+  "ghoul2Decals": 262144,
+  "depthHack": 1048576,
+  "relative": 2097152,
+  "setShaderTime": 4194304,
+  "expensivePhysics": 8388608,
+  "attachedModel": 16777216,
+  "applyPhysics": 33554432,
+  "useBBox": 67108864,
+  "useAlpha": 134217728,
+  "emitFx": 268435456,
+  "deathRunsFx": 536870912,
+  "killOnImpact": 1073741824,
+  "impactRunsFx": 2147483648,
+  "taper": 16777216,
+  "branch": 33554432,
+  "grow": 67108864
+ },
+ "defaults": {
+  "name": "",
+  "life": 50,
+  "spawnCount": 1,
+  "spawnDelay": 0,
+  "radius": 10,
+  "height": 10,
+  "windModifier": {
+   "sp": 0,
+   "mp": 1
+  },
+  "rgbStart": 1,
+  "rgbEnd": 1,
+  "alphaStart": 1,
+  "alphaEnd": 1,
+  "sizeStart": 1,
+  "sizeEnd": 1,
+  "size2Start": 1,
+  "size2End": 1,
+  "lengthStart": 1,
+  "lengthEnd": 1,
+  "parms": 0,
+  "variance": 1,
+  "density": 10,
+  "elasticity": {
+   "sp": 0,
+   "mp": 0.1
+  },
+  "cullRange": 0,
+  "flags": 0,
+  "spawnFlags": 0,
+  "materialImpact": 0,
+  "other": 0
+ },
+ "keysReadByType": {
+  "order": "each key once, in the order of these rules",
+  "rules": [
+   {
+    "keys": [
+     "name",
+     "count",
+     "delay",
+     "origin",
+     "radius",
+     "height",
+     "flags",
+     "spawnFlags"
+    ],
+    "types": "all"
+   },
+   {
+    "keys": [
+     "cullrange"
+    ],
+    "types": "all",
+    "games": [
+     "sp"
+    ]
+   },
+   {
+    "keys": [
+     "life"
+    ],
+    "typesExcept": [
+     "sound",
+     "fxrunner",
+     "decal"
+    ]
+   },
+   {
+    "keys": [
+     "velocity",
+     "acceleration",
+     "gravity",
+     "min",
+     "max",
+     "bounce",
+     "deathfx",
+     "impactfx"
+    ],
+    "types": [
+     "particle",
+     "orientedparticle",
+     "tail",
+     "emitter"
+    ]
+   },
+   {
+    "keys": [
+     "wind",
+     "materialImpact"
+    ],
+    "types": [
+     "particle",
+     "orientedparticle",
+     "tail",
+     "emitter"
+    ],
+    "games": [
+     "mp"
+    ]
+   },
+   {
+    "keys": [
+     "origin2",
+     "impactfx"
+    ],
+    "types": [
+     "line",
+     "electricity"
+    ]
+   },
+   {
+    "keys": [
+     "bounce"
+    ],
+    "types": [
+     "electricity"
+    ]
+   },
+   {
+    "keys": [
+     "rotation",
+     "rotationDelta"
+    ],
+    "types": [
+     "particle",
+     "orientedparticle"
+    ]
+   },
+   {
+    "keys": [
+     "rotation"
+    ],
+    "types": [
+     "decal"
+    ]
+   },
+   {
+    "keys": [
+     "angle",
+     "angleDelta",
+     "density",
+     "variance",
+     "emitfx",
+     "models"
+    ],
+    "types": [
+     "emitter"
+    ]
+   },
+   {
+    "keys": [
+     "sounds"
+    ],
+    "types": [
+     "sound"
+    ]
+   },
+   {
+    "keys": [
+     "playfx"
+    ],
+    "types": [
+     "fxrunner"
+    ]
+   },
+   {
+    "keys": [
+     "intensity"
+    ],
+    "types": [
+     "cameraShake"
+    ]
+   },
+   {
+    "keys": [
+     "shaders"
+    ],
+    "typesExcept": [
+     "sound",
+     "fxrunner",
+     "cameraShake",
+     "emitter",
+     "light"
+    ]
+   },
+   {
+    "keys": [
+     "rgb"
+    ],
+    "typesExcept": [
+     "sound",
+     "fxrunner",
+     "cameraShake"
+    ]
+   },
+   {
+    "keys": [
+     "size"
+    ],
+    "typesExcept": [
+     "sound",
+     "fxrunner",
+     "cameraShake"
+    ],
+    "notInSP": [
+     "flash"
+    ]
+   },
+   {
+    "keys": [
+     "alpha"
+    ],
+    "where": "size is read and the type is not light"
+   },
+   {
+    "keys": [
+     "size2"
+    ],
+    "types": [
+     "cylinder"
+    ]
+   },
+   {
+    "keys": [
+     "length"
+    ],
+    "types": [
+     "cylinder",
+     "tail"
+    ]
+   }
+  ]
+ },
+ "limits": {
+  "maxPrimitives": 24,
+  "tokenBytes": 1024,
+  "maxFlags": 7,
+  "maxGroupFlags": 4,
+  "mpMaxFileBytes": 65535,
+  "maxEffects": 1800,
+  "max2DPictures": 64,
+  "picture2DScale": 10,
+  "maxMessages": 200,
+  "traceDistance": 16384,
+  "emitterStepMs": 12
+ },
+ "play": {
+  "seed": 2309737967,
+  "randomMultiplier": 214013,
+  "randomIncrement": 2531011,
+  "randomShift": 17,
+  "randomRange": 32768,
+  "view": {
+   "width": 640,
+   "height": 480,
+   "fovX": 90,
+   "fovY": 73.74,
+   "vieworg": [
+    128,
+    0,
+    0
+   ],
+   "forward": [
+    -1,
+    0,
+    0
+   ],
+   "left": [
+    0,
+    -1,
+    0
+   ],
+   "up": [
+    0,
+    0,
+    1
+   ]
+  },
+  "nearCull": 16,
+  "countScale": 1,
+  "pi": 3.14159,
+  "waveScale": 0.001,
+  "percent": 0.01,
+  "rotationPerMs": 0.01,
+  "rotationDeltaDecayPerMs": 0.0007,
+  "angleDeltaPerMs": 0.01,
+  "mpBounceStopSpeedSquared": 100,
+  "spBounceStopUpSpeed": 4,
+  "electricitySeedScale": 1265536,
+  "emitterStillAngleDeltaScale": 0.7,
+  "paper": {
+   "frameMs": 20,
+   "velocityKeep": 0.8,
+   "velocityBase": 0.2,
+   "velocityDrag": 0.92,
+   "push": 1.5,
+   "pushScale": 4,
+   "tilt": 0.97,
+   "tiltKeep": 0.4,
+   "tiltBase": 0.6,
+   "spin": 0.96,
+   "spinKeep": 0.1,
+   "spinBase": 0.9
+  },
+  "flash": {
+   "farDistance": 900,
+   "nearDistance": 100,
+   "facing": 0.5,
+   "facingBoost": 1.1,
+   "spriteDistance": 12,
+   "screenWidth": 640,
+   "screenHeight": 480,
+   "minDepth": 0.01
+  },
+  "playerViewScreen": [
+   639,
+   479
+  ],
+  "impactFacing": [
+   0,
+   1,
+   0
+  ],
+  "sound": {
+   "volume": -1,
+   "radius": -1
+  }
+ },
+ "floor": {
+  "defaultMarkCount": 100,
+  "maxMarks": 500,
+  "traceStopShort": 0.125,
+  "projectionDepth": 20,
+  "frontDepth": 32,
+  "clipEpsilon": 0.5,
+  "minUpFacing": 0.5,
+  "maxFragments": 128,
+  "maxPoints": 384,
+  "maxPointsPerFragment": 10,
+  "fadeMs": 1000
+ }
+}

@@ -70,4 +70,31 @@
                                          source:effectiveSource];
 }
 
++ (BOOL)isPlainTextAtPath:(NSString *)path data:(NSData *)data {
+    NSString *ext = path.pathExtension;
+    static NSArray *textExts = nil;
+    if (!textExts) {
+        textExts = @[@"txt", @"cfg", @"mtr", @"def", @"script", @"shader", @"rc", @"menu", @"qc", @"lst", @"font", @"skin", @"map", @"ini", @"json"];
+    }
+    if ([textExts containsObject:[ext lowercaseString]]) {
+        return YES;
+    }
+
+    NSUInteger len = MIN(data.length, 512);
+    if (len == 0) {
+        return YES;
+    }
+    const char *bytes = data.bytes;
+    for (NSUInteger i = 0; i < len; i++) {
+        char c = bytes[i];
+        if (c == '\0') {
+            return NO;
+        }
+        if ((unsigned char)c < 32 && c != '\t' && c != '\n' && c != '\r') {
+            return NO;
+        }
+    }
+    return YES;
+}
+
 @end

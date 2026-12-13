@@ -1150,53 +1150,12 @@ static NSString *const UDGuiEditorTool = @"GUIEditor";
     }
 }
 
-/// The windows the canvas passes through: the locked, and those the run
-/// does not draw at its time (not visible, or no size).
-- (NSSet<idWindow *> *)_passedWindows {
-    [self _mapRunWindows];
-    NSMutableSet<idWindow *> *passed = [NSMutableSet set];
-    for (idWindow *window in self.lockedWindows) {
-        [passed addObject:window];
-    }
-    for (idWindow *window in self.runWindows) {
-        idWindow *ran = [self.runWindows objectForKey:window];
-        idWinVar *visible = [ran getWinVarByName:@"visible"];
-        idWinVar *rect = [ran getWinVarByName:@"rect"];
-        BOOL shown = ![visible isKindOfClass:[idWinBool class]] || [(idWinBool *)visible data];
-        if ([rect isKindOfClass:[idWinRectangle class]]) {
-            idRectangle r = [(idWinRectangle *)rect data];
-            shown = shown && r.w != 0 && r.h != 0;
-        }
-        if (!shown && window != [self.designWorkspace.interface getDesktop]) {
-            [passed addObject:window];
-        }
-    }
-    return passed;
-}
-
-/// The layers over the whole GUI with nothing in them (a shadow, scan
-/// lines, a reflection): clicked through, as the desktop is
-/// (ignoreDesktopSelect); chosen in the navigator, or with Option.
-- (NSSet<idWindow *> *)_layerWindows {
-    NSMutableSet<idWindow *> *passed = [NSMutableSet set];
-    idWindow *desktop = [self.designWorkspace.interface getDesktop];
-    idRectangle whole = [rvGEWindowWrapper wrapperOf:desktop].screenRect;
-    for (idWindow *window in self.runWindows) {
-        rvGEWindowWrapper *wrapper = [rvGEWindowWrapper wrapperOf:window];
-        if (window == desktop || wrapper == nil || [wrapper childCount] > 0) continue;
-        idRectangle r = wrapper.screenRect;
-        if (r.x <= whole.x && r.y <= whole.y && r.x + r.w >= whole.x + whole.w && r.y + r.h >= whole.y + whole.h) {
-            [passed addObject:window];
-        }
-    }
-    return passed;
-}
-
 /// The player's frame, and the design's grid and selections over it.
 - (void)_showDesign {
     rvGEWorkspace *design = self.designWorkspace;
-    design.passedWindows = [self _passedWindows];
-    design.clickedThroughWindows = [self _layerWindows];
+    [self _mapRunWindows];
+    design.passedWindows = [design passedWindowsLocked:self.lockedWindows run:self.runWindows];
+    design.clickedThroughWindows = [design layerWindowsAmong:self.runWindows];
     UDGuiView *view = self.guiView;
     NSRect rect = view.guiRect;
     design.rect = idRectangle_Make((float)NSMinX(rect), (float)NSMinY(rect), (float)NSWidth(rect), (float)NSHeight(rect));

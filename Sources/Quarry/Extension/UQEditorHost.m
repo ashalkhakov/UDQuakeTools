@@ -5,7 +5,6 @@
 #import "UQEditorHost.h"
 #import "UDBaseEditorViewController.h"
 #import "UDDeclEditorViewController.h"
-#import "UDTabBadge.h"
 
 /// An inspector pane as the inspector takes it: a view controller.
 @interface UQPaneController : NSViewController
@@ -100,7 +99,7 @@
 
 - (NSImage *)imageForInspectorViewController:(NSViewController *)viewController {
     UDEditorPane *pane = [viewController isKindOfClass:[UQPaneController class]] ? [(UQPaneController *)viewController pane] : nil;
-    return pane ? UDTabBadge(pane.letters, pane.red, pane.green, pane.blue) : nil;
+    return pane.badge;
 }
 
 - (void)revealDiagnostic:(UDDiagnosticItem *)diagnostic {

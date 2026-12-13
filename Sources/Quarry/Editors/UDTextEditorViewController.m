@@ -90,7 +90,7 @@
         case UDWorkspaceItemKindDecl: {
             UDDeclItem *declItem = (UDDeclItem *)self.item;
             NSError *error = nil;
-            languageMode = [[UDLanguageModeRegistry sharedRegistry] modeForIdentifier:@"iddecl"];
+            languageMode = [[UDLanguageModeRegistry sharedRegistry] modeForIdentifier:[UDBaseEditorViewController languageForDeclType:declItem.type]];
 
             self.document = [[UDDeclDocument alloc] initWithType:declItem.type name:declItem.declName inWorkspace:self.workspace error:&error];
             if (self.document == nil) {

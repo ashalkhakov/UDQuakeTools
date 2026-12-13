@@ -208,4 +208,13 @@ idDict::Delete
 - (NSString *)keyAtIndex:(int)index { return args[index]->key.string; }
 - (NSString *)valueAtIndex:(int)index { return args[index]->value.string; }
 
+- (BOOL)hasSameKeyValuesAs:(idDict *)other {
+    if ([self numKeyVals] != [other numKeyVals]) return NO;
+    for (int i = 0; i < [self numKeyVals]; i++) {
+        NSString *value = [other getString:[self keyAtIndex:i] defaultString:nil];
+        if (value == nil || ![value isEqualToString:[self valueAtIndex:i]]) return NO;
+    }
+    return YES;
+}
+
 @end

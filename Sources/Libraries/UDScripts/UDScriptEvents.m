@@ -26,9 +26,13 @@
     return self;
 }
 
++ (NSString *)path {
+    return @"script/doom_events.script";
+}
+
 + (instancetype)eventsFromFileSystem:(idFileSystem *)fileSystem {
     idParser *src = [[idParser alloc] initWithFlags:0 fileSystem:fileSystem];
-    if (fileSystem == nil || ![src loadFile:@"script/doom_events.script" isOSPath:NO error:NULL]) {
+    if (fileSystem == nil || ![src loadFile:[self path] isOSPath:NO error:NULL]) {
         return [[self alloc] initWithEvents:@[]];
     }
     return [[self alloc] initWithEvents:[self eventsFromParser:src]];
@@ -39,7 +43,7 @@
     int length = (int)bytes.length;
     [bytes appendBytes:"" length:1];        // NUL-terminated, as idLexer expects
     idParser *src = [[idParser alloc] initWithFlags:0 fileSystem:nil];
-    if (![src loadMemory:bytes.bytes length:length name:@"doom_events.script" error:NULL]) {
+    if (![src loadMemory:bytes.bytes length:length name:[self path].lastPathComponent error:NULL]) {
         return [[self alloc] initWithEvents:@[]];
     }
     return [[self alloc] initWithEvents:[self eventsFromParser:src]];

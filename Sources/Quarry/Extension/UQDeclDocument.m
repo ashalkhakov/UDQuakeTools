@@ -3,28 +3,18 @@
  *--------------------------------------------------------------------------------------------*/
 
 #import "UQDeclDocument.h"
+#import "UDBaseEditorViewController.h"
 #import "UDDeclDocument.h"
 #import "UDDeclItem.h"
 #import "UDDeclManagedObjects.h"
 #import "UDGameWorkspace.h"
 #import "idDeclManager.h"
 
-/// The types Quarry has a structured editor for (UDBaseEditorViewController's).
-static BOOL UQHasStructuredEditor(declType_t type) {
-    switch (type) {
-    case DECL_PDA: case DECL_TABLE: case DECL_SKIN: case DECL_ENTITYDEF: case DECL_MAPDEF: case DECL_SOUND:
-    case DECL_PARTICLE: case DECL_FX: case DECL_AF: case DECL_MATERIAL:
-        return YES;
-    default:
-        return NO;
-    }
-}
-
 @implementation UQDeclDocument
 
 + (BOOL)isStructuredDeclType:(NSString *)typeName inWorkspace:(UDGameWorkspace *)workspace {
     declType_t type = [workspace.declManager declTypeFromName:typeName];
-    if ((int)type < 0 || (int)type >= [workspace.declManager numDeclTypes] || !UQHasStructuredEditor(type)) return NO;
+    if ((int)type < 0 || (int)type >= [workspace.declManager numDeclTypes] || [UDBaseEditorViewController editorClassForDeclType:type] == Nil) return NO;
     NSPersistentStoreCoordinator *coordinator = workspace.declStoreCoordinator;
     return coordinator && [UDDeclBase ud_entityNameForDeclTypeName:typeName inModel:coordinator.managedObjectModel] != nil;
 }

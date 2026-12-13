@@ -1,0 +1,32 @@
+{
+    "name": "Quake 3",
+    "engine": "quake3",
+    "fileSystem": { "gamedir": "baseq3", "pakFileExtension": "pk3" },
+    "detect": { "gamedirs": [ "missionpack" ] },
+    "declTypes": [
+        { "type": "shader", "format": "quake3" }
+    ],
+    "declFolders": [
+        { "folder": "scripts", "extension": ".shader", "type": "shader" }
+    ],
+    "files": [
+        { "folder": "ui", "extension": ".menu", "format": "quake3.menu" },
+        { "folder": "models/players", "extension": ".cfg", "name": "animation.cfg", "format": "quake3.animation" },
+        { "folder": "models/players", "extension": ".skin", "format": "quake3.skin" },
+        { "folder": "scripts", "extension": ".arena", "format": "quake3.arenas" },
+        { "folder": "scripts", "extension": ".txt", "name": "arenas.txt", "format": "quake3.arenas" },
+        { "extension": ".menu", "format": "quake3.menu", "list": false },
+        { "extension": ".cfg", "name": "animation.cfg", "format": "quake3.animation", "list": false },
+        { "extension": ".skin", "format": "quake3.skin", "list": false },
+        { "extension": ".arena", "format": "quake3.arenas", "list": false }
+    ],
+    "assets": {
+        "image": { "folders": [ "textures", "models", "gfx", "guis", "lights", "particles", "env", "fonts" ],
+                   "extensions": [ ".tga", ".dds", ".jpg", ".png" ] },
+        "model": { "folders": [ "models" ], "extensions": [ ".lwo", ".ase", ".ma", ".flt", ".md5mesh", ".md3", ".glm" ] },
+        "sound": { "folders": [ "sound" ], "extensions": [ ".wav", ".ogg", ".mp3" ] },
+        "video": { "folders": [ "video" ], "extensions": [ ".roq" ] },
+        "gui": { "folders": [ "guis" ], "extensions": [ ".gui" ] },
+        "program": { "folders": [ "glprogs" ], "extensions": [ ".vfp", ".vp", ".fp" ] }
+    }
+}

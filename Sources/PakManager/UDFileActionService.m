@@ -5,6 +5,7 @@
 
 #import "UDFileActionService.h"
 #import "UDTextPreviewController.h"
+#import "UDArchiveEntry.h"
 #include <unistd.h>
 
 static NSString *UDResolveExecutableInPATH(NSString *name) {
@@ -70,7 +71,7 @@ static BOOL UDLaunchExternalOpenCommand(NSString *launchPath,
     NSString *ext = [tempPath pathExtension].lowercaseString;
 
     // 1. Check if the file is plain text data (built-in previewer)
-    if ([UDFileActionService isPlainTextData:data extension:ext]) {
+    if ([UDArchiveEntry isPlainTextAtPath:tempPath data:data]) {
         NSString *textString = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
         if (!textString) {
             textString = [[NSString alloc] initWithData:data encoding:NSASCIIStringEncoding];
@@ -137,32 +138,6 @@ static BOOL UDLaunchExternalOpenCommand(NSString *launchPath,
     }
 
     return nil;
-}
-
-+ (BOOL)isPlainTextData:(NSData *)data extension:(NSString *)ext {
-    static NSArray *textExts = nil;
-    if (!textExts) {
-        textExts = @[@"txt", @"cfg", @"mtr", @"def", @"script", @"shader", @"rc", @"menu", @"qc", @"lst", @"font", @"skin", @"map", @"ini", @"json"];
-    }
-    if ([textExts containsObject:[ext lowercaseString]]) {
-        return YES;
-    }
-
-    NSUInteger len = MIN(data.length, 512);
-    if (len == 0) {
-        return YES;
-    }
-    const char *bytes = data.bytes;
-    for (NSUInteger i = 0; i < len; i++) {
-        char c = bytes[i];
-        if (c == '\0') {
-            return NO;
-        }
-        if ((unsigned char)c < 32 && c != '\t' && c != '\n' && c != '\r') {
-            return NO;
-        }
-    }
-    return YES;
 }
 
 - (nullable NSString *)customCommandForExtension:(NSString *)ext {

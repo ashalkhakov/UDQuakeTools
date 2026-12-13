@@ -15,6 +15,7 @@ UDCommon_C_FILES = \
 
 UDCommon_OBJC_FILES = \
     UDGame.m \
+    UDGameProfile.m \
     idFile.m \
     idLangDict+Common.m \
     idFileSystem.m \
@@ -26,6 +27,7 @@ UDCommon_INCLUDE_DIRS = $(call ud_own_includes,UDCommon)
 UDCommon_HEADER_FILES_DIR = .
 UDCommon_HEADER_FILES = \
     UDGame.h \
+    UDGameProfile.h \
     idFile.h \
     idLangDict+Common.h \
     UDEngineSettings.h \

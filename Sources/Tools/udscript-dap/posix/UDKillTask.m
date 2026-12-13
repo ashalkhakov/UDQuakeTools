@@ -7,6 +7,10 @@
 
 #include <signal.h>
 
-void UDKillTask(NSTask *task) {
-    kill(task.processIdentifier, SIGKILL);
+@implementation NSTask (UDKillTask)
+
+- (void)ud_kill {
+    kill(self.processIdentifier, SIGKILL);
 }
+
+@end

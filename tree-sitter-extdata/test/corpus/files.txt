@@ -1,0 +1,86 @@
+================================================================================
+An NPC: its name, its braces, its keys and their values
+================================================================================
+
+// a guard of ours
+ud_guard
+{
+	playerModel	ud_guard
+	customRGBA	255 128 0 255 /* orange */
+	fullName	"UD Guard"
+	scale	110
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (comment)
+  (block
+    name: (word)
+    (pair key: (word) value: (word))
+    (pair key: (word) value: (number) value: (number) value: (number) value: (number))
+    (comment)
+    (pair key: (word) value: (string))
+    (pair key: (word) value: (number))))
+
+================================================================================
+A block's brace on its name's line, a key without a value
+================================================================================
+
+ud_staff {
+	name "UD Staff"
+	twoHanded
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (block
+    name: (word)
+    (pair key: (word) value: (string))
+    (pair key: (word))))
+
+================================================================================
+weapons.dat: blocks without names
+================================================================================
+
+{
+	weapontype	WP_SABER
+	firetime	100
+}
+{
+	weapontype	WP_BRYAR_PISTOL
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (block
+    (pair key: (word) value: (word))
+    (pair key: (word) value: (number)))
+  (block
+    (pair key: (word) value: (word))))
+
+================================================================================
+A siege class: the file's pairs, a group in it
+================================================================================
+
+description "A scout of ours"
+ClassInfo
+{
+	name		"UD Scout"
+	weapons		WP_BLASTER|WP_THERMAL
+	forcepowers	FP_LEVITATION,2|FP_SPEED,1
+	speed		1.2
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (pair key: (word) value: (string))
+  (block
+    name: (word)
+    (pair key: (word) value: (string))
+    (pair key: (word) value: (word))
+    (pair key: (word) value: (word))
+    (pair key: (word) value: (number))))

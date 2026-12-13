@@ -13,9 +13,18 @@ include $(UDLIBS_DIR)/Libraries.make
 LSPServerKitTests_OBJC_FILES = \
     UDJSONRPCConnectionTests.m \
     UDScriptLanguageServerTests.m \
+    UDWolfScriptLanguageServerTests.m \
+    UDEffectLanguageServerTests.m \
+    UDExtDataLanguageServerTests.m \
+    UDIcarusLanguageServerTests.m \
     UDDAPConnectionTests.m \
     UDScriptDebugAdapterTests.m \
+    ../../Sources/Tools/udscript-lsp/UDGameLanguageServer.m \
     ../../Sources/Tools/udscript-lsp/UDScriptLanguageServer.m \
+    ../../Sources/Tools/udscript-lsp/UDWolfScriptLanguageServer.m \
+    ../../Sources/Tools/udscript-lsp/UDEffectLanguageServer.m \
+    ../../Sources/Tools/udscript-lsp/UDExtDataLanguageServer.m \
+    ../../Sources/Tools/udscript-lsp/UDIcarusLanguageServer.m \
     ../../Sources/Tools/udscript-dap/UDScriptDebugAdapter.m \
     ../../Sources/Tools/udscript-dap/UDScriptExpression.m \
     ../../Sources/Tools/udscript-dap/$(UD_SYSTEM_DIR)/UDKillTask.m \

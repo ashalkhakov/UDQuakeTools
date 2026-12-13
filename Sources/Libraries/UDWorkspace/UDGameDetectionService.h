@@ -1,6 +1,8 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * UDGameDetectionService.h — Service for auto-detecting the active game profile.
+ * UDGameDetectionService.h — which game a pak is, as the built-in game
+ * profiles say (UDGameProfile: its folders, its paks' names and format, its
+ * files).
  */
 
 #import <Foundation/Foundation.h>

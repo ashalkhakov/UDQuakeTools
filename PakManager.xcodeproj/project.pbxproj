@@ -5,159 +5,7 @@
 	};
 	objectVersion = 56;
 	objects = {
-		ED2000000000000000000001 /* UDJSONRPCConnection.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDJSONRPCConnection.h; sourceTree = "<group>"; };
-		B394E08CA1272D7FBE50AE07 /* UDStandardStreams.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDStandardStreams.h; sourceTree = "<group>"; };
-		4689A180C231455F5D813175 /* UDDAPConnection.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDDAPConnection.h; sourceTree = "<group>"; };
-		ED2000000000000000000002 /* UDJSONRPCConnection.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDJSONRPCConnection.m; sourceTree = "<group>"; };
-		48C1E144236D68DD7A80B96D /* UDStandardStreams.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = posix/UDStandardStreams.m; sourceTree = "<group>"; };
-		9906BF496B2B4F89CF17F5A4 /* UDDAPConnection.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDDAPConnection.m; sourceTree = "<group>"; };
-		ED2000000000000000000003 /* UDLanguageServer.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDLanguageServer.h; sourceTree = "<group>"; };
-		ED2000000000000000000004 /* UDLanguageServer.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDLanguageServer.m; sourceTree = "<group>"; };
-		ED2000000000000000000005 /* LSPServerKit.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = LSPServerKit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
-		ED2000000000000000000006 /* LSPServerKit */ = {
-			isa = PBXGroup;
-			children = (
-				ED2000000000000000000001 /* UDJSONRPCConnection.h */,
-				B394E08CA1272D7FBE50AE07 /* UDStandardStreams.h */,
-				4689A180C231455F5D813175 /* UDDAPConnection.h */,
-				ED2000000000000000000002 /* UDJSONRPCConnection.m */,
-				48C1E144236D68DD7A80B96D /* UDStandardStreams.m */,
-				9906BF496B2B4F89CF17F5A4 /* UDDAPConnection.m */,
-				ED2000000000000000000003 /* UDLanguageServer.h */,
-				ED2000000000000000000004 /* UDLanguageServer.m */,
-			);
-			name = LSPServerKit;
-			path = Sources/LSPServerKit;
-			sourceTree = "<group>";
-		};
-		ED2000000000000000000007 /* UDJSONRPCConnection.m in Sources */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000002 /* UDJSONRPCConnection.m */; };
-		7D402C468FFE4C3ACC8E5528 /* UDStandardStreams.m in Sources */ = {isa = PBXBuildFile; fileRef = 48C1E144236D68DD7A80B96D /* UDStandardStreams.m */; };
-		1FCE9CA1F248536C577FF132 /* UDDAPConnection.m in Sources */ = {isa = PBXBuildFile; fileRef = 9906BF496B2B4F89CF17F5A4 /* UDDAPConnection.m */; };
-		ED2000000000000000000008 /* UDLanguageServer.m in Sources */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000004 /* UDLanguageServer.m */; };
-		ED2000000000000000000009 /* UDJSONRPCConnection.h in Headers */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000001 /* UDJSONRPCConnection.h */; settings = {ATTRIBUTES = (Public, ); }; };
-		736F5D762B8AACBFD03AAEA2 /* UDStandardStreams.h in Headers */ = {isa = PBXBuildFile; fileRef = B394E08CA1272D7FBE50AE07 /* UDStandardStreams.h */; settings = {ATTRIBUTES = (Public, ); }; };
-		9260D99D07A1196182E468BC /* UDDAPConnection.h in Headers */ = {isa = PBXBuildFile; fileRef = 4689A180C231455F5D813175 /* UDDAPConnection.h */; settings = {ATTRIBUTES = (Public, ); }; };
-		ED200000000000000000000A /* UDLanguageServer.h in Headers */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000003 /* UDLanguageServer.h */; settings = {ATTRIBUTES = (Public, ); }; };
-		ED200000000000000000000B /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				ED2000000000000000000007 /* UDJSONRPCConnection.m in Sources */,
-				7D402C468FFE4C3ACC8E5528 /* UDStandardStreams.m in Sources */,
-				1FCE9CA1F248536C577FF132 /* UDDAPConnection.m in Sources */,
-				ED2000000000000000000008 /* UDLanguageServer.m in Sources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		ED200000000000000000000C /* Headers */ = {
-			isa = PBXHeadersBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				ED2000000000000000000009 /* UDJSONRPCConnection.h in Headers */,
-				736F5D762B8AACBFD03AAEA2 /* UDStandardStreams.h in Headers */,
-				9260D99D07A1196182E468BC /* UDDAPConnection.h in Headers */,
-				ED200000000000000000000A /* UDLanguageServer.h in Headers */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		ED200000000000000000000D /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		ED200000000000000000000E /* LSPServerKit */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = ED200000000000000000000F /* Build configuration list for PBXNativeTarget "LSPServerKit" */;
-			buildPhases = (
-				ED200000000000000000000B /* Sources */,
-				ED200000000000000000000C /* Headers */,
-				ED200000000000000000000D /* Frameworks */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-			);
-			name = LSPServerKit;
-			productName = LSPServerKit;
-			productReference = ED2000000000000000000005 /* LSPServerKit.framework */;
-			productType = "com.apple.product-type.framework";
-		};
-		ED200000000000000000000F /* Build configuration list for PBXNativeTarget "LSPServerKit" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				ED2000000000000000000010 /* Debug */,
-				ED2000000000000000000011 /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
-		ED2000000000000000000010 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CLANG_ENABLE_OBJC_ARC = YES;
-				CODE_SIGN_IDENTITY = "-";
-				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 1;
-				DEBUG_INFORMATION_FORMAT = dwarf;
-				DYLIB_COMPATIBILITY_VERSION = 1;
-				DYLIB_CURRENT_VERSION = 1;
-				DYLIB_INSTALL_NAME_BASE = "@rpath";
-				ENABLE_NS_ASSERTIONS = YES;
-				FRAMEWORK_VERSION = A;
-				GCC_OPTIMIZATION_LEVEL = 0;
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"DEBUG=1",
-					"$(inherited)",
-				);
-				GENERATE_INFOPLIST_FILE = YES;
-				HEADER_SEARCH_PATHS = "$(SRCROOT)/Sources/LSPServerKit";
-				INSTALL_PATH = "@rpath";
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/../Frameworks",
-					"@loader_path/Frameworks",
-				);
-				MACOSX_DEPLOYMENT_TARGET = 12.0;
-				ONLY_ACTIVE_ARCH = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = com.udquake.LSPServerKit;
-				PRODUCT_NAME = LSPServerKit;
-				SKIP_INSTALL = YES;
-				VERSIONING_SYSTEM = "apple-generic";
-			};
-			name = Debug;
-		};
-		ED2000000000000000000011 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CLANG_ENABLE_OBJC_ARC = YES;
-				CODE_SIGN_IDENTITY = "-";
-				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 1;
-				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				DYLIB_COMPATIBILITY_VERSION = 1;
-				DYLIB_CURRENT_VERSION = 1;
-				DYLIB_INSTALL_NAME_BASE = "@rpath";
-				ENABLE_NS_ASSERTIONS = NO;
-				FRAMEWORK_VERSION = A;
-				GCC_PREPROCESSOR_DEFINITIONS = "$(inherited)";
-				GENERATE_INFOPLIST_FILE = YES;
-				HEADER_SEARCH_PATHS = "$(SRCROOT)/Sources/LSPServerKit";
-				INSTALL_PATH = "@rpath";
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/../Frameworks",
-					"@loader_path/Frameworks",
-				);
-				MACOSX_DEPLOYMENT_TARGET = 12.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.udquake.LSPServerKit;
-				PRODUCT_NAME = LSPServerKit;
-				SKIP_INSTALL = YES;
-				VERSIONING_SYSTEM = "apple-generic";
-			};
-			name = Release;
-		};
+		ED2000000000000000000005 /* LSPServerKit.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = LSPServerKit.xcframework; path = .deps/LSPServerKit.xcframework; sourceTree = SOURCE_ROOT; };
 		ED2000000000000000000012 /* UDScriptLanguageServer.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDScriptLanguageServer.h; sourceTree = "<group>"; };
 		ED2000000000000000000013 /* UDScriptLanguageServer.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDScriptLanguageServer.m; sourceTree = "<group>"; };
 		ED20000000000000000000A0 /* UDGameLanguageServer.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDGameLanguageServer.h; sourceTree = "<group>"; };
@@ -189,14 +37,7 @@
 		AAA99FC854C380F7F926A48A /* UDExtDataLanguageServerTests.m in Sources */ = {isa = PBXBuildFile; fileRef = F265A7D9DF25ED2912017A45 /* UDExtDataLanguageServerTests.m */; };
 		B613C268BF2FAB473692D3EE /* UDIcarusLanguageServerTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 089BE0B0A52307D32312D23A /* UDIcarusLanguageServerTests.m */; };
 		ED2000000000000000000014 /* UDScriptLanguageServer.m in Sources */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000013 /* UDScriptLanguageServer.m */; };
-		ED2000000000000000000015 /* LSPServerKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; };
-		ED2000000000000000000016 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = AA00000100000000000000AA /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = ED200000000000000000000E;
-			remoteInfo = LSPServerKit;
-		};
+		ED2000000000000000000015 /* LSPServerKit.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; };
 		B2810E78119F4AA2E8823F98 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = AA00000100000000000000AA /* Project object */;
@@ -371,13 +212,6 @@
 			proxyType = 1;
 			remoteGlobalIDString = 31BFD6FA709B91C9685DDF0B;
 			remoteInfo = UDMenus;
-		};
-		2C0DC0F62F41D8AE1ADDA8EF /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = AA00000100000000000000AA /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = ED200000000000000000000E;
-			remoteInfo = LSPServerKit;
 		};
 		889ACF8BFB32601DCA6C24C4 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -617,13 +451,6 @@
 			remoteGlobalIDString = 31BFD6FA709B91C9685DDF0B;
 			remoteInfo = UDMenus;
 		};
-		C4AD9C935C9EF261B2E20AA4 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = AA00000100000000000000AA /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = ED200000000000000000000E;
-			remoteInfo = LSPServerKit;
-		};
 		9C52D88C4CCB78D50EAEB231 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = AA00000100000000000000AA /* Project object */;
@@ -848,13 +675,6 @@
 			remoteGlobalIDString = 31BFD6FA709B91C9685DDF0B;
 			remoteInfo = UDMenus;
 		};
-		8AC0D008D724A422C86EDF0E /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = AA00000100000000000000AA /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = ED200000000000000000000E;
-			remoteInfo = LSPServerKit;
-		};
 		D7ED4425C3CDED28A58C39F0 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = AA00000100000000000000AA /* Project object */;
@@ -1065,13 +885,6 @@
 			remoteGlobalIDString = 31BFD6FA709B91C9685DDF0B;
 			remoteInfo = UDMenus;
 		};
-		2E1BFCCAC548EA7C95780AA9 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = AA00000100000000000000AA /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = ED200000000000000000000E;
-			remoteInfo = LSPServerKit;
-		};
 		0749A66ADB07BD000EFDD946 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = AA00000100000000000000AA /* Project object */;
@@ -1261,13 +1074,6 @@
 			remoteGlobalIDString = 31BFD6FA709B91C9685DDF0B;
 			remoteInfo = UDMenus;
 		};
-		DF08CFDFC5A7EF82E4FEC080 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = AA00000100000000000000AA /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = ED200000000000000000000E;
-			remoteInfo = LSPServerKit;
-		};
 		0267E5C6FDFA2FCCC2F79A72 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = AA00000100000000000000AA /* Project object */;
@@ -1443,13 +1249,6 @@
 			remoteGlobalIDString = 31BFD6FA709B91C9685DDF0B;
 			remoteInfo = UDMenus;
 		};
-		3D77044A654D2A6CB6BBA5B0 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = AA00000100000000000000AA /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = ED200000000000000000000E;
-			remoteInfo = LSPServerKit;
-		};
 		52E13DAEA44B66B2C610CC90 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = AA00000100000000000000AA /* Project object */;
@@ -1583,11 +1382,6 @@
 			remoteGlobalIDString = E71977493C653CE069D4FD70;
 			remoteInfo = UDIdLib;
 		};
-		ED2000000000000000000017 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = ED200000000000000000000E /* LSPServerKit */;
-			targetProxy = ED2000000000000000000016 /* PBXContainerItemProxy */;
-		};
 		E93C4F62490A97A15C97DB2A /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = C25E2D864FE5DD8642EB36D3 /* UDConfigs */;
@@ -1712,11 +1506,6 @@
 			isa = PBXTargetDependency;
 			target = 31BFD6FA709B91C9685DDF0B /* UDMenus */;
 			targetProxy = D6DC4BED505EB2C9967A4A1F /* PBXContainerItemProxy */;
-		};
-		D8551735E801DE5798B27365 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = ED200000000000000000000E /* LSPServerKit */;
-			targetProxy = 2C0DC0F62F41D8AE1ADDA8EF /* PBXContainerItemProxy */;
 		};
 		40E9CD5FF089121C99EAAB4B /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -1888,11 +1677,6 @@
 			target = 31BFD6FA709B91C9685DDF0B /* UDMenus */;
 			targetProxy = EEFF3E5DD5B35564179A35F1 /* PBXContainerItemProxy */;
 		};
-		047EF74356912DDDD5B33245 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = ED200000000000000000000E /* LSPServerKit */;
-			targetProxy = C4AD9C935C9EF261B2E20AA4 /* PBXContainerItemProxy */;
-		};
 		44EB9235DCBF865D211B1887 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 45DDFC20A8F45BC4A2794B6D /* UDWorkspace */;
@@ -2053,11 +1837,6 @@
 			target = 31BFD6FA709B91C9685DDF0B /* UDMenus */;
 			targetProxy = 5CE65322F068FCF5EF1DD931 /* PBXContainerItemProxy */;
 		};
-		82DFE3BA068A5382B25F3B66 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = ED200000000000000000000E /* LSPServerKit */;
-			targetProxy = 8AC0D008D724A422C86EDF0E /* PBXContainerItemProxy */;
-		};
 		2F40AF9B15B72B02F9E033EB /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 45DDFC20A8F45BC4A2794B6D /* UDWorkspace */;
@@ -2208,11 +1987,6 @@
 			target = 31BFD6FA709B91C9685DDF0B /* UDMenus */;
 			targetProxy = 854CCB0B043A40686ECA3856 /* PBXContainerItemProxy */;
 		};
-		EE731606AC6EBB48DDE4AD3C /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = ED200000000000000000000E /* LSPServerKit */;
-			targetProxy = 2E1BFCCAC548EA7C95780AA9 /* PBXContainerItemProxy */;
-		};
 		7896118B6A5C584E23F001F8 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 45DDFC20A8F45BC4A2794B6D /* UDWorkspace */;
@@ -2348,11 +2122,6 @@
 			target = 31BFD6FA709B91C9685DDF0B /* UDMenus */;
 			targetProxy = D368BEF17E236C805B67B360 /* PBXContainerItemProxy */;
 		};
-		D559BCFCA3BB035CC64476BC /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = ED200000000000000000000E /* LSPServerKit */;
-			targetProxy = DF08CFDFC5A7EF82E4FEC080 /* PBXContainerItemProxy */;
-		};
 		7E8A0CDC57940E5D48FF3592 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 45DDFC20A8F45BC4A2794B6D /* UDWorkspace */;
@@ -2478,11 +2247,6 @@
 			target = 31BFD6FA709B91C9685DDF0B /* UDMenus */;
 			targetProxy = 8114396C037D0B11030DB839 /* PBXContainerItemProxy */;
 		};
-		765AC8E7D1ADE674690E9A50 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = ED200000000000000000000E /* LSPServerKit */;
-			targetProxy = 3D77044A654D2A6CB6BBA5B0 /* PBXContainerItemProxy */;
-		};
 		B7EEEDC4E34D705F999C1E79 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 45DDFC20A8F45BC4A2794B6D /* UDWorkspace */;
@@ -2578,17 +2342,13 @@
 			target = E71977493C653CE069D4FD70 /* UDIdLib */;
 			targetProxy = 321FDDA315222F37035927CA /* PBXContainerItemProxy */;
 		};
-		ED2000000000000000000018 /* UDJSONRPCConnectionTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDJSONRPCConnectionTests.m; sourceTree = "<group>"; };
 		9125B68D320B6FA92B6ED3A6 /* UDScriptDebugAdapterTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDScriptDebugAdapterTests.m; sourceTree = "<group>"; };
-		5EAD4971853377C3A33DDA8F /* UDDAPConnectionTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDDAPConnectionTests.m; sourceTree = "<group>"; };
 		ED2000000000000000000019 /* UDScriptLanguageServerTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UDScriptLanguageServerTests.m; sourceTree = "<group>"; };
-		ED200000000000000000001A /* UDJSONRPCConnectionTests.m in Sources */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000018 /* UDJSONRPCConnectionTests.m */; };
 		13FD8CA239E20B1A12323E8E /* UDTestPipe.m in Sources */ = {isa = PBXBuildFile; fileRef = D17D0E8EF455935A7B963CCB /* UDTestPipe.m */; };
 		0FC5AABC301F6BCBA3203B3A /* UDScriptDebugAdapterTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 9125B68D320B6FA92B6ED3A6 /* UDScriptDebugAdapterTests.m */; };
-		70714D4961B21D7B87993D1F /* UDDAPConnectionTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EAD4971853377C3A33DDA8F /* UDDAPConnectionTests.m */; };
 		ED200000000000000000001B /* UDScriptLanguageServerTests.m in Sources */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000019 /* UDScriptLanguageServerTests.m */; };
 		ED200000000000000000001C /* UDScriptLanguageServer.m in Sources */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000013 /* UDScriptLanguageServer.m */; };
-		ED2000000000000000000021 /* LSPServerKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		ED2000000000000000000021 /* LSPServerKit.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		EC1E00000000000000000013 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = AA00000100000000000000AA /* Project object */;
@@ -2659,7 +2419,7 @@
 				84014D8BD776DDEBB8B5C1DF /* UDWolfScripts.framework in Frameworks */,
 				9779F90C19E09A865D053036 /* UDConfigs.framework in Frameworks */,
 				EC1E00000000000000000007 /* Foundation.framework in Frameworks */,
-				ED2000000000000000000015 /* LSPServerKit.framework in Frameworks */,
+				ED2000000000000000000015 /* LSPServerKit.xcframework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2684,7 +2444,6 @@
 				C66D06B3624AECC0B64E9C16 /* PBXTargetDependency */,
 				633FB812DA13CB8C837F999A /* PBXTargetDependency */,
 				0C961060315D574D55D99FBC /* PBXTargetDependency */,
-				ED2000000000000000000017 /* PBXTargetDependency */,
 				FDC09EDBD99F354B3470A66C /* PBXTargetDependency */,
 				8E2C00412227CB1ABA9D278E /* PBXTargetDependency */,
 				72543A316331AE6E66D58D34 /* PBXTargetDependency */,
@@ -2722,7 +2481,6 @@
 				);
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Sources/Libraries/**",
-					"$(SRCROOT)/Sources/LSPServerKit",
 				);
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -2747,7 +2505,6 @@
 				GCC_PREPROCESSOR_DEFINITIONS = "$(inherited)";
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Sources/Libraries/**",
-					"$(SRCROOT)/Sources/LSPServerKit",
 				);
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -2833,7 +2590,7 @@
 				4292E8C5DEBCB7BEE671DFCE /* UDWolfScripts.framework in Frameworks */,
 				2553245234F91C07AD0E119C /* UDConfigs.framework in Frameworks */,
 				DA9A00000000000000000007 /* Foundation.framework in Frameworks */,
-				50B90917E2076E6CA2CE70E1 /* LSPServerKit.framework in Frameworks */,
+				50B90917E2076E6CA2CE70E1 /* LSPServerKit.xcframework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2858,7 +2615,6 @@
 				4160AFABB73778A6E392E582 /* PBXTargetDependency */,
 				E53D4EDBDA6E3FE15965BD15 /* PBXTargetDependency */,
 				DF384DC3EA6A445A7BCE4E37 /* PBXTargetDependency */,
-				1F8098A3B64213F37A896FC5 /* PBXTargetDependency */,
 				511E2A50C820095B4E65D166 /* PBXTargetDependency */,
 				9987C261ADD2FD55995AEA08 /* PBXTargetDependency */,
 				7226A111D69DFF1DA26207E3 /* PBXTargetDependency */,
@@ -2896,7 +2652,6 @@
 				);
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Sources/Libraries/**",
-					"$(SRCROOT)/Sources/LSPServerKit",
 				);
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -2921,7 +2676,6 @@
 				GCC_PREPROCESSOR_DEFINITIONS = "$(inherited)";
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Sources/Libraries/**",
-					"$(SRCROOT)/Sources/LSPServerKit",
 				);
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -2973,7 +2727,7 @@
 		EA48937170CB848011B94D06 /* UDEffects.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8C7BB71AADF7F9C09D952BDB /* UDEffects.framework */; };
 		4292E8C5DEBCB7BEE671DFCE /* UDWolfScripts.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F041E6D54453D9AA483FA21A /* UDWolfScripts.framework */; };
 		2553245234F91C07AD0E119C /* UDConfigs.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D3857F8532601161618BAD43 /* UDConfigs.framework */; };
-		50B90917E2076E6CA2CE70E1 /* LSPServerKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; };
+		50B90917E2076E6CA2CE70E1 /* LSPServerKit.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; };
 		32D1C627DBDE60501F19FBB0 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = E71977493C653CE069D4FD70 /* UDIdLib */;
@@ -3093,18 +2847,6 @@
 			proxyType = 1;
 			remoteGlobalIDString = 45DDFC20A8F45BC4A2794B6D;
 			remoteInfo = UDWorkspace;
-		};
-		1F8098A3B64213F37A896FC5 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = ED200000000000000000000E /* LSPServerKit */;
-			targetProxy = BCD93226300A6CA4FCE0D023 /* PBXContainerItemProxy */;
-		};
-		BCD93226300A6CA4FCE0D023 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = AA00000100000000000000AA /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = ED200000000000000000000E;
-			remoteInfo = LSPServerKit;
 		};
 		3CCA08301F3D3C6438DFB4FE /* UDScriptDebugAdapter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDScriptDebugAdapter.h; sourceTree = "<group>"; };
 		63FDCAE121162000769E8CAA /* UDKillTask.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UDKillTask.h; sourceTree = "<group>"; };
@@ -3699,7 +3441,7 @@
 		11C754867809161314BE52FF /* UDEffects.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8C7BB71AADF7F9C09D952BDB /* UDEffects.framework */; };
 		4661B6BB315712D5EE63A553 /* UDWolfScripts.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F041E6D54453D9AA483FA21A /* UDWolfScripts.framework */; };
 		92B10306B3D9376D02B713FC /* UDConfigs.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D3857F8532601161618BAD43 /* UDConfigs.framework */; };
-		3F6D827F602FCE3505D195F0 /* LSPServerKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; };
+		3F6D827F602FCE3505D195F0 /* LSPServerKit.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; };
 		6D4AB1B98DB4D49C01C29209 /* XCTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BB00060200000000000000AA /* XCTest.framework */; };
 		63C4BE9076DEDD1463500979 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AA00060100000000000000AA /* Foundation.framework */; };
 		A9B8E61281723815DCFF333E /* UDIdLib.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = D64ED218A483996F9CF44BE3 /* UDIdLib.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -3718,7 +3460,7 @@
 		E69EB1291C31721C9422D056 /* UDEffects.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 8C7BB71AADF7F9C09D952BDB /* UDEffects.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		1736B40D75E071EAD0F86A96 /* UDWolfScripts.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = F041E6D54453D9AA483FA21A /* UDWolfScripts.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		765BFCCA64F244D5AD2D1913 /* UDConfigs.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = D3857F8532601161618BAD43 /* UDConfigs.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		464493A8434F06BDC1B51F06 /* LSPServerKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		464493A8434F06BDC1B51F06 /* LSPServerKit.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		81D988596F6AE9D541D3FE99 /* UDZipFixture.m in Sources */ = {isa = PBXBuildFile; fileRef = EEE5A03E00C82FC6E5B16658 /* UDZipFixture.m */; };
 		081CF753B13F42237D090C20 /* UDIdLib.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D64ED218A483996F9CF44BE3 /* UDIdLib.framework */; };
 		06581FFF0140957E2ACA149A /* UDCommon.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 64D61149FE7350ED17F3647B /* UDCommon.framework */; };
@@ -3736,7 +3478,7 @@
 		93FB34302158FEC13A72204D /* UDEffects.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8C7BB71AADF7F9C09D952BDB /* UDEffects.framework */; };
 		5D1B759F33AAE3717848AD9B /* UDWolfScripts.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F041E6D54453D9AA483FA21A /* UDWolfScripts.framework */; };
 		2DA8BCF64DCB521BFD729D92 /* UDConfigs.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D3857F8532601161618BAD43 /* UDConfigs.framework */; };
-		AF0278831E9573BEAF359D38 /* LSPServerKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; };
+		AF0278831E9573BEAF359D38 /* LSPServerKit.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; };
 		5EDCD6085C22E5CC3A20ED37 /* XCTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BB00060200000000000000AA /* XCTest.framework */; };
 		42E702072603A9BD6D19FA65 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AA00060100000000000000AA /* Foundation.framework */; };
 		500E7F4B6938FB495323E6CE /* UDIdLib.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = D64ED218A483996F9CF44BE3 /* UDIdLib.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -3755,7 +3497,7 @@
 		062EFCD2243E35D2A0E779EA /* UDEffects.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 8C7BB71AADF7F9C09D952BDB /* UDEffects.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		3E5BF8557EE0A6D6FA6FC90F /* UDWolfScripts.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = F041E6D54453D9AA483FA21A /* UDWolfScripts.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		9E2B625CF110AFBB85FA68D0 /* UDConfigs.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = D3857F8532601161618BAD43 /* UDConfigs.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		9D5E0C582A1F1BEF49A89A86 /* LSPServerKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		9D5E0C582A1F1BEF49A89A86 /* LSPServerKit.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		063B21FA5450405483A352E4 /* UDIdLib.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D64ED218A483996F9CF44BE3 /* UDIdLib.framework */; };
 		38A396E12BAB922054E91FF7 /* UDCommon.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 64D61149FE7350ED17F3647B /* UDCommon.framework */; };
 		8E0AB516D11A86631E42D749 /* UDArchives.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6062E05CA860510F66A068FD /* UDArchives.framework */; };
@@ -3772,7 +3514,7 @@
 		60F887BBB80EAB7911EBA9B9 /* UDEffects.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8C7BB71AADF7F9C09D952BDB /* UDEffects.framework */; };
 		CF4F06414E1607A914DB1ECE /* UDWolfScripts.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F041E6D54453D9AA483FA21A /* UDWolfScripts.framework */; };
 		53D6DBA9D259B07C153B3ABF /* UDConfigs.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D3857F8532601161618BAD43 /* UDConfigs.framework */; };
-		9FF5BBFB369685A659BD1217 /* LSPServerKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; };
+		9FF5BBFB369685A659BD1217 /* LSPServerKit.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; };
 		7C60281DEAD85A56934D2D69 /* XCTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BB00060200000000000000AA /* XCTest.framework */; };
 		8E4F935AD8AA5B4114842B59 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AA00060100000000000000AA /* Foundation.framework */; };
 		F73C833947EDC29CA2665FB3 /* UDIdLib.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = D64ED218A483996F9CF44BE3 /* UDIdLib.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -3791,7 +3533,7 @@
 		E59AA9BE268C6BA967D41081 /* UDEffects.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 8C7BB71AADF7F9C09D952BDB /* UDEffects.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		923F7B82F89D325432455CAC /* UDWolfScripts.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = F041E6D54453D9AA483FA21A /* UDWolfScripts.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		C89590D37940C907F1DFCB74 /* UDConfigs.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = D3857F8532601161618BAD43 /* UDConfigs.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		A297320FA6E38CC585DAF0B8 /* LSPServerKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		A297320FA6E38CC585DAF0B8 /* LSPServerKit.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		8CECEA397F2BEB2A205EDFCC /* UDIdLib.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D64ED218A483996F9CF44BE3 /* UDIdLib.framework */; };
 		28A91167A9C7173FA958EC2F /* UDIdLib.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D64ED218A483996F9CF44BE3 /* UDIdLib.framework */; };
 		DB77387DFF248C9717F7DA48 /* UDIdLib.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D64ED218A483996F9CF44BE3 /* UDIdLib.framework */; };
@@ -3904,13 +3646,13 @@
 		4C1CF1458031DAC7FE9DEE2D /* UDEffects.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8C7BB71AADF7F9C09D952BDB /* UDEffects.framework */; };
 		4A11985566DAB17348297973 /* UDWolfScripts.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F041E6D54453D9AA483FA21A /* UDWolfScripts.framework */; };
 		B41C71AE167DA3F71063C65D /* UDConfigs.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D3857F8532601161618BAD43 /* UDConfigs.framework */; };
-		14C80DE0B549EFB36E3FC79F /* LSPServerKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; };
-		523DB7927334A200A518DB4C /* LSPServerKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; };
-		152F92A4F13AEC6E0A7C6AE0 /* LSPServerKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; };
-		DFF37BE7153C7D1C2F141149 /* LSPServerKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; };
-		CD160D172E6CA58041DE6DBA /* LSPServerKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; };
-		DC7979F04E12F2D7FCB2A854 /* LSPServerKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; };
-		5AE3B9ABE5C99F2F57882ABC /* LSPServerKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; };
+		14C80DE0B549EFB36E3FC79F /* LSPServerKit.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; };
+		523DB7927334A200A518DB4C /* LSPServerKit.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; };
+		152F92A4F13AEC6E0A7C6AE0 /* LSPServerKit.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; };
+		DFF37BE7153C7D1C2F141149 /* LSPServerKit.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; };
+		CD160D172E6CA58041DE6DBA /* LSPServerKit.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; };
+		DC7979F04E12F2D7FCB2A854 /* LSPServerKit.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; };
+		5AE3B9ABE5C99F2F57882ABC /* LSPServerKit.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; };
 		A1169946B2648EF28D68B0E9 /* XCTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BB00060200000000000000AA /* XCTest.framework */; };
 		550CC4C7062120E3BCCA4C24 /* XCTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BB00060200000000000000AA /* XCTest.framework */; };
 		4CE0EBEE71A92B1C9529A966 /* XCTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BB00060200000000000000AA /* XCTest.framework */; };
@@ -4037,13 +3779,13 @@
 		369DF0B5EA730CE1DF01A8F6 /* UDEffects.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 8C7BB71AADF7F9C09D952BDB /* UDEffects.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		8BBC2821CA4CD57C9F7A52B5 /* UDWolfScripts.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = F041E6D54453D9AA483FA21A /* UDWolfScripts.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		484A830E7557729BCA93E593 /* UDConfigs.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = D3857F8532601161618BAD43 /* UDConfigs.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		F13A79F38FAF7D6030595B00 /* LSPServerKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		7AEBA4B5CBD67C4749313582 /* LSPServerKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		AFB9C9AAD02537E84AE3A267 /* LSPServerKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		9AE1EBAAB77520FA00A8B5A3 /* LSPServerKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		88F9C3F57A034D2ADB07A6F3 /* LSPServerKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		60601DB98520F7F857C3B4ED /* LSPServerKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		FC8EF191325503C5F70637DB /* LSPServerKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		F13A79F38FAF7D6030595B00 /* LSPServerKit.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		7AEBA4B5CBD67C4749313582 /* LSPServerKit.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		AFB9C9AAD02537E84AE3A267 /* LSPServerKit.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		9AE1EBAAB77520FA00A8B5A3 /* LSPServerKit.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		88F9C3F57A034D2ADB07A6F3 /* LSPServerKit.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		60601DB98520F7F857C3B4ED /* LSPServerKit.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		FC8EF191325503C5F70637DB /* LSPServerKit.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		18714A8D5B6557680A85B793 /* UDIdLib.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D64ED218A483996F9CF44BE3 /* UDIdLib.framework */; };
 		1EDFC6E079ECFC1049E67E5C /* UDCommon.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 64D61149FE7350ED17F3647B /* UDCommon.framework */; };
 		EB06D0F4C54357C046EAC5AF /* UDArchives.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6062E05CA860510F66A068FD /* UDArchives.framework */; };
@@ -4060,7 +3802,7 @@
 		1F83DB7463FE365A0713BEA0 /* UDEffects.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8C7BB71AADF7F9C09D952BDB /* UDEffects.framework */; };
 		BBA761EBE5118B62B98CC73C /* UDWolfScripts.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F041E6D54453D9AA483FA21A /* UDWolfScripts.framework */; };
 		4FAAF2426C830A2803B68975 /* UDConfigs.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D3857F8532601161618BAD43 /* UDConfigs.framework */; };
-		0B26A62B21F9A8CAC85F7AF1 /* LSPServerKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; };
+		0B26A62B21F9A8CAC85F7AF1 /* LSPServerKit.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; };
 		80847261A16F0F05A5D57FAC /* XCTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BB00060200000000000000AA /* XCTest.framework */; };
 		22C099594FE5335FDEAD741C /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AA00060100000000000000AA /* Foundation.framework */; };
 		F0EB1E2DA54BBD12B3A46619 /* UDIdLib.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = D64ED218A483996F9CF44BE3 /* UDIdLib.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -4079,7 +3821,7 @@
 		CD551B89164BBC7883505721 /* UDEffects.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 8C7BB71AADF7F9C09D952BDB /* UDEffects.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		EF8F1EA9380BC96C69BB45E7 /* UDWolfScripts.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = F041E6D54453D9AA483FA21A /* UDWolfScripts.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		9E55B145EE77FE871A65A6A2 /* UDConfigs.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = D3857F8532601161618BAD43 /* UDConfigs.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		853228200409267C90C3CA9C /* LSPServerKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		853228200409267C90C3CA9C /* LSPServerKit.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		72396227E4ADFBC3E8E22902 /* UDIdLib.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D64ED218A483996F9CF44BE3 /* UDIdLib.framework */; };
 		186DD2C2745E37133F5220EF /* UDCommon.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 64D61149FE7350ED17F3647B /* UDCommon.framework */; };
 		810455498CCBAD65C382B837 /* UDArchives.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6062E05CA860510F66A068FD /* UDArchives.framework */; };
@@ -4096,7 +3838,7 @@
 		522411AA692AC0DBD5E57734 /* UDEffects.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8C7BB71AADF7F9C09D952BDB /* UDEffects.framework */; };
 		0EDB048A0D566D219ED4841C /* UDWolfScripts.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F041E6D54453D9AA483FA21A /* UDWolfScripts.framework */; };
 		E19D9FA6F7FD8E9BB7D44993 /* UDConfigs.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D3857F8532601161618BAD43 /* UDConfigs.framework */; };
-		76A58F4A592E613097E4F26D /* LSPServerKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; };
+		76A58F4A592E613097E4F26D /* LSPServerKit.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; };
 		F03ECC3BA02773E6C3B7A956 /* XCTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BB00060200000000000000AA /* XCTest.framework */; };
 		44FCECA0734B9D97F4211E28 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AA00060100000000000000AA /* Foundation.framework */; };
 		BEF88A0C10920075187E6E3E /* UDIdLib.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = D64ED218A483996F9CF44BE3 /* UDIdLib.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -4115,7 +3857,7 @@
 		CACDC3354D6AB0A7E51515C6 /* UDEffects.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 8C7BB71AADF7F9C09D952BDB /* UDEffects.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		FCFD8E54E53DF7FCB7E9364D /* UDWolfScripts.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = F041E6D54453D9AA483FA21A /* UDWolfScripts.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		275969F3F4E377F1F7174E55 /* UDConfigs.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = D3857F8532601161618BAD43 /* UDConfigs.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		C6E115E131FAE1896BFBC8A0 /* LSPServerKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		C6E115E131FAE1896BFBC8A0 /* LSPServerKit.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		6E1DAA5D0D60293145F88060 /* UDIdLib.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D64ED218A483996F9CF44BE3 /* UDIdLib.framework */; };
 		FEB95AA82A6F5575AF20FC34 /* UDCommon.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 64D61149FE7350ED17F3647B /* UDCommon.framework */; };
 		FE486D764EC059179BAF1920 /* UDArchives.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6062E05CA860510F66A068FD /* UDArchives.framework */; };
@@ -4132,7 +3874,7 @@
 		9EE3A52004166D325B867D5F /* UDEffects.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8C7BB71AADF7F9C09D952BDB /* UDEffects.framework */; };
 		7B2DAE977F3EECF822499023 /* UDWolfScripts.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F041E6D54453D9AA483FA21A /* UDWolfScripts.framework */; };
 		543C6DD2330AC3BA5E99576D /* UDConfigs.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D3857F8532601161618BAD43 /* UDConfigs.framework */; };
-		AB0F85DA3F4BB20F4BB00B98 /* LSPServerKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; };
+		AB0F85DA3F4BB20F4BB00B98 /* LSPServerKit.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; };
 		16B93B322182171C6FB9B101 /* XCTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BB00060200000000000000AA /* XCTest.framework */; };
 		23ABF92E1EF787BD5F29345C /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AA00060100000000000000AA /* Foundation.framework */; };
 		476296BC63C393895E6B4249 /* UDIdLib.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = D64ED218A483996F9CF44BE3 /* UDIdLib.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -4151,7 +3893,7 @@
 		AEC67AB8172362619543048E /* UDEffects.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 8C7BB71AADF7F9C09D952BDB /* UDEffects.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		C5C6BA876D5A2D336A5ECB7D /* UDWolfScripts.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = F041E6D54453D9AA483FA21A /* UDWolfScripts.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		920C02E4A9E368BC50B37D2B /* UDConfigs.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = D3857F8532601161618BAD43 /* UDConfigs.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		6DC7072EE5184733728377F3 /* LSPServerKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		6DC7072EE5184733728377F3 /* LSPServerKit.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		C8B7083B04F5E5A817AAEFBE /* UDIdLib.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D64ED218A483996F9CF44BE3 /* UDIdLib.framework */; };
 		28D283C2370FCA8FCB01D322 /* UDCommon.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 64D61149FE7350ED17F3647B /* UDCommon.framework */; };
 		88F8AD4D7BF9E76EA6E38238 /* UDArchives.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6062E05CA860510F66A068FD /* UDArchives.framework */; };
@@ -4168,7 +3910,7 @@
 		450E177BBF4B4F2639875162 /* UDEffects.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8C7BB71AADF7F9C09D952BDB /* UDEffects.framework */; };
 		99C755B37FDEEC397A86E504 /* UDWolfScripts.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F041E6D54453D9AA483FA21A /* UDWolfScripts.framework */; };
 		B36B338A34F089E014022F99 /* UDConfigs.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D3857F8532601161618BAD43 /* UDConfigs.framework */; };
-		970E4A197404A8A26F84EA97 /* LSPServerKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; };
+		970E4A197404A8A26F84EA97 /* LSPServerKit.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; };
 		519D3D43D7E74843B18F9856 /* XCTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BB00060200000000000000AA /* XCTest.framework */; };
 		37772398C1BAB776EF58AAB9 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AA00060100000000000000AA /* Foundation.framework */; };
 		A0E10299F89292B51AFF860E /* UDIdLib.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = D64ED218A483996F9CF44BE3 /* UDIdLib.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -4187,7 +3929,7 @@
 		5C03F15E487E5C83609DC791 /* UDEffects.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 8C7BB71AADF7F9C09D952BDB /* UDEffects.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		8972AC2F3414D4EC82D1F271 /* UDWolfScripts.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = F041E6D54453D9AA483FA21A /* UDWolfScripts.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		D25634527C3471B778F01897 /* UDConfigs.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = D3857F8532601161618BAD43 /* UDConfigs.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		8FAEB0F7E6C47AAD99A67092 /* LSPServerKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		8FAEB0F7E6C47AAD99A67092 /* LSPServerKit.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ED2000000000000000000005 /* LSPServerKit.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		BE842E9CB6923CE599D564E5 /* UniformTypeIdentifiers.m in Sources */ = {isa = PBXBuildFile; fileRef = 1A40D31EA640196527F9F970 /* UniformTypeIdentifiers.m */; };
 		45B4A7B7B4A901FB9247A91A /* UQExtension.m in Sources */ = {isa = PBXBuildFile; fileRef = 596BDB9653E0D9AC315E23ED /* UQExtension.m */; };
 		90E92405AF34E84EDB322394 /* UQProject.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C7E7E34F0B06062E3A08ADA /* UQProject.m */; };
@@ -5025,13 +4767,6 @@
 			remoteGlobalIDString = 45DDFC20A8F45BC4A2794B6D;
 			remoteInfo = UDWorkspace;
 		};
-		42B3A60821C4DF194C5465C7 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = AA00000100000000000000AA /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = ED200000000000000000000E;
-			remoteInfo = LSPServerKit;
-		};
 		75846598197E65DA7683F6C7 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = AA00000100000000000000AA /* Project object */;
@@ -5101,13 +4836,6 @@
 			proxyType = 1;
 			remoteGlobalIDString = 45DDFC20A8F45BC4A2794B6D;
 			remoteInfo = UDWorkspace;
-		};
-		01338AF57E975CC36FC653D3 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = AA00000100000000000000AA /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = ED200000000000000000000E;
-			remoteInfo = LSPServerKit;
 		};
 		6C0D2872A2F41083B2E3FF42 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -5179,13 +4907,6 @@
 			remoteGlobalIDString = 45DDFC20A8F45BC4A2794B6D;
 			remoteInfo = UDWorkspace;
 		};
-		8AD368111445A989E6869D80 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = AA00000100000000000000AA /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = ED200000000000000000000E;
-			remoteInfo = LSPServerKit;
-		};
 		ABD71E92E0E73E8627AF6B60 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = AA00000100000000000000AA /* Project object */;
@@ -5255,13 +4976,6 @@
 			proxyType = 1;
 			remoteGlobalIDString = 45DDFC20A8F45BC4A2794B6D;
 			remoteInfo = UDWorkspace;
-		};
-		A5C39D144C5EA4ED8170316B /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = AA00000100000000000000AA /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = ED200000000000000000000E;
-			remoteInfo = LSPServerKit;
 		};
 		9F94AA8E9C170F9E2F00488F /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -5333,13 +5047,6 @@
 			remoteGlobalIDString = 45DDFC20A8F45BC4A2794B6D;
 			remoteInfo = UDWorkspace;
 		};
-		06AB8F46EA48404D41580008 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = AA00000100000000000000AA /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = ED200000000000000000000E;
-			remoteInfo = LSPServerKit;
-		};
 		AB4815BEBB7C8A6AD33633E1 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = AA00000100000000000000AA /* Project object */;
@@ -5409,13 +5116,6 @@
 			proxyType = 1;
 			remoteGlobalIDString = 45DDFC20A8F45BC4A2794B6D;
 			remoteInfo = UDWorkspace;
-		};
-		B18C7ADDD6554AF413F97139 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = AA00000100000000000000AA /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = ED200000000000000000000E;
-			remoteInfo = LSPServerKit;
 		};
 		89C4626765A2332E2F8CA14A /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -5487,13 +5187,6 @@
 			remoteGlobalIDString = 45DDFC20A8F45BC4A2794B6D;
 			remoteInfo = UDWorkspace;
 		};
-		7E4B58F47D7BE60C5644185F /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = AA00000100000000000000AA /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = ED200000000000000000000E;
-			remoteInfo = LSPServerKit;
-		};
 		4179603926F1FD7997B5B366 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = AA00000100000000000000AA /* Project object */;
@@ -5564,13 +5257,6 @@
 			remoteGlobalIDString = 45DDFC20A8F45BC4A2794B6D;
 			remoteInfo = UDWorkspace;
 		};
-		8438C41237BCFACCB990DDDC /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = AA00000100000000000000AA /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = ED200000000000000000000E;
-			remoteInfo = LSPServerKit;
-		};
 		52FEE1E626A53FE04CF6A642 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = AA00000100000000000000AA /* Project object */;
@@ -5603,7 +5289,7 @@
 				A0C2450569557C68E9EBAD39 /* UDEffects.framework in Embed Frameworks */,
 				E55B1B3D3CE5E19CA1DEF7AF /* UDWolfScripts.framework in Embed Frameworks */,
 				9D044546D853DD1B6B042189 /* UDConfigs.framework in Embed Frameworks */,
-				ED2000000000000000000021 /* LSPServerKit.framework in Embed Frameworks */,
+				ED2000000000000000000021 /* LSPServerKit.xcframework in Embed Frameworks */,
 			);
 			name = "Embed Frameworks";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -5659,7 +5345,7 @@
 				E69EB1291C31721C9422D056 /* UDEffects.framework in Embed Frameworks */,
 				1736B40D75E071EAD0F86A96 /* UDWolfScripts.framework in Embed Frameworks */,
 				765BFCCA64F244D5AD2D1913 /* UDConfigs.framework in Embed Frameworks */,
-				464493A8434F06BDC1B51F06 /* LSPServerKit.framework in Embed Frameworks */,
+				464493A8434F06BDC1B51F06 /* LSPServerKit.xcframework in Embed Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -5685,7 +5371,7 @@
 				062EFCD2243E35D2A0E779EA /* UDEffects.framework in Embed Frameworks */,
 				3E5BF8557EE0A6D6FA6FC90F /* UDWolfScripts.framework in Embed Frameworks */,
 				9E2B625CF110AFBB85FA68D0 /* UDConfigs.framework in Embed Frameworks */,
-				9D5E0C582A1F1BEF49A89A86 /* LSPServerKit.framework in Embed Frameworks */,
+				9D5E0C582A1F1BEF49A89A86 /* LSPServerKit.xcframework in Embed Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -5711,7 +5397,7 @@
 				E59AA9BE268C6BA967D41081 /* UDEffects.framework in Embed Frameworks */,
 				923F7B82F89D325432455CAC /* UDWolfScripts.framework in Embed Frameworks */,
 				C89590D37940C907F1DFCB74 /* UDConfigs.framework in Embed Frameworks */,
-				A297320FA6E38CC585DAF0B8 /* LSPServerKit.framework in Embed Frameworks */,
+				A297320FA6E38CC585DAF0B8 /* LSPServerKit.xcframework in Embed Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -5737,7 +5423,7 @@
 				08A8E6F8EAB70E849135B07E /* UDEffects.framework in Embed Frameworks */,
 				3E705CA436DF74C7D2BAA3F6 /* UDWolfScripts.framework in Embed Frameworks */,
 				C3DA722B5924936454F216A2 /* UDConfigs.framework in Embed Frameworks */,
-				F13A79F38FAF7D6030595B00 /* LSPServerKit.framework in Embed Frameworks */,
+				F13A79F38FAF7D6030595B00 /* LSPServerKit.xcframework in Embed Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -5763,7 +5449,7 @@
 				EC4C43769BA90A144F01E934 /* UDEffects.framework in Embed Frameworks */,
 				7E82DE7DE2FB74EE59031307 /* UDWolfScripts.framework in Embed Frameworks */,
 				624002F01A50634A3009CED7 /* UDConfigs.framework in Embed Frameworks */,
-				7AEBA4B5CBD67C4749313582 /* LSPServerKit.framework in Embed Frameworks */,
+				7AEBA4B5CBD67C4749313582 /* LSPServerKit.xcframework in Embed Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -5789,7 +5475,7 @@
 				5CF02BF905B0566B42EF74B0 /* UDEffects.framework in Embed Frameworks */,
 				6D9C6ED7A98E62207FCC9C02 /* UDWolfScripts.framework in Embed Frameworks */,
 				D2887424D16CC5B5D02E3148 /* UDConfigs.framework in Embed Frameworks */,
-				AFB9C9AAD02537E84AE3A267 /* LSPServerKit.framework in Embed Frameworks */,
+				AFB9C9AAD02537E84AE3A267 /* LSPServerKit.xcframework in Embed Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -5815,7 +5501,7 @@
 				79C919D8480AF4D2A97BA4BB /* UDEffects.framework in Embed Frameworks */,
 				77600B50CC3A7A5A25B5A8A8 /* UDWolfScripts.framework in Embed Frameworks */,
 				A3F1BBC3F96C085D0943D110 /* UDConfigs.framework in Embed Frameworks */,
-				9AE1EBAAB77520FA00A8B5A3 /* LSPServerKit.framework in Embed Frameworks */,
+				9AE1EBAAB77520FA00A8B5A3 /* LSPServerKit.xcframework in Embed Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -5841,7 +5527,7 @@
 				AC7626E452E9D7E5D84DD344 /* UDEffects.framework in Embed Frameworks */,
 				0383EFC9C3BAE50729D33E4D /* UDWolfScripts.framework in Embed Frameworks */,
 				8175332C60E7A5323448181E /* UDConfigs.framework in Embed Frameworks */,
-				88F9C3F57A034D2ADB07A6F3 /* LSPServerKit.framework in Embed Frameworks */,
+				88F9C3F57A034D2ADB07A6F3 /* LSPServerKit.xcframework in Embed Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -5867,7 +5553,7 @@
 				143305C26870D76DA2D252FC /* UDEffects.framework in Embed Frameworks */,
 				25A14EDD2C1F6EE6CE09F9FA /* UDWolfScripts.framework in Embed Frameworks */,
 				6A68F67692FA62F50E413C57 /* UDConfigs.framework in Embed Frameworks */,
-				60601DB98520F7F857C3B4ED /* LSPServerKit.framework in Embed Frameworks */,
+				60601DB98520F7F857C3B4ED /* LSPServerKit.xcframework in Embed Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -5893,7 +5579,7 @@
 				369DF0B5EA730CE1DF01A8F6 /* UDEffects.framework in Embed Frameworks */,
 				8BBC2821CA4CD57C9F7A52B5 /* UDWolfScripts.framework in Embed Frameworks */,
 				484A830E7557729BCA93E593 /* UDConfigs.framework in Embed Frameworks */,
-				FC8EF191325503C5F70637DB /* LSPServerKit.framework in Embed Frameworks */,
+				FC8EF191325503C5F70637DB /* LSPServerKit.xcframework in Embed Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -5919,7 +5605,7 @@
 				CD551B89164BBC7883505721 /* UDEffects.framework in Embed Frameworks */,
 				EF8F1EA9380BC96C69BB45E7 /* UDWolfScripts.framework in Embed Frameworks */,
 				9E55B145EE77FE871A65A6A2 /* UDConfigs.framework in Embed Frameworks */,
-				853228200409267C90C3CA9C /* LSPServerKit.framework in Embed Frameworks */,
+				853228200409267C90C3CA9C /* LSPServerKit.xcframework in Embed Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -5945,7 +5631,7 @@
 				CACDC3354D6AB0A7E51515C6 /* UDEffects.framework in Embed Frameworks */,
 				FCFD8E54E53DF7FCB7E9364D /* UDWolfScripts.framework in Embed Frameworks */,
 				275969F3F4E377F1F7174E55 /* UDConfigs.framework in Embed Frameworks */,
-				C6E115E131FAE1896BFBC8A0 /* LSPServerKit.framework in Embed Frameworks */,
+				C6E115E131FAE1896BFBC8A0 /* LSPServerKit.xcframework in Embed Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -5971,7 +5657,7 @@
 				AEC67AB8172362619543048E /* UDEffects.framework in Embed Frameworks */,
 				C5C6BA876D5A2D336A5ECB7D /* UDWolfScripts.framework in Embed Frameworks */,
 				920C02E4A9E368BC50B37D2B /* UDConfigs.framework in Embed Frameworks */,
-				6DC7072EE5184733728377F3 /* LSPServerKit.framework in Embed Frameworks */,
+				6DC7072EE5184733728377F3 /* LSPServerKit.xcframework in Embed Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -5997,7 +5683,7 @@
 				5C03F15E487E5C83609DC791 /* UDEffects.framework in Embed Frameworks */,
 				8972AC2F3414D4EC82D1F271 /* UDWolfScripts.framework in Embed Frameworks */,
 				D25634527C3471B778F01897 /* UDConfigs.framework in Embed Frameworks */,
-				8FAEB0F7E6C47AAD99A67092 /* LSPServerKit.framework in Embed Frameworks */,
+				8FAEB0F7E6C47AAD99A67092 /* LSPServerKit.xcframework in Embed Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -6923,7 +6609,7 @@
 				11C754867809161314BE52FF /* UDEffects.framework in Frameworks */,
 				4661B6BB315712D5EE63A553 /* UDWolfScripts.framework in Frameworks */,
 				92B10306B3D9376D02B713FC /* UDConfigs.framework in Frameworks */,
-				3F6D827F602FCE3505D195F0 /* LSPServerKit.framework in Frameworks */,
+				3F6D827F602FCE3505D195F0 /* LSPServerKit.xcframework in Frameworks */,
 				6D4AB1B98DB4D49C01C29209 /* XCTest.framework in Frameworks */,
 				63C4BE9076DEDD1463500979 /* Foundation.framework in Frameworks */,
 			);
@@ -6949,7 +6635,7 @@
 				93FB34302158FEC13A72204D /* UDEffects.framework in Frameworks */,
 				5D1B759F33AAE3717848AD9B /* UDWolfScripts.framework in Frameworks */,
 				2DA8BCF64DCB521BFD729D92 /* UDConfigs.framework in Frameworks */,
-				AF0278831E9573BEAF359D38 /* LSPServerKit.framework in Frameworks */,
+				AF0278831E9573BEAF359D38 /* LSPServerKit.xcframework in Frameworks */,
 				5EDCD6085C22E5CC3A20ED37 /* XCTest.framework in Frameworks */,
 				42E702072603A9BD6D19FA65 /* Foundation.framework in Frameworks */,
 			);
@@ -6975,7 +6661,7 @@
 				60F887BBB80EAB7911EBA9B9 /* UDEffects.framework in Frameworks */,
 				CF4F06414E1607A914DB1ECE /* UDWolfScripts.framework in Frameworks */,
 				53D6DBA9D259B07C153B3ABF /* UDConfigs.framework in Frameworks */,
-				9FF5BBFB369685A659BD1217 /* LSPServerKit.framework in Frameworks */,
+				9FF5BBFB369685A659BD1217 /* LSPServerKit.xcframework in Frameworks */,
 				7C60281DEAD85A56934D2D69 /* XCTest.framework in Frameworks */,
 				8E4F935AD8AA5B4114842B59 /* Foundation.framework in Frameworks */,
 			);
@@ -7001,7 +6687,7 @@
 				32F4D5AD0D5F32D252586EB9 /* UDEffects.framework in Frameworks */,
 				7F6775BBD713E4B48879C6CE /* UDWolfScripts.framework in Frameworks */,
 				86C695CA8F00B811F0FF5852 /* UDConfigs.framework in Frameworks */,
-				14C80DE0B549EFB36E3FC79F /* LSPServerKit.framework in Frameworks */,
+				14C80DE0B549EFB36E3FC79F /* LSPServerKit.xcframework in Frameworks */,
 				A1169946B2648EF28D68B0E9 /* XCTest.framework in Frameworks */,
 				5AB194D3194DE7CA9434B14B /* Foundation.framework in Frameworks */,
 			);
@@ -7027,7 +6713,7 @@
 				EB5A709AA717F926611C94B3 /* UDEffects.framework in Frameworks */,
 				14B15D98F54DB4EB52A5BD64 /* UDWolfScripts.framework in Frameworks */,
 				2A2456E99F20183C3C5573AB /* UDConfigs.framework in Frameworks */,
-				523DB7927334A200A518DB4C /* LSPServerKit.framework in Frameworks */,
+				523DB7927334A200A518DB4C /* LSPServerKit.xcframework in Frameworks */,
 				550CC4C7062120E3BCCA4C24 /* XCTest.framework in Frameworks */,
 				AAFB3E96BB5FBBE53F108FBF /* Foundation.framework in Frameworks */,
 			);
@@ -7053,7 +6739,7 @@
 				84BF98CD14D07ACF08F42DE3 /* UDEffects.framework in Frameworks */,
 				04B12F3254AA6956CEA0AF65 /* UDWolfScripts.framework in Frameworks */,
 				B6E643FEE14CC079114F5F31 /* UDConfigs.framework in Frameworks */,
-				152F92A4F13AEC6E0A7C6AE0 /* LSPServerKit.framework in Frameworks */,
+				152F92A4F13AEC6E0A7C6AE0 /* LSPServerKit.xcframework in Frameworks */,
 				4CE0EBEE71A92B1C9529A966 /* XCTest.framework in Frameworks */,
 				621F2389580D95B544180FA7 /* Foundation.framework in Frameworks */,
 			);
@@ -7079,7 +6765,7 @@
 				8AF1D550633C95391E904C73 /* UDEffects.framework in Frameworks */,
 				07C78698B24B81A96112456C /* UDWolfScripts.framework in Frameworks */,
 				10A17966777E2551E483695A /* UDConfigs.framework in Frameworks */,
-				DFF37BE7153C7D1C2F141149 /* LSPServerKit.framework in Frameworks */,
+				DFF37BE7153C7D1C2F141149 /* LSPServerKit.xcframework in Frameworks */,
 				8537D0E95F10DBAAE86878D8 /* XCTest.framework in Frameworks */,
 				314DBC434FE84F52B6B49820 /* Foundation.framework in Frameworks */,
 			);
@@ -7105,7 +6791,7 @@
 				CE2F963EC279FC22FB3F836B /* UDEffects.framework in Frameworks */,
 				A9F7A943DD623360EFCAAAB6 /* UDWolfScripts.framework in Frameworks */,
 				22A5E6B138C1A06F76A6F2C3 /* UDConfigs.framework in Frameworks */,
-				CD160D172E6CA58041DE6DBA /* LSPServerKit.framework in Frameworks */,
+				CD160D172E6CA58041DE6DBA /* LSPServerKit.xcframework in Frameworks */,
 				9808E2FDCEF6B77204E1CE62 /* XCTest.framework in Frameworks */,
 				6C31358641FFDB011F6C8431 /* Foundation.framework in Frameworks */,
 			);
@@ -7131,7 +6817,7 @@
 				20FC83373C2694197B5A3730 /* UDEffects.framework in Frameworks */,
 				F2E3C2A7CF49FF94FDDE9A3C /* UDWolfScripts.framework in Frameworks */,
 				0919BA9C25CCAF002D4208BB /* UDConfigs.framework in Frameworks */,
-				DC7979F04E12F2D7FCB2A854 /* LSPServerKit.framework in Frameworks */,
+				DC7979F04E12F2D7FCB2A854 /* LSPServerKit.xcframework in Frameworks */,
 				E86F526EAC54D2C7445302C1 /* XCTest.framework in Frameworks */,
 				29755423F3D3AB778D6E2DF0 /* Foundation.framework in Frameworks */,
 			);
@@ -7157,7 +6843,7 @@
 				4C1CF1458031DAC7FE9DEE2D /* UDEffects.framework in Frameworks */,
 				4A11985566DAB17348297973 /* UDWolfScripts.framework in Frameworks */,
 				B41C71AE167DA3F71063C65D /* UDConfigs.framework in Frameworks */,
-				5AE3B9ABE5C99F2F57882ABC /* LSPServerKit.framework in Frameworks */,
+				5AE3B9ABE5C99F2F57882ABC /* LSPServerKit.xcframework in Frameworks */,
 				24C37D8910674426FF58C1E4 /* XCTest.framework in Frameworks */,
 				1355EC45350583BEFAD0A884 /* Foundation.framework in Frameworks */,
 			);
@@ -7183,7 +6869,7 @@
 				1F83DB7463FE365A0713BEA0 /* UDEffects.framework in Frameworks */,
 				BBA761EBE5118B62B98CC73C /* UDWolfScripts.framework in Frameworks */,
 				4FAAF2426C830A2803B68975 /* UDConfigs.framework in Frameworks */,
-				0B26A62B21F9A8CAC85F7AF1 /* LSPServerKit.framework in Frameworks */,
+				0B26A62B21F9A8CAC85F7AF1 /* LSPServerKit.xcframework in Frameworks */,
 				80847261A16F0F05A5D57FAC /* XCTest.framework in Frameworks */,
 				22C099594FE5335FDEAD741C /* Foundation.framework in Frameworks */,
 			);
@@ -7209,7 +6895,7 @@
 				522411AA692AC0DBD5E57734 /* UDEffects.framework in Frameworks */,
 				0EDB048A0D566D219ED4841C /* UDWolfScripts.framework in Frameworks */,
 				E19D9FA6F7FD8E9BB7D44993 /* UDConfigs.framework in Frameworks */,
-				76A58F4A592E613097E4F26D /* LSPServerKit.framework in Frameworks */,
+				76A58F4A592E613097E4F26D /* LSPServerKit.xcframework in Frameworks */,
 				F03ECC3BA02773E6C3B7A956 /* XCTest.framework in Frameworks */,
 				44FCECA0734B9D97F4211E28 /* Foundation.framework in Frameworks */,
 			);
@@ -7235,7 +6921,7 @@
 				9EE3A52004166D325B867D5F /* UDEffects.framework in Frameworks */,
 				7B2DAE977F3EECF822499023 /* UDWolfScripts.framework in Frameworks */,
 				543C6DD2330AC3BA5E99576D /* UDConfigs.framework in Frameworks */,
-				AB0F85DA3F4BB20F4BB00B98 /* LSPServerKit.framework in Frameworks */,
+				AB0F85DA3F4BB20F4BB00B98 /* LSPServerKit.xcframework in Frameworks */,
 				16B93B322182171C6FB9B101 /* XCTest.framework in Frameworks */,
 				23ABF92E1EF787BD5F29345C /* Foundation.framework in Frameworks */,
 			);
@@ -7261,7 +6947,7 @@
 				450E177BBF4B4F2639875162 /* UDEffects.framework in Frameworks */,
 				99C755B37FDEEC397A86E504 /* UDWolfScripts.framework in Frameworks */,
 				B36B338A34F089E014022F99 /* UDConfigs.framework in Frameworks */,
-				970E4A197404A8A26F84EA97 /* LSPServerKit.framework in Frameworks */,
+				970E4A197404A8A26F84EA97 /* LSPServerKit.xcframework in Frameworks */,
 				519D3D43D7E74843B18F9856 /* XCTest.framework in Frameworks */,
 				37772398C1BAB776EF58AAB9 /* Foundation.framework in Frameworks */,
 			);
@@ -7278,7 +6964,6 @@
 				DD00000400000000000000AA /* UDQuakeTools */,
 				FF00000400000000000000AA /* UDLauncher */,
 				AA00000500000000000000AA /* UDCore */,
-				ED2000000000000000000006 /* LSPServerKit */,
 				AA00000600000000000000AA /* UDFormats */,
 				AA00000700000000000000AA /* Tools */,
 				AA00000300000000000000AA /* Products */,
@@ -7323,7 +7008,6 @@
 				D64ED218A483996F9CF44BE3 /* UDIdLib.framework */,
 				DD00050000000000000000AA /* UDQuakeTools.bundle */,
 				AA00050100000000000000AA /* udpaktool */,
-				ED2000000000000000000005 /* LSPServerKit.framework */,
 				EC1E00000000000000000003 /* udscript-lsp */,
 				DA9A00000000000000000003 /* udscript-dap */,
 				395D2B3D3773407E57B6B678 /* QuarryTests.xctest */,
@@ -7567,6 +7251,7 @@
 				EC0D00000000000000000001 /* UDCodeKit.xcframework */,
 				EC0D00000000000000000002 /* UDPieceTable.xcframework */,
 				EC0D00000000000000000003 /* LSPKit.xcframework */,
+				ED2000000000000000000005 /* LSPServerKit.xcframework */,
 			);
 			name = UDUpdater;
 			sourceTree = "<group>";
@@ -8316,9 +8001,7 @@
 		1AFF05C92064CBFBAB095E18 /* LSPServerKit */ = {
 			isa = PBXGroup;
 			children = (
-				ED2000000000000000000018 /* UDJSONRPCConnectionTests.m */,
 				9125B68D320B6FA92B6ED3A6 /* UDScriptDebugAdapterTests.m */,
-				5EAD4971853377C3A33DDA8F /* UDDAPConnectionTests.m */,
 				ED2000000000000000000019 /* UDScriptLanguageServerTests.m */,
 				ED20000000000000000000A4 /* UDWolfScriptLanguageServerTests.m */,
 				69BD04FB32C548C71B541CA5 /* UDEffectLanguageServerTests.m */,
@@ -9105,7 +8788,6 @@
 				ADC3051ABF8B547AC0BEB244 /* PBXTargetDependency */,
 				65B58FF7151DA3274935937E /* PBXTargetDependency */,
 				5666ACA9EAA2A1BE3C0E5B23 /* PBXTargetDependency */,
-				4E20827BA4C7CB5C363A61D4 /* PBXTargetDependency */,
 				BE40FB204E07FB11A106C381 /* PBXTargetDependency */,
 				6F312B2A51C2C679351BC502 /* PBXTargetDependency */,
 				E05FA28154C669A90ADC2DE1 /* PBXTargetDependency */,
@@ -9139,7 +8821,6 @@
 				EDAE67B32C6F79C8F81CF5D0 /* PBXTargetDependency */,
 				8FC966BFDA147AD8B96131C2 /* PBXTargetDependency */,
 				B97BD5AA6B6A6F68AB01A9BC /* PBXTargetDependency */,
-				B251484FC035760B3A7818BE /* PBXTargetDependency */,
 				B6A05ACCE72730E0B52292E4 /* PBXTargetDependency */,
 				404CE5A3DA511EE1AFD7CA5D /* PBXTargetDependency */,
 				41CAA9A838E24245C22F66BD /* PBXTargetDependency */,
@@ -9173,7 +8854,6 @@
 				943603D3DB395346CBADE01D /* PBXTargetDependency */,
 				B8144DBFDEC43D8262FBE85A /* PBXTargetDependency */,
 				D039B66586A042D57052740D /* PBXTargetDependency */,
-				308C7E1206F23220AAB5605E /* PBXTargetDependency */,
 				1F3270961EBDC2F11EBE856D /* PBXTargetDependency */,
 				A5C1C259F1A7233812007D76 /* PBXTargetDependency */,
 				6C64C0FAE3DF8D8B970C541D /* PBXTargetDependency */,
@@ -9207,7 +8887,6 @@
 				A596C167382C16252CA0EE06 /* PBXTargetDependency */,
 				0002D6552EFE814FD146D0A4 /* PBXTargetDependency */,
 				9C9EFD3305B6772DD454D1BC /* PBXTargetDependency */,
-				E697CA278502FCBE3DF71B4B /* PBXTargetDependency */,
 				97D943AB7D33D51E80E5CD3A /* PBXTargetDependency */,
 				CF05E68DDBFDE23653302908 /* PBXTargetDependency */,
 				F74FEF42F3A96ED8A40C62F3 /* PBXTargetDependency */,
@@ -9241,7 +8920,6 @@
 				2C9FB6097EB6F8B2331A0F14 /* PBXTargetDependency */,
 				68F52FE2E5507A0297CC3E51 /* PBXTargetDependency */,
 				40E9CD5FF089121C99EAAB4B /* PBXTargetDependency */,
-				D8551735E801DE5798B27365 /* PBXTargetDependency */,
 				3A44D4189F588B0B3B19984E /* PBXTargetDependency */,
 				31FB184FC195A4554E57B251 /* PBXTargetDependency */,
 				D8DF0D6ED191684642EA723B /* PBXTargetDependency */,
@@ -9275,7 +8953,6 @@
 				C129CE071DD8B1BB66615D06 /* PBXTargetDependency */,
 				6E566142693E75A55AC14C08 /* PBXTargetDependency */,
 				44EB9235DCBF865D211B1887 /* PBXTargetDependency */,
-				047EF74356912DDDD5B33245 /* PBXTargetDependency */,
 				57B6659229D5B14CBDC51286 /* PBXTargetDependency */,
 				04283E6AA2F92D2352A568A9 /* PBXTargetDependency */,
 				1E06B2C96C8A4AFC1561D159 /* PBXTargetDependency */,
@@ -9309,7 +8986,6 @@
 				4307BB3E9BE3E12A17BC7359 /* PBXTargetDependency */,
 				C93F4560088AAF86F2FED022 /* PBXTargetDependency */,
 				2F40AF9B15B72B02F9E033EB /* PBXTargetDependency */,
-				82DFE3BA068A5382B25F3B66 /* PBXTargetDependency */,
 				155FE5A4F16744D2B2796F78 /* PBXTargetDependency */,
 				71D3B8808A0F75D79465D04B /* PBXTargetDependency */,
 				6F5F19D243AC0AA23CFAA0F8 /* PBXTargetDependency */,
@@ -9343,7 +9019,6 @@
 				AFA2A2B9D19020606DBB697A /* PBXTargetDependency */,
 				C48BCA3E860F09F7F27A6A7E /* PBXTargetDependency */,
 				7896118B6A5C584E23F001F8 /* PBXTargetDependency */,
-				EE731606AC6EBB48DDE4AD3C /* PBXTargetDependency */,
 				46A97128318E59617EC6D32F /* PBXTargetDependency */,
 				B72CE7CB40AECD49E97FB1BE /* PBXTargetDependency */,
 				72EF3103E16263378551A086 /* PBXTargetDependency */,
@@ -9377,7 +9052,6 @@
 				55057C9CAD69BED300F31983 /* PBXTargetDependency */,
 				4539B327FC38DD8D40DB1543 /* PBXTargetDependency */,
 				7E8A0CDC57940E5D48FF3592 /* PBXTargetDependency */,
-				D559BCFCA3BB035CC64476BC /* PBXTargetDependency */,
 				4DE055C298438B7DAA00309C /* PBXTargetDependency */,
 				751F1EE0BE6974C57317BAC0 /* PBXTargetDependency */,
 				68B9FEFB521D37BE6C7D002C /* PBXTargetDependency */,
@@ -9411,7 +9085,6 @@
 				DCB283E023A6E8D0F76E9159 /* PBXTargetDependency */,
 				094BB44F949BC52068955D0B /* PBXTargetDependency */,
 				B7EEEDC4E34D705F999C1E79 /* PBXTargetDependency */,
-				765AC8E7D1ADE674690E9A50 /* PBXTargetDependency */,
 				146489770C87BCA57A8F8E94 /* PBXTargetDependency */,
 				BA6B385D7D36FAB3AC6ECD18 /* PBXTargetDependency */,
 				0EB9D9EA36D588924A063421 /* PBXTargetDependency */,
@@ -9445,7 +9118,6 @@
 				5743732302998B4C8AC868F7 /* PBXTargetDependency */,
 				D9901D086E4D9339B5C86382 /* PBXTargetDependency */,
 				D517C372D6CBD4F14A9D9F44 /* PBXTargetDependency */,
-				A90DABCC7A2CDEADEE6C0A6A /* PBXTargetDependency */,
 				6267EE597848103220880339 /* PBXTargetDependency */,
 				7BABB27286B29D9ECA7F3EA0 /* PBXTargetDependency */,
 				08C9D0F862D75B2A2728D879 /* PBXTargetDependency */,
@@ -9479,7 +9151,6 @@
 				567C59D216A00661C1735B71 /* PBXTargetDependency */,
 				9E21A41300824D7FE26AC0EF /* PBXTargetDependency */,
 				9C5EC76DEA1CE7723A6C0536 /* PBXTargetDependency */,
-				047D7735CC06D34CEFFC848D /* PBXTargetDependency */,
 				FB7F2F921B12846A167CE8E1 /* PBXTargetDependency */,
 				477A1541D3D0030E8BB8FEF6 /* PBXTargetDependency */,
 				814A4EC8BF07CA41183EF47D /* PBXTargetDependency */,
@@ -9513,7 +9184,6 @@
 				9B6BB5093F5EB64F87A33C28 /* PBXTargetDependency */,
 				81597701CC10B16EBDB9F4CF /* PBXTargetDependency */,
 				D132179DDD076E20EA04F821 /* PBXTargetDependency */,
-				F92E0CAA1BB27E90ABE94ED9 /* PBXTargetDependency */,
 				1F97D0EE30A09E0FEDCEB377 /* PBXTargetDependency */,
 				6D17E655C1E78DEEE442DEF0 /* PBXTargetDependency */,
 				7FC934FD0AEDE6E5B17A3BA2 /* PBXTargetDependency */,
@@ -9547,7 +9217,6 @@
 				BBDA466839AD37251CC37BD2 /* PBXTargetDependency */,
 				F4D61788A51EFFB4178B82F8 /* PBXTargetDependency */,
 				0FEA3382DDFEBC95C2717DE4 /* PBXTargetDependency */,
-				138E9A5BB66E1AC2AE63D87C /* PBXTargetDependency */,
 				9A8FE74D26581F9C625A5456 /* PBXTargetDependency */,
 				3A4DE301A8FEF73CEA465D0F /* PBXTargetDependency */,
 				9B888F7BFD1531B2FC7D9E84 /* PBXTargetDependency */,
@@ -9628,7 +9297,6 @@
 				DCB9414176BEDEF4DAF97BF0 /* UDArchives */,
 				02765894139EB401B2243F2E /* UDCommon */,
 				E71977493C653CE069D4FD70 /* UDIdLib */,
-				ED200000000000000000000E /* LSPServerKit */,
 				DD04000000000000000000AA /* UDQuakeTools */,
 				AA04000100000000000000AA /* udpaktool */,
 				EC1E0000000000000000000B /* udscript-lsp */,
@@ -10379,10 +10047,8 @@
 				614A56AB831EF86732909960 /* UDScriptDebugAdapter.m in Sources */,
 				FF0E9CEFDA26C2429E6F06C1 /* UDKillTask.m in Sources */,
 				41F4694CD4CD8CC634EE0647 /* UDScriptExpression.m in Sources */,
-				ED200000000000000000001A /* UDJSONRPCConnectionTests.m in Sources */,
 				13FD8CA239E20B1A12323E8E /* UDTestPipe.m in Sources */,
 				0FC5AABC301F6BCBA3203B3A /* UDScriptDebugAdapterTests.m in Sources */,
-				70714D4961B21D7B87993D1F /* UDDAPConnectionTests.m in Sources */,
 				ED200000000000000000001B /* UDScriptLanguageServerTests.m in Sources */,
 				ED200000000000000000001C /* UDScriptLanguageServer.m in Sources */,
 				ED20000000000000000000A7 /* UDGameLanguageServer.m in Sources */,
@@ -10795,11 +10461,6 @@
 			target = 45DDFC20A8F45BC4A2794B6D /* UDWorkspace */;
 			targetProxy = C8D2E7FAE42A6F1E39BFF52C /* PBXContainerItemProxy */;
 		};
-		4E20827BA4C7CB5C363A61D4 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = ED200000000000000000000E /* LSPServerKit */;
-			targetProxy = 42B3A60821C4DF194C5465C7 /* PBXContainerItemProxy */;
-		};
 		7931C852723436F47D0E6C80 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = E71977493C653CE069D4FD70 /* UDIdLib */;
@@ -10849,11 +10510,6 @@
 			isa = PBXTargetDependency;
 			target = 45DDFC20A8F45BC4A2794B6D /* UDWorkspace */;
 			targetProxy = D6CF26932F0EF3590F7B8DE8 /* PBXContainerItemProxy */;
-		};
-		B251484FC035760B3A7818BE /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = ED200000000000000000000E /* LSPServerKit */;
-			targetProxy = 01338AF57E975CC36FC653D3 /* PBXContainerItemProxy */;
 		};
 		A3689631A75F2F00CE75BA34 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -10905,11 +10561,6 @@
 			target = 45DDFC20A8F45BC4A2794B6D /* UDWorkspace */;
 			targetProxy = 0B3F2726FA84A18AC1DF4857 /* PBXContainerItemProxy */;
 		};
-		308C7E1206F23220AAB5605E /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = ED200000000000000000000E /* LSPServerKit */;
-			targetProxy = 8AD368111445A989E6869D80 /* PBXContainerItemProxy */;
-		};
 		012C2DFDC060E982EFC73BD5 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = E71977493C653CE069D4FD70 /* UDIdLib */;
@@ -10959,11 +10610,6 @@
 			isa = PBXTargetDependency;
 			target = 45DDFC20A8F45BC4A2794B6D /* UDWorkspace */;
 			targetProxy = 33AA6E4B3160EAB176932C02 /* PBXContainerItemProxy */;
-		};
-		E697CA278502FCBE3DF71B4B /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = ED200000000000000000000E /* LSPServerKit */;
-			targetProxy = A5C39D144C5EA4ED8170316B /* PBXContainerItemProxy */;
 		};
 		21A516EFFC53BEE4C56618FD /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -11015,11 +10661,6 @@
 			target = 45DDFC20A8F45BC4A2794B6D /* UDWorkspace */;
 			targetProxy = 64305CCB896455DBF61019FB /* PBXContainerItemProxy */;
 		};
-		A90DABCC7A2CDEADEE6C0A6A /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = ED200000000000000000000E /* LSPServerKit */;
-			targetProxy = 06AB8F46EA48404D41580008 /* PBXContainerItemProxy */;
-		};
 		6F03DA49A94A96B99A4EF8F0 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = E71977493C653CE069D4FD70 /* UDIdLib */;
@@ -11069,11 +10710,6 @@
 			isa = PBXTargetDependency;
 			target = 45DDFC20A8F45BC4A2794B6D /* UDWorkspace */;
 			targetProxy = E5D2F4D92690CBFD362C4876 /* PBXContainerItemProxy */;
-		};
-		047D7735CC06D34CEFFC848D /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = ED200000000000000000000E /* LSPServerKit */;
-			targetProxy = B18C7ADDD6554AF413F97139 /* PBXContainerItemProxy */;
 		};
 		7C8EFD3C1C6FD5506D6CDFD7 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -11125,11 +10761,6 @@
 			target = 45DDFC20A8F45BC4A2794B6D /* UDWorkspace */;
 			targetProxy = 566F736936ECD3440277C69A /* PBXContainerItemProxy */;
 		};
-		F92E0CAA1BB27E90ABE94ED9 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = ED200000000000000000000E /* LSPServerKit */;
-			targetProxy = 7E4B58F47D7BE60C5644185F /* PBXContainerItemProxy */;
-		};
 		FB965C8D68EB75CA2EE8403C /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = E71977493C653CE069D4FD70 /* UDIdLib */;
@@ -11179,11 +10810,6 @@
 			isa = PBXTargetDependency;
 			target = 45DDFC20A8F45BC4A2794B6D /* UDWorkspace */;
 			targetProxy = F94E03E6F8C5D0A2C76D66D7 /* PBXContainerItemProxy */;
-		};
-		138E9A5BB66E1AC2AE63D87C /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = ED200000000000000000000E /* LSPServerKit */;
-			targetProxy = 8438C41237BCFACCB990DDDC /* PBXContainerItemProxy */;
 		};
 		1181D4294C5CF74DBDD04156 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -12956,7 +12582,6 @@
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Tests/Support",
 					"$(SRCROOT)/Sources/Libraries/**",
-										"$(SRCROOT)/Sources/LSPServerKit",
 					"$(SRCROOT)/Sources/Tools/udscript-lsp",
 					"$(SRCROOT)/Sources/Tools/udscript-dap",
 				);
@@ -12995,7 +12620,6 @@
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Tests/Support",
 					"$(SRCROOT)/Sources/Libraries/**",
-										"$(SRCROOT)/Sources/LSPServerKit",
 					"$(SRCROOT)/Sources/Tools/udscript-lsp",
 					"$(SRCROOT)/Sources/Tools/udscript-dap",
 				);
@@ -13037,7 +12661,6 @@
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Tests/Support",
 					"$(SRCROOT)/Sources/Libraries/**",
-										"$(SRCROOT)/Sources/LSPServerKit",
 					"$(SRCROOT)/Sources/Tools/udscript-lsp",
 					"$(SRCROOT)/Sources/Tools/udscript-dap",
 				);
@@ -13076,7 +12699,6 @@
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Tests/Support",
 					"$(SRCROOT)/Sources/Libraries/**",
-										"$(SRCROOT)/Sources/LSPServerKit",
 					"$(SRCROOT)/Sources/Tools/udscript-lsp",
 					"$(SRCROOT)/Sources/Tools/udscript-dap",
 				);
@@ -13118,7 +12740,6 @@
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Tests/Support",
 					"$(SRCROOT)/Sources/Libraries/**",
-										"$(SRCROOT)/Sources/LSPServerKit",
 					"$(SRCROOT)/Sources/Tools/udscript-lsp",
 					"$(SRCROOT)/Sources/Tools/udscript-dap",
 				);
@@ -13157,7 +12778,6 @@
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Tests/Support",
 					"$(SRCROOT)/Sources/Libraries/**",
-										"$(SRCROOT)/Sources/LSPServerKit",
 					"$(SRCROOT)/Sources/Tools/udscript-lsp",
 					"$(SRCROOT)/Sources/Tools/udscript-dap",
 				);
@@ -13199,7 +12819,6 @@
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Tests/Support",
 					"$(SRCROOT)/Sources/Libraries/**",
-										"$(SRCROOT)/Sources/LSPServerKit",
 					"$(SRCROOT)/Sources/Tools/udscript-lsp",
 					"$(SRCROOT)/Sources/Tools/udscript-dap",
 				);
@@ -13241,7 +12860,6 @@
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Tests/Support",
 					"$(SRCROOT)/Sources/Libraries/**",
-										"$(SRCROOT)/Sources/LSPServerKit",
 					"$(SRCROOT)/Sources/Tools/udscript-lsp",
 					"$(SRCROOT)/Sources/Tools/udscript-dap",
 				);
@@ -13283,7 +12901,6 @@
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Tests/Support",
 					"$(SRCROOT)/Sources/Libraries/**",
-										"$(SRCROOT)/Sources/LSPServerKit",
 					"$(SRCROOT)/Sources/Tools/udscript-lsp",
 					"$(SRCROOT)/Sources/Tools/udscript-dap",
 				);
@@ -13325,7 +12942,6 @@
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Tests/Support",
 					"$(SRCROOT)/Sources/Libraries/**",
-										"$(SRCROOT)/Sources/LSPServerKit",
 					"$(SRCROOT)/Sources/Tools/udscript-lsp",
 					"$(SRCROOT)/Sources/Tools/udscript-dap",
 				);
@@ -13367,7 +12983,6 @@
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Tests/Support",
 					"$(SRCROOT)/Sources/Libraries/**",
-										"$(SRCROOT)/Sources/LSPServerKit",
 					"$(SRCROOT)/Sources/Tools/udscript-lsp",
 					"$(SRCROOT)/Sources/Tools/udscript-dap",
 				);
@@ -13409,7 +13024,6 @@
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Tests/Support",
 					"$(SRCROOT)/Sources/Libraries/**",
-										"$(SRCROOT)/Sources/LSPServerKit",
 					"$(SRCROOT)/Sources/Tools/udscript-lsp",
 					"$(SRCROOT)/Sources/Tools/udscript-dap",
 				);
@@ -13451,7 +13065,6 @@
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Tests/Support",
 					"$(SRCROOT)/Sources/Libraries/**",
-										"$(SRCROOT)/Sources/LSPServerKit",
 					"$(SRCROOT)/Sources/Tools/udscript-lsp",
 					"$(SRCROOT)/Sources/Tools/udscript-dap",
 				);
@@ -13490,7 +13103,6 @@
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Tests/Support",
 					"$(SRCROOT)/Sources/Libraries/**",
-										"$(SRCROOT)/Sources/LSPServerKit",
 					"$(SRCROOT)/Sources/Tools/udscript-lsp",
 					"$(SRCROOT)/Sources/Tools/udscript-dap",
 				);
@@ -13529,7 +13141,6 @@
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Tests/Support",
 					"$(SRCROOT)/Sources/Libraries/**",
-										"$(SRCROOT)/Sources/LSPServerKit",
 					"$(SRCROOT)/Sources/Tools/udscript-lsp",
 					"$(SRCROOT)/Sources/Tools/udscript-dap",
 				);
@@ -13568,7 +13179,6 @@
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Tests/Support",
 					"$(SRCROOT)/Sources/Libraries/**",
-										"$(SRCROOT)/Sources/LSPServerKit",
 					"$(SRCROOT)/Sources/Tools/udscript-lsp",
 					"$(SRCROOT)/Sources/Tools/udscript-dap",
 				);
@@ -13607,7 +13217,6 @@
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Tests/Support",
 					"$(SRCROOT)/Sources/Libraries/**",
-										"$(SRCROOT)/Sources/LSPServerKit",
 					"$(SRCROOT)/Sources/Tools/udscript-lsp",
 					"$(SRCROOT)/Sources/Tools/udscript-dap",
 				);
@@ -13646,7 +13255,6 @@
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Tests/Support",
 					"$(SRCROOT)/Sources/Libraries/**",
-										"$(SRCROOT)/Sources/LSPServerKit",
 					"$(SRCROOT)/Sources/Tools/udscript-lsp",
 					"$(SRCROOT)/Sources/Tools/udscript-dap",
 				);
@@ -13685,7 +13293,6 @@
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Tests/Support",
 					"$(SRCROOT)/Sources/Libraries/**",
-										"$(SRCROOT)/Sources/LSPServerKit",
 					"$(SRCROOT)/Sources/Tools/udscript-lsp",
 					"$(SRCROOT)/Sources/Tools/udscript-dap",
 				);
@@ -13724,7 +13331,6 @@
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Tests/Support",
 					"$(SRCROOT)/Sources/Libraries/**",
-										"$(SRCROOT)/Sources/LSPServerKit",
 					"$(SRCROOT)/Sources/Tools/udscript-lsp",
 					"$(SRCROOT)/Sources/Tools/udscript-dap",
 				);
@@ -13766,7 +13372,6 @@
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Tests/Support",
 					"$(SRCROOT)/Sources/Libraries/**",
-										"$(SRCROOT)/Sources/LSPServerKit",
 					"$(SRCROOT)/Sources/Tools/udscript-lsp",
 					"$(SRCROOT)/Sources/Tools/udscript-dap",
 				);
@@ -13805,7 +13410,6 @@
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Tests/Support",
 					"$(SRCROOT)/Sources/Libraries/**",
-										"$(SRCROOT)/Sources/LSPServerKit",
 					"$(SRCROOT)/Sources/Tools/udscript-lsp",
 					"$(SRCROOT)/Sources/Tools/udscript-dap",
 				);
@@ -13847,7 +13451,6 @@
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Tests/Support",
 					"$(SRCROOT)/Sources/Libraries/**",
-										"$(SRCROOT)/Sources/LSPServerKit",
 					"$(SRCROOT)/Sources/Tools/udscript-lsp",
 					"$(SRCROOT)/Sources/Tools/udscript-dap",
 				);
@@ -13886,7 +13489,6 @@
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Tests/Support",
 					"$(SRCROOT)/Sources/Libraries/**",
-										"$(SRCROOT)/Sources/LSPServerKit",
 					"$(SRCROOT)/Sources/Tools/udscript-lsp",
 					"$(SRCROOT)/Sources/Tools/udscript-dap",
 				);
@@ -13928,7 +13530,6 @@
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Tests/Support",
 					"$(SRCROOT)/Sources/Libraries/**",
-										"$(SRCROOT)/Sources/LSPServerKit",
 					"$(SRCROOT)/Sources/Tools/udscript-lsp",
 					"$(SRCROOT)/Sources/Tools/udscript-dap",
 				);
@@ -13967,7 +13568,6 @@
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Tests/Support",
 					"$(SRCROOT)/Sources/Libraries/**",
-										"$(SRCROOT)/Sources/LSPServerKit",
 					"$(SRCROOT)/Sources/Tools/udscript-lsp",
 					"$(SRCROOT)/Sources/Tools/udscript-dap",
 				);
@@ -14009,7 +13609,6 @@
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Tests/Support",
 					"$(SRCROOT)/Sources/Libraries/**",
-										"$(SRCROOT)/Sources/LSPServerKit",
 					"$(SRCROOT)/Sources/Tools/udscript-lsp",
 					"$(SRCROOT)/Sources/Tools/udscript-dap",
 				);
@@ -14048,7 +13647,6 @@
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/Tests/Support",
 					"$(SRCROOT)/Sources/Libraries/**",
-										"$(SRCROOT)/Sources/LSPServerKit",
 					"$(SRCROOT)/Sources/Tools/udscript-lsp",
 					"$(SRCROOT)/Sources/Tools/udscript-dap",
 				);

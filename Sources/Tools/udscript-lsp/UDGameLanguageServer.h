@@ -12,7 +12,7 @@
 //
 
 #import <Foundation/Foundation.h>
-#import "UDLanguageServer.h"
+#import <LSPServerKit/UDLanguageServer.h>
 
 @class idFileSystem, UDConfigProblem;
 

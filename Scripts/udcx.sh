@@ -53,7 +53,7 @@ else
   # What it carries: what its binary and its tools link that the tree built
   # or the stack's Local domain holds, but UDCode's own.
   own='^(lib)?(gnustep-base|gnustep-gui|gnustep-corebase|objc|dispatch|BlocksRuntime|DiagramKit|UDCodeKit|UDPieceTable|LSPKit|CoreData)'
-  dirs=$(ls -d "$root"/Sources/Libraries/*/obj "$root"/Sources/LSPServerKit/obj 2>/dev/null | tr '\n' ':')
+  dirs=$(ls -d "$root"/Sources/Libraries/*/obj 2>/dev/null | tr '\n' ':')
   for var in GNUSTEP_LOCAL_LIBRARIES GNUSTEP_SYSTEM_LIBRARIES; do
     dir=$(gnustep-config --variable=$var 2>/dev/null || true)
     [ -n "$dir" ] && dirs="$dirs:$dir"

@@ -1,5 +1,6 @@
-# The libraries' unit tests, a bundle each (Tests/<library>), and
-# LSPServerKit's; Quarry's are Tests/Quarry's, run on their own.
+# The libraries' unit tests, a bundle each (Tests/<library>), and the
+# tools' servers' (Tests/LSPServerKit: they are LSPServerKit's servers);
+# Quarry's are Tests/Quarry's, run on their own.
 include $(GNUSTEP_MAKEFILES)/common.make
 
 SUBPROJECTS = UDCommon UDArchives UDDecls UDMenus UDUI UDGUIEditor UDScripts UDConfigs UDWolfScripts UDEffects UDExtData UDIcarus UDWorkspace LSPServerKit

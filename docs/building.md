@@ -123,7 +123,8 @@ docker run --rm -v "$PWD:/src" -v "/path/to/DOOM 3:/doom3:ro" -e UD_DOOM3_PATH=/
 ## Packages
 
 `Scripts/udcx.sh` makes this platform's `.udcx` from what `make` built: the
-bundle, the libraries of `Sources/Libraries` and LSPServerKit, the tools, and
+bundle, the libraries of `Sources/Libraries`, LSPServerKit (the pinned
+release, as it is installed), the tools, and
 the licences, leaving out what UDCode has itself. gnustep-release-actions
 runs it on each platform (`.github/release/udcode.conf`) and writes the
 feeds UDCode updates the extension from beside the packages.

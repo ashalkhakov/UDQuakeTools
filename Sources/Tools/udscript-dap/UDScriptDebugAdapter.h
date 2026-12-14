@@ -31,7 +31,7 @@
 //
 
 #import <Foundation/Foundation.h>
-#import "UDDAPConnection.h"
+#import <LSPServerKit/UDDAPConnection.h>
 #import "UDScriptDebuggerConnection.h"
 
 NS_ASSUME_NONNULL_BEGIN

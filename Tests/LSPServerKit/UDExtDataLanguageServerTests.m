@@ -8,7 +8,7 @@
 
 #import <XCTest/XCTest.h>
 #import "UDExtDataLanguageServer.h"
-#import "UDJSONRPCConnection.h"
+#import <LSPServerKit/UDJSONRPCConnection.h>
 #import "UDGameWorkspace.h"
 
 @interface UDExtDataLanguageServerTests : XCTestCase

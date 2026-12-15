@@ -24,7 +24,7 @@
 #import "UDExtDataLanguageServer.h"
 #import "UDIcarusLanguageServer.h"
 #import "UDGameWorkspace.h"
-#import "UDStandardStreams.h"
+#import <LSPServerKit/UDStandardStreams.h>
 
 /// The workspace of the project whose folder a server's "initialize"
 /// names: the .qworkspace in it (a mod's profile file relative to it),

@@ -118,7 +118,8 @@ source decompiled from its blocks and is saved only where that compiles
 
 ## What the bundle carries
 
-The libraries (`Sources/Libraries`), LSPServerKit, and the tools it starts:
+The libraries (`Sources/Libraries`), LSPServerKit (its pinned release), and
+the tools it starts:
 `udscript-lsp`, `udscript-dap`, `udpaktool`. What UDCode has (GNUstep and
 its Core Data, FreeCoreData; UDCodeKit, UDPieceTable, LSPKit) is never
 carried: the running UDCode's is used, so there is one copy of each in the

@@ -8,7 +8,7 @@
 
 #import <XCTest/XCTest.h>
 #import "UDScriptDebugAdapter.h"
-#import "UDJSONRPCConnection.h"
+#import <LSPServerKit/UDJSONRPCConnection.h>
 #import "UDFakeScriptDebugger.h"
 #import "UDScriptExpression.h"
 

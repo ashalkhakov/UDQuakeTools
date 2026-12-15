@@ -73,7 +73,7 @@ sent upstream from.
 XCTest bundles, run on both systems:
 
 - `Tests/<library>` — each library's unit tests (`UDCommonTests`,
-  `UDArchivesTests`, ...; `Tests/LSPServerKit` too), sharing
+  `UDArchivesTests`, ...; `Tests/LSPServerKit` holds the tools' servers'), sharing
   `Tests/Support` and `Tests/UnitTests.make`. A library's tests go in its
   bundle; a library without tests has none yet.
 - `Tests/Extension` — what UDCode calls: the project, the provider, the

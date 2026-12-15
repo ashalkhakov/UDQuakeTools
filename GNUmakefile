@@ -20,7 +20,7 @@ endif
 include $(GNUSTEP_MAKEFILES)/common.make
 
 PACKAGE_NAME = UDQuakeTools
-SUBPROJECTS = Sources/Libraries Sources/LSPServerKit Sources/Tools/udscript-lsp Sources/Tools/udscript-dap Sources/Tools/udpaktool \
+SUBPROJECTS = Sources/Libraries Sources/Tools/udscript-lsp Sources/Tools/udscript-dap Sources/Tools/udpaktool \
               Sources/Quarry Tests Tests/Extension Tests/Quarry
 
 include $(GNUSTEP_MAKEFILES)/aggregate.make

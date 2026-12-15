@@ -77,8 +77,8 @@ TEST_TIMEOUT ?= 900
 .PHONY: run-tests
 run-tests: all $(BUNDLE_NAME).bundle
 	. $(GNUSTEP_MAKEFILES)/GNUstep.sh; \
-	LD_LIBRARY_PATH="$(UDLIBS_LD_PATH):$(CURDIR)/../../Sources/LSPServerKit/$(GNUSTEP_OBJ_DIR_NAME)$${LD_LIBRARY_PATH:+:$$LD_LIBRARY_PATH}" \
-	PATH="$(UDLIBS_LD_PATH):$(CURDIR)/../../Sources/LSPServerKit/$(GNUSTEP_OBJ_DIR_NAME):$$PATH" \
+	LD_LIBRARY_PATH="$(UDLIBS_LD_PATH)$${LD_LIBRARY_PATH:+:$$LD_LIBRARY_PATH}" \
+	PATH="$(UDLIBS_LD_PATH):$$PATH" \
 	UD_PLUGINS_PATH="$(GNUSTEP_LOCAL_LIBRARY)/Bundles/UDCodeKit:$(CURDIR)/../../tree-sitter-idscript:$(CURDIR)/../../tree-sitter-iddecl" \
 	UD_SCRIPT_LSP="$(CURDIR)/../../Sources/Tools/udscript-lsp/$(GNUSTEP_OBJ_DIR_NAME)/udscript-lsp" \
 	UD_SCRIPT_DAP="$(CURDIR)/../../Sources/Tools/udscript-dap/$(GNUSTEP_OBJ_DIR_NAME)/udscript-dap" \

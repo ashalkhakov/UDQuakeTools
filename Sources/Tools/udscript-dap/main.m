@@ -13,7 +13,7 @@
 #import <Foundation/Foundation.h>
 
 #import "UDScriptDebugAdapter.h"
-#import "UDStandardStreams.h"
+#import <LSPServerKit/UDStandardStreams.h>
 
 @interface UDScriptDebugAdapterMain : NSObject
 @end

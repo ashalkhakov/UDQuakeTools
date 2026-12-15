@@ -8,7 +8,7 @@
 
 #import <XCTest/XCTest.h>
 #import "UDEffectLanguageServer.h"
-#import "UDJSONRPCConnection.h"
+#import <LSPServerKit/UDJSONRPCConnection.h>
 #import "UDGameWorkspace.h"
 
 @interface UDEffectLanguageServerTests : XCTestCase
